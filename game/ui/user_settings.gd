@@ -1,7 +1,7 @@
 class_name UserSettings
 extends RefCounted
 ## The few settings that persist between runs, in a [ConfigFile] (`user://settings.cfg`): the HUD skin ([HudSkin]) `hud/theme`
-## ("map_table" | "faction"; Faction is the default, ADR 0048) and `hud/width` ("frame" | "edges"), and the view switches of
+## ("map_table" | "faction"; Faction is the default, ADR 0048) and `hud/width` ("edges" is the default, David 2026-12-08 | "frame"), and the view switches of
 ## the Esc menu's Settings page (ADR 0048): `view/threat_cue` (the arrowheads round the own hull), `view/armour_outline` (the coloured hull outline)
 ## `view/hp_bars` (the HP bars over the tanks) and `view/hit_log` (the hit log of the Alt panel, debug); threat cue, outline and hit log default to off, the HP bars to on. The aim leash switch lives in `controls/aim_leash` ([method read_bool] / [method write_bool]). The sound set lives in `audio/profile` ([method read_string] / [method write_string]; default "original"); the volume sliders of the Settings page in `audio/<id>_db` ([method read_float] / [method write_float]; dB per bus, see [AudioMix]). Nothing else of the Esc menu is
 ## stored (controls scheme, camera, opponent, sandbox values reset every run). Values are not validated here; [HudSkin] ignores ids it does
@@ -17,7 +17,7 @@ const DEFAULT_HIT_LOG: bool = false
 
 ## HUD theme choice id (an option of `hud_themes.json`).
 var theme: String = ""
-## HUD width id (`frame` = centred 16:9 frame, `edges` = screen edges).
+## HUD width id (`edges` = screen edges, the default; `frame` = centred 16:9 frame).
 var width: String = ""
 ## Threat arrowheads round the own tank (default off).
 var threat_cue: bool = DEFAULT_THREAT_CUE
@@ -109,7 +109,7 @@ static func write_float(section: String, key: String, value: float, path: String
 
 ## Loads the saved settings (the skin's current choice and width as the defaults), sets one view switch and saves: for the Esc menu,
 ## which changes one thing at a time and must not lose the others.
-static func save_view(key: String, on: bool, default_theme: String = "faction", default_width: String = "frame", path: String = PATH) -> int:
+static func save_view(key: String, on: bool, default_theme: String = "faction", default_width: String = "edges", path: String = PATH) -> int:
 	var s := load_from(default_theme, default_width, path)
 	match key:
 		"threat_cue":

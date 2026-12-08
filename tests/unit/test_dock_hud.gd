@@ -36,12 +36,13 @@ func _match(match_mode: bool = true) -> Match:
 	return m
 
 
-## The canvases the HUD is judged on: 1920x1080, and a 3440x1440 window (a 2580x1080 canvas) in the 16:9 frame and on the screen edges.
+## The canvases the HUD is judged on: 1920x1080, and a 3440x1440 window (a 2580x1080 canvas) on the screen edges (the default, David 2026-12-08)
+## and in the 16:9 frame (the option).
 func _cases() -> Array[Dictionary]:
 	return [
-		{"name": "1920x1080", "canvas": Vector2(1920, 1080), "mode": "frame"},
-		{"name": "3440x1440 frame", "canvas": Vector2(2580, 1080), "mode": "frame"},
+		{"name": "1920x1080", "canvas": Vector2(1920, 1080), "mode": "edges"},
 		{"name": "3440x1440 edges", "canvas": Vector2(2580, 1080), "mode": "edges"},
+		{"name": "3440x1440 frame", "canvas": Vector2(2580, 1080), "mode": "frame"},
 	]
 
 
@@ -78,6 +79,42 @@ func test_no_two_plates_overlap_and_all_sit_inside_the_frame_at_every_resolution
 			assert_true(frame.encloses(a), "%s: %s is inside the frame (%s)" % [c["name"], names[i], a])
 			for j in range(i + 1, names.size()):
 				assert_false(a.intersects(plates[names[j]]), "%s: %s and %s do not overlap" % [c["name"], names[i], names[j]])
+
+
+func test_the_default_width_puts_the_dock_in_the_real_screen_corner_of_a_3440x1440_window() -> void:
+	var skin := HudSkin.new()
+	skin.load_data(HudSkin.read_data())   # the real data/view/hud_themes.json
+	assert_eq(skin.width, "edges", "the default HUD width is the screen edges")
+	var canvas := _canvas_of_window(Vector2(3440, 1440))
+	assert_eq(canvas, Vector2(2580, 1080), "3440x1440 under stretch canvas_items / expand")
+	var frame := HudFrame.rect_for(canvas, skin.width, HudFrame.aspect_of(_layout))
+	var margin := float(_layout["frame"]["margin_px"])
+	var lay := TankCluster.compute_layout(_layout["cluster"], frame, margin, 6, true, true)
+	assert_eq((lay["dock"] as Rect2).position.x, margin, "the dock's left edge is at the canvas's left margin")
+	assert_eq((lay["dock"] as Rect2).end.y, canvas.y - float(_layout["cluster"]["baseline_px"]), "and on the baseline of the canvas bottom")
+	var sl := TopStrip.compute_layout(_layout["strip"], frame, margin, true)
+	assert_eq((sl["left_panel"] as Rect2).position.x, margin, "the left HQ plate is in the top left corner")
+	assert_eq((sl["right_panel"] as Rect2).end.x, canvas.x - margin, "the right HQ plate is in the top right corner")
+	assert_eq((sl["panel"] as Rect2).get_center().x, canvas.x * 0.5, "the clock stays centred")
+
+
+## The canvas a window of [param window] px gets with the project's stretch (canvas_items, aspect expand, base 1920x1080).
+func _canvas_of_window(window: Vector2) -> Vector2:
+	var base := Vector2(
+		float(ProjectSettings.get_setting("display/window/size/viewport_width")),
+		float(ProjectSettings.get_setting("display/window/size/viewport_height")))
+	assert_eq(str(ProjectSettings.get_setting("display/window/stretch/mode")), "canvas_items")
+	assert_eq(str(ProjectSettings.get_setting("display/window/stretch/aspect")), "expand")
+	var s := minf(window.x / base.x, window.y / base.y)
+	return window / s
+
+
+func test_the_pause_menu_is_capped_to_the_16_9_band_on_any_hud_width() -> void:
+	var a := HudFrame.aspect_of(_layout)
+	var side := float(_layout["pause"]["side_safe_px"])
+	assert_eq(PauseMenu.width_cap(Vector2(2580, 1080), a, side), 1920.0 - 2.0 * side, "an ultrawide canvas: the 16:9 band, not 2580")
+	assert_eq(PauseMenu.width_cap(Vector2(1920, 1080), a, side), 1920.0 - 2.0 * side, "16:9: the whole canvas")
+	assert_eq(PauseMenu.width_cap(Vector2(1280, 1024), a, side), 1280.0 - 2.0 * side, "a narrow canvas: never wider than it")
 
 
 func test_the_bottom_centre_is_free() -> void:

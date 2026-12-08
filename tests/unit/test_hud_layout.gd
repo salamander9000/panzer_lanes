@@ -69,9 +69,10 @@ func test_a_part_follows_the_width_setting_without_a_redraw_per_frame() -> void:
 	part.setup(_layout, skin)
 	parent.add_child(part)
 	assert_eq(part.size, Vector2(2580, 1080))
-	assert_eq(part.frame, Rect2(330, 0, 1920, 1080))
-	skin.set_width("edges")
-	assert_eq(part.frame, Rect2(0, 0, 2580, 1080), "a setting change recomputes the frame")
+	assert_eq(skin.width, "edges", "the default width is the screen edges")
+	assert_eq(part.frame, Rect2(0, 0, 2580, 1080))
+	skin.set_width("frame")
+	assert_eq(part.frame, Rect2(330, 0, 1920, 1080), "a setting change recomputes the frame")
 
 
 # --- the cluster layout ----------------------------------------------------------------------------------------------------

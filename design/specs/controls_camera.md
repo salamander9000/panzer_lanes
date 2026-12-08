@@ -649,11 +649,15 @@ layout from [round 1](../concepts/hud_redesign_2026-12-01/README.md#2-layout-pro
   mutated in place, so every control follows without a restart; HUD parts redraw once on `HudSkin.changed`.
 - **Settings** ([`UserSettings`](../../game/ui/user_settings.gd), `user://settings.cfg`, the first persisted settings; the other
   Esc options stay per session): pause menu section HUD, "HUD theme: Map table / Faction" (`hud/theme`; Faction resolves to
-  `faction_german` / `faction_allied` by the side of the own tank at `Hud.bind`, allied before a match) and "HUD width: 16:9
-  frame / screen edges" (`hud/width`). `PL_HUD_THEME=map_table|faction_german|faction_allied` forces a theme for screenshots
+  `faction_german` / `faction_allied` by the side of the own tank at `Hud.bind`, allied before a match) and "HUD width: Screen
+  edges / 16:9 frame" (`hud/width`, default screen edges). `PL_HUD_THEME=map_table|faction_german|faction_allied` forces a theme for screenshots
   without saving.
-- **Layout** ([`HudFrame`](../../game/ui/hud_frame.gd)): corner panels sit in a centred 16:9 band (2560 px wide in the ~2580 px
-  canvas of a 3440x1440 screen, the canvas of a 16:9 screen is the band) or at the screen edges.
+- **Layout** ([`HudFrame`](../../game/ui/hud_frame.gd)): corner panels sit at the real screen corners (**the default**, `hud/width`
+  = `edges`, `data/view/hud_themes.json` `width_default`; David 2026-12-08: on a 3440x1440 screen, a ~2580x1080 canvas, the HUD
+  belongs in the screen corners) or, as the option "16:9 frame", in a centred 16:9 band (1920 px wide in that canvas; the canvas
+  of a 16:9 screen is the band). Centred parts (top strip clock + depot row, message slot) stay centred and keep their own size;
+  the pause menu is capped to the 16:9 band's width minus `pause.side_safe_px` on both sides in either mode
+  ([`PauseMenu.width_cap`](../../game/ui/pause_menu.gd)), so nothing stretches across the whole canvas.
   - Bottom centre, [`TankCluster`](../../game/ui/tank_cluster.gd): one panel on one baseline, HP bar with the number inside and
     the shell kind, Q / E tiles (key badge top left, cooldown sweep, ready neutral white), item slots 1-6 (ADR 0040;
     click or keys), crew level + XP as a 2 px line along the top edge, status icons and the ambush / refusal text above.

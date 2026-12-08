@@ -26,7 +26,7 @@ static var _shared: HudSkin = null
 var choice: String = ""
 ## Side you play: "german" | "allied" (decides what `faction` resolves to).
 var side: String = ""
-## HUD width id ("frame" | "edges"); the layout step reads it.
+## HUD width id ("edges" = the real screen corners, the default | "frame" = a centred 16:9 band); the layout step reads it.
 var width: String = ""
 ## Resolved theme id of the active skin ("map_table" | "faction_german" | "faction_allied").
 var theme_id: String = ""
@@ -76,7 +76,7 @@ func load_data(data: Dictionary) -> void:
 	_data = data
 	choice = str(data.get("default", ""))
 	side = str(data.get("default_side", "allied"))
-	width = str(data.get("width_default", "frame"))
+	width = str(data.get("width_default", "edges"))
 	_flat = ImageTexture.create_from_image(_white_image())
 	for role in ROLES:
 		_fonts[role] = FontVariation.new()

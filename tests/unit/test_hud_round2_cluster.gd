@@ -150,7 +150,7 @@ func test_gold_and_tank_xp_sit_in_the_tab_on_the_dock_and_clear_of_everything_at
 			assert_false((lay["tab"] as Rect2).intersects(lay["dock"]), where + ": clear of the dock")
 			for r: Rect2 in [lay["q"], lay["e"]] + lay["items"]:
 				assert_false((lay["tab"] as Rect2).intersects(r), where + ": clear of the tiles")
-			var frame := HudFrame.rect_for(canvas, "frame", HudFrame.aspect_of(_layout))
+			var frame := HudFrame.rect_for(canvas, c.skin.width, HudFrame.aspect_of(_layout))   # the skin's width: the default, screen edges
 			for r: Rect2 in c.keepout_rects():
 				assert_true(frame.encloses(r), where + ": every plate is inside the HUD frame")
 	assert_false((TankCluster.compute_layout(_layout["cluster"], Rect2(0, 0, 1920, 1080), 24.0, 4, false, false)["gold"] as Rect2).has_area(), "no gold cell without gold (duel)")

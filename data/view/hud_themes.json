@@ -1,12 +1,12 @@
 {
   "id": "hud_themes",
   "source": "estimated",
-  "note": "HUD skins (ADR 0044, game/ui/hud_skin.gd). options = the two choices of the settings (map_table = E 'map table / radio'; faction = F, resolved by the side you play through faction_by_side). Each theme = fonts (roles body / numbers / label / accent / marker), colours (one meaning each, see data/README.md), panels (nine-patch textures: margins [l, t, r, b] in texture px, content_margins [l, t, r, b] in screen px, modulate tint, axis [horizontal, vertical] stretch|tile|tile_fit; a panel without texture is a flat colour), icon_style and number_field. The pen result scale and the team colours are the approved values of hud.json and the same in every theme (a test checks it); only fonts, panels and text colours differ. fallback_font_role = the role installed as ThemeDB.fallback_font (what every HUD _draw uses until the layout step moves them to roles). Textures: assets/ui/<theme>/ (assets/source/ui/make_hud_textures.py). width = how far the HUD spreads on a wide screen (frame = a centred 16:9 frame, edges = screen edges; effect in the layout step).",
+  "note": "HUD skins (ADR 0044, game/ui/hud_skin.gd). options = the two choices of the settings (map_table = E 'map table / radio'; faction = F, resolved by the side you play through faction_by_side). Each theme = fonts (roles body / numbers / label / accent / marker), colours (one meaning each, see data/README.md), panels (nine-patch textures: margins [l, t, r, b] in texture px, content_margins [l, t, r, b] in screen px, modulate tint, axis [horizontal, vertical] stretch|tile|tile_fit; a panel without texture is a flat colour), icon_style and number_field. The pen result scale and the team colours are the approved values of hud.json and the same in every theme (a test checks it); only fonts, panels and text colours differ. fallback_font_role = the role installed as ThemeDB.fallback_font (what every HUD _draw uses until the layout step moves them to roles). Textures: assets/ui/<theme>/ (assets/source/ui/make_hud_textures.py). width = how far the HUD spreads on a wide screen (edges = the real screen corners, the default since David 2026-12-08; frame = a centred 16:9 frame; effect in the layout step). width_default = the default id.",
   "default": "faction",
   "options": [{"id": "map_table", "label": "Map table"}, {"id": "faction", "label": "Faction"}],
   "faction_by_side": {"german": "faction_german", "allied": "faction_allied"},
   "default_side": "allied",
-  "width_default": "frame",
+  "width_default": "edges",
   "width_options": [{"id": "frame", "label": "16:9 frame"}, {"id": "edges", "label": "Screen edges"}],
   "fallback_font_role": "numbers",
   "themes": {

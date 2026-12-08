@@ -31,3 +31,11 @@ shop hides the fight, especially when you only want to check a price or XP in th
 ## Alternatives
 - A or B in the match: immersive, but they take the whole screen.
 - C's HUD column: everything in one corner.
+
+## Amendment 2026-12-08: HUD at the real screen corners by default (David)
+David, playing on his 3440x1440 ultrawide: the dock belongs in the real bottom-left corner, not in the corner of a
+1080p-sized band. The HUD width setting (`hud/width`, ADR 0044) now defaults to **screen edges**
+(`data/view/hud_themes.json width_default`); the centred **16:9 frame** stays as a choice on the Settings page.
+Corner parts (dock, item rail, HQ plates, minimap, feed, Alt bonuses) sit at the screen edges; centred parts (clock
+and depots, message slot, pause menu) stay centred and keep their size. As built:
+[controls_camera](../specs/controls_camera.md).

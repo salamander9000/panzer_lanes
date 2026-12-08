@@ -281,8 +281,14 @@ static func keep_items_whole(line: String) -> String:
 	return "  |  ".join(items)
 
 
+## The widest the panel may be: the centred 16:9 band of a canvas of [param canvas] px ([param aspect] x its height, never wider than the canvas) minus
+## [param side_safe] px on both sides. The same in both HUD widths: on an ultrawide the menu does not stretch across the screen edges.
+static func width_cap(canvas: Vector2, aspect: float, side_safe: float) -> float:
+	return HudFrame.rect_for(canvas, HudFrame.MODE_FRAME, aspect).size.x - 2.0 * side_safe
+
+
 ## Places the panel in the band between the top strip (`pause.safe_px`) and the tank cluster (`pause.safe_bottom_px` above the frame bottom):
-## at most the band's height and the frame's width minus `pause.side_safe_px` on both sides, centred in the band on whole pixels; what does
+## at most the band's height and the 16:9 band's width ([method width_cap]; the same in both HUD widths) minus `pause.side_safe_px` on both sides, centred in the band on whole pixels; what does
 ## not fit scrolls. It never covers the cluster.
 func _fit() -> void:
 	if not is_inside_tree() or _safe.is_empty():
@@ -290,10 +296,9 @@ func _fit() -> void:
 	var vp := get_viewport_rect().size
 	_measure_help()   # a skin switch changes the font: the wrapped lines are measured again
 	var need := _content.get_combined_minimum_size()
-	var frame := HudFrame.rect_for(vp, HudSkin.shared().width, HudFrame.aspect_of(HudFrame.layout()))
 	var chrome := get_theme_stylebox("panel").get_minimum_size()   # the frame's own margins add to the scroll area
 	var band := vp.y - float(_safe["safe_px"]) - float(_safe["safe_bottom_px"])
-	var cap := Vector2(frame.size.x - 2.0 * float(_safe["side_safe_px"]), band) - chrome
+	var cap := Vector2(width_cap(vp, HudFrame.aspect_of(HudFrame.layout()), float(_safe["side_safe_px"])), band) - chrome
 	_scroll.custom_minimum_size = Vector2(minf(need.x, cap.x), minf(need.y, cap.y))
 	var s := UiPixels.scale_of(self)
 	var total := _scroll.custom_minimum_size + chrome   # the panel's size: the scroll area and the frame's margins

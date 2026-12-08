@@ -125,6 +125,17 @@ func test_default_is_faction_which_follows_the_side_and_map_table_stays_a_choice
 	assert_eq(s.theme_id, "map_table")
 
 
+func test_the_default_hud_width_is_the_screen_edges() -> void:
+	var data := HudSkin.read_data()
+	assert_eq(str(data["width_default"]), "edges", "data/view/hud_themes.json (David 2026-12-08)")
+	assert_eq(_skin().width, "edges")
+	assert_eq(UserSettings.load_from("faction", str(data["width_default"]), "user://pl_no_such_settings.cfg").width, "edges", "no settings file: the data default")
+	var ids: Array = []
+	for o: Dictionary in data["width_options"]:
+		ids.append(o["id"])
+	assert_true(ids.has("frame") and ids.has("edges"), "both widths stay on the Settings page")
+
+
 func test_unknown_choice_and_side_are_refused() -> void:
 	var s := _skin()
 	assert_false(s.set_choice("neon"))
