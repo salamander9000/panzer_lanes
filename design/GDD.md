@@ -148,7 +148,7 @@ so the choice is a config switch. [ADR 0009](decisions/0009-sides-allies-vs-germ
 Stylised low-poly, "not too low": clean shapes, readable silhouettes, one shared palette, consistent bevels, our own
 Blender builder from a spec per tank. The look comes from lighting, shadows and effects (muzzle flash, smoke, dust,
 tracers, sparks, burning wrecks). No humans: waves are vehicles. The first "finished" tanks set the quality bar.
-[art_style](specs/art_style.md). Sound: CC0 / CC BY only (public repo).
+[art_style](specs/art_style.md). Sound: CC0 / CC BY only (public repo). The own crew calls out events (our TTS voices, German for German tanks, English for Allied; one line at a time); reference sets from games David owns stay local only ([ADR 0061](decisions/0061-crew-voices-local-reference-sets.md), [crew_voice](specs/crew_voice.md)).
 
 ## Players
 
