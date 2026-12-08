@@ -4,7 +4,9 @@
         --out /data/art/work/panzer_lanes/tank_model/renders --views game,front34,rear34,side,wire,poses \
         [--device CPU|CUDA] [--samples 48] [--tag main] [--data data/tanks/germany/pz4h.json]
 
-game view = the follow camera from data/view/camera.json (pitch, distance, vertical fov, focus height) at 1920x1080,
+game view = the follow camera from data/view/camera.json (pitch, vertical fov, focus height) at 1920x1080, its distance
+fitted like the game (default range preset of data/rules/ranges.json, the default zoom rectangle from the tank's sight,
+CameraMath.fit_distance; --zoom 0..1 for close / far),
 cropped around the tank at native pixel scale (prints the tank's on-screen length in px). Game views use the
 recommended in-game light (INGAME below; --light game = the current data/view/world.json light), close-ups the
 approval light (key sun turned away from the visible tank end so front, glacis, side and roof planes separate, sky
@@ -43,6 +45,8 @@ def args_():
 	p.add_argument("--samples", type=int, default=48)
 	p.add_argument("--tag", default="main")
 	p.add_argument("--data", default=None)
+	p.add_argument("--zoom", type=float, default=None,
+				   help="game view zoom position 0..1 (0 close, camera.json zoom_default = default, 1 far)")
 	p.add_argument("--yaw", type=float, default=-35.0, help="hull heading for the game view, deg (+ = turn left)")
 	p.add_argument("--turret", type=float, default=15.0)
 	p.add_argument("--weathering", default="off", choices=["off", "preview"],
@@ -350,10 +354,70 @@ def tank_px(cam, obs, w, h):
 	return (min(xs), min(ys), max(xs), max(ys)), length
 
 
-def game_cam(cam):
+def fit_distance(rect, focus_h, pitch_deg, v_fov_deg, aspect):
+	"""Port of CameraMath.fit_distance (game/view/camera_math.gd): camera distance at which the world rectangle
+	rect = (east-west, north-south m) just fits a screen of aspect (width / height)."""
+	p = math.radians(pitch_deg)
+	tan_v = math.tan(math.radians(v_fov_deg) * 0.5)
+	tan_h = tan_v * aspect
+	fwd, up = (0.0, -math.sin(p), -math.cos(p)), (0.0, math.cos(p), -math.sin(p))
+	best = 0.0
+	for sx in (-1.0, 1.0):
+		for sz in (-1.0, 1.0):
+			rel = (sx * rect[0] * 0.5, -focus_h, sz * rect[1] * 0.5)
+			c = sum(a * b for a, b in zip(rel, fwd))
+			best = max(best, abs(rel[0]) / tan_h - c, abs(sum(a * b for a, b in zip(rel, up))) / tan_v - c)
+	return best
+
+
+def game_rect(sight_m=None, zoom=None, preset=None, mode="match"):
+	"""The follow camera's world rectangle (m) as the game builds it (CameraRig + CameraMath): the range preset
+	(data/rules/ranges.json, default = the mode's default preset), its camera_fit rule (default rectangle from the
+	sight, ADR 0043: CameraMath.rects_from_sight) or the fixed zoom_rects_m, at zoom position zoom (default
+	follow.zoom_default; geometric interpolation as CameraMath.zoom_rect). sight_m: the tank's own vision_m, else
+	rules/sim.json vision.default_m; scaled by the preset's sight_mult like the match build does."""
 	c = json.load(open(rp("data/view/camera.json")))["follow"]
-	pitch, dist = math.radians(c["pitch_deg"]), c.get("distance_m", 103.0)  # zoom rects since ADR 0016: 103 m = hull ~100 px at 1440p
-	focus = Vector((0, 0, c["focus_height_m"]))
+	ranges = json.load(open(rp("data/rules/ranges.json")))
+	pr = ranges["presets"][preset or ranges["defaults"][mode]]
+	if sight_m is None:
+		sight_m = json.load(open(rp("data/rules/sim.json")))["vision"]["default_m"]
+	sight_m *= pr["sight_mult"]
+	zr = c["zoom_rects_m"]
+	close, default, far = zr["close"], zr["default"], zr["far"]
+	if pr.get("camera_fit") and "default_from_sight" in c:
+		rule = c["default_from_sight"]
+		h = 2.0 * (sight_m * rule["fit_frac"] + rule["margin_m"])
+		d = (h * default[0] / default[1], h)
+		close = (min(close[0], d[0] * rule["close_max_frac"]), min(close[1], d[1] * rule["close_max_frac"]))
+		default, far = d, (d[0] * rule["far_mult"], d[1] * rule["far_mult"])
+	u = min(max(c["zoom_default"] if zoom is None else zoom, 0.0), 1.0)
+	mid = c["zoom_default"]
+	a, b, t = (close, default, u / mid if mid > 0 else 1.0) if u <= mid else (default, far, (u - mid) / (1.0 - mid) if mid < 1 else 0.0)
+	return (a[0] * (b[0] / a[0]) ** t, a[1] * (b[1] / a[1]) ** t)
+
+
+def game_distance_m(sight_m=None, zoom=None, aspect=16.0 / 9.0):
+	"""Follow-camera distance (m) the game uses at that zoom on a screen of aspect, all from data (B328)."""
+	c = json.load(open(rp("data/view/camera.json")))["follow"]
+	return fit_distance(game_rect(sight_m, zoom), c["focus_height_m"], c["pitch_deg"], c["fov_deg"], aspect)
+
+
+def tank_sight_m():
+	"""vision_m of the --data tank file, None (= the rules default) without one."""
+	if A is None or not getattr(A, "data", None):
+		return None
+	return json.load(open(rp(A.data))).get("vision_m")
+
+
+def game_cam(cam, focus=None, aspect=1920 / 1080, zoom=None):
+	"""The follow camera from data: pitch, vertical fov, focus height, clip from data/view/camera.json; the
+	distance fitted like the game (game_distance_m) for a 16:9 render (B328: no fixed distance)."""
+	c = json.load(open(rp("data/view/camera.json")))["follow"]
+	pitch = math.radians(c["pitch_deg"])
+	dist = game_distance_m(tank_sight_m(), zoom if zoom is not None else getattr(A, "zoom", None), aspect)
+	print("GAMECAM distance %.1f m (pitch %g, fov %g, rect %.1f x %.1f m)" % ((dist, c["pitch_deg"], c["fov_deg"])
+		  + tuple(game_rect(tank_sight_m(), zoom if zoom is not None else getattr(A, "zoom", None)))))
+	focus = Vector((0, 0, c["focus_height_m"])) if focus is None else Vector(focus)
 	eye = focus + Vector((0, -math.cos(pitch), math.sin(pitch))) * dist
 	look_at(cam, eye, focus)
 	cam.data.sensor_fit = "VERTICAL"

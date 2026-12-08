@@ -156,8 +156,11 @@ PL_DISPLAY=desktop tools/godot.sh --path . --resolution 1920x1080 --windowed res
 python3 assets/source/tanks/measure_screen.py <frame.png>     # lit on-screen colour of a --clean game frame
 ```
 
-The game views print the hull length in px: **~95-114 px at default zoom (2560x1440), ~64-76 px far** for a 5-7 m
-tank (luchs 75-99 px). Judge at that native size: crop, never shrink. `render_views` game view ~35 s on the CPU,
+The game views print the camera (`GAMECAM`: distance, rectangle) and the hull length in px. The distance is fitted like
+the game's follow camera from `data/view/camera.json` and `data/rules/ranges.json` (default preset `short`: default
+zoom rectangle from the 50 m sight, 153.6 x 104 m, **147.7 m** at 16:9; `--zoom 0..1` for close / far; B328, it was a
+fixed 103 m before, ~40 % too big). At 2560x1440 that is **~60-83 px at default zoom, ~40-55 px far** for a 5-7 m
+tank (pz4g 70 / 47 px). Judge at that native size: crop, never shrink. `render_views` game view ~35 s on the CPU,
 `render_variants` game view ~10 s.
 
 ### 1.12 Critic rounds
@@ -193,7 +196,8 @@ Faults critics found again and again, most costly first, with the rule and the n
 3. **The gun reads at the game camera**: >= 2 px wide at default zoom and a value step against the hull it lies over at
    heading 150 (gun toward the camera). Failed in R1 on pz2, matilda2, churchill, jagdpanzer_iv; open on m4_75 / stuart
    (B049, B132). **Formula**: px/m = hull px / hull m from the game-view printout (~16 px/m at default zoom, 2560x1440:
-   95 px for a 6 m hull; recompute if the camera preset changes, ADR 0043), so 2 px needs a tube diameter >= 2 / 16 =
+   95 px for a 6 m hull at the old fixed 103 m render camera; the fitted game distance gives ~12 px/m since B328, and
+   whether the thresholds below move with it is open, B331; recompute if the camera preset changes, ADR 0043), so 2 px needs a tube diameter >= 2 / 16 =
    0.125 m, radius >= ~0.06 m. Check the muzzle half of long guns at heading 150 (the taper loses it first). Thickening
    over the real tube is a `_doc`ed exception; radii that passed (m): pz2 20 mm 0.056 + flash hider 0.07 (real
    0.0225); Churchill 95 mm 0.109 / collar 0.137; Luchs 5 cm 0.058 + brake 0.092 (real 0.045); Jagdpanzer IV L/48 +12 %.

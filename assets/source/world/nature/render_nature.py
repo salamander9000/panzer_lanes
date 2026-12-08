@@ -206,7 +206,7 @@ def view_game(pid):
 	cam = rv.camera()
 	c = json.load(open(os.path.join(REPO, "data/view/camera.json")))["follow"]
 	pitch = math.radians(c["pitch_deg"])
-	dist = 103.0
+	dist = rv.game_distance_m()  # B328: fitted like the game, not a fixed 103 m
 	focus = Vector((0, -D / 4, c["focus_height_m"]))
 	eye = focus + Vector((0, -math.cos(pitch), math.sin(pitch))) * dist
 	rv.look_at(cam, eye, focus)
@@ -330,7 +330,7 @@ def view_scene():
 	c = json.load(open(os.path.join(REPO, "data/view/camera.json")))["follow"]
 	pitch = math.radians(c["pitch_deg"])
 	focus = Vector((0, 0, c["focus_height_m"]))
-	rv.look_at(cam, focus + Vector((0, -math.cos(pitch), math.sin(pitch))) * 103.0, focus)
+	rv.look_at(cam, focus + Vector((0, -math.cos(pitch), math.sin(pitch))) * rv.game_distance_m(), focus)  # B328
 	cam.data.sensor_fit = "VERTICAL"
 	cam.data.angle_y = math.radians(c["fov_deg"])
 	rv.world_light("ingame")

@@ -24,6 +24,9 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from export_clean import foreign_props_stripped  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 TEX_DIR = os.path.join(REPO, "assets", "textures", "tanks")
@@ -1412,7 +1415,8 @@ def main():
 		kw = dict(filepath=out, export_format="GLB", use_selection=False, export_apply=True, export_yup=True,
 				  export_extras=True, export_vertex_color="NAME", export_vertex_color_name="Col", export_all_vertex_colors=False, export_cameras=False, export_lights=False,
 				  export_animations=False, export_image_format="AUTO", export_materials="EXPORT")
-		bpy.ops.export_scene.gltf(**{k: v for k, v in kw.items() if k in props})
+		with foreign_props_stripped():  # B327: no mcp-for-blender props in the glb
+			bpy.ops.export_scene.gltf(**{k: v for k, v in kw.items() if k in props})
 		print("WROTE", out)
 
 

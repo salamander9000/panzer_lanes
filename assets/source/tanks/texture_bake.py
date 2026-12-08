@@ -34,6 +34,9 @@ import numpy as np
 from bpy_extras import bmesh_utils
 from mathutils import Matrix
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from export_clean import foreign_props_stripped  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 ART = os.environ.get("HOTF_ART", "/data/art")
@@ -1336,7 +1339,8 @@ def export(files, body, mat, restore):
 				  export_extras=True, export_vertex_color="NAME", export_vertex_color_name="Col", export_all_vertex_colors=False,
 				  export_cameras=False, export_lights=False, export_animations=False, export_image_format="AUTO",
 				  export_materials="EXPORT", export_texcoords=True, export_normals=True)
-		bpy.ops.export_scene.gltf(**{k: v for k, v in kw.items() if k in props})
+		with foreign_props_stripped():  # B327: no mcp-for-blender props in the glb
+			bpy.ops.export_scene.gltf(**{k: v for k, v in kw.items() if k in props})
 		log("WROTE", path)
 
 

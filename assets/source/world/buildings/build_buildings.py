@@ -22,6 +22,8 @@ sys.path.insert(0, HERE)
 
 import atlas  # noqa: E402
 import props  # noqa: E402
+sys.path.insert(0, os.path.join(REPO, "assets", "source", "tanks"))
+from export_clean import foreign_props_stripped  # noqa: E402
 
 TOL = 0.02
 NODE_ORDER = ("Body", "TeamMarker", "Wreck")
@@ -188,7 +190,8 @@ def export_all(spec, built, uv, out_dir, only=None):
 				  export_extras=True, export_cameras=False, export_lights=False, export_animations=False,
 				  export_materials="EXPORT", export_texcoords=True, export_normals=True, export_vertex_color="NONE",
 				  export_all_vertex_colors=False, export_tangents=False)
-		bpy.ops.export_scene.gltf(**{k: v for k, v in kw.items() if k in props_})
+		with foreign_props_stripped():  # B327: no mcp-for-blender props in the glb
+			bpy.ops.export_scene.gltf(**{k: v for k, v in kw.items() if k in props_})
 		print("WROTE", path)
 
 

@@ -20,6 +20,7 @@ sys.path.insert(0, str(REPO / "assets/source/tanks"))
 sys.path.insert(0, "/data/hotf/tools")
 import art_paths as ap
 import build_tank as bt
+from export_clean import foreign_props_stripped  # noqa: E402
 import build_m4_75 as deterministic
 
 WORK = ap.work("panzer_lanes/structures")
@@ -310,7 +311,8 @@ def build(asset_id,out):
               export_all_vertex_colors=False,export_cameras=False,export_lights=False,
               export_animations=False,export_image_format="AUTO",export_materials="EXPORT")
     props=bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
-    bpy.ops.export_scene.gltf(**{k:v for k,v in opts.items() if k in props})
+    with foreign_props_stripped():  # B327: no mcp-for-blender props in the glb
+        bpy.ops.export_scene.gltf(**{k:v for k,v in opts.items() if k in props})
     return {"id":asset_id,"triangles":counts,"intact":sum(v for k,v in counts.items() if k!="Wreck"),
             "wreck":counts["Wreck"],"footprint_m":s["footprint_m"]}
 

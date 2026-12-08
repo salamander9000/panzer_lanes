@@ -8,7 +8,7 @@ assets/source/tanks/render_views.py, read-only).
 Views per prop (PNG <out>/<id>_<view>.png):
   q34    3/4 front-left from 32 deg, approval light, pz4g beside it for scale
   back   3/4 rear-right
-  game   the follow camera (pitch 55, FOV 40, 103 m: a 6 m hull ~100 px at 2560x1440), in-game light, native-pixel crop
+  game   the follow camera (render_views.game_cam: pitch, FOV and the fitted default-zoom distance from data), in-game light, native-pixel crop
   wreck  3/4 of the hidden Wreck (hq, depot)
   top / front   ortho Workbench silhouettes at 40 px/m for the footprint overlay (overlay.py draws the box)
 Team parts are tinted (hq blue, depot red) to show the runtime tint; the glb material stays neutral.

@@ -39,6 +39,7 @@ from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_tank as bt  # noqa: E402
+from export_clean import foreign_props_stripped  # noqa: E402
 
 TOL = 0.02
 
@@ -697,7 +698,8 @@ def export_glb(path):
 	kw = dict(filepath=out, export_format="GLB", use_selection=False, export_apply=True, export_yup=True,
 			  export_extras=True, export_vertex_color="NAME", export_vertex_color_name="Col", export_all_vertex_colors=False,
 			  export_cameras=False, export_lights=False, export_animations=False, export_image_format="AUTO", export_materials="EXPORT")
-	bpy.ops.export_scene.gltf(**{k: v for k, v in kw.items() if k in props})
+	with foreign_props_stripped():  # B327: no mcp-for-blender props in the glb
+		bpy.ops.export_scene.gltf(**{k: v for k, v in kw.items() if k in props})
 	print("WROTE", out)
 
 

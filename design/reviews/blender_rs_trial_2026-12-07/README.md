@@ -1,5 +1,7 @@
 # Rust Blender MCP trial (2026-12-07)
 
+> Trial server removed 2026-12-08 (David: keep the Python server); B326-B328 fixed, see [BUGS](../../BUGS.md).
+
 Does **rust-blender-mcp 0.5.0** ([EL4CTEO/rust-blender-mcp](https://github.com/EL4CTEO/rust-blender-mcp), Apache-2.0)
 serve our agents better than **mcp-for-blender 2.3.1** (`blender`, what we use now)? Asked by David on 2026-12-07; run
 by an orchestrator with Claude `modeller` subagents only.

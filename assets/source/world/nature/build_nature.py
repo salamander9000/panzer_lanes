@@ -24,6 +24,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 sys.path.insert(0, str(HERE))
 import nature_lib as nl  # noqa: E402
+sys.path.insert(0, str(REPO / "assets/source/tanks"))
+from export_clean import foreign_props_stripped  # noqa: E402
 from nature_lib import MB, box, blob, cyl, hull, lathe, linspace, noise1, noise2, rnd, rot_x, rot_y, rot_z, strip_loft  # noqa: E402
 
 SPEC = json.loads((HERE / "specs/nature.json").read_text())
@@ -673,7 +675,8 @@ def export(built, out_dir):
 				  export_extras=True, export_cameras=False, export_lights=False, export_animations=False,
 				  export_materials="EXPORT", export_vertex_color="NONE", export_all_vertex_colors=False,
 				  export_tangents=False, export_texcoords=True, export_normals=True, export_image_format="NONE")
-		bpy.ops.export_scene.gltf(**{k: v for k, v in kw.items() if k in props})
+		with foreign_props_stripped():  # B327: no mcp-for-blender props in the glb
+			bpy.ops.export_scene.gltf(**{k: v for k, v in kw.items() if k in props})
 		for node, ob in info["objects"].items():
 			ob.name = pid + "__" + node
 		root.location = loc
