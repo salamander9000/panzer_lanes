@@ -90,24 +90,6 @@
           "DISABLE_TELEMETRY": "true"
         }
       },
-      "blender_rs": {
-        "type": "local",
-        "command": [
-          "/data/art/tools/rust-blender-mcp/0.5.0/rust-blender-mcp-x86_64-unknown-linux-gnu/rust-blender-mcp",
-          "--exec",
-          "full"
-        ],
-        "environment": {
-          "BLENDER_PATH": "/usr/local/bin/blender",
-          "BLENDER_USER_CONFIG": "/data/art/tools/blender/user/config",
-          "BLENDER_USER_SCRIPTS": "/data/art/tools/rust-blender-mcp/user-scripts",
-          "BLENDER_USER_EXTENSIONS": "/data/art/tools/blender/user/extensions",
-          "XDG_DATA_HOME": "/data/art/tools/rust-blender-mcp/xdg-data",
-          "DISPLAY": ":99",
-          "WAYLAND_DISPLAY": "hotf-no-wayland",
-          "XDG_SESSION_TYPE": "x11"
-        }
-      },
       "playwright": {
         "type": "local",
         "command": [
