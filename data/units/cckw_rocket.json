@@ -1,0 +1,79 @@
+{
+  "id": "cckw_rocket",
+  "source": "estimated",
+  "name": "4.5 in rocket truck",
+  "kind": "heavy_siege",
+  "side": "allies",
+  "hp": 140,
+  "armour": {
+    "front": 5,
+    "side": 3,
+    "rear": 3,
+    "roof": 3
+  },
+  "shape": {
+    "length_m": 6.5,
+    "width_m": 2.2,
+    "height_m": 2.5
+  },
+  "speed_mps": 7,
+  "turn_dps": 80,
+  "sight_m": 42,
+  "weapon": {
+    "gun": {
+      "name": "4.5 in rocket launcher T27 (24 tubes)",
+      "caliber_mm": 114,
+      "reload_s": 15.0,
+      "shell_speed_mps": 170,
+      "max_range_m": 65,
+      "damage": 40,
+      "dispersion": {
+        "base_deg": 2.5,
+        "moving_add_deg": 1.0,
+        "turret_turn_add_deg": 0,
+        "recovery_s": 1.0
+      },
+      "magazine": {
+        "rounds": 8,
+        "interval_s": 0.3
+      },
+      "splash_radius_m": 6.0,
+      "splash_damage_frac": 0.7,
+      "ammo": {
+        "he": {
+          "pen_mm": 20,
+          "damage_mult": 1.0
+        }
+      },
+      "default_ammo": "he"
+    },
+    "muzzle_height_m": 2.2,
+    "muzzle_offset_m": 1.0,
+    "arc_deg": 120,
+    "traverse_dps": 40,
+    "deploy_s": 0.0,
+    "structure_damage_mult": 3.0,
+    "target_priority": [
+      "structure",
+      "vehicle",
+      "tank"
+    ],
+    "stop_range_frac": 0.95,
+    "reach_past_sight": true
+  },
+  "historical": {
+    "armour_mm": "none (open truck)",
+    "gun": "T27 'Xylophone' 4.5 in rocket launcher (24 tubes) on a GMC CCKW 6x6 truck",
+    "speed_kmh": 60
+  },
+  "estimated": [
+    "hp",
+    "armour",
+    "speed_mps",
+    "turn_dps",
+    "sight_m",
+    "shape",
+    "weapon"
+  ],
+  "note": "Heavy siege slot, the Allied side of the Panzerwerfer 42: see maultier_pzw42. Stand-in model: the gmc_cckw truck. ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated)."
+}

@@ -71,9 +71,10 @@ func test_unit_weapons_have_flat_pen_too() -> void:
 		var u := UnitDef.from_dict(id, _db.unit(id), rules)
 		if u.gun == null:
 			continue
-		var pen := u.gun.pen_of("ap")
+		var round_id := u.gun.default_ammo   # `ap`, or `he` for the siege units (ADR 0063)
+		var pen := u.gun.pen_of(round_id)
 		assert_gt(pen, 0.0, id)
-		assert_eq(pen, float(_db.unit(id)["weapon"]["gun"]["ammo"]["ap"]["pen_mm"]), id)
+		assert_eq(pen, float(_db.unit(id)["weapon"]["gun"]["ammo"][round_id]["pen_mm"]), id)
 
 
 # live data on purpose: the ADR 0045 class range of every shipped gun (a new gun has to be given its class here)
@@ -102,5 +103,9 @@ func test_unit_ranges_are_at_the_tank_scale() -> void:
 		assert_lte(u.sight_m, 50.0, "%s sees no farther than a tank" % id)
 		assert_gt(u.sight_m, 0.0, id)
 		if u.gun != null:
+			var past: bool = (_db.unit(id)["weapon"] as Dictionary).get("reach_past_sight", false)   # the siege units (ADR 0063): team vision
+			if past:
+				assert_gt(u.gun.max_range_m, u.sight_m, "%s: a reach_past_sight unit does reach past its sight" % id)
+				continue
 			assert_lte(u.gun.max_range_m, rules.vision_default_m, "%s: weapon <= a tank's sight" % id)
 			assert_lte(u.gun.max_range_m, u.sight_m, "%s: weapon <= its own sight" % id)

@@ -157,7 +157,7 @@ upgrades, crew, items and gold. The killer gets the bounty. The wreck stays as a
 
 Every `wave_interval_s` (30 s) each HQ sends a wave along each lane path. Units live in `data/units/` and use the
 same combat rules (armour, ballistics, sight). **Wave roles ([ADR 0063](../decisions/0063-wave-roles-siege-autocannons.md),
-2026-12-09, being built in task `wave-roles`):** each slot has a role and **identical numbers on both sides** (only model,
+2026-12-09, sim + data built in task `wave-roles`, see [As built](#wave-roles-adr-0063)):** each slot has a role and **identical numbers on both sides** (only model,
 paint and sound differ):
 - **Fast**: Kübelwagen / Willys jeep, MG; arrives first, soaks structure fire, cheap gold.
 - **Armoured car**: Sd.Kfz. 222 / M8 Greyhound.
@@ -172,9 +172,9 @@ paint and sound differ):
   scatter, big splash, heavy bonus vs structures, weak vs one tank.
 - **Siege reach:** siege weapons outrange the pillboxes (~60-65 m vs 50 m) but see only ~40-45 m; past their own sight
   they fire only at targets their team sees.
-- Until the play check the new slots use stand-in models.
+- Until the play check the new slots use stand-in models (the game layer draws a def-sized box for a unit without a model entry).
 
-Before ADR 0063 (the live data until `wave-roles` lands):
+Before ADR 0063 (the old slots; their unit defs and `sides` entries stay, no composition spawns them):
 - **Half-track**: Sd.Kfz. 251 / M3, MG only; hurts waves and open tops.
 - **Truck**: Opel Blitz / GMC CCKW, unarmed supply vehicle; gives gold when destroyed. **Out of the waves for now** (ADR 0043: not in `composition`; def, model and slot stay).
 
@@ -182,7 +182,7 @@ Waves grow with the clock (`wave_growth`) and get later-war units in later tiers
 (sim/ai) is simple:
 - follow the lane path;
 - stop and shoot when an enemy is in sight and in range;
-- target priority: wave units, then emplacements, then tanks.
+- target priority: wave units, then emplacements, then tanks (per role the order can differ: `weapon.target_priority`, see As built).
 
 Waves give gold, not bounty.
 
@@ -881,3 +881,33 @@ group siege), `tests/unit/test_forest_view.gd`, `tests/unit/test_front_line_view
   front pillbox fell in 25 min; at 600 + group 1 the first fall came at 7.9-15.4 min (median 11.3), depots rarely unlocked and **no match ended in 25 min**
   (waves park just outside the lane pillbox's range; only the AT half-track hurts it; tier 2 guns arrive at ~7.7 min). Merged so David can play it;
   the rule change (options A-E) is his open decision ([STATUS](../STATUS.md), [balance report](../proposals/maps/lanes_03v2_balance_live.md)).
+
+### Wave roles (ADR 0063)
+
+Sim + data (task `wave-roles`, 2026-12-09); the lane-vs-lane wave batch, the balancer pass and the models follow ([ADR 0063](../decisions/0063-wave-roles-siege-autocannons.md) "Order"). Every number is a first guess (`estimated`).
+
+**Rules (all optional data keys; with none of them present behaviour and event logs are exactly as before):**
+- `weapon.structure_damage_mult` (unit file, > 0, default 1): the shell of that unit does this factor of damage to a bunker / HQ, direct hit and splash. The structure's own `tank_damage_mult` scales tank shells only (`shell.owner >= 0`); a unit shell gets only this factor, never both (`Shells._damage_unit`; copied onto `ShellState.structure_damage_mult` at the shot, hashed only when not 1). `ShotPreview` mirrors tank shells only and needs nothing.
+- **Splash on a unit gun**: top-level `splash_radius_m` + `splash_damage_frac` in `weapon.gun` (`GunDef.from_dict`; a tank gun still gets splash only from `deployed`), needs `default_ammo` `he` (`ammo.he.pen_mm`); it goes through `Shells._splash` (enemy tanks, wave units, structures; no friendly splash; the directly hit target takes no splash on top).
+- **Magazine**: `weapon.gun.magazine {rounds, interval_s}` is honoured by `UnitFire` like the tank rule (ADR 0033): `UnitState.mag_left`, `interval_s` between rounds, `reload_s` after the last (a full clip then); each round makes its own two rng draws; `mag_left` is hashed only for a magazine gun. A gun without `magazine` fires as before.
+- **Reach past own sight**: `weapon.reach_past_sight` true lets `max_range_m` exceed `sight_m` and the 50 m tank sight (the validator skips the range-vs-sight check for it; any other unit keeps the ADR 0045 rule). The wave brain was already team-vision based: a target (tank, wave unit, **structure**) is picked only from `Vision.team_visible_units` / `team_visible_enemies`, so a siege alone beyond its sight does not fire at a pillbox and does with a team-mate (tank or wave unit) that sees it (`tests/sim/test_wave_roles.gd`). When the team loses sight the target stays until the next think (up to `think_s`, 0.5 s), as for any wave unit.
+- `weapon.stop_range_frac` (0 < x <= 1) replaces `brain.stop_range_frac` for that unit (siege 0.95: it stops at ~its reach from a seen target).
+- `weapon.target_priority`: the classes `vehicle`, `structure` (bunkers, the HQ right after them and only while damageable), `tank` in the unit's order (unlisted ones follow in the default order); within a class nearest first, then lowest id. Absent = vehicle, bunker, hq, tank as before (`UnitDef.target_rank`, `WaveBrain._pick`).
+- **Composition** entries gain `from_s` (default 0), `until_s` (default none) = match time of the wave's spawn tick, in when `from_s <= t < until_s`, and `wave_offset` k (`0 <= k < every_n_waves`): the entry comes on the 1-based waves `w` with `w % n == k` (0 = every n-th wave as before; 2 = the 2nd, 5th, ...). Not on `wave_growth`.
+- New kinds / slots `fast`, `autocannon`, `light_siege`, `heavy_siege` (`UnitDef.KIND_*`, validator `UNIT_KINDS` / `_MATCH_SLOTS`); `halftrack` and `truck` stay in `sides` and have unit files, in no composition. `economy.json wave_gold` gets the four kinds; `ai/match.json unit_priority` puts the siege first.
+- **Slot parity** is validated: `rules/match.json identical_slots: true` makes `DataDB` compare the two sides' unit files of every slot any composition / growth / super wave (top level or profile) uses (everything but id, name, side, historical, note, source, estimated, refs, gun name, caliber, ammo reference tables). It is a flag so that the frozen `data_snapshot` (old, unequal numbers) stays valid. A used slot also needs its `sides` entries and `wave_gold`.
+
+**Composition as built** (`rules/match.json`): normal = fast 1, armoured car 1, autocannon 2 (growth +1 per 300 s, max +3) every wave; AT half-track every 3rd wave (3, 6, ...); light siege every 3rd wave offset 2 (2, 5, ...); heavy siege every 3rd wave offset 1 (1, 4, 7, ...) from 540 s (first one: wave 19 at 570 s); super waves add an autocannon and an AT half-track. `light` = fast 1, armoured car 1, autocannon 1 (growth +1 per 600 s, max +1), the same AT / siege entries, super adds one autocannon.
+
+**Numbers per slot** (identical on both sides; hp, plates front/side/rear/roof, speed m/s, sight m; gun: damage, pen mm, range m, reload s, shell speed m/s, dispersion base/moving deg):
+
+| Slot (DE / US) | hp | armour | speed | sight | weapon |
+|---|---|---|---|---|---|
+| `fast` (kubelwagen / willys_jeep) | 100 | 6/4/4/3 | 12 | 45 | MG: dmg 4, pen 12, range 35, reload 0.2, 600, disp 1.0/1.0 |
+| `armoured_car` (sdkfz222 / m8_greyhound) | 200 | 16/9/9/6 | 9 | 45 | dmg 30, pen 36, range 38, reload 1.5, 480, disp 0.6/1.0 |
+| `autocannon` (sdkfz251_17 / m15a1) | 160 | 14/8/8/3 | 7.5 | 45 | dmg 15, pen 32, range 40, magazine 5 x 0.25 s, mag reload 3.0, 550, disp 0.8/1.2; structure x0.5; priority vehicle, tank, structure |
+| `at_halftrack` (sdkfz251_22 / t48_gmc) | 130 | 12/7/7/3 | 7 | 45 | dmg 90, pen 100, range 40, reload 3.5, 240, disp 0.5/2.0, deploy 3 s, arc 40, traverse 20; priority tank, vehicle, structure |
+| `light_siege` (sdkfz251_9 / m3_75_hmc) | 150 | 12/7/7/3 | 7 | 42 | HE: dmg 60, pen 30, range 62, reload 5, 250, disp 0.6/2.0, splash 5 m x0.6; structure x3.0; stop 0.95; priority structure, vehicle, tank; arc 90 |
+| `heavy_siege` (maultier_pzw42 / cckw_rocket) | 140 | 5/3/3/3 | 7 | 42 | HE rockets: dmg 40, pen 20, range 65, magazine 8 x 0.3 s, mag reload 15, 170, disp 2.5/1.0, splash 6 m x0.7; structure x3.0; stop 0.95; priority structure, vehicle, tank; arc 120 |
+
+Shapes (mean of the two real vehicles) and muzzle data are identical per slot too. HE rule check: an HE round that does not penetrate does at least `he_min_mult` (30 %) of its damage, so a siege HE hit (pen 30 / 20) on a 60 mm pillbox plate is a partial hit for 30 % x its `structure_damage_mult`: never 0 (light siege 60 x 0.3 x 3.0 = 54 per direct hit), no rule change was needed. No sim rule reads a unit gun's `caliber_mm` (only `game/` fx and audio do), so it may differ per side.

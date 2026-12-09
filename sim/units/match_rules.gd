@@ -5,7 +5,8 @@ extends RefCounted
 var first_wave_ticks: int = 0
 var wave_interval_ticks: int = 1
 var release_spacing_ticks: int = 1
-## Entries `{slot, count, every_n_waves}` (every_n_waves 0 = every wave), in release order.
+## Entries `{slot, count, every_n_waves, wave_offset, from_ticks, until_ticks}` in release order: `every_n_waves` 0 = every wave, else the 1-based waves `w` with
+## `w % every_n_waves == wave_offset`; `from_ticks` (0 = from the start) <= the spawn tick < `until_ticks` (-1 = no end), ADR 0063.
 var composition: Array[Dictionary] = []
 var growth_slot: String = ""
 var growth_every_ticks: int = 1
@@ -156,7 +157,9 @@ static func from_dict(d: Dictionary, tick_hz: int, waves: String = "normal") -> 
 	r.wave_interval_ticks = maxi(roundi(float(d["wave_interval_s"]) * hz), 1)
 	r.release_spacing_ticks = maxi(roundi(float(d["release_spacing_s"]) * hz), 1)
 	for e: Dictionary in d["composition"]:
-		r.composition.append({"slot": str(e["slot"]), "count": int(e["count"]), "every_n_waves": int(e.get("every_n_waves", 0))})
+		r.composition.append({"slot": str(e["slot"]), "count": int(e["count"]), "every_n_waves": int(e.get("every_n_waves", 0)),
+				"wave_offset": int(e.get("wave_offset", 0)), "from_ticks": roundi(float(e.get("from_s", 0.0)) * hz),
+				"until_ticks": roundi(float(e["until_s"]) * hz) if e.has("until_s") else -1})
 	var g: Dictionary = d["wave_growth"]
 	r.growth_slot = str(g["slot"])
 	r.growth_every_ticks = maxi(roundi(float(g["every_s"]) * hz), 1)
@@ -245,15 +248,17 @@ func structure_def_id(kind: String, label: String) -> String:
 
 
 ## Slots of one lane of wave number [param wave] (0-based) spawned at [param spawn_tick], in release order: the base
-## composition (entries with `every_n_waves` only on every n-th wave: 1-based wave number divisible by n), plus the growth
-## extras of the growth slot.
+## composition (entries with `every_n_waves` n only on the waves whose 1-based number w has `w % n == wave_offset`: offset 0 = every n-th wave, the 3rd, 6th, ...;
+## entries with `from_s` / `until_s` only while the spawn tick lies in `[from, until)`, ADR 0063), plus the growth extras of the growth slot.
 func wave_slots(wave: int, spawn_tick: int) -> Array[String]:
 	@warning_ignore("integer_division")
 	var extra := mini(spawn_tick / growth_every_ticks * growth_add_per_lane, growth_max_add)
 	var out: Array[String] = []
 	for e in composition:
 		var n: int = e["every_n_waves"]
-		if n > 0 and (wave + 1) % n != 0:
+		if n > 0 and (wave + 1) % n != int(e["wave_offset"]):
+			continue
+		if spawn_tick < int(e["from_ticks"]) or (int(e["until_ticks"]) >= 0 and spawn_tick >= int(e["until_ticks"])):
 			continue
 		var count: int = e["count"]
 		if e["slot"] == growth_slot:

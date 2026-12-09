@@ -6,15 +6,15 @@
   "side": "allies",
   "hp": 200,
   "armour": {
-    "front": 19,
-    "side": 10,
-    "rear": 10,
+    "front": 16,
+    "side": 9,
+    "rear": 9,
     "roof": 6
   },
   "shape": {
-    "length_m": 5.0,
-    "width_m": 2.5,
-    "height_m": 2.2
+    "length_m": 4.9,
+    "width_m": 2.2,
+    "height_m": 2.1
   },
   "speed_mps": 9,
   "turn_dps": 90,
@@ -23,10 +23,10 @@
     "gun": {
       "name": "37 mm Gun M6",
       "caliber_mm": 37,
-      "reload_s": 2.0,
-      "shell_speed_mps": 450,
-      "max_range_m": 40,
-      "damage": 40,
+      "reload_s": 1.5,
+      "shell_speed_mps": 480,
+      "max_range_m": 38,
+      "damage": 30,
       "dispersion": {
         "base_deg": 0.6,
         "moving_add_deg": 1.0,
@@ -35,19 +35,14 @@
       },
       "ammo": {
         "ap": {
-          "pen_mm": 48,
-          "pen_mm_table_ref": {
-            "0": 50,
-            "50": 45,
-            "100": 38
-          },
+          "pen_mm": 36,
           "damage_mult": 1.0
         }
       },
       "default_ammo": "ap"
     },
-    "muzzle_height_m": 1.9,
-    "muzzle_offset_m": 1.6,
+    "muzzle_height_m": 1.85,
+    "muzzle_offset_m": 1.5,
     "arc_deg": 360,
     "traverse_dps": 90,
     "deploy_s": 0.0
@@ -66,5 +61,5 @@
     "shape",
     "weapon"
   ],
-  "note": "Wave scout: a 37 mm gun that can hurt a tank's side. ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated."
+  "note": "Line unit of every wave (wave scout): a light gun that hurts half-tracks and the plates of light tanks' sides, not a heavy's. Before ADR 0063 the two cars differed (Sd.Kfz. 222 pen 26 / damage 20, M8 pen 48 / damage 40); now identical. ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated)."
 }

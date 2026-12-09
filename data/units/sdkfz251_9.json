@@ -1,0 +1,75 @@
+{
+  "id": "sdkfz251_9",
+  "source": "estimated",
+  "name": "Sd.Kfz. 251/9 half-track (7.5 cm 'Stummel')",
+  "kind": "light_siege",
+  "side": "germany",
+  "hp": 150,
+  "armour": {
+    "front": 12,
+    "side": 7,
+    "rear": 7,
+    "roof": 3
+  },
+  "shape": {
+    "length_m": 6.0,
+    "width_m": 2.15,
+    "height_m": 2.2
+  },
+  "speed_mps": 7,
+  "turn_dps": 80,
+  "sight_m": 42,
+  "weapon": {
+    "gun": {
+      "name": "7.5 cm KwK 37 L/24",
+      "caliber_mm": 75,
+      "reload_s": 5.0,
+      "shell_speed_mps": 250,
+      "max_range_m": 62,
+      "damage": 60,
+      "dispersion": {
+        "base_deg": 0.6,
+        "moving_add_deg": 2.0,
+        "turret_turn_add_deg": 0,
+        "recovery_s": 1.0
+      },
+      "splash_radius_m": 5.0,
+      "splash_damage_frac": 0.6,
+      "ammo": {
+        "he": {
+          "pen_mm": 30,
+          "damage_mult": 1.0
+        }
+      },
+      "default_ammo": "he"
+    },
+    "muzzle_height_m": 2.0,
+    "muzzle_offset_m": 1.2,
+    "arc_deg": 90,
+    "traverse_dps": 30,
+    "deploy_s": 0.0,
+    "structure_damage_mult": 3.0,
+    "target_priority": [
+      "structure",
+      "vehicle",
+      "tank"
+    ],
+    "stop_range_frac": 0.95,
+    "reach_past_sight": true
+  },
+  "historical": {
+    "armour_mm": "8-14.5",
+    "gun": "7.5 cm KwK 37 L/24 on a 251/1 hull (251/9 'Stummel', 1942)",
+    "speed_kmh": 50
+  },
+  "estimated": [
+    "hp",
+    "armour",
+    "speed_mps",
+    "turn_dps",
+    "sight_m",
+    "shape",
+    "weapon"
+  ],
+  "note": "Light siege slot (every 3rd wave, offset from the AT half-track): an HE gun with splash (5 m, 60 %), structure_damage_mult 3.0, reach 62 m: farther than a pillbox shoots (50 m) but beyond its own sight (42 m): reach_past_sight, so it fires only at what its team sees (a tank, another wave unit). Stops at 95 % of its reach from a seen target. HE pen 30: a direct hit on a pillbox plate (60 mm) is a partial hit (HE minimum 30 % of the damage, then x3), on a tank side a full pen but only 60 damage: weak against a tank. Picks structures first. Narrow arc (90 deg). Open top. ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated)."
+}

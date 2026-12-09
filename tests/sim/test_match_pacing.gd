@@ -175,7 +175,7 @@ func test_super_wave_has_extra_units_hp_and_events_only_on_the_lane_with_the_dep
 		slots.append(u.def.kind)
 		supers += 1
 	assert_eq(slots.slice(slots.size() - 2), ["halftrack", "at_halftrack"], "the extras come last")
-	assert_eq(supers, 5)
+	assert_eq(supers, 6, "the 4 units of a normal wave + the 2 extras")
 	for lane in [1]:
 		for id: int in w0[lane]["units"]:
 			var u := m.state.unit(id)

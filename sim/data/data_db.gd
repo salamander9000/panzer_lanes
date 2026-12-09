@@ -4521,7 +4521,12 @@ func _check_ai_match_levels(match_d: Dictionary, difficulty: Dictionary) -> void
 
 # --- match core: units/*.json and rules/match.json (kept together, additive) --------------------------------------------
 
-const UNIT_KINDS: String = "armoured_car|halftrack|at_halftrack|truck|bunker|hq"
+const UNIT_KINDS: String = "fast|armoured_car|autocannon|halftrack|at_halftrack|light_siege|heavy_siege|truck|bunker|hq"
+## The kinds ADR 0063 added: `economy.json` `wave_gold` may leave them out while no wave composition uses them (an older data set); [method _check_match_references]
+## demands the gold of every slot a composition names.
+const _NEW_UNIT_KINDS: Array[String] = ["fast", "autocannon", "light_siege", "heavy_siege"]
+## Target classes of `weapon.target_priority` (ADR 0063).
+const _TARGET_CLASSES: Array[String] = ["vehicle", "structure", "tank"]
 const _UNIT_STRUCTURE_KINDS: Array[String] = ["bunker", "hq"]
 const _UNIT_GUN_SCHEMA: Dictionary = {
 	"name": "str",
@@ -4531,11 +4536,14 @@ const _UNIT_GUN_SCHEMA: Dictionary = {
 	"max_range_m": "pos",
 	"damage": "int+",
 	"dispersion": {"base_deg": "nonneg", "moving_add_deg": "nonneg", "turret_turn_add_deg": "nonneg", "recovery_s": "nonneg"},
-	"ammo": {"ap": {"damage_mult": "pos"}},
-	"default_ammo?": "enum:ap",
+	"ammo": {"ap?": {"damage_mult": "pos"}, "he?": {"damage_mult": "pos"}},   # ADR 0063: a siege gun fires `he` (at least one of the two: _check_unit)
+	"default_ammo?": "enum:ap|he",
 	"gravity_mult?": "pos",
 	"max_elevation_deg?": "float",
 	"min_elevation_deg?": "float",
+	"magazine?": {"rounds": "int+", "interval_s": "pos"},   # ADR 0063: a burst of `rounds`, `interval_s` apart, then `reload_s`
+	"splash_radius_m?": "pos",   # ADR 0063: the blast of an `he` round, with `splash_damage_frac`
+	"splash_damage_frac?": "frac",
 }
 const _UNIT_SCHEMA: Dictionary = {
 	"name": "str",
@@ -4554,6 +4562,10 @@ const _UNIT_SCHEMA: Dictionary = {
 		"arc_deg": "pos",
 		"traverse_dps": "pos",
 		"deploy_s?": "nonneg",
+		"structure_damage_mult?": "pos",   # ADR 0063: factor on this unit's shell damage against structures (direct and splash)
+		"target_priority?": "strs",   # ADR 0063: classes vehicle / structure / tank in the order it picks them
+		"stop_range_frac?": "frac",   # ADR 0063: walks on until its target is within this fraction of max_range_m (brain.stop_range_frac otherwise)
+		"reach_past_sight?": "bool",   # ADR 0063: max_range_m may exceed sight_m and the tank sight (the team's vision lets it fire)
 	},
 	"historical?": {},
 	"tank_damage_mult?": "pos",   # structures only, <= 1: what a tank's shell does to it (checked in _check_unit)
@@ -4567,6 +4579,7 @@ const _MATCH_RULES_SCHEMA: Dictionary = {
 	"release_spacing_s": "pos",
 	"composition": "arr",
 	"wave_growth": {"slot": "str", "every_s": "pos", "add_per_lane": "int0", "max_add": "int0"},
+	"identical_slots?": "bool",   # ADR 0063: both sides' unit files of every slot a composition uses carry identical numbers (_check_slot_parity)
 	"wave_profiles?": "obj",   # ADR 0045: id -> the top-level keys it replaces (the Waves option); checked in _check_match_rules
 	"sides": {"germany": "obj", "allies": "obj"},
 	"default_sides": "strs",
@@ -4588,7 +4601,12 @@ const _MATCH_RULES_SCHEMA: Dictionary = {
 		"pass_through_after_s": "nonneg", "pass_clear_m": "pos", "avoid_look_m": "nonneg", "avoid_slope": "pos", "avoid_margin_m": "nonneg",
 		"avoid_max_offset_m": "nonneg", "avoid_step_m": "pos"},
 }
-const _MATCH_SLOTS: Array[String] = ["armoured_car", "halftrack", "at_halftrack", "truck"]
+const _MATCH_SLOTS: Array[String] = ["fast", "armoured_car", "autocannon", "halftrack", "at_halftrack", "light_siege", "heavy_siege", "truck"]
+## Keys of a unit file that may differ between the two sides of a slot (ADR 0063: model, paint and sound only; the name of the real gun, its caliber and the
+## reference tables are display / history: no sim rule reads a unit gun's `caliber_mm`).
+const _SLOT_FREE_KEYS: Array[String] = ["id", "name", "side", "historical", "note", "source", "estimated", "refs"]
+const _SLOT_FREE_GUN_KEYS: Array[String] = ["name", "caliber_mm"]
+const _SLOT_FREE_AMMO_KEYS: Array[String] = ["pen_mm_table_ref", "name", "tag"]
 const _SKIRMISH_RULES_SCHEMA: Dictionary = {
 	"features": {"waves": "bool", "economy": "bool"},
 	"respawn_s": "pos",
@@ -4654,13 +4672,51 @@ func _check_unit(d: Dictionary, rel: String) -> void:
 	var weapon: Variant = d.get("weapon")
 	if weapon is Dictionary and (weapon as Dictionary).get("gun") is Dictionary:
 		var gun: Dictionary = (weapon as Dictionary)["gun"]
-		var ap: Variant = (gun.get("ammo", {}) as Dictionary).get("ap")
-		if ap is Dictionary:
-			if not _is_num((ap as Dictionary).get("pen_mm")) or float((ap as Dictionary)["pen_mm"]) <= 0.0:
-				_err(rel, "weapon.gun.ammo.ap.pen_mm", "expected one flat number > 0 (ADR 0045)")
-			if (ap as Dictionary).has("pen_mm_table_ref"):
-				_check_pen_table((ap as Dictionary)["pen_mm_table_ref"], rel, "weapon.gun.ammo.ap.pen_mm_table_ref")
+		var rounds_v: Variant = gun.get("ammo", {})
+		if not (rounds_v is Dictionary):
+			return   # (the schema check already reported it)
+		var rounds: Dictionary = rounds_v
+		if not rounds.has("ap") and not rounds.has("he"):
+			_err(rel, "weapon.gun.ammo", "needs an `ap` or an `he` round")
+		for round_id: String in ["ap", "he"]:
+			var rd: Variant = rounds.get(round_id)
+			if rd is Dictionary:
+				if not _is_num((rd as Dictionary).get("pen_mm")) or float((rd as Dictionary)["pen_mm"]) <= 0.0:
+					_err(rel, "weapon.gun.ammo.%s.pen_mm" % round_id, "expected one flat number > 0 (ADR 0045)")
+				if (rd as Dictionary).has("pen_mm_table_ref"):
+					_check_pen_table((rd as Dictionary)["pen_mm_table_ref"], rel, "weapon.gun.ammo.%s.pen_mm_table_ref" % round_id)
+		var ammo_id := str(gun.get("default_ammo", "ap"))
+		if not rounds.has(ammo_id):
+			_err(rel, "weapon.gun.default_ammo", "the unit's gun has no `%s` round" % ammo_id)
+		if gun.has("splash_radius_m") != gun.has("splash_damage_frac"):
+			_err(rel, "weapon.gun.splash_radius_m", "`splash_radius_m` and `splash_damage_frac` come together")
+		elif gun.has("splash_radius_m") and ammo_id != "he":
+			_err(rel, "weapon.gun.splash_radius_m", "only an `he` round splashes: default_ammo must be `he` (ADR 0063)")
+		if structure and (gun.has("magazine") or gun.has("splash_radius_m")):
+			_err(rel, "weapon.gun", "a structure's gun has no magazine or splash")
 		_check_unit_arc(weapon as Dictionary, rel)
+		_check_unit_roles(weapon as Dictionary, structure, rel)
+
+
+## The ADR 0063 weapon keys: `target_priority` names each class (`vehicle`, `structure`, `tank`) at most once, `reach_past_sight` and `structure_damage_mult` are for wave vehicles.
+func _check_unit_roles(w: Dictionary, structure: bool, rel: String) -> void:
+	var prio: Variant = w.get("target_priority")
+	if prio is Array:
+		var seen: Dictionary = {}
+		if (prio as Array).is_empty():
+			_err(rel, "weapon.target_priority", "needs at least one class (or remove the key)")
+		for i in (prio as Array).size():
+			if not (prio[i] is String) or not _TARGET_CLASSES.has(prio[i]):
+				_err(rel, "weapon.target_priority[%d]" % i, "%s is not one of %s" % [_describe(prio[i]), ", ".join(_TARGET_CLASSES)])
+			elif seen.has(prio[i]):
+				_err(rel, "weapon.target_priority[%d]" % i, "class '%s' is listed twice" % prio[i])
+			else:
+				seen[prio[i]] = true
+	for key in ["target_priority", "reach_past_sight", "stop_range_frac", "structure_damage_mult"]:
+		if structure and w.has(key):
+			_err(rel, "weapon." + key, "only a wave vehicle has %s" % key)
+	if _is_num(w.get("stop_range_frac")) and float(w["stop_range_frac"]) <= 0.0:
+		_err(rel, "weapon.stop_range_frac", "must be in (0, 1], got %s" % str(w["stop_range_frac"]))
 
 
 func _check_unit_arc(w: Dictionary, rel: String) -> void:
@@ -4715,7 +4771,8 @@ func _check_ranges_rules(d: Dictionary, rel: String) -> void:
 
 
 ## No gun reaches past the sight (ADR 0016, 0045): every gun's `max_range_m` is not above `rules/sim.json vision.default_m`, and every wave unit's /
-## structure's weapon range is not above its own `sight_m` nor the default tank sight. (A tank with its own `vision_m` is not checked here: none sets one;
+## structure's weapon range is not above its own `sight_m` nor the default tank sight; **except** a unit whose `weapon.reach_past_sight` is true (the siege
+## units, ADR 0063: they fire past their own sight only at what their team sees). (A tank with its own `vision_m` is not checked here: none sets one;
 ## `tests/sim/test_flat_pen.gd` checks the composed tanks.)
 func _check_gun_ranges_vs_sight() -> void:
 	var vision: Variant = (_rules.get("sim", {}) as Dictionary).get("vision")
@@ -4731,6 +4788,8 @@ func _check_gun_ranges_vs_sight() -> void:
 		var gun: Variant = (u.get("weapon", {}) as Dictionary).get("gun")
 		if gun is Dictionary and _is_num((gun as Dictionary).get("max_range_m")):
 			var r := float(gun["max_range_m"])
+			if (u.get("weapon", {}) as Dictionary).get("reach_past_sight") == true:
+				continue   # a siege weapon (ADR 0063) outreaches its own sight and the tank sight: it only fires at what the team sees
 			if r > sight or (_is_num(u.get("sight_m")) and r > float(u["sight_m"])):
 				_err("units/%s.json" % id, "weapon.gun.max_range_m", "%s is above the unit's sight_m (%s) or the tank sight (%s)" % [str(r), str(u.get("sight_m")), str(sight)])
 
@@ -4812,6 +4871,7 @@ func _check_match_rules(d: Dictionary, rel: String) -> void:
 				_err(rel, path + ".super_waves", "a profile only replaces keys of the top-level `super_waves`, which is missing (the profile would be partial: lane_reach_m, hp_mult ...)")
 	var sides: Variant = d.get("sides")
 	if sides is Dictionary:
+		var used := _used_wave_slots(d)
 		for side: String in sides:
 			if side != "germany" and side != "allies":
 				continue
@@ -4820,7 +4880,8 @@ func _check_match_rules(d: Dictionary, rel: String) -> void:
 				continue
 			for slot in _MATCH_SLOTS:
 				if not (table as Dictionary).has(slot):
-					_err(rel, "sides.%s.%s" % [side, slot], "missing required key (a unit def id)")
+					if used.has(slot) or not _NEW_UNIT_KINDS.has(slot):   # (the ADR 0063 slots are required once a composition spawns them)
+						_err(rel, "sides.%s.%s" % [side, slot], "missing required key (a unit def id)")
 				elif not ((table as Dictionary)[slot] is String):
 					_err(rel, "sides.%s.%s" % [side, slot], "expected a unit id string")
 	var ds: Variant = d.get("default_sides")
@@ -4857,9 +4918,18 @@ func _check_wave_block(d: Dictionary, rel: String, prefix: String) -> void:
 			var e: Variant = comp[i]
 			var path := prefix + "composition[%d]" % i
 			if not (e is Dictionary):
-				_err(rel, path, "expected an object {slot, count, every_n_waves?}, got %s" % _describe(e))
+				_err(rel, path, "expected an object {slot, count, every_n_waves?, wave_offset?, from_s?, until_s?}, got %s" % _describe(e))
 				continue
-			_check_obj(e, {"slot": "enum:" + "|".join(_MATCH_SLOTS), "count": "int+", "every_n_waves?": "int+"}, rel, path)
+			_check_obj(e, {"slot": "enum:" + "|".join(_MATCH_SLOTS), "count": "int+", "every_n_waves?": "int+", "wave_offset?": "int0",
+					"from_s?": "nonneg", "until_s?": "pos"}, rel, path)
+			var n := int(e.get("every_n_waves", 0)) if _is_num(e.get("every_n_waves")) else 0
+			if _is_num(e.get("wave_offset")):
+				if n == 0:
+					_err(rel, path + ".wave_offset", "needs every_n_waves (an entry of every wave has no offset)")
+				elif int(e["wave_offset"]) >= n:
+					_err(rel, path + ".wave_offset", "must be below every_n_waves (%d), got %s" % [n, str(e["wave_offset"])])
+			if _is_num(e.get("until_s")) and _is_num(e.get("from_s", 0.0)) and float(e["until_s"]) <= float(e.get("from_s", 0.0)):
+				_err(rel, path + ".until_s", "must be above from_s (%s), got %s" % [str(e.get("from_s", 0)), str(e["until_s"])])
 	var sw: Variant = d.get("super_waves")
 	if sw is Dictionary and (sw as Dictionary).get("add") is Array:
 		var add: Array = (sw as Dictionary)["add"]
@@ -4898,6 +4968,7 @@ func _check_match_references() -> void:
 					_err(rel, "sides.%s.%s" % [side, slot], "unit '%s' belongs to side '%s'" % [uid, str(u.get("side", ""))])
 				if str(u.get("kind", "")) != slot:
 					_err(rel, "sides.%s.%s" % [side, slot], "unit '%s' has kind '%s', the slot needs '%s'" % [uid, str(u.get("kind", "")), slot])
+	_check_slot_gold_and_parity(m, rel)
 	var st: Variant = m.get("structures")
 	if st is Dictionary:
 		var named: Array[Array] = []   # [path, unit id, required kind]
@@ -4928,6 +4999,76 @@ func _check_match_references() -> void:
 				var mapped := (kind == "hq" or kind == "bunker") and (st as Dictionary).has(kind) or labels.has(str(e.get("label", "")))
 				if mapped and e.get("team") != null and not obstacle_ids.has(e["id"]):
 					_err("maps/%s.json" % map_id, "objectives." + str(e["id"]), "structure objective has no obstacle with the same id (its hit box in match mode)")
+
+
+## The slots any wave composition of [param m] (the top-level keys and every profile) can spawn: composition entries, growth slots and super wave extras.
+func _used_wave_slots(m: Dictionary) -> Array[String]:
+	var blocks: Array[Dictionary] = [m]
+	if m.get("wave_profiles") is Dictionary:
+		for id: String in m["wave_profiles"]:
+			if m["wave_profiles"][id] is Dictionary:
+				blocks.append(m["wave_profiles"][id])
+	var out: Array[String] = []
+	for b in blocks:
+		var slots: Array = []
+		for e: Variant in b.get("composition", []):
+			if e is Dictionary:
+				slots.append((e as Dictionary).get("slot"))
+		if b.get("wave_growth") is Dictionary:
+			slots.append((b["wave_growth"] as Dictionary).get("slot"))
+		if b.get("super_waves") is Dictionary:
+			for e: Variant in ((b["super_waves"] as Dictionary).get("add", []) as Array):
+				if e is Dictionary:
+					slots.append((e as Dictionary).get("slot"))
+		for sl: Variant in slots:
+			if sl is String and _MATCH_SLOTS.has(sl) and not out.has(sl):
+				out.append(sl)
+	return out
+
+
+## Every slot a composition can spawn has its `wave_gold` (economy.json, when the file is there) and, with `identical_slots` true (ADR 0063), the two sides'
+## unit files of the slot carry identical numbers ([method _slot_differences]).
+func _check_slot_gold_and_parity(m: Dictionary, rel: String) -> void:
+	var used := _used_wave_slots(m)
+	if not _economy.is_empty() and _economy.get("wave_gold") is Dictionary:
+		for slot in used:
+			if not (_economy["wave_gold"] as Dictionary).has(slot):
+				_err("economy.json", "wave_gold." + slot, "missing: the wave composition of rules/match.json spawns this slot")
+	if m.get("identical_slots") != true or not (m.get("sides") is Dictionary):
+		return
+	var sides: Dictionary = m["sides"]
+	if not (sides.get("germany") is Dictionary) or not (sides.get("allies") is Dictionary):
+		return
+	for slot in used:
+		var a: Variant = (sides["germany"] as Dictionary).get(slot)
+		var b: Variant = (sides["allies"] as Dictionary).get(slot)
+		if not (a is String) or not (b is String) or not _units.has(a) or not _units.has(b):
+			continue   # (a missing unit is reported by the reference check)
+		for diff in _slot_differences(_units[a], _units[b], ""):
+			_err(rel, "identical_slots." + slot, "units/%s.json and units/%s.json differ at %s (every number of a slot is the same on both sides, ADR 0063)" % [a, b, diff])
+
+
+## The paths where unit file [param a] and [param b] differ, ignoring what may differ between the two sides of a slot ([constant _SLOT_FREE_KEYS], the gun's name and
+## caliber, the ammo's reference tables). Empty = identical.
+func _slot_differences(a: Dictionary, b: Dictionary, path: String) -> Array[String]:
+	var out: Array[String] = []
+	var keys: Dictionary = {}
+	for k: String in a:
+		keys[k] = true
+	for k: String in b:
+		keys[k] = true
+	for k: String in keys:
+		var here := k if path == "" else path + "." + k
+		if (path == "" and _SLOT_FREE_KEYS.has(k)) or (path == "weapon.gun" and _SLOT_FREE_GUN_KEYS.has(k)) \
+				or (path.begins_with("weapon.gun.ammo.") and _SLOT_FREE_AMMO_KEYS.has(k)):
+			continue
+		if not a.has(k) or not b.has(k):
+			out.append(here)
+		elif a[k] is Dictionary and b[k] is Dictionary:
+			out.append_array(_slot_differences(a[k], b[k], here))
+		elif typeof(a[k]) != typeof(b[k]) or a[k] != b[k]:
+			out.append(here)
+	return out
 
 
 ## A front pillbox is a `bunker` objective with `gates` **and** the label of a unit of `rules/match.json structures.labels` (that unit is its def). The two
@@ -5023,7 +5164,7 @@ func _check_economy_file(d: Dictionary, rel: String) -> void:
 	if gold is Dictionary:
 		var kinds := UNIT_KINDS.split("|")
 		for kind in kinds:
-			if not (gold as Dictionary).has(kind):
+			if not (gold as Dictionary).has(kind) and not _NEW_UNIT_KINDS.has(kind):   # (the ADR 0063 kinds: required once a composition uses them)
 				_err(rel, "wave_gold." + kind, "missing required key (gold for this unit kind)")
 		for kind: String in gold:
 			if not kinds.has(kind):

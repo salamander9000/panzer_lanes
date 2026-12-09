@@ -156,40 +156,41 @@ func test_wave_schedule_and_composition() -> void:
 	assert_eq(waves[0].tick, 900)
 	assert_eq(waves[0].data["team"], 0)
 	assert_eq(waves[0].data["lane_id"], "lane_main")
-	assert_eq((waves[0].data["units"] as Array).size(), 3, "armoured car + 2 half-tracks (no truck, ADR 0043)")
+	assert_eq((waves[0].data["units"] as Array).size(), 4, "fast + armoured car + 2 autocannons (no truck, ADR 0043; wave roles, ADR 0063)")
 	assert_eq(waves[1].data["lane_id"], "lane_field")
 	assert_eq(waves[2].data["team"], 1)
 	var kinds: Array[String] = []
 	for id: int in waves[0].data["units"]:
 		kinds.append(m.state.unit(id).def_id)
-	assert_eq(kinds, ["sdkfz222", "sdkfz251_1", "sdkfz251_1"] as Array[String], "German side: slot order of the data")
+	assert_eq(kinds, ["kubelwagen", "sdkfz222", "sdkfz251_17", "sdkfz251_17"] as Array[String], "German side: slot order of the data")
 	var kinds1: Array[String] = []
 	for id: int in waves[2].data["units"]:
 		kinds1.append(m.state.unit(id).def_id)
-	assert_eq(kinds1, ["m8_greyhound", "m3_halftrack", "m3_halftrack"] as Array[String], "Allied side")
+	assert_eq(kinds1, ["willys_jeep", "m8_greyhound", "m15a1", "m15a1"] as Array[String], "Allied side")
 	# next wave 30 s later, then the third wave carries the AT half-track
 	events = _run(m, 900)
 	assert_eq(_of(events, &"wave_spawned").size(), 4)
 	assert_eq(_of(events, &"wave_spawned")[0].data["wave"], 1)
+	assert_eq((_of(events, &"wave_spawned")[0].data["units"] as Array).size(), 5, "the 2nd wave adds a light siege")
 	events = _run(m, 900)
 	var w3 := _of(events, &"wave_spawned")
 	assert_eq(w3[0].data["wave"], 2)
-	assert_eq((w3[0].data["units"] as Array).size(), 4, "every 3rd wave adds an AT half-track")
-	assert_eq(m.state.unit(int((w3[0].data["units"] as Array)[3])).def_id, "sdkfz251_22")
-	assert_eq(m.state.unit(int((w3[2].data["units"] as Array)[3])).def_id, "t48_gmc")
+	assert_eq((w3[0].data["units"] as Array).size(), 5, "every 3rd wave adds an AT half-track")
+	assert_eq(m.state.unit(int((w3[0].data["units"] as Array)[4])).def_id, "sdkfz251_22")
+	assert_eq(m.state.unit(int((w3[2].data["units"] as Array)[4])).def_id, "t48_gmc")
 
 
 func test_wave_growth_and_every_nth() -> void:
 	var mr := MatchRules.from_dict(_db.rules("match"), 30)
-	assert_eq(mr.wave_slots(0, 900).size(), 3)
-	assert_eq(mr.wave_slots(1, 1800).size(), 3)
-	assert_eq(mr.wave_slots(2, 2700).size(), 4, "3rd wave: AT half-track")
-	assert_eq(mr.wave_slots(5, 5400).size(), 4, "6th wave too")
-	assert_eq(mr.wave_slots(0, 9000 - 1).size(), 3, "growth starts at exactly every_s (300 s = tick 9000)")
-	assert_eq(mr.wave_slots(0, 9000).size(), 4, "+1 half-track per lane every 5 min")
-	assert_eq(mr.wave_slots(0, 9000).count("halftrack"), 3)
-	assert_eq(mr.wave_slots(0, 18000).count("halftrack"), 4)
-	assert_eq(mr.wave_slots(0, 9000 * 20).count("halftrack"), 5, "capped at max_add 3")
+	assert_eq(mr.wave_slots(0, 900).size(), 4)
+	assert_eq(mr.wave_slots(1, 1800).size(), 5, "2nd wave: light siege (wave_offset 2)")
+	assert_eq(mr.wave_slots(2, 2700).size(), 5, "3rd wave: AT half-track")
+	assert_eq(mr.wave_slots(5, 5400).size(), 5, "6th wave too")
+	assert_eq(mr.wave_slots(0, 9000 - 1).size(), 4, "growth starts at exactly every_s (300 s = tick 9000)")
+	assert_eq(mr.wave_slots(0, 9000).size(), 5, "+1 autocannon per lane every 5 min")
+	assert_eq(mr.wave_slots(0, 9000).count("autocannon"), 3)
+	assert_eq(mr.wave_slots(0, 18000).count("autocannon"), 4)
+	assert_eq(mr.wave_slots(0, 9000 * 20).count("autocannon"), 5, "capped at max_add 3")
 	assert_eq(mr.respawn_ticks(0, 30), 240)
 	assert_eq(mr.respawn_ticks(5, 30), 750)
 	assert_eq(mr.respawn_ticks(9, 30), 750, "tiers above the list use the last entry")
@@ -327,11 +328,11 @@ func test_wave_units_fan_out_into_lane_columns() -> void:
 	for u in m.state.units:
 		if not u.is_structure() and u.team == 0 and u.lane == 0 and u.wave == 0:
 			lane0.append(u)
-	assert_eq(lane0.size(), 3)
+	assert_eq(lane0.size(), 4)
 	var slots: Array[int] = []
 	for u in lane0:
 		slots.append(u.slot)
-	assert_eq(slots, [0, 1, 2] as Array[int], "slot = place in the wave modulo fan_slots")
+	assert_eq(slots, [0, 1, 2, 0] as Array[int], "slot = place in the wave modulo fan_slots")
 	assert_eq(LanePath.slot_offset(0, 4.0), 0.0)
 	assert_eq(LanePath.slot_offset(1, 4.0), 4.0)
 	assert_eq(LanePath.slot_offset(2, 4.0), -4.0)

@@ -526,8 +526,11 @@ static func _damage_unit(shell: ShellState, u: UnitState, state: MatchState, rul
 	if not splash and ar.pen_spread_frac > 0.0:
 		pen *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.pen_spread_frac
 	var base_damage := gun.base_damage(shell.ammo) * shell.damage_mult   # a super wave vehicle hits harder (1.0 otherwise)
-	if shell.owner >= 0 and u.def.tank_damage_mult != 1.0:   # a tank's shell (direct or howitzer splash) on a structure with `tank_damage_mult`
-		base_damage *= u.def.tank_damage_mult
+	if shell.owner >= 0:
+		if u.def.tank_damage_mult != 1.0:   # a tank's shell (direct or howitzer splash) on a structure with `tank_damage_mult`
+			base_damage *= u.def.tank_damage_mult
+	elif shell.structure_damage_mult != 1.0 and u.is_structure():   # a unit's shell (direct or splash) on a structure: the shooter's factor, never both (ADR 0063)
+		base_damage *= shell.structure_damage_mult
 	if splash:
 		base_damage *= splash_scale
 	elif ar.damage_spread_frac > 0.0:

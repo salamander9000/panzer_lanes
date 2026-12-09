@@ -1,0 +1,75 @@
+{
+  "id": "m3_75_hmc",
+  "source": "estimated",
+  "name": "M3 75 mm HMC",
+  "kind": "light_siege",
+  "side": "allies",
+  "hp": 150,
+  "armour": {
+    "front": 12,
+    "side": 7,
+    "rear": 7,
+    "roof": 3
+  },
+  "shape": {
+    "length_m": 6.0,
+    "width_m": 2.15,
+    "height_m": 2.2
+  },
+  "speed_mps": 7,
+  "turn_dps": 80,
+  "sight_m": 42,
+  "weapon": {
+    "gun": {
+      "name": "75 mm Howitzer M2 (pack)",
+      "caliber_mm": 75,
+      "reload_s": 5.0,
+      "shell_speed_mps": 250,
+      "max_range_m": 62,
+      "damage": 60,
+      "dispersion": {
+        "base_deg": 0.6,
+        "moving_add_deg": 2.0,
+        "turret_turn_add_deg": 0,
+        "recovery_s": 1.0
+      },
+      "splash_radius_m": 5.0,
+      "splash_damage_frac": 0.6,
+      "ammo": {
+        "he": {
+          "pen_mm": 30,
+          "damage_mult": 1.0
+        }
+      },
+      "default_ammo": "he"
+    },
+    "muzzle_height_m": 2.0,
+    "muzzle_offset_m": 1.2,
+    "arc_deg": 90,
+    "traverse_dps": 30,
+    "deploy_s": 0.0,
+    "structure_damage_mult": 3.0,
+    "target_priority": [
+      "structure",
+      "vehicle",
+      "tank"
+    ],
+    "stop_range_frac": 0.95,
+    "reach_past_sight": true
+  },
+  "historical": {
+    "armour_mm": "6-12",
+    "gun": "75 mm pack howitzer M1A1 on an M3 half-track (the T30 HMC, 1942); renamed in game: the Allied roster has a T30 heavy tank",
+    "speed_kmh": 72
+  },
+  "estimated": [
+    "hp",
+    "armour",
+    "speed_mps",
+    "turn_dps",
+    "sight_m",
+    "shape",
+    "weapon"
+  ],
+  "note": "Light siege slot, the Allied side of the Sd.Kfz. 251/9: see sdkfz251_9. The real vehicle is the T30 HMC; the game calls it M3 75 mm HMC because the Allied roster has a T30 heavy. ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated)."
+}

@@ -1,0 +1,65 @@
+{
+  "id": "kubelwagen",
+  "source": "estimated",
+  "name": "Kübelwagen (MG 34)",
+  "kind": "fast",
+  "side": "germany",
+  "hp": 100,
+  "armour": {
+    "front": 6,
+    "side": 4,
+    "rear": 4,
+    "roof": 3
+  },
+  "shape": {
+    "length_m": 3.5,
+    "width_m": 1.6,
+    "height_m": 1.7
+  },
+  "speed_mps": 12,
+  "turn_dps": 120,
+  "sight_m": 45,
+  "weapon": {
+    "gun": {
+      "name": "MG 34 (pintle)",
+      "caliber_mm": 8,
+      "reload_s": 0.2,
+      "shell_speed_mps": 600,
+      "max_range_m": 35,
+      "damage": 4,
+      "dispersion": {
+        "base_deg": 1.0,
+        "moving_add_deg": 1.0,
+        "turret_turn_add_deg": 0,
+        "recovery_s": 1.0
+      },
+      "ammo": {
+        "ap": {
+          "pen_mm": 12,
+          "damage_mult": 1.0
+        }
+      },
+      "default_ammo": "ap"
+    },
+    "muzzle_height_m": 1.5,
+    "muzzle_offset_m": 0.9,
+    "arc_deg": 360,
+    "traverse_dps": 120,
+    "deploy_s": 0.0
+  },
+  "historical": {
+    "armour_mm": "0-3 (sheet body)",
+    "gun": "MG 34 on a pintle (Kübelwagen with MG, Sd.Kfz. 2 types)",
+    "speed_kmh": 80
+  },
+  "estimated": [
+    "hp",
+    "armour",
+    "speed_mps",
+    "turn_dps",
+    "sight_m",
+    "shape",
+    "weapon"
+  ],
+  "note": "Fast slot: first to arrive, cheap, soaks structure fire. An MG that cannot hurt a tank or a structure plate (pen 12, damage 4; a chip rounds to 0 on tank armour) but kills nothing armoured either; it hurts only other wave units with thin plates and stands as a decoy. Open body (roof 3). Stand-in model (the 251 / car models until the real Kübelwagen). ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated)."
+}

@@ -161,7 +161,8 @@ func test_unit_views_follow_the_units_and_hide_unseen_enemies() -> void:
 	for u in active:
 		var v := views.view_of(u.id)
 		assert_not_null(v)
-		assert_true(v.has_model, "%s has its glb" % u.def_id)
+		# a unit with a `models.json` entry draws its glb; the ADR 0063 stand-ins have none yet and draw a def-sized box
+		assert_eq(v.has_model, (_db.view("models")["units"] as Dictionary).has(u.def_id), "%s: its glb exactly when models.json lists it" % u.def_id)
 		assert_eq(v.hull_root.position, ViewUtil.v3(u.prev_pos.lerp(u.pos, 0.5)), "interpolated position")
 		if u.team == 0:
 			friendly += 1

@@ -9,7 +9,12 @@ extends RefCounted
 ## target's near side is within `max_range_m`. A shot makes **two draws from the match rng**, like a tank shot (yaw error, then elevation
 ## error, both within the gun's dispersion cone: `base` plus `moving_add` while the unit moves), and creates a normal [ShellState]
 ## (`owner` -1, `owner_unit` the unit, `gun` its gun, `ignore_obstacle` the obstacle of a structure) that [method Shells.step_all] flies:
-## the elevation comes from [method Ballistics.launch] through the target's aim height (`aim_hull_frac` x its height). Event
+## the elevation comes from [method Ballistics.launch] through the target's aim height (`aim_hull_frac` x its height).
+##
+## **Magazine guns** (ADR 0063, `GunDef.mag_rounds` > 0, the tank rule of ADR 0033): a burst of `mag_rounds` rounds, `mag_interval_s` apart, then the magazine
+## reload (`reload_s`) and a full clip; a burst continues while the unit has a target, a clip left half full waits for the next target. Every round makes its
+## own two draws (per-round scatter), so a rocket salvo spreads by its wide `dispersion` cone. A gun without `magazine` fires one round per `reload_s` as before.
+## The shell carries the shooter's `structure_damage_mult`. Event
 ## `unit_shot {unit, shell, pos, dir, ammo, hit_height, aim_height, elevation_deg, reachable, clamped, target_kind, target}`.
 
 
@@ -21,6 +26,8 @@ static func step(state: MatchState, rules: SimRules, events: Array[SimEvent]) ->
 		var def := u.def
 		var gun := def.gun
 		u.reload_left_s = maxf(0.0, u.reload_left_s - rules.dt)
+		if gun.mag_rounds > 0 and u.mag_left <= 0 and u.reload_left_s <= Gun.RELOAD_EPS:
+			u.mag_left = gun.mag_rounds   # the magazine reload ran out: a full clip
 		var tgt := WaveBrain.target_of(state, u)
 		var limited := def.arc_rad < TAU - 1.0e-6
 		var desired := u.gun_yaw
@@ -50,7 +57,11 @@ static func _fire(state: MatchState, rules: SimRules, events: Array[SimEvent], u
 		dist: float) -> void:
 	var def := u.def
 	var gun := def.gun
-	u.reload_left_s = gun.reload_s
+	if gun.mag_rounds > 0:
+		u.mag_left -= 1
+		u.reload_left_s = gun.mag_interval_s if u.mag_left > 0 else gun.reload_s   # the last round starts the magazine reload
+	else:
+		u.reload_left_s = gun.reload_s
 	var cone := gun.base_disp_rad + (gun.moving_add_rad if absf(u.speed) > rules.standing_speed_mps else 0.0)
 	var deviation := state.rng.randf_range(-1.0, 1.0) * cone
 	var elevation := state.rng.randf_range(-1.0, 1.0) * cone * ShellAim.vertical_mult(rules)
@@ -65,6 +76,7 @@ static func _fire(state: MatchState, rules: SimRules, events: Array[SimEvent], u
 	shell.gun = gun
 	shell.ignore_obstacle = u.objective_id
 	shell.damage_mult = u.damage_mult
+	shell.structure_damage_mult = def.structure_damage_mult
 	shell.pen_mult = u.pen_mult
 	shell.pos = muzzle
 	shell.prev_pos = muzzle

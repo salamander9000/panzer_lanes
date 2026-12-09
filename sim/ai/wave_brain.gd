@@ -6,8 +6,9 @@ extends RefCounted
 ##
 ## Every `think_s` (a whole number of ticks, all units on the same ticks) an armed unit picks its target from what its team
 ## sees and can reach: in the weapon's range (`max_range_m`, measured to the target's near side) and inside its arc (hull heading
-## +- half the arc). Priority: enemy wave vehicles, then bunkers, then the HQ (only while it can be damaged,
-## [method Depots.hq_damageable]), then enemy tanks; within a class the nearest (centre to centre), then the lowest id. A target
+## +- half the arc). Priority: the unit's `weapon.target_priority` (ADR 0063; classes `vehicle`, `structure`, `tank`, unlisted ones after the listed in the
+## default order); without it enemy wave vehicles, then bunkers, then the HQ, then enemy tanks. A structure class means the bunkers first, then the HQ
+## (only while it can be damaged, [method Depots.hq_damageable]); within a class the nearest (centre to centre), then the lowest id. A target
 ## that died is dropped at once. **Movement** (vehicles only, kinematic along the lane path): a unit with a target stands still
 ## (and counts its `deploy_s` down, which restarts when it moves again); otherwise it walks the lane at its speed, keeping
 ## `follow_gap_m` (path distance) behind the active friendly vehicle of its lane column (fan-out slot) released just before it (the one ahead; nobody
@@ -93,18 +94,15 @@ static func _pick(state: MatchState, u: UnitState, views: Dictionary) -> void:
 				seen_units.append(seen)
 		views[u.team] = {"units": seen_units, "tanks": Vision.team_visible_enemies(state, u.team)}
 	var view: Dictionary = views[u.team]
+	var def := u.def
 	var best_prio := 99
 	var best_dist := INF
 	var best_kind := UnitState.NO_TARGET
 	var best_id := -1
 	for v: UnitState in view["units"]:
-		var prio := 0
-		if v.def.kind == UnitDef.KIND_BUNKER:
-			prio = 1
-		elif v.def.kind == UnitDef.KIND_HQ:
-			if not Depots.hq_damageable(state, v.team):
-				continue
-			prio = 2
+		if v.def.kind == UnitDef.KIND_HQ and not Depots.hq_damageable(state, v.team):
+			continue
+		var prio := def.target_rank(v.def.kind)
 		if prio > best_prio or not engageable(u, v.pos, 0.5 * minf(v.def.length_m, v.def.width_m)):
 			continue
 		var d := u.pos.distance_to(v.pos)
@@ -113,14 +111,15 @@ static func _pick(state: MatchState, u: UnitState, views: Dictionary) -> void:
 			best_dist = d
 			best_kind = "unit"
 			best_id = v.id
-	if best_prio > 2:
+	var tank_prio := def.target_rank(&"tank")
+	if best_prio >= tank_prio:   # (in the default order a tank is only looked at when no unit is in reach)
 		for id: int in view["tanks"]:
 			var t := state.tanks[id]
 			if not engageable(u, t.pos, 0.5 * minf(t.def.hull_length_m, t.def.hull_width_m)):
 				continue
 			var d := u.pos.distance_to(t.pos)
-			if d < best_dist or best_id < 0:
-				best_prio = 3
+			if best_id < 0 or tank_prio < best_prio or d < best_dist:
+				best_prio = tank_prio
 				best_dist = d
 				best_kind = "tank"
 				best_id = t.id
@@ -148,7 +147,8 @@ static func _close_enough(state: MatchState, u: UnitState) -> bool:
 			return false
 		tpos = v.pos
 		tradius = 0.5 * minf(v.def.length_m, v.def.width_m)
-	return u.pos.distance_to(tpos) - tradius <= u.def.gun.max_range_m * state.match_rules.stop_range_frac
+	var frac := u.def.stop_range_frac if u.def.stop_range_frac > 0.0 else state.match_rules.stop_range_frac   # a unit may stop at its own fraction (siege, ADR 0063)
+	return u.pos.distance_to(tpos) - tradius <= u.def.gun.max_range_m * frac
 
 
 static func _move_all(state: MatchState, rules: SimRules) -> void:

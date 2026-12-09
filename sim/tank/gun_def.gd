@@ -6,7 +6,7 @@ extends RefCounted
 ## (`ap` / `he` / `heat`, [method kind_of]): the armour rules key on the kind, never on the id. `apcr` (kind `ap`) is also the round the HVAP E
 ## ability reads. Penetration is flat (ADR 0045): one `pen_mm` number per round, the same at every distance (the old distance tables stay in the
 ## data as `pen_mm_table_ref`, unused here). **Splash** exists only for a **deployed** gun (ADR 0051, [member splash_radius_m] from the file's
-## `deployed` block) firing a round of kind `he` ([method Shells._splash]); a mobile gun's shell never splashes (radius 0).
+## `deployed` block) or a wave unit's gun with top-level `splash_radius_m` (ADR 0063) firing a round of kind `he` ([method Shells._splash]); a mobile tank gun's shell never splashes (radius 0).
 
 ## The kinds a round can have (what [method Armour.resolve] keys on).
 const KINDS: Array[String] = ["ap", "he", "heat"]
@@ -124,6 +124,9 @@ static func from_dict(gun_id: String, d: Dictionary, rules: SimRules) -> GunDef:
 		a.pen = float(src["pen_mm"])
 		g.ammo[round_id] = a
 	g.has_deployed = d.get("deployed") is Dictionary
+	# a wave unit's gun has its blast at the top level (ADR 0063); a tank gun file never does (its splash is the `deployed` block)
+	g.splash_radius_m = float(d.get("splash_radius_m", 0.0))
+	g.splash_damage_frac = float(d.get("splash_damage_frac", 0.0))
 	return g
 
 

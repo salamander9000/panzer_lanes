@@ -1,0 +1,75 @@
+{
+  "id": "sdkfz251_17",
+  "source": "estimated",
+  "name": "Sd.Kfz. 251/17 half-track (2 cm Flak 38)",
+  "kind": "autocannon",
+  "side": "germany",
+  "hp": 160,
+  "armour": {
+    "front": 14,
+    "side": 8,
+    "rear": 8,
+    "roof": 3
+  },
+  "shape": {
+    "length_m": 6.0,
+    "width_m": 2.15,
+    "height_m": 2.15
+  },
+  "speed_mps": 7.5,
+  "turn_dps": 90,
+  "sight_m": 45,
+  "weapon": {
+    "gun": {
+      "name": "2 cm Flak 38",
+      "caliber_mm": 20,
+      "reload_s": 3.0,
+      "shell_speed_mps": 550,
+      "max_range_m": 40,
+      "damage": 15,
+      "dispersion": {
+        "base_deg": 0.8,
+        "moving_add_deg": 1.2,
+        "turret_turn_add_deg": 0,
+        "recovery_s": 1.0
+      },
+      "magazine": {
+        "rounds": 5,
+        "interval_s": 0.25
+      },
+      "ammo": {
+        "ap": {
+          "pen_mm": 32,
+          "damage_mult": 1.0
+        }
+      },
+      "default_ammo": "ap"
+    },
+    "muzzle_height_m": 2.0,
+    "muzzle_offset_m": 1.5,
+    "arc_deg": 360,
+    "traverse_dps": 90,
+    "deploy_s": 0.0,
+    "structure_damage_mult": 0.5,
+    "target_priority": [
+      "vehicle",
+      "tank",
+      "structure"
+    ]
+  },
+  "historical": {
+    "armour_mm": "6-14.5",
+    "gun": "2 cm Flak 38 on a 251/1 hull (251/17, 1943)",
+    "speed_kmh": 50
+  },
+  "estimated": [
+    "hp",
+    "armour",
+    "speed_mps",
+    "turn_dps",
+    "sight_m",
+    "shape",
+    "weapon"
+  ],
+  "note": "Autocannon slot (replaces the MG half-track): magazine bursts of 5 rounds 0.25 s apart, then a 3 s magazine reload; per-round scatter. Pen 32 hurts the sides of light tanks (Pz II 15 mm, Stuart 20, Pz III 30) and clears other wave units, chips fronts; structure_damage_mult 0.5 (a poor pillbox killer); picks wave vehicles first, then tanks, then structures. Open top (roof 3). ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated)."
+}

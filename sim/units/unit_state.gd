@@ -55,6 +55,8 @@ var held_ticks: int = 0
 ## apart ([method WaveBrain]). Hashed only while not empty.
 var pass_tanks: PackedInt32Array = PackedInt32Array()
 var reload_left_s: float = 0.0
+## Rounds left in the clip of a magazine gun (`def.gun.mag_rounds` > 0, ADR 0063, [UnitFire]); 0 and meaningless for a one-shot gun (not hashed then).
+var mag_left: int = 0
 ## Seconds of standing still still needed before the weapon may fire (counts down while stopped, reset when moving).
 var deploy_left_s: float = 0.0
 ## Current target: `""` none, `"tank"`, `"unit"`; and its id.
@@ -88,6 +90,7 @@ static func make_vehicle(p_id: int, p_team: int, p_def: UnitDef, p_pos: Vector2,
 	u.released = false
 	u.release_tick = p_release_tick
 	u.deploy_left_s = p_def.deploy_s
+	u.mag_left = p_def.gun.mag_rounds if p_def.gun != null else 0
 	u.lane = p_lane
 	u.wave = p_wave
 	u.slot = p_slot
@@ -174,6 +177,8 @@ func hash_into(ctx: HashCtx) -> void:
 		for tid in pass_tanks:
 			ctx.put_int(tid)
 	ctx.put_float(reload_left_s)
+	if def.gun != null and def.gun.mag_rounds > 0:   # only magazine guns: the hash of a one-shot unit is what it was
+		ctx.put_int(mag_left)
 	ctx.put_float(deploy_left_s)
 	ctx.put_string(target_kind)
 	ctx.put_int(target_id)

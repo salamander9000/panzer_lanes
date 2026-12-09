@@ -24,7 +24,8 @@ extends GutTest
 ## Re-pinned 2026-12-03 (match-items: the live data has 6 inventory slots, the slot list is hashed): was 537107773170766188.
 ## Re-pinned 2026-12-03 (tu-flip: the data flipped to the upgrade trees and the draft numbers, bots buy hull / gun / round upgrades): was -9199138395688246768.
 ## Re-pinned 2026-12-04 (lanes03, B275 + B300: `lane_by_role.td` 0 -> 1 so a 3v3 team splits 2 + 1 and the 5v5 td goes to lane 1; `brain.home_via_m` 40, a drive from farther than that follows the lane path (recall, trip, lane goal) instead of a straight line through the cliffs): was -8700885221322307137.
-const PINNED_HASH: int = 3484419293910717575
+## Re-pinned 2026-12-09 (wave roles, ADR 0063: the waves are fast + armoured car + autocannons with new unit numbers): was 3484419293910717575.
+const PINNED_HASH: int = 7996751561109836404
 
 var _db: DataDB
 ## One shared 60 s all-bot match (the slowest thing here): hash, event log text, positions after 20 s, bots.

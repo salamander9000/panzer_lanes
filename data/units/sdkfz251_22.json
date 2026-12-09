@@ -4,17 +4,17 @@
   "name": "Sd.Kfz. 251/22 half-track (PaK 40)",
   "kind": "at_halftrack",
   "side": "germany",
-  "hp": 120,
+  "hp": 130,
   "armour": {
-    "front": 14,
-    "side": 8,
-    "rear": 8,
+    "front": 12,
+    "side": 7,
+    "rear": 7,
     "roof": 3
   },
   "shape": {
-    "length_m": 5.9,
-    "width_m": 2.1,
-    "height_m": 2.0
+    "length_m": 5.95,
+    "width_m": 2.15,
+    "height_m": 2.15
   },
   "speed_mps": 7,
   "turn_dps": 80,
@@ -23,10 +23,10 @@
     "gun": {
       "name": "7.5 cm PaK 40",
       "caliber_mm": 75,
-      "reload_s": 4.0,
-      "shell_speed_mps": 250,
+      "reload_s": 3.5,
+      "shell_speed_mps": 240,
       "max_range_m": 40,
-      "damage": 100,
+      "damage": 90,
       "dispersion": {
         "base_deg": 0.5,
         "moving_add_deg": 2.0,
@@ -35,22 +35,22 @@
       },
       "ammo": {
         "ap": {
-          "pen_mm": 110,
-          "pen_mm_table_ref": {
-            "0": 115,
-            "50": 105,
-            "100": 95
-          },
+          "pen_mm": 100,
           "damage_mult": 1.0
         }
       },
       "default_ammo": "ap"
     },
-    "muzzle_height_m": 1.9,
+    "muzzle_height_m": 1.95,
     "muzzle_offset_m": 2.0,
     "arc_deg": 40,
     "traverse_dps": 20,
-    "deploy_s": 3.0
+    "deploy_s": 3.0,
+    "target_priority": [
+      "tank",
+      "vehicle",
+      "structure"
+    ]
   },
   "historical": {
     "armour_mm": "8-14.5",
@@ -66,5 +66,5 @@
     "shape",
     "weapon"
   ],
-  "note": "Fragile, fixed-ish mount: narrow arc (40 deg total), slow traverse, must stand still deploy_s before it fires. ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated."
+  "note": "The real threat to tanks, every 3rd wave: fragile, fixed-ish mount (40 deg arc, slow traverse), must stand still deploy_s before it fires; picks tanks first. Before ADR 0063 the two differed (251/22 pen 110 / damage 100, T48 pen 86 / damage 80); now identical (pen 100 / damage 90, reload 3.5). ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated)."
 }
