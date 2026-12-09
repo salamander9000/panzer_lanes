@@ -64,7 +64,7 @@ Range Short, Waves Light; Lanes 03 and Lanes 01 selectable) or Mode **Skirmish**
 | Modes | duel / sandbox; skirmish NvN; match on lane maps: waves, depots, bunkers, HQ (shop, respawn, heal; on `lanes_03` a heal point behind the HQ), super waves in their own paint | [progression](specs/progression.md#as-built) |
 | Bots | duel, wave, match and skirmish brains; buy tanks, upgrades (hull / gun / round policy per role) and items; weigh the bounce chance; never deploy but leave shelled ground and hunt a revealed gun; 3v3 teams split 2 + 1 over the lanes | `sim/ai/`, [ai_and_balance](specs/ai_and_balance.md#as-built) |
 | Game | start panel, fair-view camera (widens for a deployed gun), leashed aim, spread **band** + cursor readout in **three rows (pen / damage / bounce)**, HP bars + Alt plates, shop (Tanks with sell, Upgrades tree, Items), six item slots, tank XP readout, minimap, crew menu (C); camera kick only from tank hits | `game/`, [controls_camera](specs/controls_camera.md#as-built) |
-| Data | tiers 0-3, 20 tank families with trees, 28 guns, stat items; **draft numbers, not balanced**; maps duel_arena, skirmish_01, lanes_01, lanes_02, **lanes_03**, front_01 (1v1 only) | `data/`, [data/README](../data/README.md) |
+| Data | tiers 0-3, 20 tank families with trees, 28 guns, stat items; **draft numbers, not balanced**; maps duel_arena, skirmish_01, lanes_01, lanes_02, **lanes_03 (v2, Match default)**, front_01 (1v1 only) | `data/`, [data/README](../data/README.md) |
 | Art / audio | own Blender builders; every tank baked; wave vehicles with a second "super" paint; world kit; **map look: weathered cliffs + HD ground with worn roads on every map (A53, 2026-12-08; splat baked per map, ADR 0060; `--look=today` = the old look)**; shot sounds: `fire_20`, `fire_37` (new), `fire_75`, `fire_88`; opt-in **AI sound set** (`--audio-profile=ai` or Esc -> Settings -> Sound set; [ADR 0059](decisions/0059-opt-in-audio-profiles.md)); volume sliders (Master / Guns / Engines / Impacts / Crew voices, dB, live, saved) in Esc -> Settings -> Sound; **crew voice lines** of the own crew (Esc -> Settings -> Sound -> Crew voices: Ours intercom default / radio, RO2 / War Thunder references local only on blackbird; [ADR 0061](decisions/0061-crew-voices-local-reference-sets.md)); its Stable Audio files need the free Stability registration before any commercial release ([CREDITS](../CREDITS.md)) | `assets/`, [art_style](specs/art_style.md#as-built) |
 | Tools | validate_data, test (2440 GUT tests), check_doc_links, worktree, shot, play, batch (duel with `--jitter` / `--pairs` / `--loadout-a full`; match with XP, gold by source, unspent gold; skirmish), perf_match, map generator (fair skeleton + per-side detail), `progression_convert.py` (history) | `tools/` |
 
@@ -96,6 +96,7 @@ off**. Each row in [APPROVALS](APPROVALS.md) has the first file to open and the 
 
 | Row | What | First file in `review/` |
 |-----|------|------|
+| A55 | Play lanes_03 v2 (Match default): flank loops, forest edges, front pillboxes lock the depot; bot matches don't end yet: pick A-E after playing | `lanes03_v2_live_2026-12-09/README.md` |
 | A54 | Crew voices: Esc -> Settings -> Sound -> Crew voices, compare Ours (intercom / radio) with Red Orchestra 2 and War Thunder in play; default Ours (intercom) | `crew_voices_ingame_2026-12-08/`, `crew_voices_2026-12-06/03_listen_round3.html` |
 | A52 | AI sound set: play with `tools/play.sh -- --audio-profile=ai` (or Esc -> Settings -> Sound set), compare with Original; pick a ricochet; new: volume sliders in Esc -> Settings -> Sound, tell us the dB values you like | `ai_sound_set_2026-12-06/`, `ricochet_ai_2026-12-06/01_listen.html`, `audio_levels_2026-12-06/` |
 | A48 | Small-gun shot sounds (nobody here could listen): level, 37 mm pitch, the tail cut to 1.2 s, MG half-track too? | `small_gun_sounds_2026-12-04/01_listen.html` |
@@ -137,8 +138,8 @@ Sexton) when models are built again (ADR 0051).
 - **Tools:** `tools/batch.sh duel --a X --b Y --jitter on --pairs on --runs 100 [--loadout-a full]` (win share with a
   95 % interval, result by face, ricochet by cause); `tools/batch.sh match --map lanes_03 --bots 3v3 --waves light
   --range short --minutes 20 --runs 12 --jobs 2` (tier times, XP per tank, gold by source, unspent gold, splash
-  counted). Use `lanes_03` for match batches: bot matches end there (9 of 12), on `lanes_01` / `lanes_02` mostly not
-  (B202).
+  counted). Bot matches ended on the old `lanes_03` (9 of 12); on lanes_03 v2 (2026-12-09) they don't end yet (open decision,
+  section Maps), on `lanes_01` / `lanes_02` mostly not (B202).
 - **What the first batches showed** (nothing was tuned):
   - **Germany never wins** = numbers, not a bug ([report](reviews/germany_never_wins_2026-12-03/README.md), B274): the
     wave armoured car (Sd.Kfz. 222 pen 26 / damage 20 vs M8 48 / 40), Pz II vs Stuart at tier 0 (0 of 100), German
@@ -159,18 +160,21 @@ Sexton) when models are built again (ADR 0051).
 
 ## Maps (the other agent)
 
-- **`lanes_03`** = option A of [map_lanes_rework](proposals/map_lanes_rework.md) (island chain, 770 x 380 m, heal
-  point 50 m behind the HQ, fair mirrored skeleton with per-side detail: [ADR 0055](decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md),
-  [0056](decisions/0056-fair-mirrored-skeleton-per-side-map-detail.md)). Built from `tools/maps/` with a fairness check.
-  `lanes_02` is still the Match default; David has not said to switch.
-- **His open questions after playing** (A47, A42 questions 2-8): islands denser or more open, size and heal trips,
-  crushable small obstacles, a side objective, default map.
-- **Open rows:** B301 bots stuck at the HQ stems (~5 per match), B307 stutter when a wave spawns, B308 every island has
-  the same rock look (the fix is a global cliff setting: his call), B309 dark void past the map edge, B310 heal ring
-  looks like the HQ ring, B311 own tanks wedge each other in a lane, B304 bot artillery reactions leftovers.
-- Options B and C of the proposal are kept as candidates in `design/proposals/`.
-- **lanes_03 v2 proposal** (2026-12-07, branch `task/lanes03-v2-proposal`, not merged; [proposal](proposals/map_lanes_03_v2.md), A53):
-  round 2 (2026-12-08): front-line pillboxes gating the depots, structure scaling, closed HQ corners, winding flank tracks, forest blocks, true tree hit boxes, 900 x 460 m; replaces lanes_03 when built. Waits on David's round-2 answers.
+- **`lanes_03` v2 is live and the Match default** (merged 2026-12-09 for David's playtest, A55; [ADR 0062](decisions/0062-front-line-pillboxes-structure-scaling-lanes03-v2.md),
+  [proposal](proposals/map_lanes_03_v2.md)): 900 x 460 m, island chain + forest blocks + clearings, closed HQ corners, winding flank tracks
+  with loops (sight lines < 70 m), 2 x 2 m tree hit boxes on every generated map, a front line of 4 pillboxes per team that locks the
+  depots of its half, `tank_damage_mult`, structure scaling every 5 min, bot group siege, forest view, lock / step HUD. `lanes_02` stays selectable.
+- **Open decision (David, after playing): bot matches on lanes_03 don't end.** Live 3v3 batches ([balance report](proposals/maps/lanes_03v2_balance_live.md)):
+  at front pillbox hp 1750 / 1200 none fell in 25 min; the interim hp 600 + bot `gate_group_min` 1 gives a first fall at 7.9-15.4 min
+  (median 11.3), depots rarely unlock, no match ended in 25 min. Why: the dominant waves park ~47 m past the centre, just outside the lane
+  pillbox's range (old map: they reached the HQ bunkers); only the AT half-track hurts a pillbox; tier 1 guns only chip armour 60, tier 2
+  arrives at ~7.7 min; bots spend 8-59 % of their time on shop / recall trips. 13 of 14 unlocked depots were German (Allied siege advantage).
+  Options: **A** the lane pillbox alone unlocks its depot (inner one is cover only); **B** front pillbox armour ~45 so tier 1 guns hurt it;
+  **C** the HQ becomes damageable once a front pillbox of a half falls, or lower HQ hp; **D** bots: a siege "stay" rule (no shop trips /
+  later recall during a siege); **E** keep as is. Recommendation: **A + D**, then re-batch (rows B345-B351).
+- **Open rows:** B345-B351 (lanes_03 v2), B301 bots stuck at the HQ stems, B307 stutter when a wave spawns, B308 rock look, B309 void past
+  the edge (the closed forest corners help), B310 heal ring looks like the HQ ring, B311 own tanks wedge each other, B304 bot artillery leftovers.
+- Options B and C of the first rework proposal stay as candidates in `design/proposals/`.
 
 ## Backlog (suggested order, after his answers)
 

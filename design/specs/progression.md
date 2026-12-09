@@ -863,4 +863,7 @@ group siege), `tests/unit/test_forest_view.gd`, `tests/unit/test_front_line_view
 - **Map schema**: obstacle `look` `forest` (a `high` convex poly, drawn as woods; the sim treats it as any high obstacle) and the objective key `gates`.
 - **Built on top**: the bots' group siege of the front pillboxes ([ai_and_balance](ai_and_balance.md#match-bots-on-the-front-line-lanes_03-v2-adr-0062-2026-12-08));
   the HUD / minimap lock display, the structure step numeral and cue, and the forest view ([art_style](art_style.md#forest-blocks-and-trees-at-real-size-2026-12-08)).
-- **Not built**: the first-fall-time balance batch (a `balancer` job; the batch tool reports the front-line metrics).
+- **Live tuning (interim, 2026-12-09)**: `front_pillbox` hp **600** and the bots' `gate_group_min` **1**. In live 3v3 batches at hp 1750 / 1200 no
+  front pillbox fell in 25 min; at 600 + group 1 the first fall came at 7.9-15.4 min (median 11.3), depots rarely unlocked and **no match ended in 25 min**
+  (waves park just outside the lane pillbox's range; only the AT half-track hurts it; tier 2 guns arrive at ~7.7 min). Merged so David can play it;
+  the rule change (options A-E) is his open decision ([STATUS](../STATUS.md), [balance report](../proposals/maps/lanes_03v2_balance_live.md)).

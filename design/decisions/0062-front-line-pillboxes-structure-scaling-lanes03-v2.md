@@ -1,6 +1,6 @@
 # 0062. lanes_03 v2: a front line of pillboxes gates the depots, structures scale with match time, tank damage multiplier, forest blocks
 
-- Status: Accepted
+- Status: Accepted (front pillbox tuning interim; the rule change after David's playtest is open)
 - Date: 2026-12-08
 - Decided by: David (proposal answers 2026-12-07/08); data shape, event names and the tree-box rollout by orchestrator
 - Area: game / sim / tools
@@ -44,6 +44,10 @@ The proposal ([map_lanes_03_v2](../proposals/map_lanes_03_v2.md), two rounds) wa
   - The step shows on the structure marker and in the aim readout.
 - **Front pillbox stats:** armour 60, damage 50 every 2 s, pen 150, range 50, gold as a bunker.
   - hp starts at 1750 and is tuned from live batches toward a first fall at a median of 6-10 min. If it falls early the knob is more hp (David).
+  - **Amendment 2026-12-09 (David: merge so he can play):** at 1750 / 1200 no front pillbox fell in live 3v3 batches; interim hp **600**
+    and the bots' `gate_group_min` **1** (first fall median 11.3 min, but no bot match ended in 25 min). Merged for his playtest with
+    lanes_03 v2 as the Match default; the rule change (A lane pillbox alone unlocks, B armour ~45, C HQ rule, D bot siege stay rule,
+    E as is; recommended A + D) is his open decision ([STATUS](../STATUS.md#maps-the-other-agent), [report](../proposals/maps/lanes_03v2_balance_live.md)).
 
 ## Alternatives
 - **A front pillbox on each flank track:** rejected; the loops are the answer.
