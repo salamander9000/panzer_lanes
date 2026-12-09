@@ -79,7 +79,7 @@ func on_step(events: Array[SimEvent]) -> void:
 			&"unit_shot":
 				var cal := _unit_caliber(int(e.data["unit"]))
 				if cal > 0.0:
-					_play(AudioMath.cue_for_caliber(_cfg["fire_by_caliber_mm"], cal), Vector2(float(e.data["pos"][0]), float(e.data["pos"][1])))
+					_play(_unit_fire_cue(int(e.data["unit"]), cal), Vector2(float(e.data["pos"][0]), float(e.data["pos"][1])))
 			&"unit_destroyed":
 				_play("tank_destroyed", Vector2(float(e.data["pos"][0]), float(e.data["pos"][1])))
 			&"shell_hit":
@@ -152,6 +152,16 @@ func _on_hit(d: Dictionary) -> void:
 		_play_flat(flat)
 	if target_id != _own_id:
 		_play(result, _pt(d))
+
+
+## The fire cue of wave unit [param unit_id]: `audio.json` `fire_by_unit` (a per-unit override, e.g. the rocket trucks) when it names this unit's
+## def and a known cue, else the caliber map for [param caliber_mm].
+func _unit_fire_cue(unit_id: int, caliber_mm: float) -> String:
+	var u := _match.state.unit(unit_id)
+	var by_unit: Dictionary = _cfg.get("fire_by_unit", {})
+	if u != null and by_unit.has(u.def_id) and (_cfg["cues"] as Dictionary).has(str(by_unit[u.def_id])):
+		return str(by_unit[u.def_id])
+	return AudioMath.cue_for_caliber(_cfg["fire_by_caliber_mm"], caliber_mm)
 
 
 ## Caliber (mm) of the weapon of wave unit / structure [param unit_id] (0 = none: no cue).

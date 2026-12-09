@@ -46,6 +46,7 @@ class Tracer extends RefCounted:
 	var unit: int = -1         # the firing wave unit / structure (match mode), -1 for a tank's shell
 	var team: int = -1         # the shooter's team
 	var shown: bool = true
+	var blast_m: float = 0.0   # splash radius (m) of an HE shell with a blast (ADR 0051 / 0063), 0 = none: drawn where the shell ends
 
 var _fx: Dictionary
 var _tank_cfg: Dictionary
@@ -134,10 +135,12 @@ func on_step(events: Array[SimEvent]) -> void:
 	for e in events:
 		match e.type:
 			&"shell_hit":
+				_blast_at(e.data)
 				_on_hit(e.data)
 			&"splash_hit":
 				_on_splash_hit(e.data)
 			&"shell_expired":
+				_blast_at(e.data)
 				_on_expired(e.data)
 			&"tank_destroyed":
 				_on_destroyed(e.data)
@@ -269,6 +272,10 @@ func _on_shot(d: Dictionary) -> void:
 	tr.shooter = tank.id
 	tr.team = tank.team
 	tr.shown = _shooter_shown(tank)
+	for sh in _match.state.shells:   # a deployed howitzer's HE shell blasts where it ends
+		if sh.id == shell_id:
+			tr.blast_m = _blast_radius(sh.gun, sh.ammo)
+			break
 	_tracers[shell_id] = tr
 	_shell_dirs[shell_id] = dir
 	var mf: Dictionary = _fx["muzzle_flash"]
@@ -377,6 +384,7 @@ func _on_unit_shot(d: Dictionary) -> void:
 	tr.unit = u.id
 	tr.team = u.team
 	tr.shown = _unit_shooter_shown(u.id, u.team)
+	tr.blast_m = _blast_radius(u.def.gun, String(d.get("ammo", "")))
 	_tracers[int(d["shell"])] = tr
 	_shell_dirs[int(d["shell"])] = dir
 	if not tr.shown:
@@ -392,6 +400,37 @@ func _on_unit_shot(d: Dictionary) -> void:
 	_burst(at, Vector3(dir.x, float(mf["smoke_up"]), dir.y), int(mf["smoke_count"]), float(mf["smoke_lifetime_s"]),
 		float(mf["smoke_size_m"]), float(mf["smoke_speed_mps"]), ViewUtil.color(mf["smoke_color"]),
 		float(mf["smoke_spread_deg"]), float(mf["smoke_gravity_mps2"]))
+
+
+## The splash radius (m) of a shell of [param gun] with round [param ammo]: > 0 only for an HE round of a gun with `splash_radius_m` (the sim's
+## `Shells._splashes` rule: a HEAT / AP round and a smoke shell never blast).
+static func _blast_radius(gun: GunDef, ammo: String) -> float:
+	if gun == null or gun.splash_radius_m <= 0.0 or gun.kind_of(ammo) != "he":
+		return 0.0
+	return gun.splash_radius_m
+
+
+## The blast of an HE shell with splash at the point where it ended (`shell_hit` or `shell_expired` of event data [param d]): a fireball and
+## a burst of dirt sized by the splash radius (`effects.json` `splash`; no section = none). Where the team may see it, like the tracer; a smoke shell
+## and a shell that left the map have no blast, as in the sim. The direct hit's own flash comes on top.
+func _blast_at(d: Dictionary) -> void:
+	var tr: Tracer = _tracers.get(int(d["shell"]))
+	var cfg: Variant = _fx.get("splash")
+	if tr == null or tr.blast_m <= 0.0 or not (cfg is Dictionary):
+		return
+	if d.has("reason") and (d["reason"] == "bounds" or d["reason"] == "smoke"):
+		return
+	var p := Vector2(float(d["point"][0]), float(d["point"][1]))
+	if not _tracer_shown(tr, p):
+		return
+	var x: Dictionary = cfg
+	var at := ViewUtil.v3(p, maxf(float(d.get("hit_height", 0.0)), 0.3))
+	var r := tr.blast_m
+	_flash(at, float(x["flash_radius_frac"]) * r, float(x["flash_duration_s"]), ViewUtil.color(x["color"]))
+	_burst(at, Vector3.UP, int(x["count_per_m"] * r), float(x["lifetime_s"]), float(x["size_m"]), float(x["speed_per_m_mps"]) * r,
+		ViewUtil.color(x["color"]), float(x["spread_deg"]), float(x["gravity_mps2"]))
+	_burst(Vector3(at.x, 0.3, at.z), Vector3.UP, int(x["dirt_count_per_m"] * r), float(x["lifetime_s"]), float(x["size_m"]),
+		float(x["speed_per_m_mps"]) * r * 0.7, ViewUtil.color(x["dirt_color"]), float(x["spread_deg"]), float(x["gravity_mps2"]) * 2.0)
 
 
 ## A shell hit a wave unit or structure (`unit` set, `target` -1): the flash and sparks of the armour result, where it is shown: a unit of

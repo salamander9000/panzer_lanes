@@ -17,11 +17,11 @@ func _wave_units() -> Array[UnitState]:
 	s.add_seat(0, "pz4g")
 	s.add_seat(1, "m4_75")
 	var m := Match.new(_db, s, 1)
-	for i in m.state.match_rules.first_wave_ticks + 60:
+	for i in m.state.match_rules.first_wave_ticks + 12 * 30:   # (every unit of the first wave is released, the stand-ins without a model are skipped below)
 		m.step({})
 	var out: Array[UnitState] = []
 	for u in m.state.units:
-		if not u.is_structure() and u.released:
+		if not u.is_structure() and u.released and (_db.view("models")["units"] as Dictionary).has(u.def_id):   # (the ADR 0063 stand-ins have no model yet)
 			out.append(u)
 	return out
 
@@ -105,8 +105,8 @@ func test_the_super_material_is_shared_between_units() -> void:
 	var units := _wave_units()
 	var first: Material = null
 	for u in units:
-		if u.def.side != units[0].def.side:
-			continue
+		if u.def.side != units[0].def.side or (_db.view("models")["units"][u.def_id] as Dictionary).has("tint"):
+			continue   # (a tinted stand-in, ADR 0063, wears a tinted copy of the super paint: tests/unit/test_wave_stand_ins.gd)
 		var v := _view(u, true)
 		for n in v.hull_root.find_children("*", "MeshInstance3D", true, false):
 			var mi := n as MeshInstance3D

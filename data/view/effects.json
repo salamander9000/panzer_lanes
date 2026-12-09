@@ -156,6 +156,20 @@
     "rise": 0.15
   },
   "structure_step": {"flash_radius_m": 4.0, "flash_duration_s": 0.5, "color": [1.0, 0.85, 0.4, 0.9]},
+  "splash": {
+    "note": "The blast of an HE shell with splash (a wave unit's siege gun, ADR 0063; a deployed howitzer, ADR 0051) where it ends: a fireball of flash_radius_frac x the splash radius and a burst of fire and one of dirt, counts and speed scaling with the radius (m). ESTIMATES, not seen by David.",
+    "flash_radius_frac": 0.5,
+    "flash_duration_s": 0.2,
+    "count_per_m": 7,
+    "dirt_count_per_m": 5,
+    "lifetime_s": 0.8,
+    "size_m": 1.0,
+    "speed_per_m_mps": 1.4,
+    "color": [1.0, 0.6, 0.2, 1.0],
+    "dirt_color": [0.45, 0.38, 0.28, 0.85],
+    "spread_deg": 60,
+    "gravity_mps2": 4
+  },
   "destroyed": {
     "explosion_count": 60,
     "explosion_size_m": 1.4,

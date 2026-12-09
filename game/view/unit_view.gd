@@ -8,6 +8,9 @@ extends Node3D
 ## A destroyed unit shows the `Wreck` mesh alone (a greybox box turns dark). [method update] places it from the interpolated sim
 ## state. No rules: it only draws.
 
+## Tinted copies of body materials ([method _apply_tint]), key "<material instance id>|<tint>": shared by every unit view.
+static var _tinted: Dictionary = {}
+
 ## Hull frame (position and heading of the vehicle).
 var hull_root: Node3D = Node3D.new()
 ## True when this unit draws a glb (and not the greybox box).
@@ -89,6 +92,9 @@ func _build_model(u: UnitState, marker_col: Color) -> bool:
 		return false
 	var off: Array = entry.get("offset_m", [0.0, 0.0, 0.0])
 	root.position = Vector3(float(off[0]), float(off[1]), float(off[2]))
+	var model_scale := float(entry.get("scale", 1.0))   # a stand-in on another vehicle's glb (ADR 0063): the glb root is on the ground, so it stays there
+	if model_scale != 1.0:
+		root.scale = Vector3.ONE * model_scale
 	hull_root.add_child(root)
 	has_model = true
 	_body = body
@@ -112,6 +118,7 @@ func _build_model(u: UnitState, marker_col: Color) -> bool:
 	_link_pitch_m = float(_unit_cfg["link_pitch_m"])
 	if extras is Dictionary and (extras as Dictionary).has("track_link_pitch_m"):
 		_link_pitch_m = float((extras as Dictionary)["track_link_pitch_m"])
+	_link_pitch_m *= model_scale   # the links shrink with the model: the same scroll per metre driven
 	if bool(_unit_cfg["track_scroll"]):
 		for n in ["TrackL", "TrackR"]:
 			var track := root.find_child(n, true, false) as MeshInstance3D
@@ -124,7 +131,30 @@ func _build_model(u: UnitState, marker_col: Color) -> bool:
 				_track_mats.append(copy)
 	if u.super_wave:   # fixed at the wave's spawn tick, so once at setup is enough
 		_apply_super_paint(root)
+	if entry.has("tint"):   # after the super paint: the tint multiplies whichever body paint the surface has now
+		_apply_tint(root, ViewUtil.color(entry["tint"]))
 	return true
+
+
+## ADR 0063 stand-ins: a unit entry's `tint` multiplies the body paint (`albedo_tint` of the tank shader) of every body surface, so one glb
+## can stand for two slots. Copies of the active material (normal or super paint) are shared per (material, tint) between all units
+## ([member _tinted]); the team marker, the wreck marker and the tracks (own material, scrolled per view) are left alone.
+func _apply_tint(root: Node, tint: Color) -> void:
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null or mi == _marker or mi.name == &"TrackL" or mi.name == &"TrackR":
+			continue
+		for s in mi.mesh.get_surface_count():
+			var src := mi.get_active_material(s)
+			if not (src is ShaderMaterial) or (src as ShaderMaterial).get_shader_parameter("albedo_tint") == null:
+				continue
+			var key := "%d|%s" % [src.get_instance_id(), tint.to_html()]
+			if not _tinted.has(key) or not is_instance_valid(_tinted[key]):
+				var copy := src.duplicate() as ShaderMaterial
+				var base: Variant = copy.get_shader_parameter("albedo_tint")
+				copy.set_shader_parameter("albedo_tint", (base as Color) * tint if base is Color else tint)
+				_tinted[key] = copy
+			mi.set_surface_override_material(s, _tinted[key])
 
 
 ## ADR 0052: a super wave unit wears the second paint. Every surface whose material is a key of `models.json` `super_paint` gets the
