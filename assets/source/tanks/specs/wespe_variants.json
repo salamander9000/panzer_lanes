@@ -1,0 +1,59 @@
+{
+ "_doc": "Wespe variants (ADR 0025): one gun, no kits, no hull / turret variants. Gun_lefh18_105 (= the base glb's Gun, extras base) with Muzzle_lefh18_105; the file exists because check_variants.gd and the bake read <id>.glb + <id>_variants.glb together. Built by build_wespe.py --variants.",
+ "guns": {
+  "lefh18_105": "base"
+ },
+ "data_proposal": {
+  "_doc": "Not applied to data/ (no Wespe tank file yet, ADR 0051: dedicated SPGs come later). Model-measured shape for the data task (numbers from the build's HULLBOX / MOUNTBOX / CHECK lines; design/models/wespe/README.md). check_variants.gd -- wespe --proposal res://assets/source/tanks/specs/wespe_variants.json applies `tank` and `guns` in memory.",
+  "tank": {
+   "shape": {
+    "hull": {
+     "length_m": 4.81,
+     "width_m": 2.28,
+     "height_m": 1.42
+    },
+    "muzzle": {
+     "barrel_length_m": 2.08,
+     "height_m": 1.915
+    }
+   },
+   "turret": {
+    "casemate": true,
+    "gun_arc_deg": 17
+   },
+   "gun": "lefh18_105",
+   "configurations": [
+    {
+     "id": "lefh18",
+     "name": "10.5 cm leFH 18/2",
+     "stock": true,
+     "slot": "stock",
+     "tag": "real",
+     "guns": [
+      {
+       "gun": "lefh18_105",
+       "stock": true,
+       "requires": null
+      }
+     ],
+     "shape": {
+      "muzzle": {
+       "barrel_length_m": 2.08
+      }
+     }
+    }
+   ]
+  },
+  "guns": {
+   "lefh18_105": {
+    "_doc": "gun id proposed by the model task; no data/guns file yet. Wespe mount: traverse +-17 deg (ww2-weapons; tanks-encyclopedia: 17 or 20), elevation -5 / +42 deg",
+    "barrel_length_m": 2.08,
+    "caliber_mm": 105,
+    "elevation_deg": [
+     -5,
+     42
+    ]
+   }
+  }
+ }
+}

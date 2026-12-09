@@ -99,6 +99,7 @@ off**. Each row in [APPROVALS](APPROVALS.md) has the first file to open and the 
 
 | Row | What | First file in `review/` |
 |-----|------|------|
+| A56 | Wespe SPG model (model only, not in the game yet): look, 4 questions (well speckle B121, gun tube, team plate, edge chips) | `spg_models_2026-12-09/wespe/README.md`, then `wespe/01_lineup_game_camera.png` |
 | A55 | Play lanes_03 v2 (Match default): flank loops, forest edges, front pillboxes lock the depot; bot matches don't end yet: pick A-E after playing | `lanes03_v2_live_2026-12-09/README.md` |
 | A54 | Crew voices: Esc -> Settings -> Sound -> Crew voices, compare Ours (intercom / radio) with Red Orchestra 2 and War Thunder in play; default Ours (intercom) | `crew_voices_ingame_2026-12-08/`, `crew_voices_2026-12-06/03_listen_round3.html` |
 | A52 | AI sound set: play with `tools/play.sh -- --audio-profile=ai` (or Esc -> Settings -> Sound set), compare with Original; pick a ricochet; new: volume sliders in Esc -> Settings -> Sound, tell us the dB values you like | `ai_sound_set_2026-12-06/`, `ricochet_ai_2026-12-06/01_listen.html`, `audio_levels_2026-12-06/` |
@@ -132,7 +133,8 @@ off**. Each row in [APPROVALS](APPROVALS.md) has the first file to open and the 
 **Decided, to build later:** sight by role is parked, vision stays a balance lever ([IDEAS](IDEAS.md)); the Stabilizer
 "is weak" and E abilities are to be redone as immobilising / blinding / slowing shots
 ([progression_overhaul §7](specs/progression_overhaul.md#7-abilities)); dedicated SPG tanks (Wespe, Hummel, Priest,
-Sexton) when models are built again (ADR 0051).
+Sexton) when models are built again (ADR 0051); models started 2026-12-09 (David: Wespe and Priest, model only): Wespe done
+([design/models/wespe](models/wespe/README.md), A56), integration into the game is a later task.
 
 ## Balance (the other agent)
 
