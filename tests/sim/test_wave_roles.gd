@@ -88,7 +88,7 @@ func _def(id: String) -> UnitDef:
 func test_the_role_keys_are_read_from_the_unit_files() -> void:
 	var ls := _def("sdkfz251_9")
 	assert_eq(ls.kind, UnitDef.KIND_LIGHT_SIEGE)
-	assert_almost_eq(ls.structure_damage_mult, 3.0, 0.0001)
+	assert_almost_eq(ls.structure_damage_mult, 4.0, 0.0001)
 	assert_almost_eq(ls.stop_range_frac, 0.95, 0.0001)
 	assert_eq(ls.target_priority, PackedStringArray(["structure", "vehicle", "tank"]))
 	assert_gt(ls.gun.max_range_m, ls.sight_m, "the siege reaches past its own sight")
@@ -143,13 +143,13 @@ func test_live_composition_roles_offsets_and_the_heavy_siege_time_band() -> void
 	assert_eq(mr.wave_slots(0, 30 * 30), base, "wave 1: no AT, no siege")
 	assert_eq(mr.wave_slots(1, 60 * 30), base + ["light_siege"] as Array[String], "wave 2 (offset 2): a light siege")
 	assert_eq(mr.wave_slots(2, 90 * 30), base + ["at_halftrack"] as Array[String], "wave 3: the AT half-track")
-	assert_eq(mr.wave_slots(3, 120 * 30), base, "wave 4 would carry the heavy siege, but it is before 540 s")
+	assert_eq(mr.wave_slots(3, 120 * 30), base, "wave 4 would carry the heavy siege, but it is before 420 s")
 	assert_eq(mr.wave_slots(4, 150 * 30), base + ["light_siege"] as Array[String], "wave 5")
-	# the heavy siege: waves 1, 4, 7, ... (w % 3 == 1) from 540 s: wave 16 (480 s) no, wave 19 (570 s) yes; wave 18 (540 s) is a 3rd-wave AT wave
-	assert_false(mr.wave_slots(15, 480 * 30).has("heavy_siege"))
+	# the heavy siege: waves 1, 4, 7, ... (w % 3 == 1) from 420 s: wave 13 (390 s) no, wave 16 (480 s) yes; wave 18 (540 s) is a 3rd-wave AT wave
+	assert_false(mr.wave_slots(12, 390 * 30).has("heavy_siege"))
 	assert_eq(mr.wave_slots(17, 540 * 30), ["fast", "armoured_car", "autocannon", "autocannon", "autocannon", "at_halftrack"] as Array[String], "540 s: growth +1 autocannon (300 s step), still w % 3 == 0")
-	assert_true(mr.wave_slots(18, 570 * 30).has("heavy_siege"), "wave 19 at 570 s")
-	assert_eq(mr.wave_slots(18, 570 * 30).count("light_siege"), 0, "the siege waves do not overlap")
+	assert_true(mr.wave_slots(15, 480 * 30).has("heavy_siege"), "wave 16 at 480 s")
+	assert_eq(mr.wave_slots(15, 480 * 30).count("light_siege"), 0, "the siege waves do not overlap")
 
 
 func test_the_light_profile_has_the_same_roles_with_one_autocannon() -> void:
@@ -158,8 +158,8 @@ func test_the_light_profile_has_the_same_roles_with_one_autocannon() -> void:
 	assert_eq(mr.wave_slots(1, 80 * 30), ["fast", "armoured_car", "autocannon", "light_siege"] as Array[String])
 	assert_eq(mr.wave_slots(2, 130 * 30), ["fast", "armoured_car", "autocannon", "at_halftrack"] as Array[String])
 	assert_eq(mr.super_add, [{"slot": "autocannon", "count": 1}] as Array[Dictionary])
-	assert_true(mr.wave_slots(12, 630 * 30).has("heavy_siege"), "wave 13 at 630 s: 13 % 3 == 1, after 540 s")
-	assert_false(mr.wave_slots(9, 480 * 30).has("heavy_siege"), "wave 10 at 480 s is before 540 s")
+	assert_true(mr.wave_slots(9, 480 * 30).has("heavy_siege"), "wave 10 at 480 s: 10 % 3 == 1, after 420 s")
+	assert_false(mr.wave_slots(6, 330 * 30).has("heavy_siege"), "wave 7 at 330 s is before 420 s")
 
 
 func _rules_with(entries: Array) -> MatchRules:
@@ -218,7 +218,7 @@ func test_structure_damage_mult_scales_a_unit_shell_on_a_structure() -> void:
 	var gun := siege.def.gun
 	# HE pen 30 against the 60 mm plate: a partial hit with the HE minimum of 30 % (rules/armour.json he_min_mult), face multiplier 1 on a square hit
 	var base := roundi(gun.damage * 0.3)
-	assert_eq(_he_damage_on_pillbox(m, siege, pb), roundi(float(gun.damage) * 3.0 * 0.3), "x3.0 against a structure")
+	assert_eq(_he_damage_on_pillbox(m, siege, pb), roundi(float(gun.damage) * siege.def.structure_damage_mult * 0.3), "x structure_damage_mult against a structure")
 	siege.def.structure_damage_mult = 1.0   # (this match's own def)
 	assert_eq(_he_damage_on_pillbox(m, siege, pb), base, "x1.0 = the plain HE partial")
 	assert_gt(base, 0, "an HE shell does hurt a 60 mm pillbox plate (never 0 under the current rules)")
@@ -237,7 +237,7 @@ func test_a_unit_shell_gets_its_own_factor_and_not_the_structures_tank_damage_mu
 	pb.def = m.state.unit_defs["front_pillbox"]   # tank_damage_mult 0.5
 	pb.max_hp = 100000
 	assert_almost_eq(pb.def.tank_damage_mult, 0.5, 0.0001)
-	assert_eq(_he_damage_on_pillbox(m, siege, pb), roundi(float(siege.def.gun.damage) * 3.0 * 0.3), "a unit shell: its x3.0 only, not x0.5 as well")
+	assert_eq(_he_damage_on_pillbox(m, siege, pb), roundi(float(siege.def.gun.damage) * siege.def.structure_damage_mult * 0.3), "a unit shell: its own factor only, not x0.5 as well")
 	# a tank's shell on the same structure: only the structure's tank_damage_mult
 	var tank_shell := ShellState.make(0, Vector2(105, -35), 1.0, Vector2(1, 0), m.defs[0].gun.shell_speed_mps)
 	tank_shell.id = m.state.next_shell_id
@@ -275,8 +275,8 @@ func test_a_unit_shell_splashes_enemies_and_spares_friends_with_the_structure_fa
 	assert_lt(enemy.hp, hp_enemy)
 	var d_pb := float(on_pb[0].data["distance"])
 	assert_almost_eq(d_pb, 3.0, 0.05, "3 m from the impact to the pillbox's face")
-	var raw := float(gun.damage) * 3.0 * gun.splash_damage_frac * (1.0 - d_pb / gun.splash_radius_m)
-	assert_eq(int(on_pb[0].data["damage"]), roundi(raw * 0.3), "splash x3.0 on a structure (HE partial 30 %)")
+	var raw := float(gun.damage) * siege.def.structure_damage_mult * gun.splash_damage_frac * (1.0 - d_pb / gun.splash_radius_m)
+	assert_eq(int(on_pb[0].data["damage"]), roundi(raw * 0.3), "splash x structure_damage_mult on a structure (HE partial 30 %)")
 	var d_en := float(on_enemy[0].data["distance"])
 	var raw_en := float(gun.damage) * gun.splash_damage_frac * (1.0 - d_en / gun.splash_radius_m)
 	assert_eq(int(on_enemy[0].data["damage"]), roundi(raw_en * 1.15), "a vehicle: no structure factor, an HE pen on its roof plate (face x1.15)")

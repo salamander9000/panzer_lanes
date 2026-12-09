@@ -48,7 +48,7 @@
     "arc_deg": 90,
     "traverse_dps": 30,
     "deploy_s": 0.0,
-    "structure_damage_mult": 3.0,
+    "structure_damage_mult": 4.0,
     "target_priority": [
       "structure",
       "vehicle",

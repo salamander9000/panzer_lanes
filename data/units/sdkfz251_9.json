@@ -48,7 +48,7 @@
     "arc_deg": 90,
     "traverse_dps": 30,
     "deploy_s": 0.0,
-    "structure_damage_mult": 3.0,
+    "structure_damage_mult": 4.0,
     "target_priority": [
       "structure",
       "vehicle",
@@ -71,5 +71,5 @@
     "shape",
     "weapon"
   ],
-  "note": "Light siege slot (every 3rd wave, offset from the AT half-track): an HE gun with splash (5 m, 60 %), structure_damage_mult 3.0, reach 62 m: farther than a pillbox shoots (50 m) but beyond its own sight (42 m): reach_past_sight, so it fires only at what its team sees (a tank, another wave unit). Stops at 95 % of its reach from a seen target. HE pen 30: a direct hit on a pillbox plate (60 mm) is a partial hit (HE minimum 30 % of the damage, then x3), on a tank side a full pen but only 60 damage: weak against a tank. Picks structures first. Narrow arc (90 deg). Open top. ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated)."
+  "note": "Light siege slot (every 3rd wave, offset from the AT half-track): an HE gun with splash (5 m, 60 %), structure_damage_mult 4.0 (balancer pass 2026-12-10: 3.0 -> 4.0, first pillbox fall in the unopposed wave batch 695 s -> 561 s with heavy siege from 420 s), reach 62 m: farther than a pillbox shoots (50 m) but beyond its own sight (42 m): reach_past_sight, so it fires only at what its team sees (a tank, another wave unit). Stops at 95 % of its reach from a seen target. HE pen 30: a direct hit on a pillbox plate (60 mm) is a partial hit (HE minimum 30 % of the damage, then x4 = 72), on a tank side a full pen but only 60 damage: weak against a tank. Picks structures first. Narrow arc (90 deg). Open top. ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated)."
 }
