@@ -29,7 +29,7 @@ func _opts(extra: Dictionary = {}) -> Dictionary:
 
 func test_parse_waves_options() -> void:
 	var p: Dictionary = _batch.parse(PackedStringArray(["waves", "--runs", "4", "--seed", "9", "--structures", "front", "--roster", "mirror", "--mirror-side", "allies",
-		"--waves", "light", "--minutes", "7.5", "--swap", "off", "--jobs", "2", "--rules-override", "x.json", "--defender", "pz4h", "--hq-open", "on", "--quiet"]))
+		"--waves", "light", "--minutes", "7.5", "--swap", "off", "--jobs", "2", "--rules-override", "x.json", "--defender", "pz4h", "--hq-open", "on", "--no-parity", "on", "--quiet"]))
 	assert_false(p.has("error"), str(p.get("error", "")))
 	assert_eq(p["mode"], "waves")
 	var o: Dictionary = _batch.waves_options(p["opts"])
@@ -58,7 +58,7 @@ func test_waves_option_defaults() -> void:
 
 func test_parse_rejects_bad_waves_usage() -> void:
 	for bad: Array in [["--structures", "bogus"], ["--runs", "x"], ["--runs", "-1"], ["--jobs", "0"], ["--minutes", "0"], ["--roster", "none"],
-			["--hq-open", "maybe"], ["--wat", "1"], ["--runs", "3", "--runs", "4"], ["--rules-override"], ["--tier", "2"], ["--defender", "Pz4H"]]:
+			["--hq-open", "maybe"], ["--wat", "1"], ["--runs", "3", "--runs", "4"], ["--rules-override"], ["--no-parity", "maybe"], ["--tier", "2"], ["--defender", "Pz4H"]]:
 		var args := PackedStringArray(["waves"])
 		args.append_array(PackedStringArray(bad))
 		assert_true(_batch.parse(args).has("error"), "rejects %s" % str(bad))
@@ -100,8 +100,8 @@ func test_apply_override_changes_match_units_and_economy_in_this_db_only() -> vo
 	var db := _fresh_db()
 	var hp_before := int(db.unit("sdkfz222")["hp"])
 	var gold_before := int(db.economy()["wave_gold"]["armoured_car"])
-	var errs := WaveBatch.apply_override(db, {"first_wave_s": 45, "units": {"sdkfz222": {"hp": hp_before + 1}}, "economy": {"wave_gold": {"armoured_car": gold_before + 1}}})
-	assert_eq(errs, PackedStringArray())
+	var ov := WaveBatch.build_override({"first_wave_s": 45, "units": {"sdkfz222": {"hp": hp_before + 1}}, "economy": {"wave_gold": {"armoured_car": gold_before + 1}}}, false, true)
+	assert_eq(WaveBatch.apply_override(db, ov), PackedStringArray(), "with the parity check off the unit change is fine")
 	assert_eq(int(db.rules("match")["first_wave_s"]), 45)
 	assert_eq(int(db.unit("sdkfz222")["hp"]), hp_before + 1)
 	assert_eq(db.unit("sdkfz222")["kind"], "armoured_car", "the rest of the unit stays")
@@ -120,23 +120,84 @@ func test_apply_override_rejects_non_objects() -> void:
 	assert_false(WaveBatch.apply_override(db, {"units": {"sdkfz222": 5}}).is_empty())
 
 
-func test_override_with_an_unknown_slot_is_refused_by_check() -> void:
+func test_build_override_flags() -> void:
+	assert_eq(WaveBatch.build_override({}), {}, "no file, no flags: no override")
+	assert_eq(WaveBatch.build_override({}, true), {"hq_needs_depot": false}, "--hq-open writes the rule")
+	assert_eq(WaveBatch.build_override({"a": 1}, true, true), {"a": 1, "hq_needs_depot": false, "identical_slots": false})
+	var file := {"hq_needs_depot": true}
+	assert_eq(WaveBatch.build_override(file, true)["hq_needs_depot"], false, "the flag wins over the file")
+	assert_eq(file["hq_needs_depot"], true, "the file's dictionary is not changed")
+
+
+func test_parity_breaking_override_is_refused_unless_parity_is_off() -> void:
 	var db := _fresh_db()
-	assert_eq(WaveBatch.apply_override(db, {"composition": [{"slot": "no_such_slot", "count": 1}]}), PackedStringArray(), "merging itself is not the check")
-	var errs := WaveBatch.check(db, _opts())
+	var hp_before := int(db.unit("sdkfz222")["hp"])
+	var errs := WaveBatch.apply_override(db, {"units": {"sdkfz222": {"hp": hp_before + 5}}})
+	assert_false(errs.is_empty(), "one side's unit of a slot differs from the other side's")
+	assert_true("\n".join(errs).contains("identical_slots"), str(errs))
+	assert_eq(int(db.unit("sdkfz222")["hp"]), hp_before, "a refused override changes nothing")
+	assert_eq(WaveBatch.apply_override(db, WaveBatch.build_override({"units": {"sdkfz222": {"hp": hp_before + 5}}}, false, true)), PackedStringArray())
+	assert_eq(int(db.unit("sdkfz222")["hp"]), hp_before + 5)
+
+
+func test_override_with_an_unknown_slot_is_refused() -> void:
+	var db := _fresh_db()
+	var before := JSON.stringify(db.rules("match"), "", true)
+	var errs := WaveBatch.apply_override(db, {"composition": [{"slot": "no_such_slot", "count": 1}]})
 	assert_false(errs.is_empty(), "a composition slot no side has is refused")
 	assert_true("\n".join(errs).contains("no_such_slot"), str(errs))
+	assert_eq(JSON.stringify(db.rules("match"), "", true), before, "nothing swapped")
 
 
-func test_override_with_an_unknown_unit_id_is_refused_by_check() -> void:
+func test_override_with_an_unknown_unit_id_is_refused() -> void:
 	var db := _fresh_db()
 	var slot := str(db.rules("match")["composition"][0]["slot"])
 	var side_units: Dictionary = {}
 	side_units[slot] = "no_such_unit"
-	WaveBatch.apply_override(db, {"sides": {"germany": side_units}})
-	var errs := WaveBatch.check(db, _opts())
+	var errs := WaveBatch.apply_override(db, {"sides": {"germany": side_units}})
 	assert_false(errs.is_empty(), "a side slot naming a missing unit is refused")
 	assert_true("\n".join(errs).contains("no_such_unit"), str(errs))
+
+
+func test_override_with_a_missing_wave_gold_is_refused() -> void:
+	var db := _fresh_db()
+	var errs := WaveBatch.apply_override(db, {"economy": {"wave_gold": {"autocannon": "lots"}}})
+	assert_false(errs.is_empty(), "wave_gold must be whole gold")
+
+
+func test_override_hash_follows_the_merged_data() -> void:
+	var a := _fresh_db()
+	var b := _fresh_db()
+	var ov := WaveBatch.build_override({"first_wave_s": 40})
+	assert_eq(WaveBatch.apply_override(a, ov), PackedStringArray())
+	assert_eq(WaveBatch.apply_override(b, ov), PackedStringArray())
+	var h := WaveBatch.override_hash(a, ov)
+	assert_eq(h.length(), 12)
+	assert_eq(h, WaveBatch.override_hash(b, ov), "the same override on the same data: the same hash")
+	var c := _fresh_db()
+	var ov2 := WaveBatch.build_override({"first_wave_s": 41})
+	WaveBatch.apply_override(c, ov2)
+	assert_ne(h, WaveBatch.override_hash(c, ov2))
+
+
+func test_data_db_with_overrides_checks_and_swaps() -> void:
+	var db := _fresh_db()
+	assert_eq(db.with_overrides({}, {}, {}), PackedStringArray(), "nothing given: nothing to say")
+	var m: Dictionary = db.rules("match").duplicate(true)
+	m["first_wave_s"] = 77
+	assert_eq(db.with_overrides(m, {}, {}), PackedStringArray())
+	assert_eq(int(db.rules("match")["first_wave_s"]), 77)
+	assert_true(db.rules("match").is_read_only(), "the swapped copy is read-only like the loaded data")
+	var bad: Dictionary = db.rules("match").duplicate(true)
+	bad["first_wave_s"] = -5
+	var errs := db.with_overrides(bad, {}, {})
+	assert_false(errs.is_empty(), "the schema of the file still applies")
+	assert_eq(int(db.rules("match")["first_wave_s"]), 77, "refused: the data stays")
+	assert_eq(db.errors().size(), 0, "the db's own error list is untouched")
+	var unit: Dictionary = db.unit("sdkfz222").duplicate(true)
+	unit["kind"] = "halftrack"
+	assert_false(db.with_overrides({}, {}, {"sdkfz222": unit}).is_empty(), "a unit of the wrong kind for its slot is refused")
+	assert_eq(db.unit("sdkfz222")["kind"], "armoured_car")
 
 
 func test_override_changes_the_waves_that_spawn() -> void:
@@ -242,6 +303,45 @@ func test_summary_even_split_passes_and_sides_follow_the_swap() -> void:
 	assert_eq(q["by_wave"]["0"], {"t0": 2, "t1": 0, "draw": 0, "open": 0})
 
 
+func test_pairing_share_per_lane_shows_what_the_total_hides() -> void:
+	var pairs: Array = []
+	for i in 6:
+		pairs.append(["lane_north", i, 0, 100.0 + float(i)])   # team 0 wins every north pairing
+		pairs.append(["lane_south", i, 1, 100.0 + float(i)])   # team 1 wins every south pairing
+	pairs.append(["lane_south", 6, -1, 200.0])
+	pairs.append(["lane_south", 7, null, null])
+	var p: Dictionary = WaveBatch.summarise([_fake_run(pairs, ["germany", "germany"])] as Array[Dictionary])["pairs"]
+	assert_eq(p["team0_share"], 0.5)
+	assert_true(str(p["mirror_check"]).begins_with("PASS"), "the lanes cancel in the total")
+	var north: Dictionary = p["by_lane"]["lane_north"]
+	var south: Dictionary = p["by_lane"]["lane_south"]
+	assert_eq(north["team0_share"], 1.0)
+	assert_eq(south["team0_share"], 0.0)
+	assert_true(str(north["mirror_check"]).begins_with("FAIL"))
+	assert_true(str(south["mirror_check"]).begins_with("FAIL"))
+	assert_eq(south["draws"], 1)
+	assert_eq(south["undecided"], 1)
+	assert_eq(north["decided"] + south["decided"], p["decided"])
+	var lines := "\n".join(WaveBatch.summary_lines(WaveBatch.summarise([_fake_run(pairs, ["germany", "germany"])] as Array[Dictionary])))
+	assert_true(lines.contains("lane_north:") and lines.contains("lane_south:"), "the text has a line per lane")
+
+
+func test_summary_carries_what_produced_the_lines() -> void:
+	var run := _fake_run(_pairs_of([0, 1]))
+	run["override"] = {"path": "x.json", "hash": "abc123abc123"}
+	run["hq_open"] = true
+	run["range"] = "medium"
+	run["level"] = "hard"
+	var s := WaveBatch.summarise([run] as Array[Dictionary])
+	assert_eq(s["override"], {"path": "x.json", "hash": "abc123abc123"})
+	assert_eq(s["hq_open"], true)
+	assert_eq(s["range"], "medium")
+	assert_eq(s["level"], "hard")
+	var text := "\n".join(WaveBatch.summary_lines(s))
+	assert_true(text.contains("abc123abc123") and text.contains("medium"), text)
+	assert_true("\n".join(WaveBatch.summary_lines(WaveBatch.summarise([_fake_run([])] as Array[Dictionary]))).contains("override: none"))
+
+
 func test_wilson_edges() -> void:
 	var one := DuelBatch.wilson(1, 1)
 	assert_eq(float(one[1]), 1.0)
@@ -288,6 +388,14 @@ func test_same_seed_gives_the_same_line_twice() -> void:
 	assert_eq((r["push"] as Dictionary).keys().size(), 2, "lanes_03 has two lanes")
 	for lane_id: String in r["push"]:
 		assert_eq((r["push"][lane_id] as Array).size(), 4, "a sample every 30 s: 30, 60, 90, 120")
+	assert_eq(r["override"], null, "no override: null")
+	assert_eq(r["hq_open"], false)
+	assert_eq(r["range"], "short")
+	assert_eq(r["level"], "normal")
+	var tagged: Dictionary = WaveBatch.run_one(_db, _opts({"minutes": 0.5, "override": {"path": "o.json", "hash": "0123456789ab"}, "hq_open": true, "range": "short", "level": "hard"}), 0)
+	assert_eq(tagged["override"], {"path": "o.json", "hash": "0123456789ab"})
+	assert_eq(tagged["hq_open"], true)
+	assert_eq(tagged["level"], "hard")
 	var other := WaveBatch.line(WaveBatch.run_one(_db, _opts({"minutes": 2.0}), 2))
 	assert_ne(first, other, "a different seed is a different run")
 

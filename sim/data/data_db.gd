@@ -1703,6 +1703,44 @@ func errors() -> PackedStringArray:
 	return _errors
 
 
+## Swaps merged copies into the loaded data and re-runs the checks of those parts (batch experiments, `tools/batch.sh waves --rules-override`).
+## [param rules_match] = a complete `rules/match.json`, [param economy] = a complete `economy.json`, [param units] = unit id -> a complete unit file (a new id adds
+## a unit); an empty dictionary leaves that part alone. The dictionaries are copied, not frozen in place. Checked: the schema and cross-key checks of each swapped
+## file, then every reference between match rules, units, economy and maps (unit ids / kinds / sides, `wave_gold` of every used slot, and, while the rules have
+## `identical_slots` true, the slot parity of ADR 0063). Returns the problems formatted like [method load_dir]; with any problem **nothing is swapped**.
+func with_overrides(rules_match: Dictionary, economy: Dictionary, units: Dictionary) -> PackedStringArray:
+	var before := _errors
+	_errors = PackedStringArray()
+	var old_match: Variant = _rules.get("match")
+	var old_economy := _economy
+	var old_units := _units.duplicate()
+	if not rules_match.is_empty():
+		_check_header(rules_match, "rules/match.json", "match")
+		_check_obj(rules_match, _MATCH_RULES_SCHEMA, "rules/match.json", "")
+		_check_match_rules(rules_match, "rules/match.json")
+		_rules["match"] = _freeze(rules_match.duplicate(true))
+	if not economy.is_empty():
+		_check_header(economy, "economy.json", "economy")
+		_check_obj(economy, _ECONOMY_SCHEMA, "economy.json", "")
+		_check_economy_file(economy, "economy.json")
+		_economy = _freeze(economy.duplicate(true))
+	for id: String in units:
+		var rel := "units/%s.json" % id
+		_check_header(units[id], rel, id)
+		_check_obj(units[id], _UNIT_SCHEMA, rel, "")
+		_check_unit(units[id], rel)
+		_units[id] = _freeze((units[id] as Dictionary).duplicate(true))
+	_check_match_references()
+	var found := _errors
+	_errors = before
+	if not found.is_empty():   # nothing is swapped
+		if old_match != null:
+			_rules["match"] = old_match
+		_economy = old_economy
+		_units = old_units
+	return found
+
+
 ## Tank definition `tanks/<side>/<id>.json` (read-only), or an empty dictionary.
 func tank(id: String) -> Dictionary:
 	return _tanks.get(id, {})

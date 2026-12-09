@@ -43,15 +43,15 @@ const USAGE := """usage:
          errors), JSON lines in out/batch/<stamp>_skirmish_<map>_<teams>.jsonl, then the summary.)
   tools/batch.sh waves [--runs N=20] [--seed N=1] [--map ID=lanes_03] [--waves light|normal=normal] [--minutes M=15 (WaveBatch.DEFAULT_MINUTES)] [--range short|medium|long=short]
         [--structures off|front|all=off] [--roster sides|mirror=sides] [--mirror-side germany|allies=germany] [--swap on|off=on] [--rules-override file.json]
-        [--defender TANK_ID] [--level easy|normal|hard=normal] [--hq-open on|off=off] [--jobs N=1] [--first-run K=0] [--out path] [--print-lines] [--quiet]
+        [--defender TANK_ID] [--level easy|normal|hard=normal] [--hq-open on|off=off] [--no-parity on|off=off] [--jobs N=1] [--first-run K=0] [--out path] [--print-lines] [--quiet]
         (ROADMAP 3.21, ADR 0063: the waves of both teams fight each other on the lanes with **no tanks**; one JSON line per run in
          out/batch/<stamp>_waves_<map>_<waves>_<structures>.jsonl plus <same name>.summary.json. Metrics: push distance over time (the front of each team per lane every 30 s,
          m past the lane midpoint), wave-vs-wave pairing wins (team 0 / Germany share, Wilson 95 % CI, mirror check), time to the first front pillbox, gold on offer per wave by unit kind,
          kills / losses by kind. --structures off removes every structure but the HQs, front keeps the HQs and the front pillboxes, all = the map as it is. Run i uses seed S+i;
          --swap on swaps which team plays which side in the odd runs. --rules-override: a JSON object deep-merged over data/rules/match.json (objects by key, arrays replace;
-         `wave_profiles.<id>` keys for light), with the optional top-level `units` {id: partial unit json} and `economy` {...}; a relative path is relative to the project. --defender: one stock
+         `wave_profiles.<id>` keys for light), with the optional top-level `units` {id: partial unit json} and `economy` {...}; the merged data is checked like data/ (unknown slots / unit ids, wrong kinds, missing wave_gold, slot parity) and the batch is refused on any problem; a relative path is relative to the project. --no-parity on writes identical_slots false into the override (for an experiment that makes the two sides' units of a slot differ). Every line records override {path, hash}, hq_open, range, level. --defender: one stock
          MatchBot tank of that tank's side (team 0 in a mirror roster) plays normally; its deaths, kills by unit kind and time alive are reported. Without tanks both HQs are immune
-         (hq_needs_depot): --hq-open on lets the waves destroy them. --jobs / --first-run / --quiet as in match.)
+         (hq_needs_depot): --hq-open on (writes hq_needs_depot false into the override) lets the waves destroy them. --jobs / --first-run / --quiet as in match.)
   tools/batch.sh match-summary <file.jsonl...> [--out summary.json]      (the summary of existing match lines)"""
 
 ## `--range` takes an id; which ids exist is data (data/rules/ranges.json, ADR 0043: `RangePresets.ids`), the setup check refuses an unknown one.
@@ -80,7 +80,7 @@ const OPTIONS := {
 	"waves": {
 		"runs": "int", "seed": "int", "map": "id", "waves": "id", "minutes": "posfloat", "range": "id", "structures": ["off", "front", "all"],
 		"roster": ["mirror", "sides"], "mirror-side": ["germany", "allies"], "swap": ["on", "off"], "rules-override": "path", "defender": "id",
-		"level": ["easy", "normal", "hard"], "hq-open": ["on", "off"], "jobs": "pos", "first-run": "int", "out": "path", "print-lines": "flag", "quiet": "flag",
+		"level": ["easy", "normal", "hard"], "hq-open": ["on", "off"], "no-parity": ["on", "off"], "jobs": "pos", "first-run": "int", "out": "path", "print-lines": "flag", "quiet": "flag",
 	},
 	"match-summary": {"out": "path"},
 }
@@ -286,22 +286,33 @@ static func waves_options(o: Dictionary) -> Dictionary:
 	}
 
 
-## Reads `--rules-override` (a relative path is relative to the project) and merges it into [param db]; the problems, empty = fine.
-func _waves_override(db: DataDB, o: Dictionary) -> PackedStringArray:
+## Builds the batch's override (`--rules-override` file, `--hq-open on` = `hq_needs_depot` false, `--no-parity on` = `identical_slots` false), has the data check and
+## swap it in ([method WaveBatch.apply_override]) and puts `{path, hash}` into [param opts] `override` (null without any override). A relative path is relative to the
+## project. Returns the problems, empty = fine.
+func _waves_override(db: DataDB, o: Dictionary, opts: Dictionary) -> PackedStringArray:
 	var errs := PackedStringArray()
-	if not o.has("rules-override"):
+	var file_override := {}
+	var path := ""
+	if o.has("rules-override"):
+		path = str(o["rules-override"])
+		if path.is_relative_path():
+			path = ProjectSettings.globalize_path("res://").path_join(path)
+		if not FileAccess.file_exists(path):
+			errs.append("no such file %s (--rules-override)" % path)
+			return errs
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if not parsed is Dictionary:
+			errs.append("%s is not a JSON object (--rules-override)" % path)
+			return errs
+		file_override = parsed
+	var ov := WaveBatch.build_override(file_override, o.get("hq-open", "off") == "on", o.get("no-parity", "off") == "on")
+	opts["override"] = null
+	if ov.is_empty():
 		return errs
-	var path := str(o["rules-override"])
-	if path.is_relative_path():
-		path = ProjectSettings.globalize_path("res://").path_join(path)
-	if not FileAccess.file_exists(path):
-		errs.append("no such file %s (--rules-override)" % path)
-		return errs
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not parsed is Dictionary:
-		errs.append("%s is not a JSON object (--rules-override)" % path)
-		return errs
-	return WaveBatch.apply_override(db, parsed)
+	errs = WaveBatch.apply_override(db, ov)
+	if errs.is_empty():
+		opts["override"] = {"path": str(o.get("rules-override", "")), "hash": WaveBatch.override_hash(db, ov)}
+	return errs
 
 
 ## Runs the waves batch; returns the exit code (0 ok, 1 bad usage / data problems / a failed job / a run with errors).
@@ -314,13 +325,14 @@ func _waves(o: Dictionary) -> int:
 	var db := DataDB.new()
 	var errs := db.load_dir("res://data")
 	if errs.is_empty():
-		errs = _waves_override(db, o)
+		errs = _waves_override(db, o, opts)
 	if errs.is_empty():
 		errs = WaveBatch.check(db, opts)
 	if not errs.is_empty():
 		for e in errs:
 			printerr("batch: " + e)
 		return 1
+	opts["hq_open"] = not bool(db.rules("match")["hq_needs_depot"])   # what the data says now (the flag or the override file wrote it)
 	var path := str(o.get("out", ""))
 	if path.is_empty():
 		var stamp := Time.get_datetime_string_from_system().replace("-", "").replace(":", "").replace("T", "-")

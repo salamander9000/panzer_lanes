@@ -9,17 +9,18 @@ extends RefCounted
 ## taken out of the state before the first tick (`state.tanks` and `match.defs` emptied). With `--defender` one stock [MatchBot] tank of that tank's side plays
 ## for the team that plays the side (team 0 in a mirror roster) and nothing is removed. The sides of the teams are set on the state after the build
 ## (the sim takes them from the first tank of a team; without tanks it would use `default_sides`).
-## **HQ**: without tanks no enemy ever holds a depot, so `hq_needs_depot` keeps both HQs immune and the time-out ends every run: `--hq-open on`
-## (or `{"hq_needs_depot": false}` in a rules override) lets the waves destroy the HQs.
+## **HQ**: without tanks no enemy ever holds a depot, so `hq_needs_depot` keeps both HQs immune and the time-out ends every run: `--hq-open on` writes
+## `hq_needs_depot: false` into the override ([method build_override]; the run itself changes nothing), so the waves can destroy the HQs.
 ## **Structures** (`--structures`): `off` = every structure except the two HQs is destroyed silently before tick 0 (no event, no gold; its obstacle stays as
 ## rubble, like after a fight), `front` = HQs and the front pillboxes (objectives of the kind `bunker` with `gates`, or labelled [constant FRONT_LABEL]) stay,
 ## `all` = the map as built.
 ##
 ## Options (dictionary): `map` (default `lanes_03`), `seed` (run i uses `seed + i`), `waves` (a profile of `rules/match.json`, `normal` / `light`; not `off`),
 ## `minutes` (the time-out, default 15), `range`, `structures` (`off|front|all`, default `off`), `roster` (`sides` | `mirror`), `mirror_side`, `swap` (odd runs swap
-## which team plays which side), `defender` (tank id or ""), `hq_open` (bool), `level` (the defender's bot level).
+## which team plays which side), `defender` (tank id or ""), `level` (the defender's bot level), and what the lines record about the data: `override` (`{path, hash}` from
+## [method override_hash], or null = the data as loaded; the caller applies the override to the db first) and `hq_open` (bool; only recorded, the override carries the rule).
 ##
-## Result keys of one run (sorted by the JSON writer): `run, seed, map, waves, structures, roster, swapped, sides [side of team 0, 1], minutes, defender,
+## Result keys of one run (sorted by the JSON writer): `run, seed, map, waves, structures, roster, swapped, sides [side of team 0, 1], minutes, defender, override, hq_open, range, level,
 ## outcome` (`win` / `draw` / `timeout`), `winner_team`, `end_reason`, `length_s, ticks, errors [string], hq_fell [[team, s]], waves_spawned [n0, n1]`
 ## (distinct wave numbers), `push {lane id: [[s, front of team 0, front of team 1], ...]}` (every [constant SAMPLE_S] s; a front = the farthest `path_s` of a living
 ## released wave vehicle of the team on that lane minus half the lane's length = signed m past the midpoint toward the enemy, null = none alive),
@@ -105,22 +106,32 @@ static func _check_rules(db: DataDB, waves: String, sides: Array[String]) -> Pac
 	return errs
 
 
-## Deep-merges the batch override [param ov] into the loaded data of [param db]: the top-level keys over `rules/match.json`, `units` {id: partial unit json}
-## over the unit files (a new id adds a unit), `economy` over `economy.json`. Objects merge by key, arrays and numbers replace. The loaded data is read-only, so the merged
-## copies replace the entries of [param db] (one process = one data set). Returns the problems (non-object, unknown unit part).
+## The override of a batch: the object of `--rules-override` ([param file_override], may be empty) plus what the flags write into it: [param hq_open] sets
+## `hq_needs_depot` false, [param no_parity] sets `identical_slots` false (the slot parity check of ADR 0063 is then off for this batch). Empty = no override.
+static func build_override(file_override: Dictionary, hq_open: bool = false, no_parity: bool = false) -> Dictionary:
+	var ov := file_override.duplicate(true)
+	if hq_open:
+		ov["hq_needs_depot"] = false
+	if no_parity:
+		ov["identical_slots"] = false
+	return ov
+
+
+## Deep-merges the batch override [param ov] (see [method build_override]) over the data of [param db] and has [method DataDB.with_overrides] check the result: the
+## top-level keys over `rules/match.json`, `units` {id: partial unit json} over the unit files (a new id needs a complete unit), `economy` over `economy.json`. Objects
+## merge by key, arrays and numbers replace. Returns the problems (a part that is not an object, then everything the data checks say about the merged files: unknown
+## slots / unit ids, wrong kinds, missing `wave_gold`, slot parity); with any problem the data of [param db] is unchanged.
 static func apply_override(db: DataDB, ov: Dictionary) -> PackedStringArray:
 	var errs := PackedStringArray()
 	var match_part := ov.duplicate(true)
 	match_part.erase("units")
 	match_part.erase("economy")
-	var merged_match: Dictionary = db.rules("match").duplicate(true)   # the loaded data is read-only: merge into a copy and swap it in
-	deep_merge(merged_match, match_part)
-	db._rules["match"] = merged_match
+	var merged_economy := {}
+	var merged_units := {}
 	if ov.has("economy"):
 		if ov["economy"] is Dictionary:
-			var merged_economy: Dictionary = db.economy().duplicate(true)
+			merged_economy = db.economy().duplicate(true)
 			deep_merge(merged_economy, ov["economy"])
-			db._economy = merged_economy
 		else:
 			errs.append("override.economy must be an object")
 	if ov.has("units"):
@@ -134,10 +145,24 @@ static func apply_override(db: DataDB, ov: Dictionary) -> PackedStringArray:
 				elif db.has_unit(id):
 					var merged_unit: Dictionary = db.unit(id).duplicate(true)
 					deep_merge(merged_unit, units[id])
-					db._units[id] = merged_unit
+					merged_units[id] = merged_unit
 				else:
-					db._units[id] = (units[id] as Dictionary).duplicate(true)   # a new unit: the file must be complete (UnitDef reads it)
-	return errs
+					merged_units[id] = (units[id] as Dictionary).duplicate(true)   # a new unit: the file must be complete
+	if not errs.is_empty():
+		return errs
+	var merged_match: Dictionary = db.rules("match").duplicate(true)
+	deep_merge(merged_match, match_part)
+	return db.with_overrides(merged_match, merged_economy, merged_units)
+
+
+## The first 12 hex digits of the SHA-256 of the merged data the override [param ov] produced in [param db] (`rules/match.json`, `economy.json` and the units the override
+## names, keys sorted): the lines of two batches with the same hash ran on the same numbers. Call after [method apply_override].
+static func override_hash(db: DataDB, ov: Dictionary) -> String:
+	var units := {}
+	if ov.get("units") is Dictionary:
+		for id: String in ov["units"]:
+			units[id] = db.unit(id)
+	return JSON.stringify({"match": db.rules("match"), "economy": db.economy(), "units": units}, "", true).sha256_text().substr(0, 12)
 
 
 ## Merges [param over] into [param base]: objects by key (recursively), everything else (numbers, strings, arrays) replaces.
@@ -202,6 +227,8 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		"run": run_index, "seed": run_seed, "map": str(opts.get("map", DEFAULT_MAP_ID)), "waves": str(opts.get("waves", "normal")),
 		"structures": str(opts.get("structures", "off")), "roster": str(opts.get("roster", "sides")), "swapped": swapped,
 		"sides": sides, "minutes": float(opts.get("minutes", DEFAULT_MINUTES)), "defender": defender,
+		"override": opts.get("override", null), "hq_open": bool(opts.get("hq_open", false)), "range": str(opts.get("range", RangePresets.DEFAULT)),
+		"level": str(opts.get("level", "normal")),
 	}
 	if not m.errors.is_empty():
 		out["errors"] = Array(m.errors)
@@ -210,8 +237,6 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 	var hz := m.rules.tick_hz
 	state.team_sides[0] = sides[0]
 	state.team_sides[1] = sides[1]
-	if bool(opts.get("hq_open", false)):
-		state.match_rules.hq_needs_depot = false
 	var bot: MatchBot = null
 	var def_team := -1
 	if defender != "":
@@ -429,9 +454,9 @@ static func parse_lines(lines: PackedStringArray) -> Array[Dictionary]:
 	return out
 
 
-## The summary of [param runs] (see the class doc for the line keys): `runs, ends {outcome: n}, hq_fell {team: n}, errors, push_by_min {team0 / team1 / germany /
+## The summary of [param runs] (see the class doc for the line keys): `runs, map, waves, structures, roster, minutes, override, hq_open, range, level` (of the first line), `ends {outcome: n}, hq_fell {team: n}, errors, push_by_min {team0 / team1 / germany /
 ## allies: {minute: {n, mean, median}}}` (a sample at second t is in minute ceil(t / 60), fronts of all lanes pooled), `contact {n, mean, median, min, max, by_lane}`,
-## `pairs {decided, draws, undecided, team0_wins, team1_wins, team0_share, team0_ci95, mirror_check, germany_wins, allies_wins, germany_share, germany_ci95, side_check,
+## `pairs {decided, draws, undecided, team0_wins, team1_wins, team0_share, team0_ci95, mirror_check, germany_wins, allies_wins, germany_share, germany_ci95, side_check, by_lane {lane id: the same keys without by_wave},
 ## by_wave {k: {t0, t1, draw, open}}}`, `front_pillbox {first_fall {team: {n, none, median, min, max}}, killer_wave {k: n}, falls_by_label {label: n}}`, `by_side {side:
 ## {waves_spawned, lost_by_kind, killed_by_kind, gold_on_offer_per_wave {kind: gold}, gold_on_offer_total_per_wave}}`, `kill_matrix`, `alive_end_mean {side: {kind: mean}}`,
 ## `defender` (when used).
@@ -445,6 +470,10 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 	s["structures"] = first["structures"]
 	s["roster"] = first["roster"]
 	s["minutes"] = first["minutes"]
+	s["override"] = first.get("override")
+	s["hq_open"] = first.get("hq_open", false)
+	s["range"] = first.get("range", RangePresets.DEFAULT)
+	s["level"] = first.get("level", "normal")
 	var ends := {}
 	var hq := {"0": 0, "1": 0}
 	var errors := 0
@@ -524,48 +553,63 @@ static func _contact_summary(runs: Array[Dictionary]) -> Dictionary:
 
 
 static func _pairs_summary(runs: Array[Dictionary]) -> Dictionary:
-	var t0 := 0
-	var t1 := 0
-	var draws := 0
-	var undecided := 0
-	var ger := 0
-	var all := 0
 	var by_wave := {}
+	var all: Array = []   # [winner (0 / 1 / -1 / null), sides] per pairing
+	var per_lane := {}   # lane id -> the same
 	for r in runs:
-		var sides: Array = r["sides"]
 		for p: Array in r.get("pairs", []):
 			var k := str(int(p[1]))
 			if not by_wave.has(k):
 				by_wave[k] = {"t0": 0, "t1": 0, "draw": 0, "open": 0}
 			var row: Dictionary = by_wave[k]
-			if p[2] == null:
-				undecided += 1
-				row["open"] = int(row["open"]) + 1
-			elif int(p[2]) < 0:
-				draws += 1
-				row["draw"] = int(row["draw"]) + 1
-			elif int(p[2]) == 0:
+			var key := "open" if p[2] == null else ("draw" if int(p[2]) < 0 else ("t0" if int(p[2]) == 0 else "t1"))
+			row[key] = int(row[key]) + 1
+			all.append([p[2], r["sides"]])
+			if not per_lane.has(str(p[0])):
+				per_lane[str(p[0])] = []
+			per_lane[str(p[0])].append([p[2], r["sides"]])
+	var out := _pair_block(all)
+	out["by_wave"] = by_wave
+	var lanes := {}
+	var lane_ids: Array = per_lane.keys()
+	lane_ids.sort()
+	for lane_id: String in lane_ids:
+		lanes[lane_id] = _pair_block(per_lane[lane_id])
+	out["by_lane"] = lanes
+	return out
+
+
+## The counts, shares and verdicts of pairings [param entries] (`[winner, sides of the run]`): `decided, draws, undecided, team0_wins, team1_wins` and, with a decided
+## pairing, `team0_share, team0_ci95, mirror_check` (+ `germany_wins, allies_wins, germany_share, germany_ci95, side_check` when the run's sides differ).
+static func _pair_block(entries: Array) -> Dictionary:
+	var t0 := 0
+	var t1 := 0
+	var draws := 0
+	var undecided := 0
+	var ger := 0
+	var sides_differ := false
+	for e: Array in entries:
+		var sides: Array = e[1]
+		if sides[0] != sides[1]:
+			sides_differ = true
+		if e[0] == null:
+			undecided += 1
+		elif int(e[0]) < 0:
+			draws += 1
+		else:
+			if int(e[0]) == 0:
 				t0 += 1
-				row["t0"] = int(row["t0"]) + 1
 			else:
 				t1 += 1
-				row["t1"] = int(row["t1"]) + 1
-			if p[2] != null and int(p[2]) >= 0:
-				var winner_side := str(sides[int(p[2])])
-				if winner_side == "germany":
-					ger += 1
-				all += 1
+			if str(sides[int(e[0])]) == "germany":
+				ger += 1
 	var decided := t0 + t1
-	var out := {"decided": decided, "draws": draws, "undecided": undecided, "team0_wins": t0, "team1_wins": t1, "by_wave": by_wave}
+	var out := {"decided": decided, "draws": draws, "undecided": undecided, "team0_wins": t0, "team1_wins": t1}
 	if decided > 0:
 		var ci := DuelBatch.wilson(t0, decided)
 		out["team0_share"] = MatchBatch._r3(float(t0) / float(decided))
 		out["team0_ci95"] = [MatchBatch._r3(ci[0]), MatchBatch._r3(ci[1])]
 		out["mirror_check"] = _verdict(ci)
-		var sides_differ := false
-		for r in runs:
-			if (r["sides"] as Array)[0] != (r["sides"] as Array)[1]:
-				sides_differ = true
 		if sides_differ:
 			var sci := DuelBatch.wilson(ger, decided)
 			out["germany_wins"] = ger
@@ -695,7 +739,9 @@ static func _mean(values: Array[float]) -> float:
 ## The summary text of a [method summarise] dictionary.
 static func summary_lines(s: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
-	out.append("waves batch: %d runs on %s, waves %s, structures %s, roster %s, %s min" % [int(s["runs"]), s["map"], s["waves"], s["structures"], s["roster"], str(s["minutes"])])
+	out.append("waves batch: %d runs on %s, waves %s, structures %s, roster %s, %s min, range %s" % [int(s["runs"]), s["map"], s["waves"], s["structures"], s["roster"], str(s["minutes"]), str(s.get("range", "short"))])
+	var ov: Variant = s.get("override")
+	out.append("  override: %s; hq open: %s; defender level: %s" % [("none" if ov == null else "%s (hash %s)" % [("flags only" if str((ov as Dictionary)["path"]) == "" else str((ov as Dictionary)["path"])), (ov as Dictionary)["hash"]]), str(s.get("hq_open", false)), str(s.get("level", "normal"))])
 	out.append("ends: %s; HQ fell: team 0 %d, team 1 %d; runs with errors: %d; length %s s" % [_kv(s["ends"]), int(s["hq_fell"]["0"]), int(s["hq_fell"]["1"]), int(s["errors"]), _med(s["length_s"])])
 	out.append("push (m past the lane midpoint toward the enemy, mean / median per minute; samples every %d s):" % SAMPLE_S)
 	for name: String in s["push_by_min"]:
@@ -721,6 +767,18 @@ static func summary_lines(s: Dictionary) -> PackedStringArray:
 	if p.has("germany_share"):
 		out.append("  germany wins %d / allies wins %d: germany share %.1f %% (95 %% CI %.1f-%.1f); side check: %s" % [int(p["germany_wins"]), int(p["allies_wins"]),
 				100.0 * float(p["germany_share"]), 100.0 * float(p["germany_ci95"][0]), 100.0 * float(p["germany_ci95"][1]), p["side_check"]])
+	var by_lane: Dictionary = p.get("by_lane", {})
+	for lane_id: String in by_lane:
+		var lp: Dictionary = by_lane[lane_id]
+		var line := "  %s: %d decided, %d draws" % [lane_id, int(lp["decided"]), int(lp["draws"])]
+		if lp.has("team0_share"):
+			line += "; team 0 %d-%d: share %.1f %% (CI %.1f-%.1f) %s" % [int(lp["team0_wins"]), int(lp["team1_wins"]), 100.0 * float(lp["team0_share"]),
+					100.0 * float(lp["team0_ci95"][0]), 100.0 * float(lp["team0_ci95"][1]), str(lp["mirror_check"]).get_slice(":", 0)]
+		if lp.has("germany_share"):
+			line += "; germany %.1f %% (CI %.1f-%.1f) %s" % [100.0 * float(lp["germany_share"]), 100.0 * float(lp["germany_ci95"][0]), 100.0 * float(lp["germany_ci95"][1]), str(lp["side_check"]).get_slice(":", 0)]
+		if c.get("by_lane", {}).has(lane_id):
+			line += "; contact mean %.1f m" % float(c["by_lane"][lane_id]["mean"])
+		out.append(line)
 	var waves: Array = (p["by_wave"] as Dictionary).keys()
 	waves.sort_custom(func(a: String, b: String) -> bool: return int(a) < int(b))
 	var rows := PackedStringArray()

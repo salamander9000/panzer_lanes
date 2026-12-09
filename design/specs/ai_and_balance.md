@@ -762,7 +762,7 @@ tools/batch.sh match-summary <files...> [--out summary.json]
 
 ```bash
 tools/batch.sh waves [--runs 20] [--seed 1] [--map lanes_03] [--waves light|normal] [--minutes 15] [--range short] [--structures off|front|all]
-    [--roster sides|mirror] [--mirror-side germany|allies] [--swap on|off] [--rules-override file.json] [--defender TANK_ID] [--hq-open on|off]
+    [--roster sides|mirror] [--mirror-side germany|allies] [--swap on|off] [--rules-override file.json] [--defender TANK_ID] [--hq-open on|off] [--no-parity on|off]
     [--level L] [--jobs N] [--first-run K] [--out path] [--print-lines] [--quiet]
 ```
 
@@ -772,23 +772,31 @@ events and state only (no sim change). Run i uses seed S + i; `--swap on` swaps 
 
 - **No tanks**: `Match.check_setup` refuses zero seats, so the match is built with one dummy tier 0 seat per team and `state.tanks` / `match.defs` are emptied before tick 0; the team sides
   (taken from the first tank of a team in the sim) are set on the state afterwards, so `--roster` / `--swap` work. Both HQs are then immune (`hq_needs_depot`, nobody captures a depot):
-  every run times out unless `--hq-open on` (or `{"hq_needs_depot": false}` in the override) lets the waves destroy the HQs. `--defender TANK_ID`: one stock `MatchBot` tank
+  every run times out unless `--hq-open on` lets the waves destroy the HQs; the flag does nothing tool-side in the run, it **writes `hq_needs_depot: false` into the batch override** (below),
+  like `--no-parity on` writes `identical_slots: false`. `--defender TANK_ID`: one stock `MatchBot` tank
   (normal level, `--level`) of that tank's side plays for the team that plays that side (team 0 in a mirror roster, so it must be of the mirror side) at its HQ place and plays normally;
   reported: deaths, kills by unit kind, seconds alive. Nothing is removed then.
-- **`--structures`**: `off` (default) = every structure except the two HQs is destroyed silently before tick 0 (no event, no gold; its obstacle stays as rubble); `front` = HQs plus the front
+- **`--structures`**: `off` (default) = every structure except the two HQs is killed silently before tick 0 (`alive` false, `hp` 0, `death_tick` stays -1; no event, no gold; its obstacle stays as rubble); `front` = HQs plus the front
   pillboxes (`bunker` objectives with `gates`, label "Front pillbox"); `all` = the map as built. Depots stay in every mode.
-- **`--rules-override file.json`**: an object deep-merged over `data/rules/match.json` (objects by key, arrays and numbers replace, so `composition` is replaced as a whole; `--waves light` reads
-  `wave_profiles.light.*`, the profile replaces the top-level key of the same name), plus optional top-level `units` `{unit id: partial unit json}` (a new id needs a complete unit)
-  and `economy` `{...}`. The merge is checked (slots exist for both sides, unit ids exist) and replaces the loaded copies in this process only; nothing is written to `data/`.
+- **The batch override** (`--rules-override file.json`, `--hq-open`, `--no-parity`): the file's object is deep-merged over `data/rules/match.json` (objects by key, arrays and numbers replace, so
+  `composition` is replaced as a whole; `--waves light` reads `wave_profiles.light.*`, the profile replaces the top-level key of the same name), plus optional top-level `units` `{unit id: partial unit
+  json}` (a new id needs a complete unit) and `economy` `{...}`; the flags then add `hq_needs_depot: false` / `identical_slots: false` (the flag wins over the file). The merged files go through
+  `DataDB.with_overrides(rules_match, economy, units)`, which swaps the copies in **only when** the same checks as `load_dir` pass for them (schema and cross-key checks of each file, unit ids / kinds /
+  sides of the composition, `wave_gold` of every used slot, and the slot parity of ADR 0063 while `identical_slots` is true); otherwise the batch is refused with the data errors and nothing runs.
+  A parity-breaking experiment (a unit of a slot changed for one side only) therefore needs `--no-parity on`. Nothing is written to `data/`; one process = one data set (children of `--jobs` rebuild it
+  from the same file and flags).
 - **Line keys** (documented in `WaveBatch`): `push {lane id: [[s, front team 0, front team 1], ...]}` every 30 s: the front of a team = the farthest `path_s` of its living, released wave
   vehicles on that lane minus half the lane's length = signed m past the lane midpoint toward the enemy (null = none alive); `contact` per lane = `(front0 - front1) / 2` at the last sample
   where both exist (m from the centre, + = toward team 1's HQ); `pairs [[lane, wave, winner 0|1|-1|null, s]]`: wave k of team 0 against wave k of team 1 on one lane, the winner is the side
   with units of that wave alive when the other wave's units are all dead (-1 = both died in the same tick, null = both alive at the time-out); `structures_fell [{label, objective, def, team, s,
   killer_wave, killer_kind, enemy_waves_alive}]` (HQ excluded); `kills {team: {kind: n}}` (units of that team destroyed), `gold_offered {team: {kind: gold}}` (their `wave_gold`, structures
-  excluded; no tank is paid, it is what the enemy could earn), `killed_by {victim kind: {killer kind | tank | none: n}}`, `alive_end`, `waves_spawned`, `hq_fell [[team, s]]`, `errors`, `defender_stats`.
+  excluded; no tank is paid, it is what the enemy could earn), `killed_by {victim kind: {killer kind | tank | none: n}}`, `alive_end`, `waves_spawned`, `hq_fell [[team, s]]`, `errors`, `defender_stats`. Every line also records what produced it: `override` (`{path, hash}`: the file path as given, "" with flags only, and the first
+  12 hex digits of the SHA-256 of the merged match rules, economy and named units with sorted keys; null = the data as loaded), `hq_open` (the data's `hq_needs_depot` is false), `range`, `level` (the
+  defender's bot level; recorded always). The summary carries them from the first line and prints them.
 - **Summary**: push mean / median per minute (sample at t s -> minute ceil(t / 60)) per team and per side; final contact point (n, mean, median, min, max, per lane); pairings: team 0 share and
   (roster sides) Germany share with a Wilson 95 % CI over the decided pairs and a verdict (`PASS: 0.5 inside the CI` / `FAIL`; the **mirror check** is the team 0 share of a `--roster mirror` run, in a
-  sides roster it is informational), wins per wave number; front pillbox: first-fall time per team (median / min / max, `none` = runs where none fell) and the wave of the unit that made the first fall;
+  sides roster it is informational), wins per wave number; **the same share, CI and verdicts per lane** (`pairs.by_lane`, printed with the lane's mean contact point), because the lanes of a map can be lopsided and cancel in the total (on `lanes_03`
+  team 0 wins the north lane about 83 : 424 and the south lane about 423 : 80: a total near 50 % passes the mirror check, each lane fails it); front pillbox: first-fall time per team (median / min / max, `none` = runs where none fell) and the wave of the unit that made the first fall;
   per side: waves spawned, units lost / killed by kind, **gold on offer per wave** by kind (the `wave_gold` of that side's units killed, divided by that side's waves spawned); the kill matrix; the defender.
 - Limits: pairings of one run share a seed and a map, so the CI treats them as independent (it is too narrow for a few runs: use 20+ runs); a wave that never meets the enemy wave (killed by a structure)
   still counts; the push distance uses `path_s` (a unit pushed off its path stands still in it); a removed structure leaves its rubble obstacle.
