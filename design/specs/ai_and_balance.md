@@ -758,6 +758,41 @@ tools/batch.sh match-summary <files...> [--out summary.json]
   `unspent_gold_min20` (stats at minute 20); all printed as text lines. Tier-reach times were already `tier_up_s`. Sanity (`--bots 3v3 --waves light --minutes 6 --runs 3`):
   XP per minute by tier Allies T0 58 / T1 33, Germany T0 6 / T1 20; passive gold 130 per seat-minute; `--jobs 3` file = `--jobs 1`, `match-summary` = the batch's own summary.
 
+### Waves mode (3.21, ADR 0063, `tools/wave_batch.gd`)
+
+```bash
+tools/batch.sh waves [--runs 20] [--seed 1] [--map lanes_03] [--waves light|normal] [--minutes 15] [--range short] [--structures off|front|all]
+    [--roster sides|mirror] [--mirror-side germany|allies] [--swap on|off] [--rules-override file.json] [--defender TANK_ID] [--hq-open on|off]
+    [--level L] [--jobs N] [--first-run K] [--out path] [--print-lines] [--quiet]
+```
+
+Lane against lane, **no tanks**: the waves of both teams spawn, walk and fight with their normal brains (`WaveBrain`, `UnitFire`, the structures of the map); the batch reads
+events and state only (no sim change). Run i uses seed S + i; `--swap on` swaps which team plays which side in odd runs; `--jobs` merges the lines in run order like `match`
+(the file equals the `--jobs 1` file); `out/batch/<stamp>_waves_<map>_<waves>_<structures>.jsonl` + `.summary.json`; exit 1 on bad usage, data problems or a run with errors.
+
+- **No tanks**: `Match.check_setup` refuses zero seats, so the match is built with one dummy tier 0 seat per team and `state.tanks` / `match.defs` are emptied before tick 0; the team sides
+  (taken from the first tank of a team in the sim) are set on the state afterwards, so `--roster` / `--swap` work. Both HQs are then immune (`hq_needs_depot`, nobody captures a depot):
+  every run times out unless `--hq-open on` (or `{"hq_needs_depot": false}` in the override) lets the waves destroy the HQs. `--defender TANK_ID`: one stock `MatchBot` tank
+  (normal level, `--level`) of that tank's side plays for the team that plays that side (team 0 in a mirror roster, so it must be of the mirror side) at its HQ place and plays normally;
+  reported: deaths, kills by unit kind, seconds alive. Nothing is removed then.
+- **`--structures`**: `off` (default) = every structure except the two HQs is destroyed silently before tick 0 (no event, no gold; its obstacle stays as rubble); `front` = HQs plus the front
+  pillboxes (`bunker` objectives with `gates`, label "Front pillbox"); `all` = the map as built. Depots stay in every mode.
+- **`--rules-override file.json`**: an object deep-merged over `data/rules/match.json` (objects by key, arrays and numbers replace, so `composition` is replaced as a whole; `--waves light` reads
+  `wave_profiles.light.*`, the profile replaces the top-level key of the same name), plus optional top-level `units` `{unit id: partial unit json}` (a new id needs a complete unit)
+  and `economy` `{...}`. The merge is checked (slots exist for both sides, unit ids exist) and replaces the loaded copies in this process only; nothing is written to `data/`.
+- **Line keys** (documented in `WaveBatch`): `push {lane id: [[s, front team 0, front team 1], ...]}` every 30 s: the front of a team = the farthest `path_s` of its living, released wave
+  vehicles on that lane minus half the lane's length = signed m past the lane midpoint toward the enemy (null = none alive); `contact` per lane = `(front0 - front1) / 2` at the last sample
+  where both exist (m from the centre, + = toward team 1's HQ); `pairs [[lane, wave, winner 0|1|-1|null, s]]`: wave k of team 0 against wave k of team 1 on one lane, the winner is the side
+  with units of that wave alive when the other wave's units are all dead (-1 = both died in the same tick, null = both alive at the time-out); `structures_fell [{label, objective, def, team, s,
+  killer_wave, killer_kind, enemy_waves_alive}]` (HQ excluded); `kills {team: {kind: n}}` (units of that team destroyed), `gold_offered {team: {kind: gold}}` (their `wave_gold`, structures
+  excluded; no tank is paid, it is what the enemy could earn), `killed_by {victim kind: {killer kind | tank | none: n}}`, `alive_end`, `waves_spawned`, `hq_fell [[team, s]]`, `errors`, `defender_stats`.
+- **Summary**: push mean / median per minute (sample at t s -> minute ceil(t / 60)) per team and per side; final contact point (n, mean, median, min, max, per lane); pairings: team 0 share and
+  (roster sides) Germany share with a Wilson 95 % CI over the decided pairs and a verdict (`PASS: 0.5 inside the CI` / `FAIL`; the **mirror check** is the team 0 share of a `--roster mirror` run, in a
+  sides roster it is informational), wins per wave number; front pillbox: first-fall time per team (median / min / max, `none` = runs where none fell) and the wave of the unit that made the first fall;
+  per side: waves spawned, units lost / killed by kind, **gold on offer per wave** by kind (the `wave_gold` of that side's units killed, divided by that side's waves spawned); the kill matrix; the defender.
+- Limits: pairings of one run share a seed and a map, so the CI treats them as independent (it is too narrow for a few runs: use 20+ runs); a wave that never meets the enemy wave (killed by a structure)
+  still counts; the push distance uses `path_s` (a unit pushed off its path stands still in it); a removed structure leaves its rubble obstacle.
+
 **Sanity batch (2026-12-01, before the playtest fixes and the siege round; `--runs 12 --seed 1 --level normal --minutes 25 --jobs 6`, nothing tuned):**
 12 of 12 time-outs, no HQ kill (both HQs at 3000 in 11 runs, 2997 in one); first depot capture median 129 s (110-759 s, 9 runs); tier-ups (first tank
 of that tier bought, median) Germany T1 211 s / T2 465 s, Allies T1 237 s / T2 473 s (T1 reached by 97 of 120 seats, T2 by 102); gold earned per seat

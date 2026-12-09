@@ -23,6 +23,13 @@
 #     PARALLEL: --jobs N starts N headless Godot processes (one run each, the next run takes a free slot) and merges the lines in run
 #     order, so the file equals the --jobs 1 file. Or by hand: --first-run K --runs M --out part.jsonl per process, then
 #     tools/batch.sh match-summary part1.jsonl part2.jsonl ...  (summary of existing lines, merged in the order given).
+#   tools/batch.sh waves [--runs 20] [--seed 1] [--map lanes_03] [--waves light|normal] [--minutes 15] [--range short] [--structures off|front|all]
+#        [--roster sides|mirror] [--mirror-side germany|allies] [--swap on|off] [--rules-override file.json] [--defender TANK_ID] [--hq-open on|off]
+#        [--jobs N] [--first-run K] [--out file.jsonl] [--print-lines] [--quiet]     (ROADMAP 3.21, ADR 0063: the waves fight on the lanes with NO tanks, unless --defender)
+#     Per run: push distance of each team's front per lane every 30 s, wave-vs-wave pairing winners (team 0 / side share, Wilson CI, mirror check), time to the first
+#     front pillbox (--structures front|all), gold on offer per wave by unit kind, kills / losses by kind, HQ fell, units alive. --structures off removes every structure
+#     but the HQs. --rules-override: JSON deep-merged over data/rules/match.json (+ optional top-level "units" {id: partial} and "economy"); arrays replace.
+#     Run i uses seed S+i; --jobs merges the lines in run order like match. out/batch/<stamp>_waves_<map>_<waves>_<structures>.jsonl + .summary.json.
 # Exit codes: 0 done, 1 bad usage or data problems (unknown option, --runs 0, bad --bots, a map without match support).
 set -euo pipefail
 cd "$(dirname "$0")/.."

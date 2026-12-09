@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless AI-vs-AI batch tool (design/specs/ai_and_balance.md#batch-tool). Run via tools/batch.sh.
 ## `duel` runs bot-vs-bot duels ([DuelBatch]); `match` runs bot-vs-bot NvN matches ([MatchBatch], ROADMAP 3.8 tool half);
-## `match-summary <files...>` rebuilds the match summary from `.jsonl` files (merging parallel pieces by hand).
+## `waves` runs lane against lane with no tanks ([WaveBatch], ROADMAP 3.21); `match-summary <files...>` rebuilds the match summary from `.jsonl` files (merging parallel pieces by hand).
 
 const USAGE := """usage:
   tools/batch.sh duel --a <tank> --b <tank> [--runs N=200] [--seed N=1] [--map ID=duel_arena] [--start NAME|random=headon]
@@ -41,6 +41,17 @@ const USAGE := """usage:
          gold; the first team to the kill score of data/rules/skirmish.json wins, respawn after a fixed time. Run i uses seed S+i; with --swap on the
          odd runs swap the sides of the two groups (a = germany in the even runs). One progress line per run (winner, score, length, stuck, bot
          errors), JSON lines in out/batch/<stamp>_skirmish_<map>_<teams>.jsonl, then the summary.)
+  tools/batch.sh waves [--runs N=20] [--seed N=1] [--map ID=lanes_03] [--waves light|normal=normal] [--minutes M=15 (WaveBatch.DEFAULT_MINUTES)] [--range short|medium|long=short]
+        [--structures off|front|all=off] [--roster sides|mirror=sides] [--mirror-side germany|allies=germany] [--swap on|off=on] [--rules-override file.json]
+        [--defender TANK_ID] [--level easy|normal|hard=normal] [--hq-open on|off=off] [--jobs N=1] [--first-run K=0] [--out path] [--print-lines] [--quiet]
+        (ROADMAP 3.21, ADR 0063: the waves of both teams fight each other on the lanes with **no tanks**; one JSON line per run in
+         out/batch/<stamp>_waves_<map>_<waves>_<structures>.jsonl plus <same name>.summary.json. Metrics: push distance over time (the front of each team per lane every 30 s,
+         m past the lane midpoint), wave-vs-wave pairing wins (team 0 / Germany share, Wilson 95 % CI, mirror check), time to the first front pillbox, gold on offer per wave by unit kind,
+         kills / losses by kind. --structures off removes every structure but the HQs, front keeps the HQs and the front pillboxes, all = the map as it is. Run i uses seed S+i;
+         --swap on swaps which team plays which side in the odd runs. --rules-override: a JSON object deep-merged over data/rules/match.json (objects by key, arrays replace;
+         `wave_profiles.<id>` keys for light), with the optional top-level `units` {id: partial unit json} and `economy` {...}; a relative path is relative to the project. --defender: one stock
+         MatchBot tank of that tank's side (team 0 in a mirror roster) plays normally; its deaths, kills by unit kind and time alive are reported. Without tanks both HQs are immune
+         (hq_needs_depot): --hq-open on lets the waves destroy them. --jobs / --first-run / --quiet as in match.)
   tools/batch.sh match-summary <file.jsonl...> [--out summary.json]      (the summary of existing match lines)"""
 
 ## `--range` takes an id; which ids exist is data (data/rules/ranges.json, ADR 0043: `RangePresets.ids`), the setup check refuses an unknown one.
@@ -66,9 +77,14 @@ const OPTIONS := {
 		"level-a": ["easy", "normal", "hard"], "level-b": ["easy", "normal", "hard"], "minutes": "posfloat", "swap": ["on", "off"],
 		"abilities": ["on", "off"], "out": "path", "print-lines": "flag", "range": "id",
 	},
+	"waves": {
+		"runs": "int", "seed": "int", "map": "id", "waves": "id", "minutes": "posfloat", "range": "id", "structures": ["off", "front", "all"],
+		"roster": ["mirror", "sides"], "mirror-side": ["germany", "allies"], "swap": ["on", "off"], "rules-override": "path", "defender": "id",
+		"level": ["easy", "normal", "hard"], "hq-open": ["on", "off"], "jobs": "pos", "first-run": "int", "out": "path", "print-lines": "flag", "quiet": "flag",
+	},
 	"match-summary": {"out": "path"},
 }
-const REQUIRED := {"duel": ["a", "b"], "match": [], "skirmish": [], "match-summary": []}
+const REQUIRED := {"duel": ["a", "b"], "match": [], "skirmish": [], "waves": [], "match-summary": []}
 const MATCH_MAX_PER_TEAM := 10
 
 
@@ -86,6 +102,8 @@ func _init() -> void:
 		quit(_match(parsed["opts"]))
 	elif parsed["mode"] == "skirmish":
 		quit(_skirmish(parsed["opts"]))
+	elif parsed["mode"] == "waves":
+		quit(_waves(parsed["opts"]))
 	else:
 		quit(_match_summary(parsed["files"], parsed["opts"]))
 
@@ -258,6 +276,129 @@ func _skirmish(o: Dictionary) -> int:
 	return 0
 
 
+## The [WaveBatch] options of parsed waves options ([method parse] `opts`).
+static func waves_options(o: Dictionary) -> Dictionary:
+	return {
+		"seed": int(o.get("seed", "1")), "map": o.get("map", WaveBatch.DEFAULT_MAP_ID), "waves": o.get("waves", "normal"),
+		"minutes": float(o.get("minutes", str(WaveBatch.DEFAULT_MINUTES))), "range": o.get("range", RangePresets.DEFAULT),
+		"structures": o.get("structures", "off"), "roster": o.get("roster", "sides"), "mirror_side": o.get("mirror-side", "germany"),
+		"swap": o.get("swap", "on") == "on", "defender": o.get("defender", ""), "level": o.get("level", "normal"), "hq_open": o.get("hq-open", "off") == "on",
+	}
+
+
+## Reads `--rules-override` (a relative path is relative to the project) and merges it into [param db]; the problems, empty = fine.
+func _waves_override(db: DataDB, o: Dictionary) -> PackedStringArray:
+	var errs := PackedStringArray()
+	if not o.has("rules-override"):
+		return errs
+	var path := str(o["rules-override"])
+	if path.is_relative_path():
+		path = ProjectSettings.globalize_path("res://").path_join(path)
+	if not FileAccess.file_exists(path):
+		errs.append("no such file %s (--rules-override)" % path)
+		return errs
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not parsed is Dictionary:
+		errs.append("%s is not a JSON object (--rules-override)" % path)
+		return errs
+	return WaveBatch.apply_override(db, parsed)
+
+
+## Runs the waves batch; returns the exit code (0 ok, 1 bad usage / data problems / a failed job / a run with errors).
+func _waves(o: Dictionary) -> int:
+	var opts := waves_options(o)
+	var runs := int(o.get("runs", "20"))
+	if runs < 1:
+		printerr("batch: --runs must be at least 1")
+		return 1
+	var db := DataDB.new()
+	var errs := db.load_dir("res://data")
+	if errs.is_empty():
+		errs = _waves_override(db, o)
+	if errs.is_empty():
+		errs = WaveBatch.check(db, opts)
+	if not errs.is_empty():
+		for e in errs:
+			printerr("batch: " + e)
+		return 1
+	var path := str(o.get("out", ""))
+	if path.is_empty():
+		var stamp := Time.get_datetime_string_from_system().replace("-", "").replace(":", "").replace("T", "-")
+		path = "out/batch/%s_waves_%s_%s_%s.jsonl" % [stamp, opts["map"], opts["waves"], opts["structures"]]
+	if path.is_relative_path():
+		path = ProjectSettings.globalize_path("res://").path_join(path)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var first_run := int(o.get("first-run", "0"))
+	var jobs := maxi(mini(mini(int(o.get("jobs", "1")), runs), OS.get_processor_count()), 1)
+	var quiet := o.has("quiet")
+	var t0 := Time.get_ticks_usec()
+	var lines := PackedStringArray()
+	if jobs > 1:
+		var got := _match_jobs(o, path, first_run, runs, jobs, "waves")
+		if got.is_empty():
+			return 1
+		lines = got
+	else:
+		for i in runs:
+			var text := WaveBatch.line(WaveBatch.run_one(db, opts, first_run + i))
+			lines.append(text)
+			if o.has("print-lines"):
+				print(text)
+			elif not quiet:
+				print(_waves_progress(text, i + 1, runs))
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		printerr("batch: cannot write %s (error %d)" % [path, FileAccess.get_open_error()])
+		return 1
+	for text in lines:
+		file.store_line(text)
+	file.close()
+	var parsed := WaveBatch.parse_lines(lines)
+	var failed := 0
+	for r in parsed:
+		if not (r.get("errors", []) as Array).is_empty():
+			failed += 1
+			printerr("batch: run %d has errors: %s" % [int(r["run"]), str(r["errors"])])
+	if quiet:
+		return 1 if failed > 0 else 0
+	var summary := WaveBatch.summarise(parsed)
+	var wall := float(Time.get_ticks_usec() - t0) / 1.0e6
+	print("")
+	for line in WaveBatch.summary_lines(summary):
+		print(line)
+	var ticks := 0
+	for r in parsed:
+		ticks += int(r.get("ticks", 0))
+	var tick_hz := int(db.rules("sim")["tick_hz"])
+	summary["perf"] = {"wall_s": snappedf(wall, 0.01), "ticks": ticks, "ticks_per_wall_s": roundi(float(ticks) / maxf(wall, 0.001)), "tick_hz": tick_hz}
+	print("")
+	print("perf: wall %.2f s, simulated %.0f s (%d ticks), %d ticks per wall second" % [wall, float(ticks) / float(tick_hz), ticks, roundi(float(ticks) / maxf(wall, 0.001))])
+	var summary_path := path.get_basename() + ".summary.json"
+	var sfile := FileAccess.open(summary_path, FileAccess.WRITE)
+	if sfile == null:
+		printerr("batch: cannot write %s (error %d)" % [summary_path, FileAccess.get_open_error()])
+		return 1
+	sfile.store_string(JSON.stringify(summary, "  ", true) + "\n")
+	sfile.close()
+	print("lines: " + path)
+	print("summary: " + summary_path)
+	return 1 if failed > 0 else 0
+
+
+## One progress line for a waves run line (`run 3 (4/20): 12 pairings decided, 1 front pillbox fell, 360.0 s`).
+static func _waves_progress(text: String, done: int, total: int) -> String:
+	var r: Variant = JSON.parse_string(text)
+	if not r is Dictionary or not (r as Dictionary).has("pairs"):
+		return "run %d/%d" % [done, total]
+	var d: Dictionary = r
+	var decided := 0
+	for p: Array in d["pairs"]:
+		if p[2] != null:
+			decided += 1
+	return "run %d (%d/%d): %d pairings decided of %d, %d structures fell, HQ fell %d, %.1f s" % [int(d["run"]), done, total, decided,
+		(d["pairs"] as Array).size(), (d["structures_fell"] as Array).size(), (d["hq_fell"] as Array).size(), float(d["length_s"])]
+
+
 ## The [MatchBatch] options of parsed match options ([method parse] `opts`).
 static func match_options(o: Dictionary) -> Dictionary:
 	var per_team := int(str(o.get("bots", "5v5")).split("v")[0])
@@ -325,8 +466,8 @@ func _match(o: Dictionary) -> int:
 ## Runs the global runs [param first_run] .. +[param runs]-1 in up to [param jobs] headless Godot processes, one run per process (a
 ## free slot takes the next run, so long matches do not leave processes idle). Returns the lines in run order, empty when a run failed;
 ## **a failed job's own output is lost** (it runs headless with `--quiet`; rerun it with `--jobs 1 --first-run K --runs 1` to see it).
-func _match_jobs(o: Dictionary, path: String, first_run: int, runs: int, jobs: int) -> PackedStringArray:
-	var passthrough: Array[String] = ["match"]
+func _match_jobs(o: Dictionary, path: String, first_run: int, runs: int, jobs: int, mode: String = "match") -> PackedStringArray:
+	var passthrough: Array[String] = [mode]
 	for key: String in o:
 		if key in ["runs", "first-run", "out", "jobs", "print-lines", "quiet"]:
 			continue
@@ -364,7 +505,7 @@ func _match_jobs(o: Dictionary, path: String, first_run: int, runs: int, jobs: i
 				printerr("batch: run %d produced no line (see the job's output with --jobs 1 --first-run %d --runs 1)" % [index, index])
 				failed = true
 			elif not o.has("print-lines"):
-				print(_progress(text, done, runs))
+				print(_progress(text, done, runs) if mode == "match" else _waves_progress(text, done, runs))
 			else:
 				print(text)
 	var lines := PackedStringArray()
@@ -461,10 +602,10 @@ static func parse_lines(lines: PackedStringArray) -> Array[Dictionary]:
 ## Returns {mode, opts, files} or {error}.
 static func parse(args: PackedStringArray) -> Dictionary:
 	if args.is_empty():
-		return {"error": "missing mode (duel, match, skirmish or match-summary)"}
+		return {"error": "missing mode (duel, match, skirmish, waves or match-summary)"}
 	var mode := args[0]
 	if not OPTIONS.has(mode):
-		return {"error": "unknown mode '%s' (duel, match, skirmish or match-summary)" % mode}
+		return {"error": "unknown mode '%s' (duel, match, skirmish, waves or match-summary)" % mode}
 	var allowed: Dictionary = OPTIONS[mode]
 	var opts := {}
 	var files: Array[String] = []
