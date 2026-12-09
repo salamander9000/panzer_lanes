@@ -1,0 +1,70 @@
+{
+	"_doc": "M7 Priest + variants (Hull_m7_priest, Turret_m4_mount, Gun_m2a1_105). Rollout of the m4_75 look (A25): default albedo = plain olive drab (defaults' tones); camo option = the m4_75 US 1944 black-over-OD patches, copied from bake/m4_75.json. Welded rolled-plate superstructure on the riveted M3 lower hull: no cast grain (the three-piece nose casting is small), m4_75's thin worn-olive welded edge wear. Weather heights: the defaults (sponson 1.20 m, deck 1.49-1.67 m: an M4-height hull).",
+	"id": "m7_priest",
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [
+				16,
+				16,
+				15
+			]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [
+				0.49,
+				0.497
+			],
+			"warp": 0.35,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"edge_wear": {
+		"_doc": "as m4_75 (welded M4A2 / M10 edges): thin (<= 1.5 cm), broken, worn olive instead of cream",
+		"edge_width": [
+			0.004,
+			0.015
+		],
+		"worn_toward": [
+			125,
+			118,
+			90
+		],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	},
+	"weather": {
+		"_doc": "deck 1.72 m (about the Pz IV's) but a short, high-sided hull: mud / splash a little lower than the defaults (TEXTURE_GUIDE 4.4)",
+		"mud_z": [
+			0.45,
+			1.15
+		],
+		"splash_z": 1.5
+	},
+	"film": {
+		"z": [
+			0.45,
+			1.5
+		]
+	},
+	"surface": {
+		"_doc": "round 2: the dark compartment paint (`grille`: floor, ammunition-rack tops, recesses) weathers like the tyres: dust / mud capped at weather.rubber_max (0.3), no chips or worn edges, so the open well stays dark and the rack tops don't sparkle at the game camera (critic round 1). The defaults' list plus grille.",
+		"rubber_names": [
+			"rubber",
+			"rubber_light",
+			"grille"
+		]
+	},
+	"bake": {
+		"_doc": "round 2: 160 AO samples (defaults 48): the narrow crevices of the open compartment (ammunition racks against the side walls) baked noisy AO that sparkled in the game's shadowed ambient light",
+		"samples_ao": 160
+	}
+}

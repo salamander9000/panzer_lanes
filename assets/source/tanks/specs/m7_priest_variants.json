@@ -1,0 +1,70 @@
+{
+	"_doc": "m7_priest_variants.glb (ADR 0025): the base parts as `Hull_m7_priest`, `Turret_m4_mount` (the gun mount, casemate ADR 0037), `Gun_m2a1_105` (extras base); the M7 has one gun and no kits. data_proposal: the measured shape and casemate keys for data/tanks/allies/m7_priest.json (not applied; the orchestrator decides).",
+	"hulls": {
+		"m7_priest": "base"
+	},
+	"turrets": {
+		"m4_mount": "base"
+	},
+	"guns": {
+		"m2a1_105": "base"
+	},
+	"gun_turret": {
+		"m2a1_105": "m4_mount"
+	},
+	"kits": {},
+	"data_proposal": {
+		"_doc": "Not applied to data/. check_variants.gd -- m7_priest --data <provisional tank json> --proposal res://assets/source/tanks/specs/m7_priest_variants.json applies `tank` in memory. Casemate: no shape.turret; muzzle barrel_length_m measured from the HULL CENTRE (3.00: muzzle level with the fender tips, published overhang 0); gun_arc_deg 15 (real 15 left / 30 right: the sim arc is symmetric, the smaller side); gun m2a1_105 is a new gun file (105 mm Howitzer M2A1, the field howitzer in the M4 mount; ballistics as m4_105, elevation -5 / +35).",
+		"tank": {
+			"shape": {
+				"hull": {
+					"length_m": 6.02,
+					"width_m": 2.6,
+					"height_m": 2.13,
+					"front_inset_from_m": 1.05,
+					"front_top_inset_m": 1.2,
+					"rear_inset_from_m": 1.25,
+					"rear_top_inset_m": 0.64
+				},
+				"muzzle": {
+					"barrel_length_m": 3.0,
+					"height_m": 1.9
+				}
+			},
+			"turret": {
+				"traverse_dps": 10,
+				"casemate": true,
+				"gun_arc_deg": 15
+			},
+			"configurations": [
+				{
+					"id": "how_105",
+					"name": "105 mm Howitzer M2A1",
+					"role": "artillery",
+					"price": 0,
+					"stock": true,
+					"guns": [
+						{
+							"gun": "m2a1_105",
+							"price": 0,
+							"stock": true,
+							"requires": null
+						}
+					],
+					"shape": {
+						"muzzle": {
+							"barrel_length_m": 3.0
+						}
+					}
+				}
+			]
+		},
+		"guns": {
+			"m2a1_105": {
+				"barrel_length_m": 3.0,
+				"min_elevation_deg": -5,
+				"max_elevation_deg": 35
+			}
+		}
+	}
+}
