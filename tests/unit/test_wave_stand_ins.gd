@@ -180,5 +180,5 @@ func test_blast_radius_follows_the_sim_rule() -> void:
 	assert_eq(FxView._blast_radius(null, ""), 0.0, "no gun")
 	var fx: Dictionary = _db.view("effects")["splash"]
 	for key: String in ["flash_radius_frac", "flash_duration_s", "count_per_m", "dirt_count_per_m", "lifetime_s", "size_m", "speed_per_m_mps",
-			"color", "dirt_color", "spread_deg", "gravity_mps2"]:
+			"color", "dirt_color", "spread_deg", "gravity_mps2", "dirt_lifetime_s", "max_blasts"]:
 		assert_true(fx.has(key), "effects.json splash.%s" % key)

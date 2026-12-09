@@ -56,6 +56,7 @@ var _player_id: int = 0
 var _rng := RandomNumberGenerator.new()
 var _timed: Array[Timed] = []
 var _burns: Array[Burn] = []
+var _blasts: Array[Array] = []     # the nodes of each HE blast still showing (cap `splash.max_blasts`)
 var _tracers: Dictionary = {}       # shell id -> Tracer
 var _shell_dirs: Dictionary = {}    # shell id -> launch dir (for the cosmetic bounce)
 var _wreck_fx: Dictionary = {}      # tank id -> Node3D (burning wreck)
@@ -424,13 +425,49 @@ func _blast_at(d: Dictionary) -> void:
 	if not _tracer_shown(tr, p):
 		return
 	var x: Dictionary = cfg
+	var live: Array[Array] = []   # blasts still showing: a salvo piles up, so at most `max_blasts` at once (the rest are skipped)
+	for b in _blasts:
+		if is_instance_valid(b[0]):
+			live.append(b)
+	_blasts = live
+	if _blasts.size() >= int(x["max_blasts"]):
+		return
 	var at := ViewUtil.v3(p, maxf(float(d.get("hit_height", 0.0)), 0.3))
 	var r := tr.blast_m
-	_flash(at, float(x["flash_radius_frac"]) * r, float(x["flash_duration_s"]), ViewUtil.color(x["color"]))
-	_burst(at, Vector3.UP, int(x["count_per_m"] * r), float(x["lifetime_s"]), float(x["size_m"]), float(x["speed_per_m_mps"]) * r,
-		ViewUtil.color(x["color"]), float(x["spread_deg"]), float(x["gravity_mps2"]))
-	_burst(Vector3(at.x, 0.3, at.z), Vector3.UP, int(x["dirt_count_per_m"] * r), float(x["lifetime_s"]), float(x["size_m"]),
-		float(x["speed_per_m_mps"]) * r * 0.7, ViewUtil.color(x["dirt_color"]), float(x["spread_deg"]), float(x["gravity_mps2"]) * 2.0)
+	var nodes: Array = []
+	nodes.append(_blast_flash(at, float(x["flash_radius_frac"]) * r, float(x["flash_duration_s"]), ViewUtil.color(x["color"])))
+	nodes.append(_burst(at, Vector3.UP, int(x["count_per_m"] * r), float(x["lifetime_s"]), float(x["size_m"]), float(x["speed_per_m_mps"]) * r,
+		ViewUtil.color(x["color"]), float(x["spread_deg"]), float(x["gravity_mps2"])))
+	nodes.append(_burst(Vector3(at.x, 0.3, at.z), Vector3.UP, int(x["dirt_count_per_m"] * r), float(x["dirt_lifetime_s"]), float(x["size_m"]),
+		float(x["speed_per_m_mps"]) * r * 0.7, ViewUtil.color(x["dirt_color"]), float(x["spread_deg"]), float(x["gravity_mps2"]) * 2.0))
+	_blasts.append(nodes)
+
+
+## The fireball of a blast: an additive, translucent sphere that fades out over [param duration] while it shrinks (it must not hide what is under it).
+func _blast_flash(at: Vector3, radius: float, duration: float, color: Color) -> Node3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = radius
+	sm.height = radius * 2.0
+	sm.radial_segments = 8
+	sm.rings = 4
+	mi.mesh = sm
+	var mat := ViewUtil.unshaded(color)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = at
+	add_child(mi)
+	var t := Timed.new()
+	t.node = mi
+	t.ttl = duration
+	t.total = duration
+	t.shrink = true
+	t.fade_material = mat
+	t.base_alpha = color.a
+	_timed.append(t)
+	return mi
 
 
 ## A shell hit a wave unit or structure (`unit` set, `target` -1): the flash and sparks of the armour result, where it is shown: a unit of
@@ -693,7 +730,7 @@ func _flash(at: Vector3, radius: float, duration: float, color: Color) -> void:
 
 ## One-shot particle burst at [param at] (frees itself after the lifetime).
 func _burst(at: Vector3, dir: Vector3, count: int, lifetime: float, size: float, speed: float, color: Color,
-		spread_deg: float, gravity_y: float) -> void:
+		spread_deg: float, gravity_y: float) -> Node3D:
 	var p := _particles(count, lifetime, size, speed, color, dir, spread_deg, gravity_y, true)
 	p.position = at
 	add_child(p)
@@ -702,6 +739,7 @@ func _burst(at: Vector3, dir: Vector3, count: int, lifetime: float, size: float,
 	t.ttl = lifetime + float(_fx["particles"]["free_pad_s"])
 	t.total = t.ttl
 	_timed.append(t)
+	return p
 
 
 func _particles(count: int, lifetime: float, size: float, speed: float, color: Color, dir: Vector3,
