@@ -7,6 +7,7 @@ Existing folder paths stay unchanged.
 
 | Folder | What | Approval |
 |---|---|---|
+| [spg_models_2026-12-09/](spg_models_2026-12-09/) | New SPG models (model only, not in the game yet): `wespe/` Wespe 10.5 cm SPG; open `wespe/README.md` (4 short questions), then `wespe/01_lineup_game_camera.png` | A56 |
 | [crew_voices_ingame_2026-12-08/](crew_voices_ingame_2026-12-08/) | Crew voices in the game: Esc -> Settings -> Sound -> Crew voices (Ours intercom / radio, RO2 and War Thunder references, local only). Audition of our takes: `crew_voices_2026-12-06/` | A54 |
 | [hud_edges_2026-12-08/](hud_edges_2026-12-08/) | HUD at the real screen corners by default (ultrawide): 3440x1440 HUD, pause menu, 1080p. Open `README.md` | A51 (note) |
 | [look_ship_2026-12-08/](look_ship_2026-12-08/) | New default look (cliffs A + ground C) on all six maps vs the old look, critic: ready, no regressions; lanes_03 playtest. Open `README.md` | A53 (approved 2026-12-08) |

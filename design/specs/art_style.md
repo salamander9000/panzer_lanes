@@ -386,6 +386,18 @@ node contract and palette as tiers 0-2; each README has the measurements, critiq
   +0.09 is modelled only, not simulated.
 - **Questions for David**: A37 in [APPROVALS](../APPROVALS.md). Follow-ups in [BUGS](../BUGS.md) (B232 on).
 
+### SPG models (2026-12-09)
+
+Model only, not in the game yet ([ADR 0051](../decisions/0051-artillery-mode-on-howitzer-tanks.md): dedicated SPG
+tanks come with a later integration task). Same method, node contract, palette and bake as the tier 0-3 tanks.
+
+- `wespe`: Sd.Kfz. 124 Wespe, series production 1943-44 ([README](../models/wespe/README.md)); `build_wespe.py` over
+  `build_pz2.py` / `build_pz4g.py`; open-topped fighting compartment, the howitzer on a casemate-style mount
+  ([ADR 0037](../decisions/0037-casemate-model-gun-mount-as-turret.md): `Turret` = mount, traverse ±17°, elevation
+  -5 / +42°), `Gun_lefh18_105` in `wespe_variants.glb` (no kits); 11,426 triangles baked, one 2048 atlas; the team
+  plate proposal sits on the loaders' well floor (moves with the mount). Critic R1 + critic-expert ready, polish R3
+  checked; questions in [APPROVALS](../APPROVALS.md) A56.
+
 ### Structures (2026-11-30)
 
 First world-art set, brought forward at David's request: AT gun bunker (depot / HQ defence and support emplacement),

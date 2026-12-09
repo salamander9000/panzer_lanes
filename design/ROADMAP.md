@@ -151,3 +151,7 @@ Tank models are made with each content item (ADR 0017); this phase is the world 
 
 More maps (Italy, east, Normandy), track hits, more call-ins, artillery SPGs, depot shops, ranked bots. Inbox:
 [IDEAS.md](IDEAS.md).
+
+Artillery SPG models (David 2026-12-09, model only, [ADR 0051](decisions/0051-artillery-mode-on-howitzer-tanks.md)):
+Wespe done 2026-12-09 ([design/models/wespe](models/wespe/README.md), pending David A56); data, sim and game
+integration of SPG tanks is a later task David starts.
