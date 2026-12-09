@@ -156,12 +156,26 @@ upgrades, crew, items and gold. The killer gets the bounty. The wreck stays as a
 ## Waves
 
 Every `wave_interval_s` (30 s) each HQ sends a wave along each lane path. Units live in `data/units/` and use the
-same combat rules (armour, ballistics, sight):
+same combat rules (armour, ballistics, sight). **Wave roles ([ADR 0063](../decisions/0063-wave-roles-siege-autocannons.md),
+2026-12-09, being built in task `wave-roles`):** each slot has a role and **identical numbers on both sides** (only model,
+paint and sound differ):
+- **Fast**: Kübelwagen / Willys jeep, MG; arrives first, soaks structure fire, cheap gold.
 - **Armoured car**: Sd.Kfz. 222 / M8 Greyhound.
-- **Half-track**: Sd.Kfz. 251 / M3, MG only; hurts waves and open tops.
+- **Autocannon half-track** (replaces the MG half-track): Sd.Kfz. 251/17 (2 cm) / M15A1 (37 mm); magazine bursts,
+  clears waves, chips light tanks and sides.
 - **AT half-track**: Sd.Kfz. 251/22 (PaK 40) / T48 GMC (57 mm), every 3rd wave. Drives with the wave, stops when an
   enemy is in sight and fires; slow traverse, narrow arc, fragile (David 2026-11-30: guns on half-tracks instead of
   towed guns).
+- **Light siege**: Sd.Kfz. 251/9 Stummel / M3 75 mm HMC, every 3rd wave (offset from the AT half-track): HE with
+  splash, bonus damage vs structures.
+- **Heavy siege**: Panzerwerfer 42 Maultier / 4.5 in rocket truck (CCKW), from minute ~8-10: rocket salvo, wide
+  scatter, big splash, heavy bonus vs structures, weak vs one tank.
+- **Siege reach:** siege weapons outrange the pillboxes (~60-65 m vs 50 m) but see only ~40-45 m; past their own sight
+  they fire only at targets their team sees.
+- Until the play check the new slots use stand-in models.
+
+Before ADR 0063 (the live data until `wave-roles` lands):
+- **Half-track**: Sd.Kfz. 251 / M3, MG only; hurts waves and open tops.
 - **Truck**: Opel Blitz / GMC CCKW, unarmed supply vehicle; gives gold when destroyed. **Out of the waves for now** (ADR 0043: not in `composition`; def, model and slot stay).
 
 Waves grow with the clock (`wave_growth`) and get later-war units in later tiers' time bands. The **wave brain**

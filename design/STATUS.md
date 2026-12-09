@@ -35,7 +35,10 @@ David split the next work (2026-12-04):
 - **Screen:** less by default, detail on Alt ([ADR 0048](decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md));
   Faction HUD theme is the default.
 - **Look:** painted, weathered, realistic colours at about Steel Division level. **No new models for now**
-  (2026-12-03): new guns and hulls use stand-ins (B292).
+  (2026-12-03): new guns and hulls use stand-ins (B292). Exception: the new wave units of [ADR 0063](decisions/0063-wave-roles-siege-autocannons.md)
+  get models once David's play check with stand-ins keeps their slot.
+- **Waves (2026-12-09, ADR 0063, task `wave-roles` running):** roles per slot, identical numbers on both sides, autocannons
+  instead of MGs, light + rocket siege that outranges pillboxes with team vision; stand-ins first.
 - **Roster:** chassis families per tier; own-role conversions are their own tanks ([ADR 0026](decisions/0026-roster-families-configurations.md)).
 - **Working rules David set:**
   - **No balancing while features are being built**; balance is its own task (now: the other agent).
