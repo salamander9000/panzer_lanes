@@ -37,8 +37,13 @@ David split the next work (2026-12-04):
 - **Look:** painted, weathered, realistic colours at about Steel Division level. **No new models for now**
   (2026-12-03): new guns and hulls use stand-ins (B292). Exception: the new wave units of [ADR 0063](decisions/0063-wave-roles-siege-autocannons.md)
   get models once David's play check with stand-ins keeps their slot.
-- **Waves (2026-12-09, ADR 0063, task `wave-roles` running):** roles per slot, identical numbers on both sides, autocannons
-  instead of MGs, light + rocket siege that outranges pillboxes with team vision; stand-ins first.
+- **Waves (ADR 0063, built 2026-12-10, A57):** roles per slot (fast car, armoured car, autocannon half-track, AT
+  half-track, light siege, rocket heavy siege from 7 min), identical numbers on both sides (validator `identical_slots`),
+  siege outranges pillboxes only with team vision, HE splash + `structure_damage_mult`; **stand-in models** until David's
+  play check; `tools/batch.sh waves` (lane vs lane, mirror check per lane). Numbers: [progression "Wave roles"](specs/progression.md#wave-roles-adr-0063).
+  Mirror waves 48-50 % (CI ok), unescorted waves never take a front pillbox, a light siege + spotter does; **3v3 bot
+  matches on lanes_03 still don't end** (0 of 24, first front pillbox fall median 764-847 s): the block is the front-line
+  rule / bots (decision A-E in Maps), not wave stats.
 - **Roster:** chassis families per tier; own-role conversions are their own tanks ([ADR 0026](decisions/0026-roster-families-configurations.md)).
 - **Working rules David set:**
   - **No balancing while features are being built**; balance is its own task (now: the other agent).
@@ -99,6 +104,7 @@ off**. Each row in [APPROVALS](APPROVALS.md) has the first file to open and the 
 
 | Row | What | First file in `review/` |
 |-----|------|------|
+| A57 | Play the reworked waves (ADR 0063): slots read apart? which earn a real model? autocannon / siege threat, shot cues | `wave_roles_2026-12-10/README.md` |
 | A56 | Wespe SPG model (model only, not in the game yet): look, 4 questions (well speckle B121, gun tube, team plate, edge chips) | `spg_models_2026-12-09/wespe/README.md`, then `wespe/01_lineup_game_camera.png` |
 | A55 | Play lanes_03 v2 (Match default): flank loops, forest edges, front pillboxes lock the depot; bot matches don't end yet: pick A-E after playing | `lanes03_v2_live_2026-12-09/README.md` |
 | A54 | Crew voices: Esc -> Settings -> Sound -> Crew voices, compare Ours (intercom / radio) with Red Orchestra 2 and War Thunder in play; default Ours (intercom) | `crew_voices_ingame_2026-12-08/`, `crew_voices_2026-12-06/03_listen_round3.html` |

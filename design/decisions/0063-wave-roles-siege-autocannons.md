@@ -55,3 +55,11 @@ pillbox, so on `lanes_03` v2 waves park just outside the front pillboxes and bot
   risk of snowballing waves, measured by the wave batch before David plays.
 - Truck slot stays out of the waves (ADR 0043); the truck models are reused as heavy-siege bases.
 - About 8 new models after the play check (Kübelwagen, jeep, 251/17, M15A1, 251/9, M3 75 mm HMC, Maultier, rocket CCKW).
+
+## Amendment (2026-12-10, orchestrator, as built)
+- Built as decided, with stand-in models (task `wave-roles`, [as built](../specs/progression.md#wave-roles-adr-0063)).
+- Balancer pass changed two first guesses (numbers in data, not a new decision): the heavy siege comes **from 7 min**
+  (`from_s` 420, first one wave 10 at 8:00 with light waves) instead of ~8-10, because at 9 min it arrived after the
+  light siege had already done the work; the light siege's bonus vs structures is x4 (was x3).
+- `caliber_mm` may differ per side (no sim rule reads a unit gun's caliber; it only picks the shot sound).
+

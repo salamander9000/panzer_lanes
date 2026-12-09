@@ -168,7 +168,7 @@ paint and sound differ):
   towed guns).
 - **Light siege**: Sd.Kfz. 251/9 Stummel / M3 75 mm HMC, every 3rd wave (offset from the AT half-track): HE with
   splash, bonus damage vs structures.
-- **Heavy siege**: Panzerwerfer 42 Maultier / 4.5 in rocket truck (CCKW), from minute ~8-10: rocket salvo, wide
+- **Heavy siege**: Panzerwerfer 42 Maultier / 4.5 in rocket truck (CCKW), from minute 7 (data `from_s` 420; ADR said ~8-10, balancer pass): rocket salvo, wide
   scatter, big splash, heavy bonus vs structures, weak vs one tank.
 - **Siege reach:** siege weapons outrange the pillboxes (~60-65 m vs 50 m) but see only ~40-45 m; past their own sight
   they fire only at targets their team sees.
@@ -911,3 +911,12 @@ Sim + data (task `wave-roles`, 2026-12-09); the lane-vs-lane wave batch, the bal
 | `heavy_siege` (maultier_pzw42 / cckw_rocket) | 140 | 5/3/3/3 | 7 | 42 | HE rockets: dmg 40, pen 20, range 65, magazine 8 x 0.3 s, mag reload 15, 170, disp 2.5/1.0, splash 6 m x0.7; structure x3.0; stop 0.95; priority structure, vehicle, tank; arc 120 |
 
 Shapes (mean of the two real vehicles) and muzzle data are identical per slot too. HE rule check: an HE round that does not penetrate does at least `he_min_mult` (30 %) of its damage, so a siege HE hit (pen 30 / 20) on a 60 mm pillbox plate is a partial hit for 30 % x its `structure_damage_mult`: never 0 (light siege 60 x 0.3 x 4.0 = 72 per direct hit), no rule change was needed. No sim rule reads a unit gun's `caliber_mm` (only `game/` fx and audio do), so it may differ per side.
+
+**Balancer pass (2026-12-10, `tools/batch.sh waves`, ~2 h):** mirror rosters 48.5-50.1 % (all inside the CI; per lane
+lopsided, B356); sides roster Germany 48 %; waves without siege never took a front pillbox in 15 min; with the siege
+and nothing opposing, the first front pillbox fell at 695 s (wave 12) with the first guesses and at 561 s with the chosen
+values (light siege `structure_damage_mult` 3.0 -> 4.0, heavy siege `from_s` 540 -> 420); equal waves wipe each other at
+the centre, so in a mirror nobody reaches a pillbox; a parked/bot tier 0-1 defender dies 0.10-0.22 times per minute;
+the HQ never fell to waves alone in 20 min (`--hq-open on`). Wave gold lowered to fast 30, autocannon 70,
+light_siege 120, heavy_siege 150 (a whole light wave pays ~612, the old one 443). 3v3 bot match on lanes_03 (12 runs,
+25 min): 0 ended before and after (first front pillbox fall median 764 s / 847 s; STATUS baseline 678 s), B357.
