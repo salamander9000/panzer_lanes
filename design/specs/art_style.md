@@ -118,7 +118,7 @@ Polish (2026-11-30, ADR 0017 amendment), shared by every tank the builder makes:
   camera azimuth turned away from the tank end the camera sees, so roof / long side / glacis and the front plates
   get different values; sky fill = gradient of the duel ProceduralSky colours at 0.42.
 - **In-game light (recommended; applied 2026-11-30, see [In game](#in-game-2026-11-30))**: DirectionalLight3D
-  `rotation_degrees` (-48, -75, 0), `light_energy` 1.6, shadows on (PSSM 2 splits), `light_angular_distance` 1.5;
+  `rotation_degrees` (-48, -75, 0), `light_energy` 1.6, shadows on (PSSM 4 splits), `light_angular_distance` 0 (plain PCF, `shadow_blur` 0.5; not PCSS, see [In game](#in-game-2026-11-30));
   ambient from the ProceduralSky (`ambient_light_sky_contribution` 1.0, energy 0.6) instead of a flat colour;
   tonemap AgX, exposure 1.0 (Filmic, white 6, as fallback); SSAO on (radius 1.0, intensity 2.0, power 1.5, detail
   0.5, horizon 0.06, sharpness 0.98, light_affect 0.15); no outline at default zoom (optional 1 px dark inverted-hull
@@ -159,7 +159,14 @@ The pz4g model and the recommended light are in the duel (`game/view/tank_view.g
   droops, tracks stop; the roof plate hides. The burning-wreck smoke is unchanged.
 - **Light**: `world.json` `light` applied by `WorldLight.apply` to the sun and the Environment of `duel.tscn` and
   `boot.tscn` (the sky colours stay in the scenes); values and meaning in the [pz4g Lighting
-  table](../models/pz4g/README.md#lighting). AgX, sky ambient, soft shadows from the west-south-west, SSAO. Shadows: 4 PSSM splits over a range that follows the camera distance (`shadow_range_cam_factor` x distance, the visible ground is only 0.85-1.45 distances away), 4096 shadow map and a high soft filter (`project.godot`; 8192 is a little cleaner but cost ~35 fps); a fixed 420 m range with 2 splits gave saw-tooth shadow edges.
+  table](../models/pz4g/README.md#lighting). AgX, sky ambient, soft shadows from the west-south-west, SSAO. Shadows: 4 PSSM splits over a range that follows the camera distance (`shadow_range_cam_factor` x distance, the visible ground is only 0.85-1.45 distances away), 4096 shadow map and a high soft filter quality 3 (`project.godot`; 8192 is a little cleaner but cost ~35 fps); a fixed 420 m range with 2 splits gave saw-tooth shadow edges.
+  **Shadow filter (B121 / B352 / B365, 2026-12-10)**: `sun_angular_distance_deg` is **0** (plain PCF, kernel = `shadow_blur` 0.5 shadow texels). Any value above 0 makes Godot's directional light use
+  **PCSS** (blocker search + penumbra filter, the kernel rotated per pixel by a screen hash, the search radius growing with the receiver's depth in the split). At the high game camera the
+  search misses and the per-pixel rotation shows as a light / dark dither inside tank shadows (far zoom) and a black / cream checker on the floor of open-topped vehicles (Wespe well, M7 Priest
+  compartment, M10 turret well) at default and far zoom; there is no TAA to average it. `0` removes it at no cost; 0.5 texels keeps the edge as narrow as before (10-90 % edge width 5 px at
+  the default zoom, same as PCSS 1.5; `shadow_blur` 1.0 gives 8 px, 2.0 gives 15 px) and the same darkness. Raising the PCSS filter quality (`soft_shadow_filter_quality` 4 / 5) or the angular
+  distance down to 0.5 only thins the dither; it does not remove it. The old look stays as the preset `shadow_today` (`--look=shadow_today`); the measuring tool is
+  `tools/shadow_look.sh` (+ `tools/shadow_metrics.py`). Do not set `sun_angular_distance_deg` above 0 again for "soft" shadows: widen `shadow_blur` instead.
 - **Outline switch**: `models.json` `outline.enabled` (default false): an inverted-hull overlay
   (`material_overlay`, cull front, grown along the normals) on every model mesh while the wheel zoom is at or beyond
   `min_zoom`; its width follows the camera so it stays about `grow_px` wide.

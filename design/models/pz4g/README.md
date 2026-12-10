@@ -224,7 +224,7 @@ contact shadow and corner occlusion come from Cycles itself.
 |---|---|---|
 | DirectionalLight3D `rotation_degrees` | (-48, -75, 0): sun from the west-south-west, 48 deg high; shadows fall east-north-east, the turret's shadow lands on the deck beside it | (-48, -75, 0), as recommended |
 | `light_energy`, `shadow_enabled` | 1.6, on (PSSM 2 splits, `shadow_blur` 1.0) | 1.6, shadows on; 4 PSSM splits over a range that follows the camera distance, 4096 shadow map, filter quality 3 (see art_style) |
-| `light_angular_distance` | 1.5 (slightly soft shadow edges) | 1.5 |
+| `light_angular_distance` | 1.5 (slightly soft shadow edges) | 1.5 until 2026-12-10, then 0 with `shadow_blur` 0.5 (PCSS dithered the shadows, B121; [art_style](../../specs/art_style.md#in-game-2026-11-30)) |
 | Environment ambient | `ambient_light_source` = Sky, `ambient_light_sky_contribution` 1.0, `ambient_light_energy` 0.6 (the existing ProceduralSkyMaterial: lighter from above, ground colour from below, so roofs and sides differ even in shade) | as recommended (sky, contribution 1.0, energy 0.6) |
 | Tonemap | `tonemap_mode` AgX, `tonemap_exposure` 1.0 (Filmic with `tonemap_white` 6 as the fallback) | AgX, exposure 1.0 |
 | SSAO | on: `ssao_radius` 1.0, `ssao_intensity` 2.0, `ssao_power` 1.5, `ssao_detail` 0.5, `ssao_horizon` 0.06, `ssao_sharpness` 0.98, `ssao_light_affect` 0.15 | on, as recommended |

@@ -1,0 +1,11 @@
+{
+  "id": "shadow_today",
+  "source": "estimated",
+  "note": "Shadow filter before the B121 fix (sun angular distance 1.5 = PCSS, blur 1.0). Baseline of the shadow study: tools/shadow_look.sh shadow_today <dir>.",
+  "world": {
+    "light": {
+      "sun_angular_distance_deg": 1.5,
+      "shadow_blur": 1.0
+    }
+  }
+}

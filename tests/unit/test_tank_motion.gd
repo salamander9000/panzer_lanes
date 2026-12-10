@@ -284,9 +284,23 @@ func test_world_light_applies_the_data() -> void:
 	assert_almost_eq(sun.rotation_degrees.y, -75.0, 1e-3)
 	assert_true(sun.shadow_enabled)
 	assert_eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
-	assert_almost_eq(sun.light_angular_distance, 1.5, 1e-6)
+	assert_eq(sun.light_angular_distance, 0.0, "angular distance 0 = plain PCF; above 0 Godot uses PCSS and dithers the shadows (B121)")
+	assert_almost_eq(sun.shadow_blur, float(l["shadow_blur"]), 1e-6)
 	assert_gte(sun.directional_shadow_max_distance, 420.0)
 	assert_eq(String(_db.view("duel")["default_player_tank"]), "pz4g")
+
+
+## B121 / B352 / B365: the shipped light must not use PCSS (sun_angular_distance_deg > 0); the filter radius stays small enough to keep the edges
+## crisp (>= 0.3: a smaller one shows the shadow map's texel steps) and the `shadow_today` preset restores the old PCSS look.
+func test_shadow_filter_is_plain_pcf_and_the_old_look_is_a_preset() -> void:
+	var world: Dictionary = _db.view("world")
+	var l: Dictionary = world["light"]
+	assert_eq(float(l["sun_angular_distance_deg"]), 0.0, "world.json light: no PCSS")
+	assert_between(float(l["shadow_blur"]), 0.3, 1.0, "PCF radius in shadow texels")
+	var old := LookPresets.apply(world, PackedStringArray(["shadow_today"]))
+	assert_eq(float(old["light"]["sun_angular_distance_deg"]), 1.5, "shadow_today = the PCSS look before the fix")
+	assert_eq(float(old["light"]["shadow_blur"]), 1.0)
+	assert_eq(float(old["light"]["sun_energy"]), float(l["sun_energy"]), "only the shadow filter differs")
 
 
 # --- in the duel scene ----------------------------------------------------------------------------------------

@@ -447,14 +447,14 @@
     "hit_height_turret_frac": 0.5
   },
   "light": {
-    "note": "Sun, ambient, tonemap and SSAO (game/view/world_light.gd, applied by the duel and the boot scene). The recipe: design/specs/art_style.md. shadow_max_distance_m is measured from the camera, so it must exceed the far-zoom camera distance (~420). ambient_source sky = lit by the scene's ProceduralSky (lighter from above); tonemap: linear | reinhard | filmic | aces | agx; shadow_splits 1 | 2 | 4.",
+    "note": "Sun, ambient, tonemap and SSAO (game/view/world_light.gd, applied by the duel and the boot scene). The recipe: design/specs/art_style.md. shadow_max_distance_m is measured from the camera, so it must exceed the far-zoom camera distance (~420). ambient_source sky = lit by the scene's ProceduralSky (lighter from above); tonemap: linear | reinhard | filmic | aces | agx; shadow_splits 1 | 2 | 4. sun_angular_distance_deg must stay 0 (plain PCF; shadow_blur = filter radius in shadow texels): any value above 0 switches Godot to PCSS, whose per-pixel rotated kernel dithers the shadow and the insides of open-topped vehicles at the game camera (B121 / B352 / B365; look preset shadow_today = the old PCSS look).",
     "sun_energy": 1.6,
     "sun_pitch_deg": -48,
     "sun_yaw_deg": -75,
-    "sun_angular_distance_deg": 1.5,
+    "sun_angular_distance_deg": 0.0,
     "shadows": true,
     "shadow_splits": 4,
-    "shadow_blur": 1.0,
+    "shadow_blur": 0.5,
     "shadow_max_distance_m": 420,
     "shadow_range_cam_factor": 1.6,
     "shadow_third_person_m": 160,

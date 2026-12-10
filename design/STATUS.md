@@ -104,6 +104,7 @@ off**. Each row in [APPROVALS](APPROVALS.md) has the first file to open and the 
 
 | Row | What | First file in `review/` |
 |-----|------|------|
+| A59 | Shadow speckle fix (PCSS -> PCF sun shadow): dots / well checker gone; taste: crisper long shadows of cliffs / trees | `shadow_speckle_2026-12-10/01_before_after_sheet.png`, then `13`-`16` |
 | A57 | Play the reworked waves (ADR 0063): slots read apart? which earn a real model? autocannon / siege threat, shot cues | `wave_roles_2026-12-10/README.md` |
 | A58 | M7 Priest SPG model (model only, not in the game yet): look, 5 questions (nose type, canvas bows, gun read, Sherman nose depth, well speckle) | `spg_models_2026-12-09/priest/README.md`, then `priest/01_lineup_game_camera_m7_m4_m10.png` |
 | A56 | Wespe SPG model (model only, not in the game yet): look, 4 questions (well speckle B121, gun tube, team plate, edge chips) | `spg_models_2026-12-09/wespe/README.md`, then `wespe/01_lineup_game_camera.png` |
