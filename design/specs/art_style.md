@@ -474,18 +474,6 @@ rusty steel hedgehogs, charred wrecks; the bunker gun keeps Dunkelgelb. `TeamMar
 `assets/textures/team_marker.tres` (StandardMaterial3D), so `set_structure_team` shows the true team colour. Geometry
 and triangles unchanged. Commands and checks: [units README "Texture bake"](../../assets/source/units/README.md#texture-bake-2026-12-03-task-map-assets).
 
-**ADR 0063 wave roles (2026-12-10, task wave-models).** Eight more units replace the stand-ins (David: "so you can tell
-them better apart"): Kübelwagen + MG 34, Willys MB + .50 (fast; `Body > Turret > Gun > Muzzle`), Sd.Kfz. 251/17 (2 cm
-Flak 38, shielded, 13° rest elevation) and M15A1 (M54 box mount) (autocannon), Sd.Kfz. 251/9 (closed late Aufbau,
-7.5 cm L/24) and M3 75 mm HMC / T30 (tall shield, short howitzer) (light siege), Panzerwerfer 42 "Maultier" (armoured
-half-track, 10 tubes) and a CCKW with a designed T27-type 3 x 8 rocket rack on a turntable (heavy siege; `Body > Gun >
-Muzzle`, the Maultier with `TrackL/R`). Builder: `wave2_de.py` / `wave2_us.py` modules called from `build_units.py`
-(spec key `module`, `--only`); atlases `units_de2` / `units_us2` (same recipes as `units_de` / `units_us`; `units_us2`
-keeps the worn-OD weapon parts pale, 130/124/88, for the read from above) with super paint `units_*2_super`. Game-read
-exceptions (in each model README): thicker barrels, 251/17 shield 1.05 x 0.45 m, pale weapon parts, the rocket rack
-firing forward. Each slot reads apart at default zoom at every heading; at far zoom the 251/17 vs 251/22 and the T30 vs
-T48 stay close (geometry cannot fix it; David decides, A59). Per-model READMEs: `design/models/<id>/`.
-
 ### Wave units (2026-11-30)
 
 Eight AI wave vehicles, assets only ([progression Waves](progression.md#waves), ADR 0026 amendment).
@@ -563,7 +551,7 @@ Muzzle`, the Maultier with `TrackL/R`). Builder: `wave2_de.py` / `wave2_us.py` m
 keeps the worn-OD weapon parts pale, 130/124/88, for the read from above) with super paint `units_*2_super`. Game-read
 exceptions (in each model README): thicker barrels, 251/17 shield 1.05 x 0.45 m, pale weapon parts, the rocket rack
 firing forward. Each slot reads apart at default zoom at every heading; at far zoom the 251/17 vs 251/22 and the T30 vs
-T48 stay close (geometry cannot fix it; David decides, A59). Per-model READMEs: `design/models/<id>/`.
+T48 stay close (geometry cannot fix it; David decides, A60). Per-model READMEs: `design/models/<id>/`.
 
 ### UI style (HUD themes, 2026-12-01)
 

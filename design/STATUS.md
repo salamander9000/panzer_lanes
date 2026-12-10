@@ -35,12 +35,12 @@ David split the next work (2026-12-04):
 - **Screen:** less by default, detail on Alt ([ADR 0048](decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md));
   Faction HUD theme is the default.
 - **Look:** painted, weathered, realistic colours at about Steel Division level. **No new models for now**
-  (2026-12-03): new guns and hulls use stand-ins (B292). Exception: the new wave units of [ADR 0063](decisions/0063-wave-roles-siege-autocannons.md)
-  get models once David's play check with stand-ins keeps their slot.
+  (2026-12-03): new guns and hulls use stand-ins (B292). Exception: the 8 new wave units of [ADR 0063](decisions/0063-wave-roles-siege-autocannons.md)
+  have their own baked models since 2026-12-10 (David chose models before his play check; A60).
 - **Waves (ADR 0063, built 2026-12-10, A57):** roles per slot (fast car, armoured car, autocannon half-track, AT
   half-track, light siege, rocket heavy siege from 7 min), identical numbers on both sides (validator `identical_slots`),
-  siege outranges pillboxes only with team vision, HE splash + `structure_damage_mult`; **stand-in models** until David's
-  play check; `tools/batch.sh waves` (lane vs lane, mirror check per lane). Numbers: [progression "Wave roles"](specs/progression.md#wave-roles-adr-0063).
+  siege outranges pillboxes only with team vision, HE splash + `structure_damage_mult`; **own models** (A60, task
+  `wave-models`); `tools/batch.sh waves` (lane vs lane, mirror check per lane). Numbers: [progression "Wave roles"](specs/progression.md#wave-roles-adr-0063).
   Mirror waves 48-50 % (CI ok), unescorted waves never take a front pillbox, a light siege + spotter does; **3v3 bot
   matches on lanes_03 still don't end** (0 of 24, first front pillbox fall median 764-847 s): the block is the front-line
   rule / bots (decision A-E in Maps), not wave stats.
@@ -104,6 +104,7 @@ off**. Each row in [APPROVALS](APPROVALS.md) has the first file to open and the 
 
 | Row | What | First file in `review/` |
 |-----|------|------|
+| A60 | Wave unit models (8 new, normal + super paint): slots apart at the game camera? far-zoom 251/17 vs 251/22 and T30 vs T48; super paint over weapon parts | `wave_models_2026-12-10/README.md`, `01`, `04`, in game `17`-`24` |
 | A59 | Shadow speckle fix (PCSS -> PCF sun shadow): dots / well checker gone; taste: crisper long shadows of cliffs / trees | `shadow_speckle_2026-12-10/01_before_after_sheet.png`, then `13`-`16` |
 | A57 | Play the reworked waves (ADR 0063): slots read apart? which earn a real model? autocannon / siege threat, shot cues | `wave_roles_2026-12-10/README.md` |
 | A58 | M7 Priest re-look (model only): bows + stowed tarp + rear baskets, Sherman-family nose deepened on M4 / M10 / M36 / M7 (B363); 3 short questions (bows up or off, bows darker, tarp bundle or roll) | `spg_models_2026-12-09/priest_r2/README.md`, then `priest_r2/01_noses_game_camera_before_after_x2.png` |
