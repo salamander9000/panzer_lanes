@@ -99,7 +99,7 @@ def spoked_idler(wn, rg, side):
 			r0, r1 = sp["hub_r"], sp["rim_in"] + 0.01
 			rm = (r0 + r1) / 2
 			c = (side * (wc + dx), idl["y"] + rm * math.cos(a), idl["z"] + rm * math.sin(a))
-			pz.obox(wn, c, (sp["spoke_w"], r1 - r0, sp["spoke_t"]), (math.degrees(a) - 90.0, 0, 0), "base")
+			pz.obox(wn, c, (sp["spoke_w"], r1 - r0, sp["spoke_t"]), (math.degrees(a), 0, 0), "base")  # radial (round 3: was -90, tangential bars that read as a hexagon ring)
 	pz.lathe_x(wn, [tuple(p) for p in sp["hub_profile"]], side * (wc + sp["hub_out"]), side, idl["y"], idl["z"], sp.get("hub_segs", 12),
 			   sp.get("hub_paints", "base"), "steel_dark", "base")
 

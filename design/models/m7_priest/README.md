@@ -1,17 +1,17 @@
 # m7_priest
 - Date: 2026-12-09
-- Made by: modeller for model-priest (round 1, polish round 2 2026-12-10)
+- Made by: modeller for model-priest (round 1, polish round 2, fix round 3 after the critic-expert gate, 2026-12-10)
 - What: 105 mm Howitzer Motor Carriage M7 "Priest" (USA), reference-driven casemate model:
   `assets/models/tanks/m7_priest.glb` + `assets/models/tanks/m7_priest_variants.glb` (base parts only: one gun, no kits),
   own family atlas `assets/textures/tanks/m7_priest/` (baked, ADR 0039)
 - Source / licence: own work; references linked only, never committed
-- Status: critic round 1 "ready for David"; round 2 polish done (critic backlog), awaiting the critic-expert gate; pending David. No tank data, no sim, no game integration yet (proposal below)
+- Status: critic round 1 "ready for David"; round 2 polish; critic-expert round 2 "fix round" (front right planes, M2A1 cradle); round 3 fixes done, awaiting the check round; pending David. No tank data, no sim, no game integration yet (proposal below)
 
 ## Look at these first (model only; the repo is public, so no third-party image is embedded)
 
 1. `compare_photos.png`: the model at the angles of six photos (Thun front right and rear left, APG front left, Fort
    Lewis front right, Anet 1944 left side, Beit ha-Totchan rear). Side by side with the photos: critic pack
-   `/data/art/work/panzer_lanes/priest/round2/02_compare_photos.png` (scratch). David's set (model-only / in-game,
+   `/data/art/work/panzer_lanes/priest/round3/02_compare_photos.png` and the front sheet `round3/11_front_vs_refs_SCRATCH.png` (scratch). David's set (model-only / in-game,
    numbered): `/data/art/work/panzer_lanes/priest/review_set/` (to `review/` after the critic-expert gate).
 2. `game_view_default.png`, `game_view_far.png`: game camera (Godot, real GPU, game light, default `short` preset
    and far zoom), headings 0 / 35 / 90 / 150 / 180 / 270 / 320, m7_priest | m4_75 | m10, native pixels x2.
@@ -36,8 +36,12 @@
 - **Raised sides: the folding ammunition protector plates** (FSMWO G128-W25, 16 Sep 1943, retrofitted to M7s overseas;
   factory from Mar 1944), shown raised. Wartime 1944 photos (Anet Aug 1944, Coutances, Morhet Jan 1945) show them up;
   no 1944 photo here shows the low sides, so the brief's "raised sides" is not a split that needs a second render.
-- **105 mm Howitzer M2A1 in the M4 mount**, 0.19 m right of the centre line, recoil cylinders **above** the tube (the M7
-  mounts the cradle inverted: APG, Thun, Fort Lewis photos). Gun id `m2a1_105` (new gun file, see the data proposal).
+- **105 mm Howitzer M2A1 in the M4 mount**, 0.19 m right of the centre line: ONE recoil cylinder above the tube and the
+  flat-fronted box cradle under it (drawing right-side view, Thun, APG, Fort Lewis; round 3: round 1-2 had a wrong
+  "inverted cradle" with two cylinders above). Gun id `m2a1_105` (new gun file, see the data proposal).
+- **Front on three planes** (round 3): only the driver's (left) part is the full-height 45 deg plate; centre and right
+  are a shallow shelf from the nose flange to a kink, then under the pulpit a steep wall up to the drum front, a
+  gusset from its inner edge back to the gun recess, and a sloped cheek on the driver plate's inner edge.
 - Top-hinged M3 Lee type **rear stowage bins** without the late (1944 factory) baskets; rear as the survivors show it
   (two lower engine doors, exhaust outlets under the upper rear plate, flat rear fenders); no external travel lock (the
   1943 lock is inside), no canvas-cover bows (fitted as a 1944 kit, FSMWO G128-W15; 1944 photos show them mostly
@@ -77,6 +81,7 @@ Each view of the sheet has its own scale; all were resampled to 255.5 px/m.
 | View | Scale (px/m) | Evidence |
 |---|---|---|
 | side (upper, left side) | 255.5 | length 6.02 m (front fender tip .. rear fender 1537 px: 255.3), ground contact 3.73 m (first .. last hub 954 px: 255.8), fire height 1.90 m (tube axis 485.5 px: 255.5) |
+| side (lower, right side; round 3) | 253.0 | registered on the left view: the mirrored running-gear band cross-correlated (scale 1.010, overlap 0.91), ground 1483 px; draws the canvas cover on |
 | front | 260.7 | tread 2.11 m (track centres 550 px); then over the tracks 2.53 m and the 0.42 m track agree |
 | rear | 262 | tread 2.11 m (553 px) |
 | top | 253 | length 6.02 m (1523 px) |
@@ -93,9 +98,13 @@ x right, y forward of the hull centre (midpoint of the 6.02 m), h above ground; 
 | Length overall (front fender tip to rear fender) | 6.02 (+3.01 / -3.01; model 6.021) | `shape.hull.length_m` | published 6.02 |
 | Width: side walls / sponsons | 2.60 (+-1.30) | `shape.hull.width_m` | tracks 2.53; pulpit overhangs to x +1.47, grip bars / side cable to -1.365 (not counted) |
 | Casemate roof = top of side walls and front plate | h 2.13 | `shape.hull.height_m` | pulpit to 2.50, MG to 2.92 above it |
-| Front insets | from 1.05, top 1.20 | `front_inset_from_m`, `front_top_inset_m` | measured on the mesh (round 2): from 1.05 top 1.21 |
+| Front insets | from 1.05, top 1.11 | `front_inset_from_m`, `front_top_inset_m` | measured on the mesh (round 3, the steep wall top at y 1.42 leads the 45 deg plate top) |
 | Rear insets | from 1.25, top 0.64 | `rear_inset_from_m`, `rear_top_inset_m` | flat rear fenders to -3.01 at h 1.20 (round 2), rear plate -2.78, deck 1.49-1.67, bins 1.88 |
-| Front plate | 45 deg, (y 2.42, h 1.21) to (1.50, 2.13); gun opening x -0.10..+0.78, bottom h 1.62 | | afvdatabase "30 deg": the side views of three sheets draw 45 |
+| Driver's plate (left) | 45 deg, (y 2.42, h 1.21) to (1.50, 2.13); x -1.30 to its inner edge (x -0.42 at the foot, -0.20 at the top: top view diagonal) | | left-side view; afvdatabase "30 deg" not on any sheet |
+| Front shelf (centre, right) | from the nose flange (2.42, 1.21) to the kink (1.83, 1.41), ~19 deg from horizontal, x -0.17..+1.30 | | right-side view (registered, below), Thun c041, APG c057 |
+| Steep wall under the pulpit | kink (1.83, 1.41) to (1.42, 2.13) at the drum front, ~60 deg; x from its inner edge (0.92 at the kink, 0.62 at the top) to 1.30 | | right-side view; top view diagonal (1.84, 0.89) -> (1.42, 0.65) |
+| Gusset; cheek; recess | gusset (0.92, 1.83, 1.41) / (0.62, 1.42, 2.13) / (0.72, 1.60, 1.41); cheek (-0.42, 2.42, 1.21) / (-0.20, 1.50, 2.13) / (-0.17, 1.83, 1.41); ledge behind the kink to y 1.60, open behind | | drawing front view (its internal x reads +0.06..0.15 right of the top view; top view used), Thun c034 |
+| Howitzer details | recoil cylinder dia 0.12, axis 0.175 above the bore (drawing 0.165), front cap at y 2.27-2.31 with three holes; cradle 0.22 wide, 0.25 below the bore, front face y 2.40; thicker rear tube r 0.10 to y 2.42 | | right-side view, photos |
 | Side wall cutaway / folding plate | wall h 1.865 from y +0.38 to the firewall; plate y +0.36..-0.95, h 1.84..2.13, hinged at its foot | | drawing; FSMWO G128-W25 |
 | Plates as built | 4.5 cm (side walls, front plate, firewall; real 1/2 in) | | round 2: the rim reads and the open compartment does not leak sun through thin walls in the game shadows |
 | Firewall; engine deck | y -0.96; deck h 1.67 at -0.97 to 1.49 at -2.74 | | |
@@ -126,7 +135,7 @@ CHECK gun_lateral_offset drawing/model +0.190 (sim: muzzle on the hull centre li
 
 **Data proposal** (`assets/source/tanks/specs/m7_priest_variants.json` `data_proposal`; integration task):
 
-- `data/tanks/allies/m7_priest.json` `shape`: hull length 6.02, width 2.60, height 2.13, front 1.05 / 1.20, rear 1.25 /
+- `data/tanks/allies/m7_priest.json` `shape`: hull length 6.02, width 2.60, height 2.13, front 1.05 / 1.11, rear 1.25 /
   0.64; muzzle `barrel_length_m` 3.00 (hull centre), `height_m` 1.90; no `shape.turret`; `turret` {`casemate`: true,
   `gun_arc_deg`: 15 (real 15 left / 30 right; the sim's arc is symmetric: the smaller side)}; stock configuration
   `shape.muzzle.barrel_length_m` 3.00.
@@ -150,8 +159,12 @@ CHECK gun_lateral_offset drawing/model +0.190 (sim: muzzle on the hull centre li
    values / CHECK lines, `build_nodes` without the M4 cast-hull checks, the welded spoked idler (an inner rim may go
    without spokes), `inner_cap: null` on road wheels / return rollers (no hidden hull-side cap), `HULLBOX` /
    `MEASURED` / `MOUNTBOX` lines. No shared builder file was edited.
-4. Overlay check every round (`render_ortho.py` + `overlay.py`, scratch tools copied from churchill): round 2 **side
-   p50 0.8 / p95 4.3 cm, top 2.3 / 11.0, front 1.2 / 8.6, rear 1.2 / 8.2** (round 1: side 0.4 / 4.3, top 2.3 / 11.4).
+4. Overlay check every round (`render_ortho.py` + `overlay.py`, scratch tools copied from churchill). Round 3 adds the
+   sheet's **right-side view** (`rside`: registered on the left view by cross-correlating the mirrored running-gear
+   band, 253.0 px/m, overlap 0.91; edges above h 2.15 masked: the drawing has the canvas cover on). Round 3: **side
+   p50 0.4 / p95 4.3 cm, right side 0.4 / 4.7, top 2.3 / 11.0, front 1.2 / 8.6, rear 1.2 / 8.2** (round 2: side 0.8 /
+   4.3; round 1: side 0.4 / 4.3, top 2.3 / 11.4). The rounds 1-2 overlay only tested the left side, so the wrong right
+   front passed it.
    Parts off by more than 5 cm: side: the rear fenders, flat at h 1.20 as both survivors show them (the drawing slopes
    them down to h 0.82: max 21 cm); top view: the drawing's
    front outline between the fenders at y +2.92 (the nose: the side view can't show it; the M4-family housing is kept
@@ -174,11 +187,10 @@ light lattice, driver's seat and levers, gun-mount pedestal / top carriage / tru
 ## Clearance (casemate mount, `tools/clearance.py`)
 
 Turret (mount) + Gun posed against the Hull mesh (triangle overlaps) at traverse 15 / 10 left, 0, 10 / 15 / 20 / 30
-right and elevation -5 / 0 / 10 / 20 / 35: **no overlaps anywhere**; smallest gaps: 30 right / +35: 2.0 cm in round 2
-(pulpit side of the opening; 2.8 cm in round 1, the ring now 16-sided), 15 left: 3.7-6.8 cm (left edge of the gun
-opening), 30 right / -5: 8.8 cm. The opening (x -0.10
-.. +0.78, bottom h 1.62) was widened from 0.70 after round-1 tests (30 right / -5 touched its right edge). Table:
-critic pack `round2/clearance.txt`. Gun -5 over the front plate: 18 cm.
+right and elevation -5 / 0 / 10 / 20 / 35: **no overlaps anywhere** (round 3 geometry: shelf, steep wall, gusset,
+cheek, ledge; cradle under the tube). Smallest gaps: 30 right / +35: 2.0 cm (pulpit ring), 30 right / -5: 3.3 cm,
+15 left: 3.7-6.8 cm (driver's cheek / plate). The gusset angles the recess so the cradle swings 30 deg right; the
+cheek keeps the 15 deg left clear (the cradle passes it with ~10 cm at h 1.7). Table: critic pack `round3/clearance.txt`.
 
 ## Godot check
 
@@ -188,12 +200,12 @@ critic pack `round2/clearance.txt`. Gun -5 over the front plate: 18 cm.
 check_variants.gd -- m7_priest --data /data/art/work/panzer_lanes/priest/data/m7_priest.check.json \
     --proposal res://assets/source/tanks/specs/m7_priest_variants.json
 CHECK m7_priest: casemate (Turret = gun mount, no ring check; muzzle measured from the hull centre)
-COMBO how_105/m2a1_105 no kits  hull m7_priest turret m4_mount tris 14162  muzzle 3.000 (data 3.000)  ok
+COMBO how_105/m2a1_105 no kits  hull m7_priest turret m4_mount tris 14376  muzzle 3.000 (data 3.000)  ok
       casemate muzzle: height 1.900, lateral +0.190 (right +), pivot (x +0.190, h 1.200, fwd 1.150)
 CHECK m7_priest: 1 combinations, 0 failures
 check_textures.gd -- m7_priest: 0 failures; 2048 atlas, 16.0 MB VRAM (21.3 MB with the camo albedo); body material
     m7_priest_body.tres on every body mesh, tracks tank_track.tres; 7 mesh surfaces per assembled tank
-check_weathering.gd -- m7_priest m7_priest_variants: Hull mean alpha 0.781, Turret 0.912, Gun 0.946, tracks 0.36,
+check_weathering.gd -- m7_priest m7_priest_variants: Hull mean alpha 0.779, Turret 0.912, Gun 0.951, tracks 0.36,
     wheels 0.55
 ```
 
@@ -203,28 +215,32 @@ Node contract: `Hull` > `Turret` (gun mount, origin (0.19, 1.20, -1.15) in Godot
 
 ## Triangles
 
-| Node | Round 1 | Round 2 |
-|---|---|---|
-| Hull | 5,092 | 4,484 |
-| Turret (mount) | 416 | 336 |
-| Gun | 684 | 668 |
-| TrackL / TrackR | 1,520 each | 1,520 each |
-| WheelsL / WheelsR | 3,384 each | 2,832 each |
-| **Total** | **16,000** (Godot 15,994) | **14,192** (Godot 14,162) |
+| Node | Round 1 | Round 2 | Round 3 |
+|---|---|---|---|
+| Hull | 5,092 | 4,484 | 4,630 |
+| Turret (mount) | 416 | 336 | 336 |
+| Gun | 684 | 668 | 640 |
+| TrackL / TrackR | 1,520 each | 1,520 each | 1,520 each |
+| WheelsL / WheelsR | 3,384 each | 2,832 each | 2,880 each |
+| **Total** | **16,000** (Godot 15,994) | **14,192** (Godot 14,162) | **14,406** (Godot 14,376) |
 
 Round 2 (critic backlog): road wheels and idler 18 -> 14 segments (the tyre ring still reads round in the low
 close-up), hidden hull-side caps of road wheels and return rollers off, inner idler rim without spokes, bogie pins
 6-sided, pulpit 20 / ring 16 segments, fewer nose bolts, grip-bar feet and fender bevels off. Now in m4_75's 14.3k
-class; the open compartment has inner faces the closed tanks don't.
+class; the open compartment has inner faces the closed tanks don't. Round 3: the front on three planes + gusset /
+cheek / ledge, filler cap, a fourth tray, the 18-sided idler rim (+214).
 
 ## Paint and readability
 
 - m4_75 olive drab and weathering recipe (running-gear factor 0.65, stars light); bake `bake/m7_priest.json` = the US
   defaults with the welded-edge wear, camo option black-over-OD patches (off), plus (round 2) `grille` weathering like
-  the tyres and 160 AO samples. Atlas 2,402 islands, 137 px/m.
+  the tyres and 160 AO samples. Atlas 2,436 islands, 134 px/m (round 3).
+- Grouser trays olive drab with a dark inside (round 3: they read as pale grey panels): two on the driver's plate, one
+  on the steep wall, one at the shelf corner (APG c057, drawing front / top views).
 - Rust only on the two exhaust outlets (round 2: the drawing's deflector grille read as a solid rust-red strip close to
   the red team hue).
-- Stars (white): 0.40 m on each side plate ahead of the pulpit / folding plate (Anet 1944, Brussels), 0.62 m on the
+- Stars (white): 0.40 m on each side plate ahead of the pulpit / folding plate (Anet 1944, Brussels; right star at y
+  1.38 behind the steep edge since round 3), 0.62 m on the
   engine deck between the tools (readable from above; tools moved to the deck sides to keep it whole).
 - Open compartment: inner walls `olive_drab_dark`, floor `grille`, rack tops `grille` with an `olive_drab_dark` lattice
   (one value step, round 2): a dark well from the game camera; the pulpit reads
@@ -242,6 +258,11 @@ arc (3 cm at the extreme; it swings +-0.38 m). Visible at every heading at defau
 firewall hides part of it with the rear toward the camera (game sheets).
 
 ## Known gaps
+
+- **Nose depth (family question for David, critic-expert R2 backlog, a reversal of round 1)**: the three-piece housing
+  is the m4_75 profile (+0.05 m): its front at y 2.61, 4 cm ahead of the sprocket axis, so the final-drive bells stand
+  proud and the tracks lead the nose by ~0.34 m; Thun c034 / c041 show the housing bulging to about track-front level
+  (est. 0.25-0.3 m short). The approved m4_75, m10 and m36 share it: a family fix, not changed here.
 
 - Canvas-cover bows and tarpaulin (1944 kit) not built; rear-bin baskets (1944 factory) not built.
 - Drawn but left off: late travel lock on the glacis, the front fenders' lower lip, the late exhaust deflector grille
@@ -277,7 +298,20 @@ tools/tank_texture_imports.sh m7_priest && godot --headless --path . --import
   folding plates flush inside, no 6 mm plate on a box, `grille` weathered like tyres, AO 160 samples); 14,192 tris
   (14-segment wheels, hidden caps off, fewer bolts); rear after the survivors (engine doors, outlets with the only
   rust, cable clamps, flat rear fenders); straight sloped front fender ends, nose flanges 1.5 cm prouder; team plate
-  0.8 x 0.55. Taste items untouched. Awaiting the critic-expert gate.
+  0.8 x 0.55. Taste items untouched.
+  **Critic-expert** (`/data/art/work/panzer_lanes/priest/critic_round2_expert.md`): **fix round**; identity mostly, style
+  yes / mostly. Fix now: [S3] the front right half on the wrong planes (one 45 deg plate across instead of shelf +
+  steep wall + gusset + cheek; reverses round 1), [S4] the howitzer not the M2A1 in its cradle (two cylinders above, no
+  cradle below). Backlog: nose depth (family, to David, reversal), shadow-dither checker in open compartments
+  (renderer, B121), idler spokes as a hexagon ring, the .50 a cleaner line than the howitzer at 0 / 320.
+- Round 3 (modeller, fix round, 2026-12-10; pack `.../priest/round3/index.md`): re-measured on the drawing's left- and
+  right-side views (the right view registered on the left one), the top and front views and the photos. Front rebuilt
+  on its planes: driver's 45 deg plate with an inner-edge cheek, shelf to the kink (1.83, 1.41), steep wall under the
+  pulpit to (1.42, 2.13), gusset, recess ledge, right side plate's front edge kinked; trays olive drab (two on the
+  driver's plate, one on the steep wall, one at the shelf corner), headlight in a hoop at the steep wall foot, filler
+  cap on the shelf. Howitzer: one recoil cylinder above (three-hole cap), box cradle under, thicker rear tube; the
+  "inverted cradle" line fixed. Idler: six radial spokes to an 18-sided rim (the builder had laid the spoke boxes
+  tangentially). Clearance re-run (no overlaps), overlay with the right-side view added. 14,406 tris.
 
 ## Taste for David
 
