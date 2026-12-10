@@ -397,6 +397,12 @@ tanks come with a later integration task). Same method, node contract, palette a
   -5 / +42°), `Gun_lefh18_105` in `wespe_variants.glb` (no kits); 11,426 triangles baked, one 2048 atlas; the team
   plate proposal sits on the loaders' well floor (moves with the mount). Critic R1 + critic-expert ready, polish R3
   checked; questions in [APPROVALS](../APPROVALS.md) A56.
+- `m7_priest`: 105 mm HMC M7, 1943 ALCO production as used in NW Europe 1944 ([README](../models/m7_priest/README.md));
+  `build_m7_priest.py` over `build_m4_75.py` / `build_pz4g.py` (HD VVSS, three-piece nose, open compartment with
+  `inner_paint`, pulpit + .50 in `Hull`), casemate mount (`Turret`, traverse 15° L / 30° R, elevation -5 / +35°),
+  `Gun_m2a1_105` in `m7_priest_variants.glb` (no kits); olive drab + stars as m4_75; 14,406 triangles, own 2048 atlas;
+  team plate proposal 0.8 x 0.55 m on the compartment floor. Critic R1 ready, critic-expert R2 fix round (front
+  planes, cradle), R3 fixes checked by critic: ready; questions in [APPROVALS](../APPROVALS.md) A58.
 
 ### Structures (2026-11-30)
 

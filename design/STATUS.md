@@ -105,6 +105,7 @@ off**. Each row in [APPROVALS](APPROVALS.md) has the first file to open and the 
 | Row | What | First file in `review/` |
 |-----|------|------|
 | A57 | Play the reworked waves (ADR 0063): slots read apart? which earn a real model? autocannon / siege threat, shot cues | `wave_roles_2026-12-10/README.md` |
+| A58 | M7 Priest SPG model (model only, not in the game yet): look, 5 questions (nose type, canvas bows, gun read, Sherman nose depth, well speckle) | `spg_models_2026-12-09/priest/README.md`, then `priest/01_lineup_game_camera_m7_m4_m10.png` |
 | A56 | Wespe SPG model (model only, not in the game yet): look, 4 questions (well speckle B121, gun tube, team plate, edge chips) | `spg_models_2026-12-09/wespe/README.md`, then `wespe/01_lineup_game_camera.png` |
 | A55 | Play lanes_03 v2 (Match default): flank loops, forest edges, front pillboxes lock the depot; bot matches don't end yet: pick A-E after playing | `lanes03_v2_live_2026-12-09/README.md` |
 | A54 | Crew voices: Esc -> Settings -> Sound -> Crew voices, compare Ours (intercom / radio) with Red Orchestra 2 and War Thunder in play; default Ours (intercom) | `crew_voices_ingame_2026-12-08/`, `crew_voices_2026-12-06/03_listen_round3.html` |
@@ -140,7 +141,7 @@ off**. Each row in [APPROVALS](APPROVALS.md) has the first file to open and the 
 "is weak" and E abilities are to be redone as immobilising / blinding / slowing shots
 ([progression_overhaul §7](specs/progression_overhaul.md#7-abilities)); dedicated SPG tanks (Wespe, Hummel, Priest,
 Sexton) when models are built again (ADR 0051); models started 2026-12-09 (David: Wespe and Priest, model only): Wespe done
-([design/models/wespe](models/wespe/README.md), A56), integration into the game is a later task.
+([design/models/wespe](models/wespe/README.md), A56), M7 Priest done ([design/models/m7_priest](models/m7_priest/README.md), A58), integration into the game is a later task.
 
 ## Balance (the other agent)
 

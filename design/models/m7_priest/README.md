@@ -5,7 +5,7 @@
   `assets/models/tanks/m7_priest.glb` + `assets/models/tanks/m7_priest_variants.glb` (base parts only: one gun, no kits),
   own family atlas `assets/textures/tanks/m7_priest/` (baked, ADR 0039)
 - Source / licence: own work; references linked only, never committed
-- Status: critic round 1 "ready for David"; round 2 polish; critic-expert round 2 "fix round" (front right planes, M2A1 cradle); round 3 fixes done, awaiting the check round; pending David. No tank data, no sim, no game integration yet (proposal below)
+- Status: critic round 1 "ready for David"; round 2 polish; critic-expert round 2 "fix round" (front right planes, M2A1 cradle); round 3 fixes done; critic round 3 (check) "ready for David"; pending David (APPROVALS A58). No tank data, no sim, no game integration yet (proposal below)
 
 ## Look at these first (model only; the repo is public, so no third-party image is embedded)
 
@@ -312,6 +312,9 @@ tools/tank_texture_imports.sh m7_priest && godot --headless --path . --import
   cap on the shelf. Howitzer: one recoil cylinder above (three-hole cap), box cradle under, thicker rear tube; the
   "inverted cradle" line fixed. Idler: six radial spokes to an 18-sided rim (the builder had laid the spoke boxes
   tangentially). Clearance re-run (no overlaps), overlay with the right-side view added. 14,406 tris.
+  **Critic round 3** (fresh `critic`, `/data/art/work/panzer_lanes/priest/critic_round3.md`): **ready for David**; both
+  fix-now items and the idler landed, identity yes, style yes, nothing new broken. Backlog: gun recess a little shallow
+  at the Thun c034 angle (BUGS).
 
 ## Taste for David
 
