@@ -16,6 +16,8 @@ extends SceneTree
 const GROUPS := {
 	"units_us": ["units", ["gmc_cckw", "m3_halftrack", "m8_greyhound", "t48_gmc"]],
 	"units_de": ["units", ["opel_blitz", "sdkfz222", "sdkfz251_1", "sdkfz251_22"]],
+	"units_us2": ["units", ["willys_jeep", "m15a1", "m3_75_hmc", "cckw_rocket"]],   # ADR 0063 wave roles (task wave-models)
+	"units_de2": ["units", ["kubelwagen", "sdkfz251_17", "sdkfz251_9", "maultier_pzw42"]],
 	"structures": ["structures", ["at_gun_bunker", "pillbox", "sandbag_wall", "tank_traps"]],
 }
 const TRACK_MAT := "res://assets/textures/tanks/tank_track.tres"

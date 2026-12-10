@@ -47,8 +47,8 @@
       },
       "default_ammo": "he"
     },
-    "muzzle_height_m": 2.2,
-    "muzzle_offset_m": 1.0,
+    "muzzle_height_m": 2.5,
+    "muzzle_offset_m": 0.0,
     "arc_deg": 120,
     "traverse_dps": 40,
     "deploy_s": 0.0,
@@ -75,5 +75,5 @@
     "shape",
     "weapon"
   ],
-  "note": "Heavy siege slot, the Allied side of the Panzerwerfer 42: see maultier_pzw42. Stand-in model: the gmc_cckw truck. ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated)."
+  "note": "Heavy siege slot, the Allied side of the Panzerwerfer 42: see maultier_pzw42. Own model (wave2_us.py, the CCKW with a designed T27-type rack). ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated). Muzzle height / offset: the mean of the two sides' model muzzles (task wave-models, 2026-12-10; offset >= 0)."
 }

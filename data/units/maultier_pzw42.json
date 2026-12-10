@@ -47,8 +47,8 @@
       },
       "default_ammo": "he"
     },
-    "muzzle_height_m": 2.2,
-    "muzzle_offset_m": 1.0,
+    "muzzle_height_m": 2.5,
+    "muzzle_offset_m": 0.0,
     "arc_deg": 120,
     "traverse_dps": 40,
     "deploy_s": 0.0,
@@ -75,5 +75,5 @@
     "shape",
     "weapon"
   ],
-  "note": "Heavy siege slot (from minute 9): a rocket salvo, magazine 8 rounds 0.3 s apart, a 15 s reload; a wide dispersion cone (2.5 deg, per-round scatter) so a salvo spreads; splash 6 m / 70 %, structure_damage_mult 3.0, reach 65 m (reach_past_sight: fires only at what its team sees). Very thin armour (5/3/3). HE pen 20: almost nothing against a single tank (30 % minimum). Picks structures first, stops at 95 % of its reach. Stand-in model: the opel_blitz truck (the Maultier is a truck with half-track rear). Arc 120 deg. ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated)."
+  "note": "Heavy siege slot (from minute 9): a rocket salvo, magazine 8 rounds 0.3 s apart, a 15 s reload; a wide dispersion cone (2.5 deg, per-round scatter) so a salvo spreads; splash 6 m / 70 %, structure_damage_mult 3.0, reach 65 m (reach_past_sight: fires only at what its team sees). Very thin armour (5/3/3). HE pen 20: almost nothing against a single tank (30 % minimum). Picks structures first, stops at 95 % of its reach. Own model (wave2_de.py). Arc 120 deg. ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated). Muzzle height / offset: the mean of the two sides' model muzzles (task wave-models, 2026-12-10; offset >= 0)."
 }

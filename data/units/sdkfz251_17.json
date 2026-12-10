@@ -45,8 +45,8 @@
       },
       "default_ammo": "ap"
     },
-    "muzzle_height_m": 2.0,
-    "muzzle_offset_m": 1.5,
+    "muzzle_height_m": 2.15,
+    "muzzle_offset_m": 1.1,
     "arc_deg": 360,
     "traverse_dps": 90,
     "deploy_s": 0.0,
@@ -71,5 +71,5 @@
     "shape",
     "weapon"
   ],
-  "note": "Autocannon slot (replaces the MG half-track): magazine bursts of 5 rounds 0.25 s apart, then a 3 s magazine reload; per-round scatter. Pen 32 hurts the sides of light tanks (Pz II 15 mm, Stuart 20, Pz III 30) and clears other wave units, chips fronts; structure_damage_mult 0.5 (a poor pillbox killer); picks wave vehicles first, then tanks, then structures. Open top (roof 3). ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated)."
+  "note": "Autocannon slot (replaces the MG half-track): magazine bursts of 5 rounds 0.25 s apart, then a 3 s magazine reload; per-round scatter. Pen 32 hurts the sides of light tanks (Pz II 15 mm, Stuart 20, Pz III 30) and clears other wave units, chips fronts; structure_damage_mult 0.5 (a poor pillbox killer); picks wave vehicles first, then tanks, then structures. Open top (roof 3). ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated). Muzzle height / offset: the mean of the two sides' model muzzles (task wave-models, 2026-12-10; offset >= 0)."
 }

@@ -1,0 +1,176 @@
+{
+  "unit_id": "m3_75_hmc",
+  "_doc": "75 mm Howitzer Motor Carriage T30 (game id m3_75_hmc, ADR 0063 light siege slot). Real vehicle: M3 chassis + fighting compartment numbers of specs/m3_halftrack.json, windscreen armour folded forward onto the bonnet, 75 mm pack howitzer M1A1 on mount T10 with the tall wedge shield after drawing the-blueprints 75670 (shield top 2.50 m: drawing 2.56, published 2.30 over the shield) and photos TM 9-710 fig. 13 / England 1943 (US Army, public domain). The shield traverses with the howitzer (Gun node). Rear .50 on its pedestal (TM 9-2800). Read exaggeration (critic R1: a \"T\" from above): howitzer tube radius gun_r 0.10 (real ~0.055-0.06, ~1.7x) with a dark muzzle band band_m 0.15 m, tube / housing / shield crest cap in the pale worn OD (units_us2 tone 130/124/88). Designed: nothing. The housing on the tube in front of the shield follows the drawing (an armoured flap was added over the tube, Tank Encyclopedia).",
+  "module": "wave2_us",
+  "build": "t30",
+  "side": "allies",
+  "footprint_m": [
+    2.22,
+    6.18
+  ],
+  "kind": "ht3",
+  "axles": [
+    1.93
+  ],
+  "r": 0.51,
+  "tyre": 0.28,
+  "xc": 0.93,
+  "sections": [
+    [
+      2.28,
+      0.5,
+      0.61,
+      0.55,
+      1.12,
+      0.49,
+      1.28
+    ],
+    [
+      1.12,
+      0.65,
+      0.62,
+      0.77,
+      1.21,
+      0.7,
+      1.43
+    ],
+    [
+      0.69,
+      0.73,
+      0.64,
+      0.85,
+      1.27,
+      0.82,
+      1.47
+    ]
+  ],
+  "bay": [
+    [
+      0.7,
+      0.92,
+      1.9,
+      0.93,
+      1.04
+    ],
+    [
+      -2.88,
+      0.92,
+      1.9,
+      0.93,
+      1.04
+    ]
+  ],
+  "track_ends": [
+    [
+      -0.34,
+      0.66,
+      0.27
+    ],
+    [
+      -2.36,
+      0.67,
+      0.27
+    ]
+  ],
+  "road": [
+    -0.75,
+    -1.1,
+    -1.58,
+    -1.95
+  ],
+  "road_r": 0.17,
+  "track_x": [
+    0.7,
+    1.07
+  ],
+  "gun": [
+    0,
+    -0.5,
+    2.07
+  ],
+  "tip": 0.76,
+  "gun_r": 0.1,
+  "shield": {
+    "half_w": 0.9,
+    "z0": 1.92,
+    "z1": 2.6,
+    "front_y": -0.12,
+    "crest_y": -0.56,
+    "rear_y": -0.68,
+    "crest_cap": 0.16
+  },
+  "mg_post": [
+    0,
+    -2.37,
+    2.3
+  ],
+  "marker": [
+    0,
+    1.85,
+    1.35
+  ],
+  "marker_size": [
+    0.4,
+    0.3
+  ],
+  "tube_paint": "olive_drab_worn",
+  "views": {
+    "_doc": "drawing the-blueprints 75670 (preview 500 px): side and plan registered on the overall length 6.18 m and the ground. Art-scale.",
+    "side": {
+      "image": "/data/art/cache/wave_models/m3_75_hmc/75670.jpg",
+      "crop": [
+        0,
+        0,
+        500,
+        200
+      ],
+      "o": [
+        232,
+        198
+      ],
+      "s": [
+        74.4,
+        74.4
+      ],
+      "u": [
+        "y",
+        -1
+      ],
+      "v": [
+        "z",
+        -1
+      ]
+    },
+    "top": {
+      "image": "/data/art/cache/wave_models/m3_75_hmc/75670.jpg",
+      "crop": [
+        0,
+        425,
+        470,
+        600
+      ],
+      "o": [
+        227,
+        508
+      ],
+      "s": [
+        73.5,
+        73.5
+      ],
+      "u": [
+        "y",
+        -1
+      ],
+      "v": [
+        "x",
+        -1
+      ]
+    }
+  },
+  "housing": [
+    0.85,
+    0.16,
+    0.42
+  ],
+  "band_m": 0.15
+}

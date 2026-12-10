@@ -1,0 +1,225 @@
+{
+  "unit_id": "willys_jeep",
+  "_doc": "Willys MB / Ford GPW 1/4 ton 4x4 with the M31 pedestal and a .50 M2 HB (ADR 0063 fast slot). Real vehicle: drawings the-blueprints 83092 / 84070 (scale from the 2.032 m wheelbase), photo Mayen 1945 (pedestal behind the front seats). Windscreen folded forward onto the bonnet (brief: the MG must read). Read exaggeration: M2 barrel radius gun_r 0.045 m (real ~0.016; critic R1: the gun did not show from above) and support sleeve x1.55; barrel, receiver and ammo can in gun_paint olive_drab_worn (the units_us2 bake keeps it as a pale worn OD, 130/124/88). Interior stations (cowl 0.60, steering wheel 0.10, front seat backs -0.38, pedestal -0.50) from the side views of 83092 / 84070 and the Mayen photo; the 83092 plan puts the cowl ~0.4 m further back than both side views (side views win). Designed: nothing. Wave2 module wave2_us.py, build 'jeep'.",
+  "module": "wave2_us",
+  "build": "jeep",
+  "side": "allies",
+  "kind": "jeep",
+  "footprint_m": [
+    1.57,
+    3.36
+  ],
+  "axles": [
+    1.155,
+    -0.875
+  ],
+  "r": 0.37,
+  "tyre": 0.16,
+  "xc": 0.62,
+  "ring": [
+    0,
+    -0.5,
+    0.5
+  ],
+  "gun": [
+    0,
+    -0.5,
+    1.48
+  ],
+  "tip": 0.7,
+  "gun_r": 0.045,
+  "marker": [
+    0,
+    1.22,
+    1.08
+  ],
+  "marker_size": [
+    0.42,
+    0.3
+  ],
+  "bonnet": [
+    [
+      1.43,
+      0.39,
+      0.8,
+      0.42,
+      1.0,
+      0.38,
+      1.06
+    ],
+    [
+      0.62,
+      0.41,
+      0.8,
+      0.44,
+      1.01,
+      0.4,
+      1.075
+    ]
+  ],
+  "wing_yz": [
+    [
+      0.6,
+      0.8
+    ],
+    [
+      1.4,
+      0.8
+    ],
+    [
+      1.53,
+      0.74
+    ],
+    [
+      1.6,
+      0.6
+    ]
+  ],
+  "tub": {
+    "rear": -1.5,
+    "side_yz": [
+      [
+        -1.5,
+        0.46
+      ],
+      [
+        -1.32,
+        0.46
+      ],
+      [
+        -1.298,
+        0.554
+      ],
+      [
+        -1.22,
+        0.689
+      ],
+      [
+        -1.1,
+        0.79
+      ],
+      [
+        -0.953,
+        0.843
+      ],
+      [
+        -0.797,
+        0.843
+      ],
+      [
+        -0.65,
+        0.79
+      ],
+      [
+        -0.53,
+        0.689
+      ],
+      [
+        -0.452,
+        0.554
+      ],
+      [
+        -0.43,
+        0.46
+      ],
+      [
+        0.6,
+        0.46
+      ],
+      [
+        0.6,
+        1.0
+      ],
+      [
+        0.5,
+        0.95
+      ],
+      [
+        0.4,
+        0.76
+      ],
+      [
+        0.3,
+        0.7
+      ],
+      [
+        -0.02,
+        0.7
+      ],
+      [
+        -0.14,
+        0.78
+      ],
+      [
+        -0.24,
+        0.9
+      ],
+      [
+        -1.5,
+        0.91
+      ]
+    ]
+  },
+  "views": {
+    "_doc": "drawing the-blueprints 83092 (preview 500 px, local cache): upper side view (windscreen folded) registered on the two axle centres (2.032 m wheelbase = 147 px) and the ground; plan view registered on the overall length 3.36 m and the centre line. Art-scale.",
+    "side": {
+      "image": "/data/art/cache/wave_models/willys_jeep/83092.jpg",
+      "crop": [
+        0,
+        0,
+        250,
+        122
+      ],
+      "o": [
+        123.4,
+        114.5
+      ],
+      "s": [
+        72.4,
+        72.4
+      ],
+      "u": [
+        "y",
+        1
+      ],
+      "v": [
+        "z",
+        -1
+      ],
+      "exclude": [
+        "Turret",
+        "Gun"
+      ]
+    },
+    "top": {
+      "image": "/data/art/cache/wave_models/willys_jeep/83092.jpg",
+      "crop": [
+        372,
+        0,
+        500,
+        252
+      ],
+      "o": [
+        439.5,
+        126.5
+      ],
+      "s": [
+        70.5,
+        70.5
+      ],
+      "u": [
+        "x",
+        -1
+      ],
+      "v": [
+        "y",
+        1
+      ],
+      "exclude": [
+        "Turret",
+        "Gun"
+      ]
+    }
+  },
+  "gun_paint": "olive_drab_worn"
+}

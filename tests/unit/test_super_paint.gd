@@ -17,11 +17,11 @@ func _wave_units() -> Array[UnitState]:
 	s.add_seat(0, "pz4g")
 	s.add_seat(1, "m4_75")
 	var m := Match.new(_db, s, 1)
-	for i in m.state.match_rules.first_wave_ticks + 12 * 30:   # (every unit of the first wave is released, the stand-ins without a model are skipped below)
+	for i in m.state.match_rules.first_wave_ticks + 12 * 30:   # (every unit of the first wave is released)
 		m.step({})
 	var out: Array[UnitState] = []
 	for u in m.state.units:
-		if not u.is_structure() and u.released and (_db.view("models")["units"] as Dictionary).has(u.def_id):   # (the ADR 0063 stand-ins have no model yet)
+		if not u.is_structure() and u.released and (_db.view("models")["units"] as Dictionary).has(u.def_id):   # (a unit without a model entry draws a box)
 			out.append(u)
 	return out
 
@@ -102,21 +102,21 @@ func test_team_marker_is_untouched_by_the_super_paint() -> void:
 
 
 func test_the_super_material_is_shared_between_units() -> void:
-	var units := _wave_units()
-	var first: Material = null
-	for u in units:
-		if u.def.side != units[0].def.side or (_db.view("models")["units"][u.def_id] as Dictionary).has("tint"):
-			continue   # (a tinted stand-in, ADR 0063, wears a tinted copy of the super paint: tests/unit/test_wave_stand_ins.gd)
+	# one shared super material per atlas (units_de / units_de2 / units_us / units_us2), not one per unit
+	var first: Dictionary = {}   # super material name -> the material
+	for u in _wave_units():
+		if (_db.view("models")["units"][u.def_id] as Dictionary).has("tint"):
+			continue   # (a tinted entry wears a tinted copy of the super paint: tests/unit/test_wave_unit_models.gd)
 		var v := _view(u, true)
 		for n in v.hull_root.find_children("*", "MeshInstance3D", true, false):
 			var mi := n as MeshInstance3D
 			for s in mi.mesh.get_surface_count():
 				var m := mi.get_active_material(s)
 				if m.resource_name.ends_with("_super_body"):
-					if first == null:
-						first = m
-					assert_same(m, first, "one shared super material per side")
-	assert_not_null(first)
+					if not first.has(m.resource_name):
+						first[m.resource_name] = m
+					assert_same(m, first[m.resource_name], "one shared super material per atlas (%s)" % m.resource_name)
+	assert_gt(first.size(), 0)
 
 
 func test_missing_super_paint_key_changes_nothing() -> void:

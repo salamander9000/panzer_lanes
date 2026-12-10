@@ -1,0 +1,181 @@
+{
+  "unit_id": "m15a1",
+  "_doc": "M15A1 Combination Gun Motor Carriage (ADR 0063 autocannon slot). Real vehicle: M3 chassis numbers of specs/m3_halftrack.json (module copy of build_units.halftrack, US branch), low rear deck and the rotating M54 mount in its open armour box after drawing the-blueprints 66936 / 78042 and photos JBLM (Wikimedia, CC BY-SA 4.0). The box traverses with the guns (Gun node, data arc 360). 37 mm M1A2 in the middle, two M2 HB at nearly the same level (TM 9-710: common level). Read exaggeration: 37 mm tube radius gun_r 0.040 (real ~0.033), M2 barrels mg_r 0.030 (real ~0.016). Designed: nothing.",
+  "module": "wave2_us",
+  "build": "m15",
+  "side": "allies",
+  "footprint_m": [
+    2.22,
+    6.18
+  ],
+  "kind": "ht3",
+  "axles": [
+    1.93
+  ],
+  "r": 0.51,
+  "tyre": 0.28,
+  "xc": 0.93,
+  "sections": [
+    [
+      2.28,
+      0.5,
+      0.61,
+      0.55,
+      1.12,
+      0.49,
+      1.28
+    ],
+    [
+      1.12,
+      0.65,
+      0.62,
+      0.77,
+      1.21,
+      0.7,
+      1.43
+    ],
+    [
+      0.69,
+      0.73,
+      0.64,
+      0.85,
+      1.27,
+      0.82,
+      1.47
+    ]
+  ],
+  "bay": [
+    [
+      0.7,
+      0.92,
+      1.9,
+      0.93,
+      1.04
+    ],
+    [
+      -2.88,
+      0.92,
+      1.9,
+      0.93,
+      1.04
+    ]
+  ],
+  "track_ends": [
+    [
+      -0.34,
+      0.66,
+      0.27
+    ],
+    [
+      -2.36,
+      0.67,
+      0.27
+    ]
+  ],
+  "road": [
+    -0.75,
+    -1.1,
+    -1.58,
+    -1.95
+  ],
+  "road_r": 0.17,
+  "track_x": [
+    0.7,
+    1.07
+  ],
+  "gun": [
+    0,
+    -1.85,
+    2.05
+  ],
+  "tip": 0.58,
+  "gun_r": 0.04,
+  "mg_x": 0.24,
+  "mg_dz": -0.06,
+  "mg_tip": 1.92,
+  "mg_r": 0.03,
+  "deck": {
+    "front": 0.7,
+    "rear": -2.76,
+    "top": 1.15,
+    "tail_y": -3.06,
+    "tail_z": 0.8
+  },
+  "box": {
+    "z0": 1.22,
+    "z1": 2.42,
+    "front": 1.25,
+    "rear": -1.12,
+    "half_w": 1.05,
+    "front_half_w": 0.78,
+    "chamfer_y": 0.98,
+    "window_half_w": 0.36,
+    "window_z": [
+      1.91,
+      2.27
+    ]
+  },
+  "marker": [
+    -0.38,
+    1.33,
+    1.408
+  ],
+  "marker_size": [
+    0.4,
+    0.3
+  ],
+  "views": {
+    "_doc": "drawing the-blueprints 66936 (preview 500 px, guns in the travel position to the rear: the overlay poses the Gun at 180 deg): side and plan registered on the overall length 6.18 m (roller to tail) and the ground. Art-scale; the sheet's vertical scale is ~7 % larger than its horizontal (cab top 2.14 m).",
+    "pose_gun_yaw": 180,
+    "side": {
+      "image": "/data/art/cache/wave_models/m15a1/66936.jpg",
+      "crop": [
+        140,
+        130,
+        500,
+        267
+      ],
+      "o": [
+        345,
+        259
+      ],
+      "s": [
+        46.3,
+        46.3
+      ],
+      "u": [
+        "y",
+        1
+      ],
+      "v": [
+        "z",
+        -1
+      ]
+    },
+    "top": {
+      "image": "/data/art/cache/wave_models/m15a1/66936.jpg",
+      "crop": [
+        140,
+        0,
+        500,
+        125
+      ],
+      "o": [
+        339,
+        62
+      ],
+      "s": [
+        48.1,
+        48.1
+      ],
+      "u": [
+        "y",
+        1
+      ],
+      "v": [
+        "x",
+        1
+      ]
+    }
+  }
+}

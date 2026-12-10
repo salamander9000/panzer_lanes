@@ -172,7 +172,7 @@ paint and sound differ):
   scatter, big splash, heavy bonus vs structures, weak vs one tank.
 - **Siege reach:** siege weapons outrange the pillboxes (~60-65 m vs 50 m) but see only ~40-45 m; past their own sight
   they fire only at targets their team sees.
-- Until the play check the new slots use stand-in models (the game layer draws a def-sized box for a unit without a model entry).
+- Every new slot has its own model (task `wave-models`, 2026-12-10; [art_style](art_style.md#as-built)); a unit without a model entry draws a def-sized box.
 
 Before ADR 0063 (the old slots; their unit defs and `sides` entries stay, no composition spawns them):
 - **Half-track**: Sd.Kfz. 251 / M3, MG only; hurts waves and open tops.

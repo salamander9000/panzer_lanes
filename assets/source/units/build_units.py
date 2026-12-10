@@ -1,10 +1,10 @@
 """Own deterministic wave miniatures. Blender +Y = game -Z. See README for dimensions and references."""
-import argparse,json,math,sys
+import argparse,importlib,json,math,sys
 from pathlib import Path
 import bpy,bmesh
 from mathutils import Vector,Matrix
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parents[2]
-sys.path[:0]=[str(HERE.parent/'tanks'),'/data/hotf/tools']
+sys.path[:0]=[str(HERE),str(HERE.parent/'tanks'),'/data/hotf/tools']
 import art_paths as ap,build_tank as bt,build_pz4g as pz,build_m4_75 as det
 W=ap.work('panzer_lanes/wave_units'); TEX=ROOT/'assets/textures/tanks'
 def bevel(self,fs,w,segs=1,angle=30):
@@ -159,7 +159,7 @@ def bay(B,s):
 def shield(n,z,w,h,at=True):
  for a in [-1,1]:
   pts=[(a*.105,.13,z-.22),(a*w,.02,z-.21),(a*w,-.24,z+h*.68),(a*(w-.18),-.26,z+h),(a*.09,-.18,z+h*.90)];plate(n,pts,(0,-.04,0),'base',.012)
-def halftrack(B,G,s):
+def halftrack(B,G,s,weapon=True):
  de=s['kind']=='ht251';at=s['unit_id'] in ['sdkfz251_22','t48_gmc'];hood(B,s['sections'],'base_plain' if de else 'base');bay(B,s)
  for a in [-1,1]:
   wheelguards(B,s,a*s['xc'],s['axles'][0],s['r'],.36,'base_plain' if de else 'base');lamp(B,a*.74,2.30 if de else 2.02,1.17 if de else 1.31)
@@ -185,6 +185,7 @@ def halftrack(B,G,s):
   plate(B,[(-.82,.75,1.88),(.82,.75,1.88),(.81,1.04,1.44),(-.81,1.04,1.44)],(0,-.05,0));
   for a in [-1,1]:box(B,(a*.41,.886,1.70),(.49,.09,.065),'grille',.007)
   box(B,(0,-2.99,.78),(1.63,.20,.09),'base_plain')
+ if not weapon:return  # chassis only (wave2 modules add their own weapon)
  gx,gy,gz=s['gun'];L=s['tip']-gy
  if at:
   cyl(B,(gx,gy,1.0),(gx,gy,gz-.12),.18,'base_plain',12)
@@ -294,13 +295,15 @@ def wreck(n,s):
   box(n,(-.13,.17,.73),(.91,.92,.29),'steel_dark',.07);rod(n,(-.11,.20,.81),(.31,1.49,.49),.071,'track_steel')
 
 def build(path,out):
- bpy.ops.wm.read_factory_settings(use_empty=True);bt.PAINTS.clear();s=json.loads(path.read_text());uid=s['unit_id'];de=uid.startswith(('sd','opel'));pal=bt.Palette(json.loads((HERE.parent/'tanks/palette.json').read_text()));mats={k:bt.make_material(k,bpy.data.images.load(str(TEX/file)),k=='tank_track') for k,file in [('tank_palette','palette.png'),('tank_track','track.png')]};nodes={k:bt.Node(k) for k in ['Body','TeamMarker','Wreck']};B=nodes['Body'];
+ bpy.ops.wm.read_factory_settings(use_empty=True);bt.PAINTS.clear();s=json.loads(path.read_text());uid=s['unit_id'];de=s['side']=='germany' if 'side' in s else uid.startswith(('sd','opel'));pal=bt.Palette(json.loads((HERE.parent/'tanks/palette.json').read_text()));mats={k:bt.make_material(k,bpy.data.images.load(str(TEX/file)),k=='tank_track') for k,file in [('tank_palette','palette.png'),('tank_track','track.png')]};nodes={k:bt.Node(k) for k in ['Body','TeamMarker','Wreck']};B=nodes['Body'];
  for k,key in [('Turret','ring'),('Gun','gun')]:
   if key in s:nodes[k]=bt.Node(k,world=s[key]);
- running(B,nodes,s)
- if 'ring' in s:cars(B,nodes['Turret'],nodes['Gun'],s)
- elif 'road' in s:halftrack(B,nodes['Gun'],s)
- else:trucks(B,s)
+ if 'module' in s:importlib.import_module(s['module']).build(B,nodes,s,sys.modules[__name__])  # ADR 0063 wave units: own module per side (wave2_de / wave2_us), may call running/halftrack/trucks here
+ else:
+  running(B,nodes,s)
+  if 'ring' in s:cars(B,nodes['Turret'],nodes['Gun'],s)
+  elif 'road' in s:halftrack(B,nodes['Gun'],s)
+  else:trucks(B,s)
  # marker mounted high on a flat plate, away from the changing gun/turret pose
  if 'bed' in s:
   # A colour panel conforming to the transverse bow and longitudinal sag; no floating
@@ -334,4 +337,4 @@ def build(path,out):
  live=[tuple(o.matrix_world@v.co) for k,o in obs.items() if k!='Wreck' for v in o.data.vertices];bounds=[[round(f(p[i] for p in live),4) for i in range(3)] for f in [min,max]]
  pz.export_glb(str(out/(uid+'.glb')));return {'unit_id':uid,'footprint_m':s['footprint_m'],'live_bounds_blender':bounds,'intact':sum(v for k,v in counts.items() if k!='Wreck'),'wreck':counts['Wreck'],'nodes':counts}
 if __name__=='__main__':
- parser=argparse.ArgumentParser();parser.add_argument('--out',type=Path,default=ROOT/'assets/models/units');a=parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []);a.out.mkdir(parents=True,exist_ok=True);r=[build(s,a.out) for s in sorted((HERE/'specs').glob('*.json'))];(W/'build_report.json').write_text(json.dumps(r,indent=2));print('UNIT_BUILD',r)
+ parser=argparse.ArgumentParser();parser.add_argument('--out',type=Path,default=ROOT/'assets/models/units');parser.add_argument('--only',default='',help='comma-separated unit ids (default: every spec)');a=parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []);a.out.mkdir(parents=True,exist_ok=True);only=[x for x in a.only.split(',') if x];r=[build(s,a.out) for s in sorted((HERE/'specs').glob('*.json')) if not only or s.stem in only];(W/'build_report.json').write_text(json.dumps(r,indent=2));print('UNIT_BUILD',r)

@@ -10,9 +10,13 @@ extends SceneTree
 const ASSET_IDS: Array[String] = [
 	"sdkfz222", "sdkfz251_1", "sdkfz251_22", "opel_blitz",
 	"m8_greyhound", "m3_halftrack", "t48_gmc", "gmc_cckw",
+	# ADR 0063 wave roles (task wave-models): fast cars, autocannon / light-siege half-tracks, heavy-siege launchers
+	"kubelwagen", "sdkfz251_17", "sdkfz251_9", "maultier_pzw42",
+	"willys_jeep", "m15a1", "m3_75_hmc", "cckw_rocket",
 ]
-const TURRETED_IDS: Array[String] = ["sdkfz222", "m8_greyhound"]
-const HALFTRACK_IDS: Array[String] = ["sdkfz251_1", "sdkfz251_22", "m3_halftrack", "t48_gmc"]
+const TURRETED_IDS: Array[String] = ["sdkfz222", "m8_greyhound", "kubelwagen", "willys_jeep"]
+const HALFTRACK_IDS: Array[String] = ["sdkfz251_1", "sdkfz251_22", "m3_halftrack", "t48_gmc", "sdkfz251_17", "sdkfz251_9", "m15a1", "m3_75_hmc", "maultier_pzw42"]
+## Not listed in TURRETED / HALFTRACK / TRUCK (cckw_rocket): a wheeled gun carrier, Body > Gun > Muzzle, no tracks.
 const TRUCK_IDS: Array[String] = ["opel_blitz", "gmc_cckw"]
 const ART_TOLERANCE_M: float = 0.05
 const ROUNDING_EPSILON_M: float = 0.000001

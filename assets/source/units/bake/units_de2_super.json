@@ -1,0 +1,63 @@
+{
+	"_doc": "Super wave paint (ADR 0052) of the units_de2 group (ADR 0063 German wave vehicles): the units_de_super recipe copied unchanged (shipped candidate olive_base: Olivgruen base, Rotbraun + Dunkelgelb patches, plain margin round the team plate) on the units_de2 cached passes. Run: bake_group.py --group units_de2_super (no GPU; needs the units_de2 bake cache).",
+	"variant_of": "units_de2",
+	"camo": "olive_base",
+	"_doc_candidates": "olive_base: the late-1944 factory scheme (Olivgruen base with Rotbraun and Dunkelgelb patches); three_tone_heavy: Dunkelgelb nearly covered by large Olivgruen + Rotbraun patches. olive_base round 2: plain Olivgruen margin of 1.5 plate widths round the team plate (critic S4).",
+	"candidates": {
+		"olive_base": {
+			"kind": "patches",
+			"colours": {
+				"base": "olivgruen",
+				"a": "rotbraun",
+				"b": "dunkelgelb"
+			},
+			"a": {
+				"scale": 2.2,
+				"cover": 0.38,
+				"warp": 0.45,
+				"seed": 31
+			},
+			"b": {
+				"scale": 1.8,
+				"cover": 0.2,
+				"warp": 0.45,
+				"seed": 37
+			},
+			"node_shift": {
+				"Turret": [
+					3.1,
+					0.0,
+					0.0
+				]
+			},
+			"plate_margin": 1.5
+		},
+		"three_tone_heavy": {
+			"kind": "patches",
+			"colours": {
+				"base": "dunkelgelb",
+				"a": "olivgruen",
+				"b": "rotbraun"
+			},
+			"a": {
+				"scale": 2.2,
+				"cover": 0.45,
+				"warp": 0.45,
+				"seed": 11
+			},
+			"b": {
+				"scale": 1.9,
+				"cover": 0.3,
+				"warp": 0.45,
+				"seed": 23
+			},
+			"node_shift": {
+				"Turret": [
+					3.1,
+					0.0,
+					0.0
+				]
+			}
+		}
+	}
+}

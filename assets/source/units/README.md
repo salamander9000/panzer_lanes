@@ -178,3 +178,23 @@ flock /tmp/opencode/pl-bake.lock env PL_DISPLAY=desktop tools/godot.sh --path . 
 Game wiring: on a super unit, every surface whose material is `units_de_body` / `units_us_body` gets
 `units_de_super_body.tres` / `units_us_super_body.tres` (surface override; `Wreck` may be swapped too, its texels are
 identical). Candidates and choice: `/data/panzer_lanes/review/feedback_2026-12-03/02-04_super_paint_*`.
+
+## ADR 0063 wave roles: eight more units (2026-12-10, task wave-models)
+
+Kübelwagen, Willys jeep, Sd.Kfz. 251/17, M15A1, Sd.Kfz. 251/9, M3 75 mm HMC (T30), Panzerwerfer 42 "Maultier" and a
+rocket CCKW (designed T27-type rack) replace the stand-ins. References, real vs designed parts, measurements, rounds and
+leftovers: `design/models/<id>/README.md`.
+
+- **Builder:** a spec with `"module": "wave2_de"` / `"wave2_us"` is built by that module's `build(B, nodes, s, h)` (h =
+  `build_units`, whose helpers it calls; `h.halftrack(..., weapon=False)` = the 251 / M3 chassis without weapon);
+  `"side"` sets the paint side; marker, wreck, finalize, Muzzle and export stay in `build_units.build`. The eight older
+  specs build byte-identical. **Always** `-- --only <ids> --out <scratch>`: a full run would write unbaked glbs over the
+  baked ones in `assets/models/units/`.
+- **Bake:** groups `units_de2` / `units_us2` (+ `_super`), configs copied from `units_de` / `units_us`; `units_us2` keeps
+  `olive_drab_worn` as a pale weapon tone (130/124/88) for the read from above. The base `<group>_body.tres` is not
+  written by the bake (made by hand from the `units_de` / `units_us` one; B-row). `check_units.gd` (16 assets) and
+  `check_baked.gd` (4 unit groups) list them.
+- **Renders / overlays:** `render_wave2_de.py`, `overlay_wave2_de.py`, `render_wave2_us.py`, `overlay_wave2_us.py`,
+  `compose_wave2_us.py` (scratch output under `/data/art/work/panzer_lanes/wave_models/`).
+- **Critic:** two rounds per side (critic R1 fix round for 251/17, 251/9, jeep, T30, rocket CCKW; R2 all eight ready for
+  David). At far zoom 251/17 vs 251/22 and T30 vs T48 stay close (geometry cannot fix it).

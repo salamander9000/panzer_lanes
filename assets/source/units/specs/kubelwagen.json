@@ -1,0 +1,252 @@
+{
+ "unit_id": "kubelwagen",
+ "side": "germany",
+ "module": "wave2_de",
+ "kind": "kubel",
+ "_doc": "VW K\u00fcbelwagen Typ 82 (sheet the-blueprints 71569, scale from the 2.40 m wheelbase = 121.7 px/m; length 3.71 m drawn vs 3.74 published), MG 34 on a pintle post between the front seats (designed fit, field fits existed; no single drawing). Windscreen folded forward onto the bonnet, canvas top folded on the engine deck (carries the team plate). Contract Body > Turret (pintle head, yaw 360) > Gun (MG 34) > Muzzle.",
+ "footprint_m": [
+  1.6,
+  3.74
+ ],
+ "axles": [
+  1.28,
+  -1.12
+ ],
+ "r": 0.345,
+ "tyre": 0.16,
+ "xc": 0.685,
+ "ring": [
+  0,
+  0.2,
+  1.3
+ ],
+ "gun": [
+  0,
+  0.2,
+  1.42
+ ],
+ "tip": 1.3,
+ "_doc_mg": "Designed: pintle post (r 0.032) from the floor, swivel head, MG 34 with a 50-round drum on the left. Jacket thickened to r 0.040 (real ~0.025) for the read; dark. Round 2 (critic R1 S4): barrel jacket lengthened so the muzzle sits at y +1.30 over the pale bonnet (real MG 34 ~0.3 m shorter here).",
+ "marker": [
+  0,
+  -1.06,
+  1.239
+ ],
+ "marker_size": [
+  0.56,
+  0.34
+ ],
+ "bonnet": [
+  [
+   0.8,
+   [
+    [
+     0.56,
+     0.3
+    ],
+    [
+     0.6,
+     0.7
+    ],
+    [
+     0.56,
+     1.0
+    ]
+   ]
+  ],
+  [
+   1.3,
+   [
+    [
+     0.54,
+     0.32
+    ],
+    [
+     0.59,
+     0.66
+    ],
+    [
+     0.54,
+     0.86
+    ]
+   ]
+  ],
+  [
+   1.65,
+   [
+    [
+     0.5,
+     0.36
+    ],
+    [
+     0.55,
+     0.56
+    ],
+    [
+     0.48,
+     0.71
+    ]
+   ]
+  ],
+  [
+   1.86,
+   [
+    [
+     0.44,
+     0.42
+    ],
+    [
+     0.47,
+     0.5
+    ],
+    [
+     0.4,
+     0.58
+    ]
+   ]
+  ]
+ ],
+ "deck": [
+  [
+   -0.55,
+   [
+    [
+     0.56,
+     0.3
+    ],
+    [
+     0.6,
+     0.7
+    ],
+    [
+     0.56,
+     1.0
+    ]
+   ]
+  ],
+  [
+   -1.2,
+   [
+    [
+     0.56,
+     0.3
+    ],
+    [
+     0.6,
+     0.72
+    ],
+    [
+     0.56,
+     0.99
+    ]
+   ]
+  ],
+  [
+   -1.6,
+   [
+    [
+     0.52,
+     0.36
+    ],
+    [
+     0.58,
+     0.72
+    ],
+    [
+     0.52,
+     0.96
+    ]
+   ]
+  ],
+  [
+   -1.8,
+   [
+    [
+     0.46,
+     0.42
+    ],
+    [
+     0.52,
+     0.62
+    ],
+    [
+     0.44,
+     0.7
+    ]
+   ]
+  ],
+  [
+   -1.87,
+   [
+    [
+     0.42,
+     0.46
+    ],
+    [
+     0.46,
+     0.52
+    ],
+    [
+     0.38,
+     0.58
+    ]
+   ]
+  ]
+ ],
+ "tub_y": [
+  0.8,
+  -0.55
+ ],
+ "floor_z": 0.42,
+ "rib_panels": [
+  [
+   0.76,
+   0.12
+  ],
+  [
+   0.06,
+   -0.55
+  ]
+ ],
+ "spare": [
+  0,
+  1.45,
+  0.89
+ ],
+ "folded_top": [
+  -1.08,
+  1.22
+ ],
+ "views": {
+  "sheet": "kubelwagen/71569.jpg",
+  "side": {
+   "crop": [
+    0,
+    195,
+    500,
+    390
+   ],
+   "origin_px": [
+    254,
+    383
+   ],
+   "px_per_m": 121.7,
+   "front_right": true
+  },
+  "top": {
+   "crop": [
+    0,
+    600,
+    500,
+    810
+   ],
+   "origin_px": [
+    237,
+    706
+   ],
+   "px_per_m": 121.7,
+   "front_right": false
+  }
+ },
+ "folded_top_len": 0.78
+}

@@ -92,7 +92,7 @@ func _build_model(u: UnitState, marker_col: Color) -> bool:
 		return false
 	var off: Array = entry.get("offset_m", [0.0, 0.0, 0.0])
 	root.position = Vector3(float(off[0]), float(off[1]), float(off[2]))
-	var model_scale := float(entry.get("scale", 1.0))   # a stand-in on another vehicle's glb (ADR 0063): the glb root is on the ground, so it stays there
+	var model_scale := float(entry.get("scale", 1.0))   # optional uniform scale of the glb (no entry uses it now): the glb root is on the ground, so it stays there
 	if model_scale != 1.0:
 		root.scale = Vector3.ONE * model_scale
 	hull_root.add_child(root)
@@ -136,7 +136,7 @@ func _build_model(u: UnitState, marker_col: Color) -> bool:
 	return true
 
 
-## ADR 0063 stand-ins: a unit entry's `tint` multiplies the body paint (`albedo_tint` of the tank shader) of every body surface, so one glb
+## Optional `tint` (ADR 0063 mechanism, no entry uses it now): a unit entry's `tint` multiplies the body paint (`albedo_tint` of the tank shader) of every body surface, so one glb
 ## can stand for two slots. Copies of the active material (normal or super paint) are shared per (material, tint) between all units
 ## ([member _tinted]); the team marker, the wreck marker and the tracks (own material, scrolled per view) are left alone.
 func _apply_tint(root: Node, tint: Color) -> void:

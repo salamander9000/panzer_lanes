@@ -63,3 +63,11 @@ pillbox, so on `lanes_03` v2 waves park just outside the front pillboxes and bot
   light siege had already done the work; the light siege's bonus vs structures is x4 (was x3).
 - `caliber_mm` may differ per side (no sim rule reads a unit gun's caliber; it only picks the shot sound).
 
+
+## Amendment (2026-12-10, David: models now)
+- David (2026-12-10): "create models for them, so you can tell them better apart". The eight wave units get real models
+  **now**, before his play check (A57), instead of after it: the STATUS "no new models" exception now applies to these
+  eight (Kübelwagen, Willys jeep, Sd.Kfz. 251/17, M15A1, Sd.Kfz. 251/9, M3 75 mm HMC, Panzerwerfer 42 "Maultier",
+  4.5 in rocket CCKW). Task `wave-models`: own builder (`assets/source/units/wave2_de.py` / `wave2_us.py`), two new
+  bake groups `units_de2` / `units_us2` with their super paint; the stand-in `scale` / `tint` entries go away. A slot
+  David later drops keeps its model unused.

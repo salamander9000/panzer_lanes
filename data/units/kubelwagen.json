@@ -41,8 +41,8 @@
       },
       "default_ammo": "ap"
     },
-    "muzzle_height_m": 1.5,
-    "muzzle_offset_m": 0.9,
+    "muzzle_height_m": 1.45,
+    "muzzle_offset_m": 1.0,
     "arc_deg": 360,
     "traverse_dps": 120,
     "deploy_s": 0.0
@@ -61,5 +61,5 @@
     "shape",
     "weapon"
   ],
-  "note": "Fast slot: first to arrive, cheap, soaks structure fire. An MG that cannot hurt a tank or a structure plate (pen 12, damage 4; a chip rounds to 0 on tank armour) but kills nothing armoured either; it hurts only other wave units with thin plates and stands as a decoy. Open body (roof 3). Stand-in model (the 251 / car models until the real Kübelwagen). ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated)."
+  "note": "Fast slot: first to arrive, cheap, soaks structure fire. An MG that cannot hurt a tank or a structure plate (pen 12, damage 4; a chip rounds to 0 on tank armour) but kills nothing armoured either; it hurts only other wave units with thin plates and stands as a decoy. Open body (roof 3). Own model (wave2_de.py). ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated). Muzzle height / offset: the mean of the two sides' model muzzles (task wave-models, 2026-12-10; offset >= 0)."
 }

@@ -1,0 +1,170 @@
+{
+ "unit_id": "sdkfz251_9",
+ "footprint_m": [
+  2.1,
+  5.8
+ ],
+ "kind": "ht251",
+ "axles": [
+  2.32
+ ],
+ "r": 0.425,
+ "tyre": 0.24,
+ "xc": 0.85,
+ "gun": [
+  0.25,
+  0.4,
+  1.84
+ ],
+ "tip": 1.28,
+ "marker": [
+  -0.41,
+  0.1,
+  2.036
+ ],
+ "marker_size": [
+  0.44,
+  0.34
+ ],
+ "sections": [
+  [
+   2.73,
+   0.34,
+   0.6,
+   0.48,
+   0.86,
+   0.43,
+   1.16
+  ],
+  [
+   2.51,
+   0.37,
+   0.55,
+   0.51,
+   0.94,
+   0.37,
+   1.22
+  ],
+  [
+   1.36,
+   0.42,
+   0.46,
+   0.74,
+   1.04,
+   0.62,
+   1.44
+  ],
+  [
+   0.93,
+   0.52,
+   0.46,
+   1.0,
+   1.17,
+   0.77,
+   1.47
+  ],
+  [
+   0.6,
+   0.55,
+   0.47,
+   1.03,
+   1.2,
+   0.69,
+   1.67
+  ]
+ ],
+ "bay": [
+  [
+   0.6,
+   0.7,
+   1.67,
+   1.03,
+   1.2
+  ],
+  [
+   -2.61,
+   0.7,
+   1.67,
+   1.03,
+   1.2
+  ],
+  [
+   -2.9,
+   0.48,
+   1.59,
+   0.83,
+   1.17
+  ]
+ ],
+ "track_ends": [
+  [
+   1.19,
+   0.49,
+   0.32
+  ],
+  [
+   -1.6,
+   0.365,
+   0.31
+  ]
+ ],
+ "road": [
+  0.62,
+  0.29,
+  -0.06,
+  -0.41,
+  -0.75,
+  -1.1
+ ],
+ "road_r": 0.31,
+ "track_x": [
+  0.66,
+  0.99
+ ],
+ "side": "germany",
+ "module": "wave2_de",
+ "_doc": "Sd.Kfz. 251/9 Ausf. D 'Stummel', late version: 7.5 cm KwK 37 L/24 in the raised Aufbau on the front of the fighting compartment, offset 0.25 m right (sheet the-blueprints 69992 front view; Munster and US museum photos). Chassis = sdkfz251_1 spec numbers via h.halftrack(weapon=False); Aufbau + gun in wave2_de.sdkfz251_9. Gun axis 1.84 m on our 1.67 m art-scale 251 rim (sheet: 0.07 m over its rim, real height 2.07 m); muzzle 1.28 m forward (sheet 1.28).",
+ "aufbau_y": [
+  0.62,
+  -0.58
+ ],
+ "aufbau_rim": 1.64,
+ "aufbau_top": 2.0,
+ "aufbau_x": [
+  0.72,
+  0.66
+ ],
+ "notch_x": -0.16,
+ "notch_top": 1.62,
+ "_doc_aufbau": "Round 2 (critic R1): the Aufbau is a closed box as on photo_stummel / Munster: front plate (vision flap left, low under the gun on the right), full-height cheeks, roof (Dunkelgelb, base_plain) from the front plate back to y -0.40 (~0.9 m), sloped rear plate to the rim at y -0.58. The roof leaves a cut-out on the right (x > -0.16, y > -0.02) for the gun box to traverse +-45 deg clear. Gun box 0.50 w x 0.45 h x 0.62 l (photo ~0.55 x 0.45 x 0.65, 5 cm narrower to clear the right cheek at +-45), Dunkelgelb; dark tube thickened (r 0.082, recoil sleeve 0.125; real ~0.055). Gun offset 0.25 m right (photos ~0.3; reduced to clear the cheek). Team plate flat on the roof's left half.",
+ "views": {
+  "sheet": "sdkfz251_9/69992.jpg",
+  "side": {
+   "crop": [
+    0,
+    0,
+    340,
+    140
+   ],
+   "origin_px": [
+    164,
+    130
+   ],
+   "px_per_m": 54.5,
+   "front_right": true
+  }
+ },
+ "mantlet_paint": "base_plain",
+ "aufbau_roof_back": -0.4,
+ "roof_cut": [
+  -0.16,
+  -0.02
+ ],
+ "roof_paint": "base_plain",
+ "gun_box": [
+  0.5,
+  0.62,
+  0.45
+ ],
+ "gun_box_z": -0.16
+}

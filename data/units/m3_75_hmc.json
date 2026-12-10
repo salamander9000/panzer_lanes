@@ -43,8 +43,8 @@
       },
       "default_ammo": "he"
     },
-    "muzzle_height_m": 2.0,
-    "muzzle_offset_m": 1.2,
+    "muzzle_height_m": 1.95,
+    "muzzle_offset_m": 1.0,
     "arc_deg": 90,
     "traverse_dps": 30,
     "deploy_s": 0.0,
@@ -71,5 +71,5 @@
     "shape",
     "weapon"
   ],
-  "note": "Light siege slot, the Allied side of the Sd.Kfz. 251/9: see sdkfz251_9. The real vehicle is the T30 HMC; the game calls it M3 75 mm HMC because the Allied roster has a T30 heavy. ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated)."
+  "note": "Light siege slot, the Allied side of the Sd.Kfz. 251/9: see sdkfz251_9. The real vehicle is the T30 HMC; the game calls it M3 75 mm HMC because the Allied roster has a T30 heavy. ADR 0063 (2026-12-09, David): wave roles; every number of a slot is IDENTICAL on both sides (only model, paint, sound, the gun's name / caliber and this note differ; tests/unit/test_data_units.gd and the validator's `identical_slots` check it). All numbers are first guesses for the balancer (estimated). Muzzle height / offset: the mean of the two sides' model muzzles (task wave-models, 2026-12-10; offset >= 0)."
 }
