@@ -183,7 +183,7 @@ accuracy about ±3 cm.
 | Sponson floor | h 1.15 |
 | Hull roof (ring) | h 1.92, flat from x -0.80 to +1.40 |
 | Glacis | x +1.40 h 1.92 to x +2.37 h 1.22: 54 deg from vertical (data 56) |
-| Nose (differential cover) | rounded, to x +2.56 at h 0.92, belly h 0.41-0.43 |
+| Nose (differential cover) | rounded, to x +2.84 at h 0.80 (B363, 2026-12-10; was 2.56 at h 0.92), final-drive drums r 0.32 to 2.82, belly h 0.41-0.43 |
 | Engine deck | 8.5 deg down from x -0.80 (h 1.92) to x -2.63 (h 1.632); rear plate / deflector curves down to x -2.795 h 1.205 |
 | Upper hull | near-vertical sponson sides with a ~2.4 cm bulge, 26-34 cm shoulders (front view: sides vertical to ~h 1.85) |
 | Turret | ring centre x 0.0 (plan centre; ring not drawn), base h 2.0, crown h 2.645, hatch top 2.74 (published over hatch); width 2.0; rear x -0.97 (covers the 1.75 m inner ring), front x +0.90, gun shield to x +1.12 |
@@ -254,12 +254,12 @@ WheelsR under Hull mat res://assets/textures/tanks/tank_palette.tres
 
 | Node | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Realism 1 | Realism 2 | Final |
 |---|---|---|---|---|---|---|---|---|
-| Hull | 2,698 | 2,902 | 2,984 | 3,564 | 3,730 | 4,542 | 4,008 | 4,008 |
+| Hull | 2,698 | 2,902 | 2,984 | 3,564 | 3,730 | 4,542 | 4,008 | 4,008 (B363 nose: 4,128) |
 | Turret | 1,156 | 1,202 | 1,150 | 1,214 | 1,222 | 1,466 | 1,358 | 1,390 |
 | Gun | 444 | 444 | 444 | 444 | 512 | 650 | 590 | 590 |
 | TrackL / TrackR | 1,396 each | 1,616 each | 1,568 each | 1,568 each | 1,520 each | 1,520 each | 1,520 each | 1,520 each |
 | WheelsL / WheelsR | 2,688 each | 2,836 each | 2,816 each | 2,908 each | 2,676 each | 2,748 each | 2,652 each | 2,652 each |
-| **Total** | **12,466** | **13,452** | **13,346** | **14,174** | **13,856** | **15,194** | **14,300** | **14,332** |
+| **Total** | **12,466** | **13,452** | **13,346** | **14,174** | **13,856** | **15,194** | **14,300** | **14,332** (B363: 14,452; Godot 14,339) |
 
 Final: turret lifting loops (+32); loadouts 14,332 (base) to 16,832 (T23, M4A2, both kits). Realism 2: small-fitting
 bevels off again, fewer strip bolts / loop and scoop segments. Realism 1: +1.3k, about two thirds from bevels the spec always named but the build skipped (B053), the rest from the
@@ -483,6 +483,47 @@ Baked albedo / normal / ORM on one 2048² atlas for the family (`assets/textures
 `/data/panzer_lanes/review/tank_texture_look_2026-12-01/` (A24). Rebake: `blender -b --factory-startup -P
 assets/source/tanks/texture_bake.py -- --tank m4_75` after any builder run.
 
+## Nose depth (B363, 2026-12-10)
+
+David A58: the cast differential cover of the whole Sherman family was ~0.25-0.3 m too shallow (critic-expert R2 on
+the Priest; the front 4 cm ahead of the sprocket axis, the tracks leading it by ~0.4 m). Fixed on the base hull
+(`Hull` = `Hull_m4a1`), `Hull_m4a2`, `Hull_m10`, `Hull_m36` (their READMEs) and m7_priest; nothing else changed:
+per-node geometry diff against the committed specs' build (`/data/art/work/panzer_lanes/sherman_nose/tools/geodiff.py`):
+Turret, Gun, Tracks, Wheels, every Turret_ / Gun_ / Kit_ node identical, the hulls differ only inside y 1.95..2.88,
+h 0.39..1.26 (the nose). The family atlas was re-baked (6,154 islands, 68 px/m; was 6,110 / 69).
+
+**References for the nose** (proportions only, kept out of git): the-blueprints 60116 top view (this model's sheet,
+three-piece nose: centre front 2.69, final-drive ends 2.79; crude); drawingdatabase `M4A1_Sherman_1944.gif` side + top
+views aligned (<https://drawingdatabase.com/m4-sherman/>, author and licence unknown, check): the cover's plan front
+0.32 m ahead of the sprocket axis and 0.06 m behind the track front, straight across; HAVOC photo (Alan Wilson,
+CC BY-SA 2.0, above): the rounded cover reaches about the track front, the final-drive ends are drums round the
+final drive. The M10 / M36 / M7 drawings agree on 0.31-0.34 m ahead of the sprocket axis. The model follows the M4A1
+1944 sheet and the photo (and the family relation); the 60116 sheet's three-piece centre (15 cm further back) is
+another casting.
+
+| Hull (cover) | | before | after |
+|---|---|---|---|
+| m4_75 / `Hull_m4a1` (E4186 rounded) | front y at h 0.45 / 0.65 / 0.85 / 1.05 / 1.15 | 2.28 / 2.50 / 2.56 / 2.53 / 2.47 | 2.52 / 2.79 / 2.83 / 2.75 / 2.62 |
+| | final-drive end (x 0.80) | 2.68 (drive stub r 0.19) | 2.81 (drum r 0.32, x 0.70..0.835) |
+| | lead over the sprocket axis (y 2.52) / behind the track front (2.92 data, 2.966 grouser tips) | +0.04 / 0.37-0.41 | +0.31 / 0.09-0.13 |
+| `Hull_m4a2` (E8543 sharp) | crease front (h 0.85) / at x 0.6 / final-drive end | 2.62 / 2.53 / 2.68 | 2.70 / 2.78 / 2.82 |
+
+`Hull_m4a2` (asked: is it the same fault?): yes. Its sharp cover sat 9 cm behind the M10's identical casting on the
+same lower hull (crease 2.63 vs the M10 drawing's 2.71) and had no final-drive ends forward of the crease (the M10
+drawing's top view: 2.85 outboard of the 2.72 crease face). Fixed: crease +0.08 (weighted to 0 at the top joint and
+the belly, rib moved with it), drums r 0.33 with an inboard taper (x 0.52..0.835).
+
+Top joint (glacis foot 2.37, 1.22), bolt flange, bolts and tow cable unchanged; tow shackles moved onto the new
+surface (y 2.85 at h 0.62; M4A2 2.57). Data `shape.hull.length_m` unchanged: the cover stays 0.08 m behind the data
+track front. Gun clearance over the nose (gun at -10, rays down onto nose faces only): 75 mm 0.76 m straight ahead,
+0.68 m at 15 deg; whole-hull depression tables unchanged (`/data/art/work/panzer_lanes/sherman_nose/round1/clearance_m4_family.txt`).
+Overlay (scratch `round1/02_*`): side unchanged (the cover is hidden behind the sprocket in every side view); top-view
+nose box against 60116: p50 3.0 -> 10.5 cm (the sheet's three-piece centre, above), M4A2 2.5 -> 1.0.
+Checks: `check_variants -- m4_75` 3 combos ok (75 14,339, 76 15,011, 105 14,607 tris); the `gun_75` "no Gun_qf17" FAIL
+is pre-existing (same on the committed glbs); `check_textures` 0 failures; `check_weathering` Hull 0.757, Hull_m4a2
+0.733. Rebuild: `python3 /data/art/work/panzer_lanes/sherman_nose/tools/nose_patch.py <worktree>` (scratch, idempotent)
+wrote the spec changes; builder, bake and imports as above.
+
 ## Critique log
 
 - **Round 1** (fresh-session critic): reads as a Sherman "mostly"; pz4g style "partly" ("smooth toy vs detailed
@@ -520,6 +561,11 @@ assets/source/tanks/texture_bake.py -- --tank m4_75` after any builder run.
   outline, side kit as scoped); shader look (dust colour, streaks) is the artist's. **Critic-expert**: ready for
   David; three cheap build faults (star pinholes, sunk turret lifting eye, saw-tooth band end) fixed after it without
   a further round ("Build faults after critic-expert round 2"), 14,332 tris.
+- **B363 nose round 1** (modeller, task sherman-nose, 2026-12-10): deeper cover on all Sherman hulls (above);
+  pack `/data/art/work/panzer_lanes/sherman_nose/round1/index.md`. **Critic** (fresh, family,
+  `/data/art/work/panzer_lanes/sherman_nose/critic_r1_family.md`): **ready for David** for M4A1, M4A2, M10 and M36
+  hulls, no fix-now; agrees with following the M4A1 1944 sheet over 60116's three-piece nose; only the nose changed
+  (before / after diffs). Backlog: sharp-nose V notch from above (BUGS B368). Taste: final drives blended into the corners.
 - **Edge-highlight oscillation (question for David)**: R1 pale lines too strong ("painted trim") -> R2 soft twin, none
   visible -> R3 continuous worn bands read as pinstripes -> R4 / R5 broken bevels too sparse, then "cream dashes /
   tape". The critics disagree on the target; David's eye decides how strong and how continuous the worn edges on an

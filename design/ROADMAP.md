@@ -155,5 +155,5 @@ More maps (Italy, east, Normandy), track hits, more call-ins, artillery SPGs, de
 
 Artillery SPG models (David 2026-12-09, model only, [ADR 0051](decisions/0051-artillery-mode-on-howitzer-tanks.md)):
 Wespe done 2026-12-09 ([design/models/wespe](models/wespe/README.md), pending David A56), M7 Priest done 2026-12-10
-([design/models/m7_priest](models/m7_priest/README.md), pending David A58); data, sim and game
+([design/models/m7_priest](models/m7_priest/README.md), A58 changes built 2026-12-10, re-look pending); data, sim and game
 integration of SPG tanks is a later task David starts.

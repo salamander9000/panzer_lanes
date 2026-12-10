@@ -60,7 +60,7 @@ The M10 hull centre is the m4_75's: first / last road wheel drawn at y +2.05 / -
 | Glacis | from (y 1.63, h 1.79) to (2.31, 1.29): 53.7 deg from vertical (published 55) |
 | Upper sides | +-1.12 at h 1.79 to +-1.48 at h 1.29: 35.8 deg (published 38); undercut band to the sponson floor +-1.38 at h 1.16 (drawn 1.10; 1.16 clears the base track) |
 | Upper rear plate | (y -2.60, h 1.79) to (-2.93, 1.29): 33.4 deg (published 38); undercut to (-2.84, 1.16) |
-| Nose | M4A2 cast sharp-nose cover, raised to the glacis foot: top h 1.29, front y +2.71 (top view 2.72) |
+| Nose | M4A2 cast sharp-nose cover, raised to the glacis foot: top h 1.29, front y +2.71 (top view 2.72); B363 (2026-12-10): final-drive ends forward of the crease face, drums r 0.33 coaxial with the final drive (y 2.50, h 0.72) to 2.82, tapering inboard from x 0.64 to 0.52 (top view: 2.85 at x 0.6..0.75 with a diagonal from the 2.72 face at x 0.45) |
 | Front mudguards | x 0.80..1.48, y 2.30..3.00, top h 1.29, lip to h 1.07-1.12 |
 | Turret ring | centre (0, 0), h 1.80 (data). The drawing has no ring; the race arcs drawn outside the narrow turret front (top view) fit a circle of R 1.11 centred at y +0.01 |
 | Turret | floor plates h 1.88 (side view 1.875) from y +0.56 (front plate) to -1.07; crease (widest) h 2.06, rear corners (-0.66, +-1.10); top h 2.57 (side view 2.565-2.575), rear corners (-0.78, +-0.80) (top / rear view; front view 0.95): upper sides lean ~31 deg in the drawing (published 15 deg) |
@@ -118,10 +118,10 @@ recoil guard rails, radio box, six ready rounds in the bustle) kept dark and che
 
 | Node | Triangles (Blender) |
 |---|---|
-| `Hull_m10` | 3,040 (Hull_m4a2 4,288) |
+| `Hull_m10` | 3,040 (Hull_m4a2 4,288); B363 nose: 3,248 (Hull_m4a2 4,476) |
 | `Turret_m10` | 1,116 |
 | `Gun_m7_3in` | 548 |
-| M10 loadout (with the base tracks and wheels) | 13,048 (Godot, `check_variants.gd`) |
+| M10 loadout (with the base tracks and wheels) | 13,048 (Godot, `check_variants.gd`); B363: 13,183 |
 
 ## Checks (round 1)
 
@@ -170,3 +170,15 @@ blender -b --factory-startup -P assets/source/tanks/render_variants.py -- --id m
 ## Critique log
 
 - Round 1 (modeller, 2026-12-01): first build; awaiting the critic.
+- **B363 nose round 1** (modeller, task sherman-nose, 2026-12-10; family fix, David A58): the sharp cover's crease
+  already sat where the drawing has it (2.71), but its final-drive ends were missing: the drawing's top view has them
+  at 2.85 outboard of the crease face, the model only the 2.68 drive stub (Overloon photo: the ends reach about the
+  track front). Added drums r 0.33 with an inboard taper (front 2.82 at x 0.64..0.835; at x 0.6: 2.61 -> 2.78); crease,
+  top joint, flange, bolts, rib, shackles and every other part unchanged (geometry diff: only the nose box).
+  Top-view nose overlay p50 / p95 1.0 / 9.0 -> 1.5 / 11.5 cm (the taper is 3 cm short of the drawn diagonal); side
+  unchanged. Gun at -10 over the nose: >= 0.44 m (15 deg), whole-hull depression table unchanged. `check_variants --
+  m10`: gun_3in/m7_3in ok (13,183 tris); the "no Gun_qf17" FAIL is pre-existing. Family re-bake;
+  `closeup_front34.png` re-rendered. Pack `/data/art/work/panzer_lanes/sherman_nose/round1/index.md`.
+  **Critic** (fresh, family, `/data/art/work/panzer_lanes/sherman_nose/critic_r1_family.md`): **ready for David**, no
+  fix-now. Backlog: from above a ~4 cm V notch between the crease face and the final-drive drum, drum ~4-5 cm ahead of
+  the drawn corner line (invisible at the game camera; BUGS B368).

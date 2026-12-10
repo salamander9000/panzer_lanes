@@ -56,15 +56,26 @@
 		]
 	},
 	"surface": {
-		"_doc": "round 2: the dark compartment paint (`grille`: floor, ammunition-rack tops, recesses) weathers like the tyres: dust / mud capped at weather.rubber_max (0.3), no chips or worn edges, so the open well stays dark and the rack tops don't sparkle at the game camera (critic round 1). The defaults' list plus grille.",
+		"_doc": "round 2: the dark compartment paint (`grille`: floor, ammunition-rack tops, recesses) weathers like the tyres: dust / mud capped at weather.rubber_max (0.3), no chips or worn edges, so the open well stays dark and the rack tops don't sparkle at the game camera (critic round 1). The defaults' list plus grille. A58 (2026-12-10): the stowed canvas tarpaulin (`british_green`) weathers the same way: dust, no chips or worn edges on cloth.",
 		"rubber_names": [
 			"rubber",
 			"rubber_light",
-			"grille"
+			"grille",
+			"british_green"
 		]
 	},
 	"bake": {
 		"_doc": "round 2: 160 AO samples (defaults 48): the narrow crevices of the open compartment (ammunition racks against the side walls) baked noisy AO that sparkled in the game's shadowed ambient light",
 		"samples_ao": 160
+	},
+	"paint": {
+		"_doc": "A58 (2026-12-10): the canvas of the stowed tarpaulin is built in the palette cell `british_green` (SCC 15 olive drab, unused on the M7; the palette has no canvas swatch) and baked as a faded olive-drab canvas, lighter and less saturated than the olive drab paint",
+		"tones": {
+			"british_green": [
+				112,
+				108,
+				74
+			]
+		}
 	}
 }

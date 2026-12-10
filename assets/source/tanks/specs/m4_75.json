@@ -2512,7 +2512,7 @@
   },
   {
    "name": "nose",
-   "_doc": "one-piece rounded differential cover (E4186)",
+   "_doc": "one-piece rounded differential cover (E4186). B363 (2026-12-10): front at y 2.84 (h 0.80), 0.32 ahead of the final drive and 0.08 behind the track front (drawingdatabase M4A1 1944 top / side views, HAVOC photo); top joint (2.37, 1.22) and belly unchanged",
    "type": "prism_x",
    "x": [
     -0.76,
@@ -2529,35 +2529,43 @@
      1.22
     ],
     [
-     2.46,
-     1.17
+     2.5152,
+     1.1994
     ],
     [
-     2.53,
-     1.06
+     2.6463,
+     1.1398
     ],
     [
-     2.56,
-     0.92
+     2.7502,
+     1.0469
     ],
     [
-     2.55,
-     0.78
+     2.817,
+     0.9298
     ],
     [
-     2.5,
-     0.64
+     2.84,
+     0.8
     ],
     [
-     2.41,
-     0.53
+     2.8136,
+     0.6795
     ],
     [
-     2.28,
-     0.45
+     2.7369,
+     0.5708
     ],
     [
-     2.12,
+     2.6174,
+     0.4845
+    ],
+    [
+     2.4669,
+     0.4291
+    ],
+    [
+     2.3,
      0.41
     ],
     [
@@ -2565,6 +2573,25 @@
      0.41
     ]
    ]
+  },
+  {
+   "name": "nose_bell",
+   "_doc": "final-drive housing end of the cover (B363): drum coaxial with the final drive (y 2.50, h 0.71), r 0.32, x 0.70..0.835 between the cover and the track",
+   "type": "cyl",
+   "p0": [
+    0.7,
+    2.5,
+    0.71
+   ],
+   "p1": [
+    0.835,
+    2.5,
+    0.71
+   ],
+   "r": 0.32,
+   "segs": 14,
+   "mirror": true,
+   "edge_wear": false
   },
   {
    "name": "nose_bolt_flange",
@@ -3508,7 +3535,7 @@
    "type": "obox",
    "c": [
     0.4,
-    2.565,
+    2.8466,
     0.62
    ],
    "size": [
@@ -3524,7 +3551,7 @@
    "type": "obox",
    "c": [
     0.48,
-    2.565,
+    2.8466,
     0.62
    ],
    "size": [

@@ -82,6 +82,7 @@ reading accuracy ~2 cm (1 px = 7.7 mm).
 | Brake | thread ring +4.36..+4.44 r 0.10, cone +4.44..+4.80 r 0.092-0.122, block +4.80..+5.10 r 0.137, two ports a side | spec | sheet 2 (block 0.30 long, dia 0.26-0.28) |
 | Elevation | +20 / -10 all round, no clip (Clearance) | gun file (as data) | |
 | Running gear | the base m4_75 VVSS | spec only | as the M10 |
+| Nose cover (B363, 2026-12-10) | front y **2.85** at h 0.86 (was 2.64 at h 0.96); top joint (2.425, 1.285) and belly 0.41 unchanged; final-drive drums r 0.32 coaxial with the final drive (y 2.50, h 0.71) to 2.81, x 0.70..0.835 | spec | top view: front edge 2.855 (centre) .. 2.88; Beijing (Morio, CC BY-SA 4.0) and the base M4's HAVOC / M4A1 1944 sheet: the cover reaches about the track front |
 
 ## Drawing vs data
 
@@ -200,10 +201,10 @@ the variants glb" for the base turret, as expected until the proposal lands. `ch
 |---|---|
 | Node | Round 1 | Round 2 |
 |---|---|---|
-| `Hull_m36` | 3,484 | **3,028** (Hull_m10 3,040: + racks, grousers, deflector; - the 12 bosses behind the racks) |
+| `Hull_m36` | 3,484 | **3,028** (Hull_m10 3,040: + racks, grousers, deflector; - the 12 bosses behind the racks); B363 nose: **3,148** |
 | `Turret_m36` | 2,332 | **2,176** (Turret_m10 1,116) |
 | `Gun_m3_90_m36` | 1,148 | **1,100** (Gun_m7_3in 548: brake, shield, horseshoe rims, boss) |
-| M36 loadout with the base tracks and wheels (Godot, `check_variants`) | 15,308 | **14,648** (M10 13,048, M4A1 75 14,332) |
+| M36 loadout with the base tracks and wheels (Godot, `check_variants`) | 15,308 | **14,648** (M10 13,048, M4A1 75 14,332); B363: 14,695 |
 
 Per part counts: `/data/art/work/panzer_lanes/m36/tools/part_tris.py`. Round 2: turret lugs 20 -> 6 (-168), grousers
 two bars -> one block per bay (-120), side bosses behind the racks (-336), trunnion bosses unbevelled (-144), lifting
@@ -293,6 +294,19 @@ Scratch tools (`/data/art/work/panzer_lanes/m36/tools/`): `build.sh` (generator 
   rendered (`team_plate_preview.png`). Kept (taste / backlog for David): brake, well colour, turret lean. Overlay
   unchanged (front turret p95 9.5 with the pedestal), clearance unchanged (-10 clear on every arc, min 6.1 cm).
   Awaiting the critic-expert.
+
+- **B363 nose round 1** (modeller, task sherman-nose, 2026-12-10; family fix, David A58): the rounded cover was
+  ~0.2 m too shallow (front 2.64, 0.12 ahead of the sprocket axis). Now front 2.85 at h 0.86 with final-drive drums
+  (profile y at h 0.45 / 0.65 / 0.85 / 1.05 / 1.15: before 2.31 / 2.57 / 2.63 / 2.62 / 2.58, after 2.51 / 2.78 / 2.85 /
+  2.80 / 2.73; final-drive end 2.68 -> 2.81); top joint, flange, bolts unchanged, tow shackles moved onto the surface
+  (y 2.88 at h 0.58). Top-view nose overlay p50 / p95 4.5 / 21.5 -> 1.0 / 3.4 cm (all 1.0 / 12.5 -> 1.0 / 6.0); side
+  unchanged (hidden behind the sprocket). Nothing else on the M36 changed (geometry diff per node: only the nose
+  box). Gun clearance over the nose at -10: 0.64 m ahead, 0.47 m at 30 deg; depression table unchanged.
+  `check_variants -- m36`: gun_90/m3_90 ok (14,695 tris, muzzle 5.10); the gun_90/m7_3in FAIL (gun posed for turret
+  m10) is pre-existing (same on the committed glbs). Family re-bake. Pack:
+  `/data/art/work/panzer_lanes/sherman_nose/round1/index.md`; `closeup_front34.png` re-rendered.
+  **Critic** (fresh, family, `/data/art/work/panzer_lanes/sherman_nose/critic_r1_family.md`): **ready for David**, no
+  fix-now.
 
 ## Taste for David
 

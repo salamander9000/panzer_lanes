@@ -409,7 +409,13 @@ tanks come with a later integration task). Same method, node contract, palette a
   `inner_paint`, pulpit + .50 in `Hull`), casemate mount (`Turret`, traverse 15° L / 30° R, elevation -5 / +35°),
   `Gun_m2a1_105` in `m7_priest_variants.glb` (no kits); olive drab + stars as m4_75; 14,406 triangles, own 2048 atlas;
   team plate proposal 0.8 x 0.55 m on the compartment floor. Critic R1 ready, critic-expert R2 fix round (front
-  planes, cradle), R3 fixes checked by critic: ready; questions in [APPROVALS](../APPROVALS.md) A58.
+  planes, cradle), R3 fixes checked by critic: ready; questions in [APPROVALS](../APPROVALS.md) A58. A58 round
+  (2026-12-10): canvas-cover bows up with the tarpaulin stowed (folded on the deck / left basket), expanded-metal
+  baskets on the rear bins; canvas = the unused `british_green` palette cell with a Priest-only bake tone (the palette
+  has no canvas swatch yet); 15,230 triangles; critic + critic-expert ready.
+- **Sherman-family nose depth** (B363, 2026-12-10, all hulls on the M4 lower hull: `Hull_m4a1`, `Hull_m4a2`, `Hull_m10`,
+  `Hull_m36`, `m7_priest`): the cast differential cover / housing front sits ~0.31 m ahead of the sprocket axis and
+  ~0.1 m behind the track front, with final-drive drums at its ends (spec-only change, no builder code).
 
 ### Structures (2026-11-30)
 
