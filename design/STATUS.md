@@ -36,7 +36,7 @@ David split the next work (2026-12-04):
   Faction HUD theme is the default.
 - **Look:** painted, weathered, realistic colours at about Steel Division level. **No new models for now**
   (2026-12-03): new guns and hulls use stand-ins (B292). Exception: the 8 new wave units of [ADR 0063](decisions/0063-wave-roles-siege-autocannons.md)
-  have their own baked models since 2026-12-10 (David chose models before his play check; A60).
+  have their own baked models since 2026-12-10 (David chose models before his play check; A60 approved 2026-12-13, taste points and super weapon paint left as they are).
 - **Waves (ADR 0063, built 2026-12-10, A57):** roles per slot (fast car, armoured car, autocannon half-track, AT
   half-track, light siege, rocket heavy siege from 7 min), identical numbers on both sides (validator `identical_slots`),
   siege outranges pillboxes only with team vision, HE splash + `structure_damage_mult`; **own models** (A60, task
