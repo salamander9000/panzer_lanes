@@ -198,3 +198,6 @@ Listed in `review/lanes03_v2_2026-12-07/README.md` (section "Still open").
 - **Depot cover balance:** a `balance_cover` step adds a ruin 20-32 m from a depot that has fewer high-cover pieces than the best depot minus 1.
 - **Depot pillbox placement:** 31 m from the depot (36 m today); two small ruins per depot pocket are skeleton items.
 - **The first front-pillbox fall is estimated at the lower edge (median 6.3 min).** Confirm with a batch once built.
+
+## Update 2026-12-13 (island-villages prototype)
+The web of the inner halves was thinned and rounded (the thin rock-finger breakers above are gone; the island-street sight limit is 150 m, the flank tracks keep 70 m), two villages and destructible scenery were added, and the lone-tree gap rule was dropped for trees that break on contact. What changed, what was relaxed and why: [tools/maps/README.md](../../tools/maps/README.md#island-villages-rework-2026-12-13-what-changed-what-was-relaxed); renders: [compare](maps/lanes_03_villages_compare.png), [plan](maps/lanes_03_villages_plan.png). Decision: [ADR 0064](../decisions/0064-destructible-scenery-villages-lanes03.md).

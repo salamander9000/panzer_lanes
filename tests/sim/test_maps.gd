@@ -264,11 +264,11 @@ func _lane_at_x(pts: PackedVector2Array, x: float) -> Vector2:
 # --- lanes_03 (island chain, ADR 0055 amendment 2026-12-03) ------------------------------------------------------
 
 ## Plan routes of the streets through the island web (tools/maps/gen_maps.py plan sidecar `street_*`, simplified to 1.5 m): lane -> street -> lane,
-## west half through the openings 2 (`street_w_2`) and 3 (`street_w_3`), east half the same (`street_e_2`, `street_e_3`). Streets are 14-18 m wide.
-const L3_GAP_W2: Array[Vector2] = [Vector2(-274.8, -71.4), Vector2(-250.9, -69), Vector2(-252.9, -68.6), Vector2(-239, -61.8), Vector2(-235, -61.4), Vector2(-225, -67), Vector2(-195.2, -63.1), Vector2(-241.5, -63.5), Vector2(-253.5, -51.5), Vector2(-256.1, -42.9), Vector2(-274.5, -24.5), Vector2(-274.5, 11.5), Vector2(-253.5, 32.5), Vector2(-253.5, 41.5), Vector2(-227.5, 69.6), Vector2(-220.4, 73), Vector2(-205, 70), Vector2(-206.5, 68.5), Vector2(-203, 68.5), Vector2(-205.5, 68.5), Vector2(-199.5, 62.5), Vector2(-195.2, 63.1), Vector2(-204.8, 64.2), Vector2(-202.9, 65.2), Vector2(-210.8, 71.7), Vector2(-222, 72.5), Vector2(-227.2, 69.7), Vector2(-232.8, 62.1), Vector2(-237.7, 63.2), Vector2(-235, 61.4), Vector2(-255, 68.2), Vector2(-250.9, 69), Vector2(-274.8, 71.4)]
-const L3_GAP_W3: Array[Vector2] = [Vector2(-169.5, -145.2), Vector2(-172, -113.9), Vector2(-166.4, -110), Vector2(-167.6, -94.8), Vector2(-170.9, -91.3), Vector2(-168.2, -87.8), Vector2(-172.4, -84.4), Vector2(-170.8, -93.9), Vector2(-160.5, -114.5), Vector2(-160.5, -126.5), Vector2(-166.5, -132.5), Vector2(-172.5, -132.5), Vector2(-187.5, -141.5), Vector2(-196.5, -141.5), Vector2(-229.5, -120.5), Vector2(-241.5, -120.5), Vector2(-265.5, -96.5), Vector2(-268.5, -69.5), Vector2(-283.5, -48.5), Vector2(-283.5, -30.5), Vector2(-277.5, -24.5), Vector2(-277.5, 5.5), Vector2(-253.5, 32.5), Vector2(-253.5, 41.5), Vector2(-227.1, 69.9), Vector2(-211.4, 71.9), Vector2(-206.1, 67.3), Vector2(-187.5, 65.5), Vector2(-172.5, 80.5), Vector2(-172.4, 84.4), Vector2(-168.2, 87.8), Vector2(-170.9, 91.3), Vector2(-167.6, 94.8), Vector2(-166.4, 110), Vector2(-172, 113.9), Vector2(-169.5, 145.2)]
-const L3_GAP_E2: Array[Vector2] = [Vector2(161.6, -142.8), Vector2(209.1, -84.5), Vector2(218.7, -90.5), Vector2(223.5, -90.5), Vector2(223.5, -92.8), Vector2(235.5, -99.5), Vector2(253.5, -99.5), Vector2(265.5, -87.5), Vector2(265.5, -78.5), Vector2(286.5, -45.5), Vector2(286.5, -33.5), Vector2(283.5, -30.5), Vector2(283.5, 47.5), Vector2(268.5, 71.5), Vector2(265.5, 95.5), Vector2(259.5, 101.5), Vector2(250.5, 101.5), Vector2(232.5, 95.5), Vector2(226.5, 89.5), Vector2(208.5, 89.5), Vector2(209.3, 88.1), Vector2(191.8, 109.4), Vector2(189.3, 115.5), Vector2(186.8, 112.5), Vector2(161.6, 142.8)]
-const L3_GAP_E3: Array[Vector2] = [Vector2(157.7, -141), Vector2(164, -110.5), Vector2(162.5, -114.5), Vector2(166.5, -118.5), Vector2(175.5, -120.5), Vector2(180, -117.5), Vector2(182.2, -120), Vector2(185.4, -113.6), Vector2(208.5, -87.5), Vector2(208.5, -82.7), Vector2(212.6, -77.3), Vector2(212, -65.5), Vector2(198.2, -53.8), Vector2(178.6, -47.1), Vector2(176.6, -38.7), Vector2(180, -28), Vector2(192.1, -25.9), Vector2(208.3, -12.1), Vector2(214.5, -9.5), Vector2(213, -8.9), Vector2(215, 5.7), Vector2(212.6, 10.4), Vector2(198.5, 18.5), Vector2(187, 30), Vector2(190.4, 48.6), Vector2(169.1, 68.9), Vector2(171.5, 68.6), Vector2(170.7, 66.9), Vector2(157.7, 141)]
+## west half through the openings 2 (`street_w_2`) and 3 (`street_w_3`), east half the same (`street_e_2`, `street_e_3`). Streets are about 24 m wide since island-villages (regenerated 2026-12-13).
+const L3_GAP_W2: Array[Vector2] = [Vector2(-268.8, -92.8), Vector2(-256, -86.7), Vector2(-256.4, -84.1), Vector2(-251.7, -80.1), Vector2(-252.6, -77.6), Vector2(-237.5, -72.5), Vector2(-228.8, -76.2), Vector2(-228.7, -74.1), Vector2(-191.8, -56.9), Vector2(-182.9, -49.8), Vector2(-180.1, -2.6), Vector2(-177, 8), Vector2(-174.2, 6.4), Vector2(-172.5, 10.5), Vector2(-172.8, 38.4), Vector2(-189.3, 55.3), Vector2(-222, 71), Vector2(-221.8, 73), Vector2(-229.7, 69.2), Vector2(-223.7, 71.5), Vector2(-221.5, 76), Vector2(-226.4, 69.8), Vector2(-239.1, 66.9), Vector2(-256, 79.5), Vector2(-256, 86.7), Vector2(-268.8, 92.8)]
+const L3_GAP_W3: Array[Vector2] = [Vector2(-183.3, -141.5), Vector2(-173.7, -83.3), Vector2(-163.6, -71.5), Vector2(-163.5, -41.5), Vector2(-160.6, -35.5), Vector2(-158.8, -12.1), Vector2(-158.9, -6.9), Vector2(-163.3, 1.1), Vector2(-172.3, 11.6), Vector2(-172.4, 52.5), Vector2(-166.8, 59.7), Vector2(-166.5, 66.5), Vector2(-175, 90.6), Vector2(-170.4, 97.2), Vector2(-170.9, 102.6), Vector2(-177.9, 109.2), Vector2(-183.3, 141.5)]
+const L3_GAP_E2: Array[Vector2] = [Vector2(147.8, -138.7), Vector2(183.8, -91.9), Vector2(199.5, -78.5), Vector2(199.5, -60.5), Vector2(208.5, -51.5), Vector2(208.5, -45.5), Vector2(232.5, -21.5), Vector2(232.5, -12.5), Vector2(235.5, -9.5), Vector2(235.5, 5.5), Vector2(229.5, 20.5), Vector2(229.5, 29.5), Vector2(199.5, 59.5), Vector2(196.5, 65.5), Vector2(196.5, 80.5), Vector2(176.6, 101.3), Vector2(180.2, 104.4), Vector2(170.6, 116.9), Vector2(162.2, 120), Vector2(147.8, 138.7)]
+const L3_GAP_E3: Array[Vector2] = [Vector2(127.2, -132.3), Vector2(126.1, -65.3), Vector2(136.5, -51.5), Vector2(133.5, -18.5), Vector2(145.5, -6.5), Vector2(145.5, 8.5), Vector2(133.5, 20.5), Vector2(133.5, 53.5), Vector2(126.1, 65.3), Vector2(127.2, 132.3)]
 ## Islands are 10-12 m cliffs, never closer to each other than this (the generator's rule: streets >= 14 m; m).
 const L3_MIN_GAP_M := 14.0
 
@@ -461,11 +461,11 @@ func test_lanes_03_skeleton_is_point_symmetric_and_the_inner_area_is_not() -> vo
 
 func test_lanes_03_islands_are_a_web_with_gaps_of_at_least_14_m() -> void:
 	var isl := _l3_islands()
-	assert_gte(isl.size(), 16, "an island chain: at least 16 islands")
+	assert_gte(isl.size(), 12, "an island web: at least 12 islands (island-villages thinned the web: the front band + the rounded cliff islands; the rest are forest blocks)")
 	var area := 0.0
 	for poly in isl:
 		area += _poly_area(poly)
-	assert_gte(area, 20000.0, "the islands (with the forest blocks and rock outcrops) cover the inner area, got %.0f m2" % area)
+	assert_gte(area, 12000.0, "the islands cover the inner area, got %.0f m2" % area)
 	var smallest := INF
 	for i in isl.size():
 		for j in range(i + 1, isl.size()):
@@ -522,12 +522,12 @@ func test_lanes_03_drive_through_the_east_gap_between_islands_2_and_3() -> void:
 
 
 func test_lanes_03_cliffs_stop_a_tank_that_drives_into_an_island() -> void:
-	# the island isl_w_n_8 (x -246 .. -200, z -55 .. -22): driving straight into it from the south (x -223) stops at its edge (z -23.4)
+	# the island isl_w_n_6 (x -245 .. -204, z -54 .. -29): driving straight into it from the south (x -223) stops at its edge (z -30.0)
 	var m := _match("lanes_03", "hq", 0)
 	SimTestUtil.place(m, 0, Vector2(-223.1, -8.0), 0.0)
 	for i in 450:
 		m.step({0: TankCommand.make(1.0, 0.0, Vector2(-223.1, -60.0))})
-	assert_gt(m.state.tanks[0].pos.y, -23.4, "an island is a wall: the tank stops south of it, got z %.1f" % m.state.tanks[0].pos.y)
+	assert_gt(m.state.tanks[0].pos.y, -29.9, "an island is a wall: the tank stops south of it, got z %.1f" % m.state.tanks[0].pos.y)
 
 
 # --- hidden flanks ---------------------------------------------------------------------------------------------
