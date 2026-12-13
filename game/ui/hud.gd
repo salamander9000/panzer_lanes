@@ -219,6 +219,13 @@ func unbind() -> void:
 	match_bots = {}
 
 
+## A destructible obstacle broke: the shot preview's culling reads the obstacle list again, and the cached spread sample (flown over the old map) goes.
+func scenery_changed() -> void:
+	if _cull != null:
+		_cull.refresh()
+	_reset_spread_cache()
+
+
 ## Forgets the cached spread sample (a new match or the start panel: it belongs to the old match's tanks and tick).
 func _reset_spread_cache() -> void:
 	_spread = {}

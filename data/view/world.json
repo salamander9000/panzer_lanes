@@ -323,6 +323,21 @@
       "canopy_segments": 8,
       "fixed": {"height_m": 9.0, "trunk_radius_m": 0.5, "canopy_radius_m": 2.4}
     },
+    "scenery": {
+      "note": "Broken-state dressing of the destructible scenery (SceneryView, ADR 0064). View-only sizes, all estimated (look study, lanes_03 prototype); the props are the kit's own. Everything is non-blocking decoration: the sim holds the colliders.",
+      "tree": {
+        "stump_height_m": 0.6, "stump_radius_frac": 0.9, "stump_flare": 1.25, "cut_radius_frac": 0.92, "cut_color": [0.66, 0.54, 0.36, 1.0],
+        "yaw_jitter_deg": 14, "foot_offset_m": 0.5, "ground_gap_m": 0.03, "scale_min": 0.85, "scale_max": 0.98, "greybox_scale": 0.95
+      },
+      "wall": {
+        "prop": "rock_outcrop_s", "slab_prop": "wall_stone_low", "slab_share": 0.45, "spacing_m": 1.0, "lateral_m": 0.4, "height_m": 0.4,
+        "width_min": 0.28, "width_max": 0.55, "sink_frac": 0.15, "tilt_deg": 9
+      },
+      "house": {
+        "ruin": "house_ruin", "rubble_prop": "rock_outcrop_s", "slab_prop": "wall_stone_low", "slab_share": 0.4, "m2_per_piece": 8.0, "min": 5, "max": 20, "attempts": 8,
+        "edge_margin_m": 0.5, "remnant_margin_m": 0.6, "height_m": 0.5, "width_min": 0.3, "width_max": 0.6, "sink_frac": 0.15, "tilt_deg": 9
+      }
+    },
     "objective": {
       "team_colors": {"0": [0.25, 0.55, 1.0, 1.0], "1": [0.95, 0.25, 0.2, 1.0], "neutral": [0.95, 0.78, 0.25, 1.0]},
       "ring_width_m": 0.8,

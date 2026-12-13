@@ -51,6 +51,7 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 	state.abilities_enabled = setup.abilities_enabled
 	state.crew_xp = setup.crew_xp or (setup.match_rules and not setup.skirmish)   # a match always earns crew XP (ADR 0036); a skirmish follows the setup
 	state.map = MapDef.from_dict(setup.map_id, db.map(setup.map_id), rules)
+	Scenery.setup(state, db)   # destructible scenery (only a map with `breakable` obstacles): hit points and rules; a fresh MapDef per match, so a second match starts intact
 	var tank_defs: Dictionary = {}
 	var scenario := setup.start
 	if scenario == "random":

@@ -1930,6 +1930,9 @@ func _load_rules(root: String) -> void:
 			"ranges":
 				_check_obj(d, _RANGES_RULES_SCHEMA, rel, "")
 				_check_ranges_rules(d, rel)
+			"scenery":
+				_check_obj(d, _SCENERY_RULES_SCHEMA, rel, "")
+				_check_scenery_rules(d, rel)
 		_rules[name] = _freeze(d)
 	for required in ["sim", "armour"]:
 		if not _rules.has(required) and not FileAccess.file_exists("%s/rules/%s.json" % [root, required]):
@@ -3051,7 +3054,7 @@ func _in_bounds(pos: Array, lo: Vector2, hi: Vector2) -> bool:
 
 func _check_obstacle(o: Dictionary, rel: String, path: String, seen: Dictionary) -> void:
 	_check_obj(o, {"id": "str", "kind": "enum:box|poly", "height_m?": "pos", "look?": "enum:" + _OBSTACLE_LOOKS,
-			"terrain?": "enum:" + "|".join(_TERRAINS), "prop?": "str"}, rel, path)
+			"terrain?": "enum:" + "|".join(_TERRAINS), "prop?": "str", "breakable?": "obj"}, rel, path)
 	var terrain: Variant = o.get("terrain", "obstacle")
 	match terrain:
 		"water":
@@ -3072,6 +3075,78 @@ func _check_obstacle(o: Dictionary, rel: String, path: String, seen: Dictionary)
 		if (o["id"] as String).begins_with("wreck_"):
 			_err(rel, path + ".id", "obstacle ids must not start with 'wreck_' (reserved for wrecks)")
 	_check_shape(o, rel, path)
+	if o.get("breakable") is Dictionary:
+		_check_breakable(o, rel, path, seen)
+
+
+## The `breakable` object of an obstacle (design/specs/destructible_scenery.md): `{"kind": "tree" | "wall" | "house", "remnant": [...]}`. A tree is a `box`
+## with look `tree`, a wall a `box` with look `wall`, a house a `box` with look `house` / `barn` (the remnant boxes are required and only there); all three are
+## `high` plain obstacles (a low one never stops a shell, so it could never be hit) and the file has `rules/scenery.json`. Forests, ruins, rocks, cliffs, water and
+## structures have no `breakable`. A remnant is `{center, size, heading_deg?, height_m}` like a box, lies inside the house's footprint (to 1 cm) and is not taller than the house
+## (`height_m`, or the class default of `rules/sim.json` when the house has none); its id `<house id>_remnant_<i>` must be unused.
+func _check_breakable(o: Dictionary, rel: String, path: String, seen: Dictionary) -> void:
+	var bp := path + ".breakable"
+	var b: Dictionary = o["breakable"]
+	_check_obj(b, {"kind": "enum:" + "|".join(_SCENERY_KINDS), "remnant?": "arr"}, rel, bp)
+	var kind: Variant = b.get("kind")
+	if not (kind is String) or not _SCENERY_KINDS.has(kind):
+		return
+	if not _rules.has("scenery"):
+		_err(rel, bp, "a breakable obstacle needs rules/scenery.json (hit points per kind)")
+	var looks: Dictionary = {"tree": ["tree"], "wall": ["wall"], "house": ["house", "barn"]}
+	if o.get("kind") != "box":
+		_err(rel, bp, "a breakable obstacle must be a box, got kind '%s'" % str(o.get("kind")))
+	if not (looks[kind] as Array).has(str(o.get("look", ""))):
+		_err(rel, bp, "a breakable %s needs look %s, got '%s'" % [kind, " or ".join(looks[kind]), str(o.get("look", ""))])
+	if o.get("terrain", "obstacle") != "obstacle":
+		_err(rel, bp, "only a plain obstacle (no terrain key) can be breakable, got terrain '%s'" % str(o.get("terrain")))
+	if o.get("height") != "high":
+		_err(rel, bp, "a breakable obstacle must have height \"high\" (a low one never stops a shell)")
+	if kind != "house":
+		if b.has("remnant"):
+			_err(rel, bp + ".remnant", "only a house has remnant boxes")
+		return
+	var remnants: Variant = b.get("remnant")
+	if not (remnants is Array) or (remnants as Array).is_empty():
+		_err(rel, bp + ".remnant", "a breakable house needs at least one remnant box {center, size, heading_deg?, height_m}")
+		return
+	var house_poly: ConvexPoly = null
+	if o.get("kind") == "box" and _is_vec2(o.get("center")) and _is_vec2(o.get("size")) and float(o["size"][0]) > 0.0 and float(o["size"][1]) > 0.0:
+		house_poly = MapDef._shape_from(o).poly
+	var house_h := float(o["height_m"]) if _is_num(o.get("height_m")) else -1.0
+	if house_h < 0.0 and _rules.has("sim") and _rules["sim"].get("ballistics") is Dictionary:
+		var defaults: Variant = (_rules["sim"]["ballistics"] as Dictionary).get("obstacle_height_default_m")
+		if defaults is Dictionary and _is_num((defaults as Dictionary).get("high")):
+			house_h = float(defaults["high"])
+	for i in (remnants as Array).size():
+		var rp := "%s.remnant[%d]" % [bp, i]
+		var r: Variant = remnants[i]
+		if not (r is Dictionary):
+			_err(rel, rp, "expected an object {center, size, heading_deg?, height_m}, got %s" % _describe(r))
+			continue
+		_check_obj(r, {"center": "vec2", "size": "vec2", "heading_deg?": "float", "height_m": "pos"}, rel, rp)
+		var rid := "%s_remnant_%d" % [str(o.get("id")), i]
+		if seen.has(rid):
+			_err(rel, rp, "the remnant id '%s' is already an obstacle id" % rid)
+		seen[rid] = true
+		if not (_is_vec2(r.get("center")) and _is_vec2(r.get("size"))) or float(r["size"][0]) <= 0.0 or float(r["size"][1]) <= 0.0:
+			continue
+		if _is_num(r.get("height_m")) and house_h > 0.0 and float(r["height_m"]) > house_h:
+			_err(rel, rp + ".height_m", "a remnant is not taller than its house (%s m), got %s" % [str(house_h), str(r["height_m"])])
+		if house_poly != null:
+			for corner in MapDef._shape_from({"id": rid, "kind": "box", "center": r["center"], "size": r["size"],
+					"heading_deg": r.get("heading_deg", 0.0)}).poly.points:
+				if not _inside_convex(house_poly, corner, 0.01):
+					_err(rel, rp, "the remnant box lies outside the house footprint (corner [%.2f, %.2f])" % [corner.x, corner.y])
+					break
+
+
+## True when [param p] lies inside the convex polygon [param poly] or within [param tol] metres outside it (every edge's outward normal).
+static func _inside_convex(poly: ConvexPoly, p: Vector2, tol: float) -> bool:
+	for i in poly.points.size():
+		if poly.normals[i].dot(p - poly.points[i]) > tol:
+			return false
+	return true
 
 
 ## View-only ground area: an id, a `look` and a convex shape (no height, never collides).
@@ -4645,6 +4720,13 @@ const _MATCH_SLOTS: Array[String] = ["fast", "armoured_car", "autocannon", "half
 const _SLOT_FREE_KEYS: Array[String] = ["id", "name", "side", "historical", "note", "source", "estimated", "refs"]
 const _SLOT_FREE_GUN_KEYS: Array[String] = ["name", "caliber_mm"]
 const _SLOT_FREE_AMMO_KEYS: Array[String] = ["pen_mm_table_ref", "name", "tag"]
+## `rules/scenery.json` (destructible scenery, design/specs/destructible_scenery.md): per kind the hit points, the HE multiplier and (trees) the tank-contact flag.
+const _SCENERY_KINDS: Array[String] = ["tree", "wall", "house"]
+const _SCENERY_RULES_SCHEMA: Dictionary = {
+	"tree": {"hp": "pos", "he_mult": "pos", "tank_contact?": "bool"},
+	"wall": {"hp": "pos", "he_mult": "pos"},
+	"house": {"hp": "pos", "he_mult": "pos"},
+}
 const _SKIRMISH_RULES_SCHEMA: Dictionary = {
 	"features": {"waves": "bool", "economy": "bool"},
 	"respawn_s": "pos",
@@ -4760,6 +4842,13 @@ func _check_unit_roles(w: Dictionary, structure: bool, rel: String) -> void:
 func _check_unit_arc(w: Dictionary, rel: String) -> void:
 	if _is_num(w.get("arc_deg")) and float(w["arc_deg"]) > 360.0:
 		_err(rel, "weapon.arc_deg", "at most 360, got %s" % str(w["arc_deg"]))
+
+
+## `rules/scenery.json`: `tank_contact` belongs to the tree only (a wall or a house is never broken by a hull); the schema checks types and ranges.
+func _check_scenery_rules(d: Dictionary, rel: String) -> void:
+	for kind: String in ["wall", "house"]:
+		if d.get(kind) is Dictionary and (d[kind] as Dictionary).has("tank_contact"):
+			_err(rel, kind + ".tank_contact", "only a tree breaks on tank contact; remove the key")
 
 
 ## `rules/skirmish.json`: `kill_score` maps a team size (whole number >= 1, as a string key) to the kills to win (whole number >= 1), at least one entry.

@@ -198,6 +198,7 @@ func _new_world() -> Dictionary:
 	(m["tree"] as Dictionary).erase("fixed")
 	(m["terrain"]["splat"] as Dictionary).erase("obstacle_decals")
 	(m["objective"] as Dictionary).erase("lock")
+	m.erase("scenery")   # ADR 0064: the broken-state dressing of the destructible scenery (not a cliffs / ground look)
 	m["objective"]["kinds"]["bunker"]["font_size"] = 22.0   # round 2: the pillbox names are bigger (34) and fully opaque
 	m["objective"]["kinds"]["bunker"]["label_alpha"] = 0.8
 	w["light"] = _old_world()["light"]   # 2026-12-10 shadow filter fix (B121: PCSS off): the sun / shadow keys are not part of these looks (preset `shadow_today`)

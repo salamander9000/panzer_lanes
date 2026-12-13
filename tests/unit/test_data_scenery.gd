@@ -1,0 +1,208 @@
+extends GutTest
+## DataDB checks of destructible scenery (data/README.md "Destructible scenery"; `breakable` of a map obstacle, `rules/scenery.json`). Bad data is built by copying
+## the valid fixture (tests/fixtures/data_valid, a +-50 m map) into user:// and editing the map; the fixture has no scenery.json, the helper writes one.
+
+const MAP := "maps/test_arena.json"
+const RULES := "rules/scenery.json"
+
+var _tmp_dirs: Array[String] = []
+
+
+func after_each() -> void:
+	for dir in _tmp_dirs:
+		_remove_recursive(dir)
+	_tmp_dirs.clear()
+	SimTestUtil.remove_tmp_root_if_empty()
+
+
+func _valid_rules() -> Dictionary:
+	return SimTestUtil.base_scenery()
+
+
+func _house() -> Dictionary:
+	var o := SimTestUtil.box("house_b", "high", Vector2(0, 0), 12.0, 10.0, 0.0, 6.0)
+	o["look"] = "house"
+	o["breakable"] = {"kind": "house", "remnant": [{"center": [-4, -3], "size": [4, 4], "heading_deg": 0, "height_m": 3}]}
+	return o
+
+
+## Loads a copy of the fixture with the scenery rules (unless [param rules] is null) and [param extra] obstacles appended to the map.
+func _load(extra: Array, rules: Variant = null) -> PackedStringArray:
+	var dir := SimTestUtil.tmp_path("pl_test_scenery_%d" % _tmp_dirs.size())
+	_remove_recursive(dir)
+	_copy_recursive("res://tests/fixtures/data_valid", dir)
+	_tmp_dirs.append(dir)
+	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + MAP))
+	for o: Dictionary in extra:
+		map["obstacles"].append(o)
+	_write(dir + "/" + MAP, map)
+	if rules != null:
+		_write(dir + "/" + RULES, rules)
+	return DataDB.new().load_dir(dir)
+
+
+func _has(errors: PackedStringArray, part: String) -> bool:
+	for e in errors:
+		if e.contains(part):
+			return true
+	return false
+
+
+func _expect(errors: PackedStringArray, part: String) -> void:
+	assert_true(_has(errors, part), "expected an error containing '%s' in %s" % [part, errors])
+
+
+func _copy_recursive(src: String, dst: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dst)
+	for file in DirAccess.get_files_at(src):
+		DirAccess.copy_absolute(src + "/" + file, dst + "/" + file)
+	for sub in DirAccess.get_directories_at(src):
+		_copy_recursive(src + "/" + sub, dst + "/" + sub)
+
+
+func _remove_recursive(dir: String) -> void:
+	if not DirAccess.dir_exists_absolute(dir):
+		return
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + file)
+	for sub in DirAccess.get_directories_at(dir):
+		_remove_recursive(dir + "/" + sub)
+	DirAccess.remove_absolute(dir)
+
+
+func _write(path: String, d: Dictionary) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d, "  "))
+	f.close()
+
+
+func _tree() -> Dictionary:
+	var o := SimTestUtil.box("tree_b", "high", Vector2(20, 20), 2.0, 2.0, 0.0, 10.0)
+	o["look"] = "tree"
+	o["breakable"] = {"kind": "tree"}
+	return o
+
+
+func _wall() -> Dictionary:
+	var o := SimTestUtil.box("wall_b", "high", Vector2(-20, 20), 9.0, 1.6, 0.0, 2.5)
+	o["look"] = "wall"
+	o["breakable"] = {"kind": "wall"}
+	return o
+
+
+# --- valid ----------------------------------------------------------------------------------------------------
+
+func test_a_tree_a_wall_and_a_house_with_remnants_are_valid() -> void:
+	assert_eq(_load([_tree(), _wall(), _house()], _valid_rules()), PackedStringArray())
+
+
+func test_a_remnant_exactly_on_the_footprint_border_is_valid_and_the_real_scenery_rules_load() -> void:
+	var h := _house()
+	h["breakable"]["remnant"] = [{"center": [-4, -3], "size": [4, 4], "height_m": 6}]   # corner on the border, as tall as the house
+	assert_eq(_load([h], _valid_rules()), PackedStringArray())
+	var db := DataDB.new()
+	assert_eq(db.load_dir("res://data"), PackedStringArray())
+	var rules := SceneryRules.from_dict(db.rules("scenery"))
+	assert_true(rules.tank_contact_of(&"tree"))
+	assert_false(rules.tank_contact_of(&"wall"))
+	assert_gt(rules.hp_of(&"house"), rules.hp_of(&"wall"))
+
+
+# --- breakable on the wrong obstacle ---------------------------------------------------------------------------
+
+func test_a_bad_kind_is_rejected() -> void:
+	var t := _tree()
+	t["breakable"]["kind"] = "bush"
+	_expect(_load([t], _valid_rules()), "breakable.kind: 'bush' is not one of tree, wall, house")
+	var t2 := _tree()
+	t2["breakable"] = {}
+	_expect(_load([t2], _valid_rules()), "breakable.kind: missing required key")
+
+
+func test_forests_ruins_rocks_cliffs_and_water_cannot_be_breakable() -> void:
+	for look in ["forest", "ruin", "rock", "hedge", "bunker"]:
+		var o := SimTestUtil.box("x_" + look, "high", Vector2(20, -20), 4.0, 4.0, 0.0, 6.0)
+		o["look"] = look
+		o["breakable"] = {"kind": "house", "remnant": [{"center": [20, -20], "size": [1, 1], "height_m": 1}]}
+		_expect(_load([o], _valid_rules()), "a breakable house needs look house or barn, got '%s'" % look)
+	var forest := {"id": "f1", "kind": "poly", "height": "high", "height_m": 10, "look": "forest",
+			"points": [[0, 30], [10, 30], [10, 40]], "breakable": {"kind": "tree"}}
+	var errors := _load([forest], _valid_rules())
+	_expect(errors, "a breakable obstacle must be a box")
+	_expect(errors, "a breakable tree needs look tree, got 'forest'")
+	var cliff := SimTestUtil.box("c1", "high", Vector2(20, -20), 4.0, 4.0, 0.0, 12.0)
+	cliff["terrain"] = "cliff"
+	cliff["look"] = "wall"
+	cliff["breakable"] = {"kind": "wall"}
+	_expect(_load([cliff], _valid_rules()), "only a plain obstacle (no terrain key) can be breakable")
+
+
+func test_the_kind_must_fit_the_look_and_the_obstacle_must_be_high() -> void:
+	var t := _tree()
+	t["look"] = "wall"
+	_expect(_load([t], _valid_rules()), "a breakable tree needs look tree, got 'wall'")
+	var w := _wall()
+	w["height"] = "low"
+	_expect(_load([w], _valid_rules()), "must have height \"high\"")
+	var b := _house()
+	b["look"] = "barn"
+	assert_eq(_load([b], _valid_rules()), PackedStringArray(), "a barn may be a house")
+
+
+# --- remnants ---------------------------------------------------------------------------------------------------
+
+func test_a_remnant_outside_the_footprint_is_rejected() -> void:
+	var h := _house()
+	h["breakable"]["remnant"] = [{"center": [-5, -3], "size": [4, 4], "height_m": 3}]   # x -7..-3: 1 m outside (the house is x +-6)
+	_expect(_load([h], _valid_rules()), "the remnant box lies outside the house footprint")
+	var rotated := _house()
+	rotated["breakable"]["remnant"] = [{"center": [0, 0], "size": [8, 8], "heading_deg": 45, "height_m": 3}]   # its corners reach 5.7 m: past z +-5
+	_expect(_load([rotated], _valid_rules()), "the remnant box lies outside the house footprint")
+
+
+func test_a_remnant_taller_than_the_house_or_a_missing_or_stray_remnant_is_rejected() -> void:
+	var tall := _house()
+	tall["breakable"]["remnant"][0]["height_m"] = 6.5
+	_expect(_load([tall], _valid_rules()), "remnant[0].height_m: a remnant is not taller than its house (6.0 m)")
+	var none := _house()
+	none["breakable"].erase("remnant")
+	_expect(_load([none], _valid_rules()), "a breakable house needs at least one remnant box")
+	var empty := _house()
+	empty["breakable"]["remnant"] = []
+	_expect(_load([empty], _valid_rules()), "a breakable house needs at least one remnant box")
+	var stray := _wall()
+	stray["breakable"]["remnant"] = [{"center": [-20, 20], "size": [1, 1], "height_m": 1}]
+	_expect(_load([stray], _valid_rules()), "only a house has remnant boxes")
+	var bad := _house()
+	bad["breakable"]["remnant"][0].erase("size")
+	_expect(_load([bad], _valid_rules()), "remnant[0].size: missing required key")
+
+
+func test_a_remnant_id_may_not_collide_with_an_obstacle() -> void:
+	var clash := SimTestUtil.box("house_b_remnant_0", "low", Vector2(30, 30), 2.0, 2.0)
+	_expect(_load([_house(), clash], _valid_rules()), "duplicate obstacle id 'house_b_remnant_0'")
+
+
+# --- rules ---------------------------------------------------------------------------------------------------------
+
+func test_a_breakable_map_needs_the_scenery_rules() -> void:
+	_expect(_load([_tree()]), "a breakable obstacle needs rules/scenery.json")
+
+
+func test_scenery_rules_are_checked() -> void:
+	var r := _valid_rules()
+	r["wall"]["hp"] = 0
+	_expect(_load([], r), "rules/scenery.json: wall.hp: must be > 0")
+	r = _valid_rules()
+	r.erase("house")
+	_expect(_load([], r), "rules/scenery.json: house: missing required key")
+	r = _valid_rules()
+	r["wall"]["tank_contact"] = true
+	_expect(_load([], r), "wall.tank_contact: only a tree breaks on tank contact")
+	r = _valid_rules()
+	r["tree"]["he_mult"] = "big"
+	_expect(_load([], r), "tree.he_mult: expected a number")
+	r = _valid_rules()
+	r.erase("source")
+	_expect(_load([], r), "source: missing required key")

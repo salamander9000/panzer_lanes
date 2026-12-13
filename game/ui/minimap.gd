@@ -33,6 +33,8 @@ var _canvas: Vector2 = Vector2(1920.0, 1080.0)
 signal placed(rect: Rect2)
 ## Dynamic layer redraws so far (a test hook: an unchanged tick must not raise it).
 var dynamic_redraws: int = 0
+## Times the static layer was asked to be drawn again because the obstacles changed ([method refresh_static]; a test hook).
+var static_refreshes: int = 0
 
 
 ## Sets the minimap up for [param map] ([param cfg] = `minimap.json`); shown until [method toggle].
@@ -52,6 +54,14 @@ func setup(cfg: Dictionary, map: MapDef) -> void:
 		_dynamic.draw.connect(_draw_dynamic)
 		_skin.changed.connect(_apply_skin)
 	_apply_skin()
+
+
+## The obstacles of the map changed (a destructible one broke, [method MapDef.break_obstacle]): the static layer is drawn again from the live list
+## (the tree / wall / house is gone, the remnants of a house show as buildings).
+func refresh_static() -> void:
+	if _map != null:
+		static_refreshes += 1
+		_static.queue_redraw()
 
 
 ## The box in canvas px (where the duel puts the event feed above).

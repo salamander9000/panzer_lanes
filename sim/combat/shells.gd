@@ -100,6 +100,8 @@ static func step_all(state: MatchState, rules: SimRules, events: Array[SimEvent]
 		if r["kind"] == "expire":
 			if not _structure_hit(shell, state, rules, events, r, dead_structures):
 				_expire(shell, state, events, r)
+				if r["reason"] == "obstacle" and not state.scenery_hp.is_empty():   # destructible scenery takes the damage of a shell that stopped on it
+					Scenery.on_shell_stop(state, shell, str(r["obstacle"]), r["point"], events)
 			if r["reason"] != "bounds":   # leaving the map is no impact
 				var ep: Vector2 = r["point"]
 				splash_at = Vector3(ep.x, float(r["height"]), ep.y)

@@ -17,17 +17,27 @@ var objectives: Array[ObjectiveDef] = []
 var starts: Dictionary = {}
 ## Seats per team the map is made for (`team_size`, default 5): the shop's caps table is chosen by it.
 var team_size: int = 5
-## Lazy caches of [method obstacle_bounds], [method water_bounds] and [method high_polys] (the lists never change after the map is built; the cached
-## size catches a test that adds one).
+## Counter of the changes made to [member obstacles] by [method break_obstacle] (0 on a map nothing was broken on). The caches below and the bots' nav
+## snapshots ([BotNav]) are made again when it changes; anything that keeps a copy of the obstacles reads it (destructible scenery,
+## design/specs/destructible_scenery.md).
+var version: int = 0
+## One entry per break, `{removed: ObstacleDef, added: Array[ObstacleDef]}` in the order they happened (`break_log.size() == version`): what a cached copy of the
+## obstacles ([BotNav]) replays to follow the map without rebuilding everything.
+var break_log: Array[Dictionary] = []
+## Lazy caches of [method obstacle_bounds], [method water_bounds] and [method high_polys] (valid while [member version] and the list size are the
+## ones they were made at: a break bumps the version, the cached size catches a test that adds an obstacle).
 var _obstacle_bounds: PackedFloat64Array = PackedFloat64Array()
 var _obstacle_bounds_n: int = -1
+var _obstacle_bounds_v: int = -1
 var _water_bounds: PackedFloat64Array = PackedFloat64Array()
 var _water_bounds_n: int = -1
 var _high_polys: Array[ConvexPoly] = []
 var _high_polys_n: int = -1
+var _high_polys_v: int = -1
 var _high_obstacles: Array[ObstacleDef] = []
 var _high_bounds: PackedFloat64Array = PackedFloat64Array()
 var _high_obstacles_n: int = -1
+var _high_obstacles_v: int = -1
 var _repair_objectives: Array[ObjectiveDef] = []
 var _repair_objectives_n: int = -1
 
@@ -53,6 +63,8 @@ static func from_dict(map_id: String, d: Dictionary, rules: SimRules) -> MapDef:
 		ob.high = o["height"] == "high"
 		ob.height_m = float(o["height_m"]) if o.has("height_m") \
 				else (rules.obstacle_height_high_m if ob.high else rules.obstacle_height_low_m)
+		if o.has("breakable"):
+			MapDef._read_breakable(ob, o["breakable"])
 		m.obstacles.append(ob)
 	for g: Dictionary in d.get("ground", []):
 		var gd := _shape_from(g)
@@ -97,9 +109,10 @@ static func from_dict(map_id: String, d: Dictionary, rules: SimRules) -> MapDef:
 
 ## Axis-aligned bounds of [member obstacles] as a flat array `[min_x, min_z, max_x, max_z]` per obstacle (collision's cheap reject; cached).
 func obstacle_bounds() -> PackedFloat64Array:
-	if _obstacle_bounds_n != obstacles.size():
+	if _obstacle_bounds_n != obstacles.size() or _obstacle_bounds_v != version:
 		_obstacle_bounds = MapDef._bounds_of(obstacles)
 		_obstacle_bounds_n = obstacles.size()
+		_obstacle_bounds_v = version
 	return _obstacle_bounds
 
 
@@ -113,13 +126,14 @@ func water_bounds() -> PackedFloat64Array:
 
 ## The polygons of the `high` obstacles in map order (what blocks sight; cached, read-only for callers).
 func high_polys() -> Array[ConvexPoly]:
-	if _high_polys_n != obstacles.size():
+	if _high_polys_n != obstacles.size() or _high_polys_v != version:
 		var out: Array[ConvexPoly] = []
 		for ob in obstacles:
 			if ob.high:
 				out.append(ob.poly)
 		_high_polys = out
 		_high_polys_n = obstacles.size()
+		_high_polys_v = version
 	return _high_polys
 
 
@@ -136,7 +150,7 @@ func high_bounds() -> PackedFloat64Array:
 
 
 func _sync_high() -> void:
-	if _high_obstacles_n == obstacles.size():
+	if _high_obstacles_n == obstacles.size() and _high_obstacles_v == version:
 		return
 	var list: Array[ObstacleDef] = []
 	for ob in obstacles:
@@ -145,6 +159,33 @@ func _sync_high() -> void:
 	_high_obstacles = list
 	_high_bounds = MapDef._bounds_of(list)
 	_high_obstacles_n = obstacles.size()
+	_high_obstacles_v = version
+
+
+## Breaks the destructible obstacle [param ob] (design/specs/destructible_scenery.md): a tree or a wall leaves [member obstacles]; a house is replaced, at
+## its place in the list, by its [member ObstacleDef.remnants] (never breakable again). Bumps [member version] (every obstacle cache and nav snapshot
+## follows). Returns the obstacles that now stand where it was (the remnants, empty for a tree or wall); an obstacle that is not in the list is left alone
+## (empty, no version change). Only [Scenery] calls it, on the match's own map.
+func break_obstacle(ob: ObstacleDef) -> Array[ObstacleDef]:
+	var at := obstacles.find(ob)
+	var out: Array[ObstacleDef] = []
+	if at < 0:
+		return out
+	obstacles.remove_at(at)
+	for r in ob.remnants:
+		obstacles.insert(at + out.size(), r)
+		out.append(r)
+	version += 1
+	break_log.append({"removed": ob, "added": out})
+	return out
+
+
+## The obstacle with [param obstacle_id] (null when there is none, or it was broken away).
+func obstacle_by_id(obstacle_id: String) -> ObstacleDef:
+	for ob in obstacles:
+		if ob.id == obstacle_id:
+			return ob
+	return null
 
 
 ## The neutral `repair` objectives (repair yards, `team` -1) in file order (cached, read-only for callers). A team-owned `repair`
@@ -185,6 +226,21 @@ func objectives_of_kind(kind: StringName) -> Array[ObjectiveDef]:
 		if o.kind == kind:
 			out.append(o)
 	return out
+
+
+## The `breakable` object of a map obstacle ([param b], validated by DataDB): its kind and, for a house, the remnant boxes as ruin obstacles.
+static func _read_breakable(ob: ObstacleDef, b: Dictionary) -> void:
+	ob.breakable_kind = StringName(b["kind"])
+	var i := 0
+	for r: Dictionary in b.get("remnant", []):
+		var rem := _shape_from({"id": "%s_remnant_%d" % [ob.id, i], "kind": "box", "center": r["center"], "size": r["size"],
+				"heading_deg": r.get("heading_deg", 0.0)})
+		rem.terrain = &"obstacle"
+		rem.look = "ruin"
+		rem.high = true
+		rem.height_m = float(r["height_m"])
+		ob.remnants.append(rem)
+		i += 1
 
 
 ## An [ObstacleDef] with id and polygon from a `box` / `poly` entry of the file (no height or terrain yet).

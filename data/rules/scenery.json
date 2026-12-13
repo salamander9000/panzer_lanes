@@ -1,0 +1,9 @@
+{
+  "id": "scenery",
+  "source": "estimated",
+  "note": "Durability of destructible scenery (design/specs/destructible_scenery.md, ADR 0064; sim/world/scenery.gd). Only an obstacle with a `breakable` object in the map data uses it (today lanes_03). hp: the damage a shell that stops on the obstacle must deal in total (tank gun damage is 40-200 per round, so a tree falls to any hit, a wall span to a few, a house to a handful). he_mult: factor on the damage of an HE round (blast shatters masonry; AP just punches through). tank_contact (trees only): a tank hull touching the tree breaks it and drives on, not pushed or slowed. Splash never damages scenery; one state change per obstacle, no stages.",
+  "estimated": ["tree", "wall", "house"],
+  "tree": {"hp": 1, "he_mult": 1, "tank_contact": true},
+  "wall": {"hp": 250, "he_mult": 1.5},
+  "house": {"hp": 600, "he_mult": 1.5}
+}

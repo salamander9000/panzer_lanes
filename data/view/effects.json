@@ -37,6 +37,12 @@
       1.0
     ]
   },
+  "scenery_break": {
+    "note": "Dust of a destructible obstacle breaking (SceneryView draws the broken look, this is only the puff). Same fields as `dust`; estimated.",
+    "tree": {"count": 16, "lifetime_s": 0.9, "speed_mps": 3.5, "size_m": 0.9, "color": [0.42, 0.5, 0.3, 0.7], "spread_deg": 70, "gravity_mps2": 1.5, "height_m": 0.9},
+    "wall": {"count": 26, "lifetime_s": 1.0, "speed_mps": 4.5, "size_m": 0.8, "color": [0.62, 0.58, 0.5, 0.8], "spread_deg": 75, "gravity_mps2": 2.5, "height_m": 0.4},
+    "house": {"count": 70, "lifetime_s": 2.4, "speed_mps": 5.5, "size_m": 2.6, "color": [0.58, 0.52, 0.44, 0.8], "spread_deg": 85, "gravity_mps2": 1.0, "height_m": 1.5}
+  },
   "dust": {
     "count": 18,
     "lifetime_s": 0.7,

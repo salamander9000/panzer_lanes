@@ -118,6 +118,15 @@ func setup(p_match: Match, viewer_id: int, cfg: Dictionary, override: int = -1) 
 	updates = 0
 
 
+## A destructible obstacle broke (it no longer blocks sight): every cached shape is cast again and the mask is redrawn on the next update.
+func scenery_changed() -> void:
+	if not _active:
+		return
+	_cache.invalidate()
+	_signature = []
+	_since_s = 1.0e9
+
+
 ## True when the fog is drawn (on in the data or by `--fog=on`).
 func is_active() -> bool:
 	return _active

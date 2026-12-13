@@ -76,6 +76,16 @@ static func base_tank(id: String, side: String) -> Dictionary:
 	}
 
 
+## `rules/scenery.json` of the test data: tree 1 hp (breaks on contact), wall 250, house 600, HE x1.5 on wall / house (the live numbers; `g_test` does 100 per hit).
+static func base_scenery() -> Dictionary:
+	return {
+		"id": "scenery", "source": "estimated",
+		"tree": {"hp": 1, "he_mult": 1, "tank_contact": true},
+		"wall": {"hp": 250, "he_mult": 1.5},
+		"house": {"hp": 600, "he_mult": 1.5},
+	}
+
+
 static func base_map() -> Dictionary:
 	return {
 		"id": "m_test", "source": "estimated", "name": "Test map",
@@ -90,7 +100,7 @@ static func base_map() -> Dictionary:
 
 ## Builds the data dir. `opts` keys (all optional, Callables take the dictionary and change it):
 ## `tank_mut` (Callable(id: String, d: Dictionary)), `gun_mut`, `map_mut`, `sim_mut`, `armour_mut`, `ai_mut`,
-## `abilities_mut` / `crew_mut` (the fixture copies of `abilities.json` / `crew.json`, [constant FIXTURE_ROOT]), `extra_guns`
+## `scenery_mut` (the `rules/scenery.json` written for every test dir, [method base_scenery]), `abilities_mut` / `crew_mut` (the fixture copies of `abilities.json` / `crew.json`, [constant FIXTURE_ROOT]), `extra_guns`
 ## (gun id -> Callable(gun: Dictionary) that edits a copy of `g_test`; written as `guns/<id>.json`, a tank picks one with `tank_mut`
 ## setting `gun`). `ai/abilities.json` and `ai/builds.json` are the fixture copies too.
 static func new_db(opts: Dictionary = {}) -> DataDB:
@@ -137,6 +147,10 @@ static func new_db(opts: Dictionary = {}) -> DataDB:
 		sim["vision"]["default_m"] = longest
 	_write(dir + "/rules/sim.json", sim)
 	_write(dir + "/rules/armour.json", armour)
+	var scenery := base_scenery()
+	if opts.has("scenery_mut"):
+		(opts["scenery_mut"] as Callable).call(scenery)
+	_write(dir + "/rules/scenery.json", scenery)
 	_write(dir + "/ai/difficulty.json", ai)
 	_write(dir + "/abilities.json", abilities)
 	var crew := _read(FIXTURE_ROOT + "crew.json")

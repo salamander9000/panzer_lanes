@@ -153,6 +153,8 @@ func on_step(events: Array[SimEvent]) -> void:
 				_on_structure_stepped(e.data)
 			&"unit_removed":
 				_remove_unit_fx(int(e.data["unit"]))
+			&"scenery_broken":
+				_on_scenery_broken(e.data)
 
 
 ## Draws the tracers at [param alpha] between the last two ticks. [param px_per_m] (screen pixels per metre near the
@@ -582,6 +584,20 @@ func _dust(p: Vector2) -> void:
 	var at := ViewUtil.v3(p, float(g["height_m"]))
 	_burst(at, Vector3.UP, int(g["count"]), float(g["lifetime_s"]), float(g["size_m"]), float(g["speed_mps"]),
 		ViewUtil.color(g["color"]), float(g["spread_deg"]), float(g["gravity_mps2"]))
+
+
+## A destructible tree / wall span / house broke (event `scenery_broken`): a dust burst where it stood (`effects.json` `scenery_break`), drawn when the
+## team sees the spot. The broken look itself is the [SceneryView]'s.
+func _on_scenery_broken(d: Dictionary) -> void:
+	var cfg: Dictionary = (_fx["scenery_break"] as Dictionary).get(String(d.get("kind", "")), {})
+	if cfg.is_empty():
+		return
+	var pos_a: Array = d["pos"]
+	var p := Vector2(float(pos_a[0]), float(pos_a[1]))
+	if _sight != null and not _sight.point_seen(_match.state, p):
+		return
+	_burst(ViewUtil.v3(p, float(cfg["height_m"])), Vector3.UP, int(cfg["count"]), float(cfg["lifetime_s"]), float(cfg["size_m"]),
+		float(cfg["speed_mps"]), ViewUtil.color(cfg["color"]), float(cfg["spread_deg"]), float(cfg["gravity_mps2"]))
 
 
 func _on_destroyed(d: Dictionary) -> void:

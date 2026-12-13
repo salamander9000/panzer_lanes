@@ -753,6 +753,12 @@ clearing (west) and a pond with mud banks (east), copses of 3-9 jittered trees a
 behind each HQ, a 3-segment cliff horseshoe round the heal point. The global cliff settings (`world.json map.cliff`) are unchanged; the artist's
 proposal to vary them for every map is open ([BUGS](../BUGS.md)).
 
+**Destructible scenery look (2026-12-13, task `island-villages`, [spec](destructible_scenery.md#view-2026-12-13-coder)):** the broken states are dressed from the kit as is,
+no new model. A broken lone tree leaves a 0.6 m stump with a pale cut top and the same tree glb lying along the way the shell flew; a breached wall span turns into a
+band of flat rubble (`rock_outcrop_s` boulders and flattened `wall_stone_low` slabs, ~0.4 m high: clearly drivable); a destroyed house or barn disappears except the
+`house_ruin` glb stretched over each remnant box of the sim (they stay solid cover), with the same flat rubble on the freed footprint and a dust cloud at the moment of
+collapse. Numbers: `world.json` `map.scenery` and `effects.json` `scenery_break` (estimated). The splat is not rebaked (the yard decal stays under a ruin).
+
 ### Forest blocks and trees at real size (2026-12-08)
 
 View half of [ADR 0062](../decisions/0062-front-line-pillboxes-structure-scaling-lanes03-v2.md) (lanes_03 v2; sim half: [progression as built](progression.md#lanes_03-v2-front-line-and-structure-scaling-2026-12-08)).

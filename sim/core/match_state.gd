@@ -27,6 +27,15 @@ var ability_rules: AbilityRules = null
 ## Typed `data/crew.json` (not state, not hashed). Null in a hand-built state: no crew XP, offers or picks.
 var crew_rules: CrewRules = null
 
+# --- destructible scenery (design/specs/destructible_scenery.md, [Scenery]): all empty on a map without a `breakable` obstacle, then not hashed ---
+## Typed `data/rules/scenery.json` (not state, not hashed); null when the map has nothing breakable.
+var scenery_rules: SceneryRules = null
+## Hit points left of every destructible obstacle by obstacle id (a broken one keeps its entry), and the ids that are broken. Hashed (sorted by id).
+var scenery_hp: Dictionary = {}
+var scenery_broken: Dictionary = {}
+## Scratch of the collision phase (always empty between ticks, not hashed): the trees a hull touched this tick, `{ob, by, dir_deg, point}` each.
+var scenery_contacts: Array[Dictionary] = []
+
 # --- match mode (Phase 3 match core, `MatchSetup.match_rules`): all of this is empty / unset otherwise and then not hashed ---
 ## True in match mode: waves, structures, depots, respawn, win condition.
 var match_mode: bool = false
@@ -98,6 +107,14 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_int(contacts.size())
 	for c in contacts:
 		ctx.put_string(c)
+	if not scenery_hp.is_empty():
+		var ids: Array = scenery_hp.keys()
+		ids.sort()
+		ctx.put_int(ids.size())
+		for id: String in ids:
+			ctx.put_string(id)
+			ctx.put_float(float(scenery_hp[id]))
+			ctx.put_bool(scenery_broken.has(id))
 	if match_mode:
 		ctx.put_int(winner)
 		ctx.put_int(next_unit_id)

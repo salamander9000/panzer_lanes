@@ -143,6 +143,8 @@ static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEve
 					moved = true
 		if not moved:
 			break
+	if not state.scenery_contacts.is_empty():
+		Scenery.apply_contacts(state, events)   # before the vehicles are pushed out: a freed tree does not hold them
 	if not state.units.is_empty():
 		_units_yield(state, previous, now, events)
 	var keys: Array[String] = []
@@ -286,6 +288,10 @@ static func _tank_vs_list(t: TankState, hulls: Array[ConvexPoly], list: Array[Ob
 		if bounds[o + 2] < hull.min_pt.x or hull.max_pt.x < bounds[o] or bounds[o + 3] < hull.min_pt.y or hull.max_pt.y < bounds[o + 1]:
 			continue
 		var ob := list[i]
+		if ob.contact_break:   # a lone tree yields to the hull: it breaks (at the end of the phase) and does not push or slow the tank
+			if sat(hulls[t.id], ob.poly)["hit"]:
+				Scenery.note_contact(state, ob, t)
+			continue
 		if _tank_vs_poly(t, hulls, ob.poly, ob.id, state, rules, previous, now, events):
 			moved = true
 			hull = hulls[t.id]

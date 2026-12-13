@@ -17,12 +17,19 @@ var items: Array[KitPlan.Item] = []
 var multimesh_count: int = 0
 var instance_count: int = 0
 
+## Destructible scenery (ADR 0064): obstacle id -> the [KitPlan.Item]s drawn for it, only for the obstacles with a `breakable_kind`.
+var breakable_items: Dictionary = {}
+
 var _fair_mats: Dictionary = {}   # source material -> its fade twin
+var _props: Dictionary = {}       # prop id -> KitProp
+var _kit_cfg: Dictionary = {}     # `map.kit`
+var _slots: Dictionary = {}       # breakable obstacle id -> Array of [MultiMesh, instance index] (what [method hide_obstacle] zeroes)
 
 
 ## Builds the kit of [param map]; [param map_cfg] = `world.json` `map`, [param overrides] = obstacle id -> forced prop id (`prop` of the map file).
 func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void:
 	var kit: Dictionary = map_cfg["kit"]
+	_kit_cfg = kit
 	var dir := String(kit["dir"])
 	var props: Dictionary = {}
 	for id: String in kit["props"]:
@@ -31,11 +38,16 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void
 			push_warning("WorldKitView: prop %s%s.glb is missing" % [dir, id])
 		else:
 			props[id] = p
+	_props = props
 	items = KitPlan.plan(map, map_cfg, props, overrides)
 	var look_of: Dictionary = {}
+	var breakable: Dictionary = {}   # ids of the destructible obstacles (a map without any pays nothing below)
 	for ob in map.obstacles:
 		look_of[ob.id] = ob.look
+		if ob.breakable_kind != &"":
+			breakable[ob.id] = true
 	var groups: Dictionary = {}   # "prop|part|cx|cz" -> Array[Transform3D]
+	var owners: Dictionary = {}   # the same keys -> Array of the source id of each transform ("" = not destructible); only with `breakable`
 	var cell := float(kit["cell_m"])
 	for it in items:
 		if look_of.has(it.source) and it.role != "rock":   # rocks dress a cliff, they do not replace it
@@ -45,6 +57,11 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void
 			continue
 		var prop: KitProp = props[it.prop]
 		var key_cell := "%d|%d" % [int(floor(it.xf.origin.x / cell)), int(floor(it.xf.origin.z / cell))]
+		var is_breakable := breakable.has(it.source) and it.role != "rock"
+		if is_breakable:
+			if not breakable_items.has(it.source):
+				breakable_items[it.source] = []
+			(breakable_items[it.source] as Array).append(it)
 		for part in prop.parts:
 			if not bool(part["visible"]):
 				continue
@@ -52,15 +69,69 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void
 			if not groups.has(key):
 				groups[key] = []
 			(groups[key] as Array).append(it.xf * (part["xform"] as Transform3D))
+			if not breakable.is_empty():
+				if not owners.has(key):
+					owners[key] = []
+				(owners[key] as Array).append(it.source if is_breakable else "")
 	var keys: Array = groups.keys()
 	keys.sort()   # a stable node order
 	for key: String in keys:
 		var bits := key.split("|")
 		var prop: KitProp = props[bits[0]]
-		_add_multimesh(key, prop, prop.part(bits[1]), kit["props"][bits[0]], groups[key])
+		var mm := _add_multimesh(key, prop, prop.part(bits[1]), kit["props"][bits[0]], groups[key])
+		if owners.has(key):
+			var who: Array = owners[key]
+			for i in who.size():
+				if who[i] != "":
+					if not _slots.has(who[i]):
+						_slots[who[i]] = []
+					(_slots[who[i]] as Array).append([mm, i])
 
 
-func _add_multimesh(key: String, prop: KitProp, part: Dictionary, cfg: Dictionary, xfs: Array) -> void:
+## Hides everything the kit drew for the destructible obstacle [param obstacle_id] (its instances in the shared MultiMeshes get a zero scale: no
+## node is added or freed, so a break costs a few `set_instance_transform` calls). Returns the instances hidden (0 = the kit drew nothing for it).
+func hide_obstacle(obstacle_id: String) -> int:
+	var slots: Array = _slots.get(obstacle_id, [])
+	for s: Array in slots:
+		var mm: MultiMesh = s[0]
+		var at: int = s[1]
+		mm.set_instance_transform(at, Transform3D(Basis.from_scale(Vector3.ZERO), mm.get_instance_transform(at).origin))
+	_slots.erase(obstacle_id)
+	return slots.size()
+
+
+## True while [method hide_obstacle] still has instances of [param obstacle_id] to hide.
+func has_slots(obstacle_id: String) -> bool:
+	return _slots.has(obstacle_id)
+
+
+## The kit prop [param prop_id] (null when the kit has none, or its glb is missing).
+func prop(prop_id: String) -> KitProp:
+	return _props.get(prop_id)
+
+
+## Puts prop [param prop_id] at [param xf] under [param parent]: one [MeshInstance3D] per visible part with the material and shadow switch the kit
+## gives that prop (the fade twin for the tall ones). For a few loose pieces (broken-scenery dressing), not for bulk: use the MultiMeshes for that.
+func spawn_prop(prop_id: String, xf: Transform3D, parent: Node3D) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	var p: KitProp = _props.get(prop_id)
+	if p == null:
+		return out
+	var cfg: Dictionary = (_kit_cfg["props"] as Dictionary)[prop_id]
+	for part in p.parts:
+		if not bool(part["visible"]):
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = part["mesh"]
+		mi.transform = xf * (part["xform"] as Transform3D)
+		mi.material_override = _material(bool(cfg["fair"]), (part["mesh"] as Mesh).surface_get_material(0))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(cfg["shadows"]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
+		out.append(mi)
+	return out
+
+
+func _add_multimesh(key: String, prop: KitProp, part: Dictionary, cfg: Dictionary, xfs: Array) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = part["mesh"]
@@ -76,6 +147,7 @@ func _add_multimesh(key: String, prop: KitProp, part: Dictionary, cfg: Dictionar
 	add_child(mmi)
 	multimesh_count += 1
 	instance_count += xfs.size()
+	return mm
 
 
 ## The glb's [param src] material, or its shared fade twin when [param fair].

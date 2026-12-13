@@ -31,6 +31,17 @@ func _init(map: MapDef) -> void:
 		_radii.append((hi - lo).length() * 0.5)
 
 
+## Reads the obstacles of the map again (one broke or was replaced: the indices of the old list no longer match).
+func refresh() -> void:
+	_centres.clear()
+	_radii.clear()
+	for ob in _map.obstacles:
+		var lo := ob.poly.min_pt
+		var hi := ob.poly.max_pt
+		_centres.append((lo + hi) * 0.5)
+		_radii.append((hi - lo).length() * 0.5)
+
+
 ## True when a circle ([param centre], [param r], slack included) may touch the wedge or the aim line of [method near_indices].
 static func _touches(centre: Vector2, r: float, muzzle: Vector2, d: Vector2, tan_k: float, inv_cos: float, reach: float,
 		seg: Vector2, seg_len2: float, margin_m: float) -> bool:

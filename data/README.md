@@ -28,6 +28,7 @@ line with an `upgrade` and an `option`, a round unlock list); tests mutate copie
 | `units/<id>.json`, `rules/match.json` | wave vehicles and structures, and the match-mode rules (waves, depots, HQ gate, respawn; [schema](#unitsidjson-and-rulesmatchjson-match-core)) |
 | `rules/ranges.json` | engagement-range presets (ADR 0043, 0045): the data is the game scale (`short`, factor 1); medium / long multiply sight (`sight_mult`), gun range (`range_mult`), the bots' distances and the ability distances ([schema](#rulesrangesjson-engagement-range-presets)) |
 | `rules/skirmish.json`, `ai/skirmish.json` | skirmish mode (ADR 0043): the lane-match layers switched off, fixed respawn, kill score; the skirmish bots ([schema](#rulesskirmishjson-and-aiskirmishjson-skirmish)) |
+| `rules/scenery.json` | durability of destructible scenery (hit points, HE multiplier, tank contact; [schema](#rulessceneryjson-and-obstacle-breakable-destructible-scenery)) |
 | `economy.json`, `items.json` | match economy: gold, shop, team caps, inventory items ([schema](#economyjson-and-itemsjson-match-economy), ADR 0036) |
 | `modules.json`, `call_ins.json`, `waves.json` | Phase 2-3 |
 
@@ -273,6 +274,7 @@ USSR roster for now), checked by `nation` for planned families and by the tank's
 | `starts` (req) | object | scenario name (`headon`, `flank`, ...) -> array of `{"team": 0/1, "pos": [x, z], "heading_deg"}`, one per seat |
 | obstacle `terrain` (opt) | `obstacle` (default) / `cliff` / `water` | `cliff`: `height` must be `"high"` and `height_m` is required (> 0, we use 12); loaded into the obstacles like a high one, so it blocks tanks, shells and sight. `water`: `height` and `height_m` must be absent; it blocks **tank movement only** (never shells, sight or bot cover; bots steer round it) and is loaded into `MapDef.water`. Fords and bridges are gaps between water pieces |
 | obstacle `look` (opt) | enum | view-only hint, the sim ignores it: `house`, `barn`, `ruin`, `wall`, `hedge`, `tree`, `forest` (a dense woods block: a `high` convex poly obstacle, lanes_03 v2; the sim treats it like any high obstacle, the view draws woods), `rock`, `river`, `bridge_rail`, `hq`, `depot`, `bunker`, `pillbox`, `sandbags`, `tank_traps`, `supply`, `repair`, `observation` |
+| obstacle `breakable` (opt) | object | destructible scenery ([spec](../design/specs/destructible_scenery.md), [schema](#rulessceneryjson-and-obstacle-breakable-destructible-scenery)): `{"kind": "tree"}`, `{"kind": "wall"}` or `{"kind": "house", "remnant": [{"center": [x, z], "size": [w, d], "heading_deg", "height_m"}, ...]}`. Only `lanes_03` uses it; every other map has none and behaves as before |
 | obstacle `prop` (opt) | string | view-only: forces the world-kit prop (`assets/models/world/<id>.glb`, an id of `world.json` `map.kit.props`) for this obstacle instead of the variant picked by look / aspect / id hash; the sim ignores it; validated against the kit table (none in the shipped maps) |
 | `ground` (opt) | array | view-only decals, never collide: `{"id", "look": "road"/"ford"/"bridge"/"field"/"mud"/"woods_floor"/"village", "kind": "box"/"poly", ...the shape keys of an obstacle}` (convex) |
 | `lanes` (opt) | array | `{"id", "name", "points": [[x, z], ...] (>= 2), "width_m"}`: a lane's centre line and width, for the renderer and the bots |
@@ -536,6 +538,14 @@ and wrecks as moving obstacles the steering goes round), `view_s` / `view_jump_m
 `spawn_keepout_m` (metres round the places the enemy team spawns on where the bots neither search nor park; a visible enemy is still shot at, not scaled with the Range preset).
 The skirmish view keys: `view/duel.json` `skirmish` (`map`, `start`, `default_teams`, `default_tier`, `tiers`) and `default_mode` `skirmish`; `view/hud.json`
 `skirmish` (`top_px`, `font_size`, `color`, `text` = the score line "Kills %d : %d", own team first). `view/duel.json` `teams` now has `2v2` (shared by Match and Skirmish).
+
+### `rules/scenery.json` and obstacle `breakable` (destructible scenery)
+
+Spec: [destructible_scenery](../design/specs/destructible_scenery.md); code `sim/world/scenery.gd`, `scenery_rules.gd`, `MapDef.break_obstacle`; validator `_check_breakable`, `_SCENERY_RULES_SCHEMA`. All numbers `estimated`.
+
+`rules/scenery.json`: `tree`, `wall`, `house`, each `{hp (> 0), he_mult (> 0), tank_contact? (bool)}`; `tank_contact` only on `tree` (true: a tank hull touching the tree breaks it and is not pushed or slowed). `hp` is the total damage of the shells that **stop on** the obstacle (a shell lower than the obstacle's height inside its footprint; gun damage x round multiplier, x `he_mult` for an HE round; no armour, no random draw; splash never counts). Today: tree 1 (any hit), wall 250, house 600, HE x1.5 on walls and houses (tank guns do 40-200 per round).
+
+Map obstacle `breakable` (a map without any needs no `rules/scenery.json`; with one the file is required): `kind` `tree` / `wall` / `house`; the obstacle is a **plain `box`** (no `terrain`), `height: "high"` (a low obstacle never stops a shell, so it could not be hit), with `look` `tree` (tree), `wall` (wall) or `house` / `barn` (house). A house also has `remnant`: at least one box `{center [x, z] (map coordinates), size [w, d], heading_deg?, height_m (> 0, not above the house's height)}` that lies **inside the house's footprint** (to 1 cm; the border is allowed). Broken: a tree or wall leaves the obstacle list (collision, shells, sight, bots); a house is replaced, at its place in the list, by its remnants (`high`, look `ruin`, id `<house id>_remnant_<i>`, never breakable). Forests, ruins, rocks, cliffs, water, structures and poly obstacles are rejected. A remnant id that is already an obstacle id is a duplicate-id error.
 
 ### `rules/ranges.json` (engagement-range presets)
 

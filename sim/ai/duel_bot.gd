@@ -185,15 +185,13 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String) -> void:
 	var me := m.state.tanks[p_seat_id]
 	_nav = BotNav.new(m.state.map, profile)
 	_driver = BotDriver.new(profile, _nav, me.def, _rng)
-	for ob in m.state.map.obstacles:
-		if ob.high:
-			_high.append(ob.poly)
+	_map = m.state.map
+	_collect_high()
 	_self_ghost = TankState.spawn(me.id, me.team, me.def, me.pos, me.heading)
 	_spot_ghost = TankState.spawn(me.id, me.team, me.def, me.pos, me.heading)
 	_bound_def = me.def
 	_rules = m.rules
 	_state = m.state
-	_map = m.state.map
 	_arc_class = profile.arc_class_of(me.def.gun)
 	for t in m.state.tanks:
 		if t.team != me.team:
@@ -209,6 +207,10 @@ func command_for_tick(m: Match) -> TankCommand:
 	if profile == null or not profile.valid:
 		return cmd
 	var me := m.state.tanks[seat_id]
+	if _nav.refresh():   # destructible scenery broke: the nav snapshot and the cover list follow (also drop the cached cover / clear-spot answers)
+		_collect_high()
+		_cover_cache_tick = -1000
+		_unblock_cache = {}
 	if not me.crew.offers.is_empty():   # picks never time out (ADR 0048): pick at once, a dead tank's too (the sim takes it)
 		cmd.crew_pick = BotBuilds.pick(_builds, me.def.role, me.crew.offers)
 		picks_sent += 1
@@ -738,6 +740,15 @@ func _flank_point(me: TankState, enemy: TankState) -> Vector2:
 	var step := clampf(SimMath.angle_diff(now, want), -p.flank_step_rad, p.flank_step_rad)
 	var wp := enemy.pos + SimMath.dir(enemy.heading + now + step) * p.flank_radius_m
 	return wp if _nav.point_free(wp) else goal
+
+
+## [member _high] from the map's current obstacles: the high ones except a lone breakable tree (it yields to a hull and to one shell, no cover to hide behind
+## or plan a drive line round).
+func _collect_high() -> void:
+	_high = []
+	for ob in _map.obstacles:
+		if ob.high and not BotNav.is_flimsy(ob):
+			_high.append(ob.poly)
 
 
 ## Looks for a spot just behind a high obstacle (house, cliff) on the side away from [param enemy_pos], out of the enemy's sight. Sets `_cover_pos`; false when none within [param max_dist] is usable.

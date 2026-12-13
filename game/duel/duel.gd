@@ -111,6 +111,7 @@ var _seed_arg: int = -1
 var _reverse_override: int = -1
 var _demo: bool = false
 var _fast_forward: int = 0
+var _break_scenery_arg: String = ""   # --break-scenery=all|trees|walls|houses|id,id: breaks those destructible obstacles at the start (look shots; debug only)
 var _open_pause: bool = false
 var _bloom_arg_deg: float = 0.0   # --bloom-deg=N: the player's dispersion bloom after the start, for screenshots
 var _no_hud: bool = false                # --no-hud: the whole UI layer (HUD, minimap, readouts, panels) hidden, for clean look shots
@@ -464,6 +465,8 @@ func _parse_args(args: PackedStringArray) -> bool:
 				_scripted_abilities.append(s)
 		elif arg.begins_with("--ff="):
 			_fast_forward = int(arg.substr(5))
+		elif arg.begins_with("--break-scenery="):
+			_break_scenery_arg = arg.substr(16)
 		elif arg.begins_with("--tank="):
 			_tank_arg = arg.substr(7)
 		elif arg == "--open-shop" or arg.begins_with("--open-shop="):
@@ -760,6 +763,8 @@ func _start_match() -> void:
 		_aim_leash.pos = screen_centre   # a new match: the virtual cursor starts at the centre
 	else:
 		get_viewport().warp_mouse(screen_centre)
+	if _break_scenery_arg != "":
+		_debug_break_scenery(_break_scenery_arg)
 	for i in _fast_forward:
 		_step_once()
 	_fast_forward = 0
@@ -1338,6 +1343,8 @@ func _step_once() -> void:
 			_views[int(e.data["tank"])].fire()   # gun recoil
 		elif e.type == &"wreck_expired":
 			_on_wreck_expired(int(e.data["tank"]))
+		elif e.type == &"scenery_broken":
+			_on_scenery_broken(e.data)
 		elif _match.state.match_mode:
 			_on_match_event(e)
 	_pm(&"s.event_loop")
@@ -1384,6 +1391,38 @@ func _on_wreck_expired(id: int) -> void:
 		return
 	_views[id].expired = true   # the wreck obstacle is gone, so is its model
 	_views[id].visible = false
+
+
+## A destructible tree / wall / house broke (`scenery_broken`, any mode): the map view swaps it for its broken look, and everything that kept a
+## picture of the obstacles (minimap, fog shapes, the shot preview's culling) takes the new list.
+func _on_scenery_broken(d: Dictionary) -> void:
+	if _map_view != null:
+		_map_view.on_scenery_broken(d)
+	_minimap.refresh_static()
+	if _fog != null:
+		_fog.scenery_changed()
+	_hud.scenery_changed()
+
+
+## `--break-scenery=` (debug, look shots): breaks the destructible obstacles named by [param spec] right at the start, through the sim's own break
+## ([Scenery], so the map list, the minimap and the fog follow) and the same view handler. `all`, a kind list (`trees`, `walls`, `houses`, any
+## mix with commas) or obstacle ids. The shell / contact rules are not involved; the way it fell is a hash of the id. Not in any event log.
+func _debug_break_scenery(spec: String) -> void:
+	var want: PackedStringArray = spec.split(",", false)
+	var kinds := {"trees": &"tree", "walls": &"wall", "houses": &"house"}
+	var events: Array[SimEvent] = []
+	for ob in _match.state.map.obstacles.duplicate():   # the list changes as obstacles break
+		if ob.breakable_kind == &"":
+			continue
+		var take: bool = "all" in want or ob.id in want
+		for w in want:
+			if kinds.get(w, &"") == ob.breakable_kind:
+				take = true
+		if take:
+			_match.state.scenery_hp[ob.id] = 0.0
+			Scenery._break(_match.state, ob, "debug", -1, -1, MapMath.hash01(ob.id + "_debugdir") * 360.0 - 180.0, ob.poly.centroid, events)
+	for e in events:
+		_on_scenery_broken(e.data)
 
 
 ## Match mode events that change what is drawn: a tank died (pose it as a wreck now, a respawn can come before the next frame), stood up

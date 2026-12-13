@@ -32,6 +32,13 @@ var kit: WorldKitView = null
 
 var _depot_props: Dictionary = {}      # depot objective id -> obstacle id of its depot prop (a structure node)
 
+## The broken-scenery dressing ([SceneryView]); null on a map without a destructible obstacle (nothing is built, nothing costs).
+var scenery: SceneryView = null
+## Instances of shared MultiMeshes hidden by breaks so far (kit parts, greybox trunk + canopy; a test hook: a headless run cannot read a MultiMesh back).
+var hidden_instances: int = 0
+var _grey_slots: Dictionary = {}       # destructible tree id -> [trunk MultiMesh, canopy MultiMesh, instance index] (the greybox trees, kit off)
+var _prism_nodes: Dictionary = {}      # destructible obstacle id -> its own MeshInstance3D (a prism drawn without the kit)
+
 
 ## Draws [param map] with [param map_cfg] (= `world.json` `map`); [param overrides] = obstacle id -> forced kit prop ([method KitPlan.overrides]).
 func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void:
@@ -41,6 +48,10 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void
 	_structure_nodes.clear()
 	_team_mats.clear()
 	_depot_props.clear()
+	_grey_slots.clear()
+	_prism_nodes.clear()
+	hidden_instances = 0
+	scenery = null
 	for o in map.objectives:
 		if o.kind == &"hq" or o.kind == &"bunker":
 			_structure_ids[o.id] = o
@@ -87,6 +98,43 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void
 	objectives.name = "Objectives"
 	add_child(objectives)
 	objectives.build(map, _cfg)
+	var breakables: Array[ObstacleDef] = []
+	for ob in map.obstacles:
+		if ob.breakable_kind != &"":
+			breakables.append(ob)
+	if not breakables.is_empty():
+		scenery = SceneryView.new()
+		scenery.name = "Scenery"
+		add_child(scenery)
+		scenery.setup(map, _cfg, kit, breakables, _hide_obstacle)
+
+
+## The destructible obstacle [param id] stops being drawn (kit instances zeroed, the greybox tree or prism hidden). True when something was hidden.
+func _hide_obstacle(id: String) -> bool:
+	var hidden := false
+	if kit != null:
+		var n := kit.hide_obstacle(id)
+		hidden_instances += n
+		hidden = n > 0
+	if _grey_slots.has(id):
+		var g: Array = _grey_slots[id]
+		for k in 2:
+			var mm: MultiMesh = g[k]
+			mm.set_instance_transform(int(g[2]), Transform3D(Basis.from_scale(Vector3.ZERO), mm.get_instance_transform(int(g[2])).origin))
+		_grey_slots.erase(id)
+		hidden_instances += 2
+		hidden = true
+	if _prism_nodes.has(id):
+		(_prism_nodes[id] as Node3D).visible = false
+		_prism_nodes.erase(id)
+		hidden = true
+	return hidden
+
+
+## The sim broke a destructible obstacle (event `scenery_broken`, [param d] = its data): its drawn parts go and the broken-state dressing
+## ([SceneryView]) stands there. False on a map without destructible scenery, or an id nobody knows.
+func on_scenery_broken(d: Dictionary) -> bool:
+	return scenery != null and scenery.break_obstacle(d)
 
 
 func _add_mesh(batch: MeshBatch, shadows: bool, node_name: String, prop_mat: Material = null) -> void:
@@ -182,6 +230,14 @@ func _add_prism(ob: ObstacleDef, solid: MeshBatch) -> void:
 		var team := _team_colour_at(ob.poly.centroid)
 		if team.a > 0.0:
 			roof = roof.lerp(Color(team.r, team.g, team.b, 1.0), float(_cfg["objective"]["roof_team_mix"]))
+	if ob.breakable_kind != &"":   # a destructible house / wall without the kit: its own node, so a break can hide it
+		var own := MeshInstance3D.new()
+		own.name = ob.id
+		own.mesh = WorldView.extrude(ob.poly, ob.height_m, wall, roof)
+		own.material_override = _prop_mat
+		add_child(own)
+		_prism_nodes[ob.id] = own
+		return
 	if _structure_ids.has(ob.id):   # a match structure (the HQ): its own mesh, so a destroyed one can sink and darken
 		var mi := MeshInstance3D.new()
 		mi.name = ob.id
@@ -348,6 +404,7 @@ static func cliff_material(map_cfg: Dictionary) -> ShaderMaterial:
 ## One greybox tree: [param c] the foot, [param total_h] / [param canopy_r] / [param trunk_r] its size, [param h01] picks the canopy colour.
 class GreyTree:
 	extends RefCounted
+	var id: String = ""   # the obstacle id of a destructible lone tree ("" = not destructible)
 	var c: Vector2 = Vector2.ZERO
 	var total_h: float = 0.0
 	var canopy_r: float = 0.0
@@ -369,6 +426,8 @@ func _build_trees(trees: Array[ObstacleDef]) -> void:
 		var g := GreyTree.new()
 		g.c = fc["centre"]
 		g.h01 = MapMath.hash01(ob.id)
+		if ob.breakable_kind != &"":
+			g.id = ob.id
 		if fixed:
 			var k := lerpf(float(rule["scale_min"]), float(rule.get("scale_max", 1.0)), MapMath.hash01(ob.id + "_size"))
 			var f: Dictionary = t["fixed"]
@@ -441,6 +500,8 @@ func _add_cone_trees(list: Array[GreyTree], prefix: String) -> void:
 		canopy_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(g.canopy_r, canopy_h, g.canopy_r)),
 			Vector3(g.c.x, trunk_h * 0.5 + canopy_h * 0.5, g.c.y)))
 		canopy_mm.set_instance_color(i, ViewUtil.color(canopy_colors[int(g.h01 * 1000.0) % canopy_colors.size()]))
+		if g.id != "":
+			_grey_slots[g.id] = [trunk_mm, canopy_mm, i]
 	for pair: Array in [["Trunks", trunk_mm], ["Canopies", canopy_mm]]:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = prefix + String(pair[0])

@@ -1,7 +1,7 @@
 class_name BotNav
 extends RefCounted
 ## Obstacle knowledge for steering: the map's obstacles grown by a few margins, detours around the first blocking
-## obstacle (no full pathfinding), probe rays and bounds. Static map data only; built once per bot.
+## obstacle (no full pathfinding), probe rays and bounds. Map data only; built once per bot and kept in step with destructible scenery by [method refresh].
 
 var bounds_min: Vector2 = Vector2.ZERO
 var bounds_max: Vector2 = Vector2.ZERO
@@ -13,6 +13,14 @@ var _check: Array[ConvexPoly] = []
 var _check_bounds: PackedFloat64Array = PackedFloat64Array()
 var _corner: Array[ConvexPoly] = []
 var _last_corner: Vector2 = Vector2.INF
+## The obstacle (or water) each entry of `_probe` / `_check` / `_corner` was made from, same index.
+var _src: Array[ObstacleDef] = []
+## The map and the [member MapDef.version] this snapshot follows ([method refresh]); the profile margins for new entries.
+var _map: MapDef = null
+var _version: int = 0
+var _probe_margin: float = 0.0
+var _check_margin: float = 0.0
+var _corner_margin: float = 0.0
 ## Match brain hook (empty = off): moving things the probe rays steer round, circles `soft_pos` / `soft_r` (allied tanks, own wave vehicles).
 var soft_pos: PackedVector2Array = PackedVector2Array()
 var soft_r: PackedFloat32Array = PackedFloat32Array()
@@ -22,22 +30,63 @@ func _init(map: MapDef, p: BotProfile) -> void:
 	var inset := Vector2(p.bounds_inset_m, p.bounds_inset_m)
 	bounds_min = map.bounds_min + inset
 	bounds_max = map.bounds_max - inset
-	var blockers: Array[ObstacleDef] = map.obstacles.duplicate()
-	blockers.append_array(map.water)   # tanks cannot cross water either
-	for ob in blockers:
-		_probe.append(BotLos.inflate(ob.poly, p.probe_margin_m))
-		var inflated := _probe[_probe.size() - 1]
-		_probe_bounds.append(inflated.min_pt.x)
-		_probe_bounds.append(inflated.min_pt.y)
-		_probe_bounds.append(inflated.max_pt.x)
-		_probe_bounds.append(inflated.max_pt.y)
-		var checked := BotLos.inflate(ob.poly, p.path_check_m)
-		_check.append(checked)
-		_check_bounds.append(checked.min_pt.x)
-		_check_bounds.append(checked.min_pt.y)
-		_check_bounds.append(checked.max_pt.x)
-		_check_bounds.append(checked.max_pt.y)
-		_corner.append(BotLos.inflate(ob.poly, p.path_clearance_m))
+	_map = map
+	_version = map.version
+	_probe_margin = p.probe_margin_m
+	_check_margin = p.path_check_m
+	_corner_margin = p.path_clearance_m
+	for ob in map.obstacles:
+		if not is_flimsy(ob):
+			_add(ob)
+	for ob in map.water:   # tanks cannot cross water either
+		_add(ob)
+
+
+## True for an obstacle bots drive through like a player does: a lone tree that breaks on tank contact (destructible scenery). It is no blocker for the
+## steering, no cover and no wall of a drive line.
+static func is_flimsy(ob: ObstacleDef) -> bool:
+	return ob.contact_break
+
+
+## Makes the snapshot follow [member MapDef.version]: every break since the last call is replayed from [member MapDef.break_log] (the broken obstacle's
+## entry goes, a house's ruin remnants come); cheap and deterministic, a no-op while nothing was broken. Returns true when something changed. Call it
+## once per bot tick before the nav is read.
+func refresh() -> bool:
+	if _map == null or _version == _map.version:
+		return false
+	for k in range(_version, _map.version):
+		var entry: Dictionary = _map.break_log[k]
+		var at := _src.find(entry["removed"] as ObstacleDef)
+		if at >= 0:
+			_probe.remove_at(at)
+			_check.remove_at(at)
+			_corner.remove_at(at)
+			_src.remove_at(at)
+			for _k in 4:
+				_probe_bounds.remove_at(at * 4)
+				_check_bounds.remove_at(at * 4)
+		for added: ObstacleDef in entry["added"]:
+			if not is_flimsy(added):
+				_add(added)
+	_version = _map.version
+	return true
+
+
+func _add(ob: ObstacleDef) -> void:
+	_src.append(ob)
+	var inflated := BotLos.inflate(ob.poly, _probe_margin)
+	_probe.append(inflated)
+	_probe_bounds.append(inflated.min_pt.x)
+	_probe_bounds.append(inflated.min_pt.y)
+	_probe_bounds.append(inflated.max_pt.x)
+	_probe_bounds.append(inflated.max_pt.y)
+	var checked := BotLos.inflate(ob.poly, _check_margin)
+	_check.append(checked)
+	_check_bounds.append(checked.min_pt.x)
+	_check_bounds.append(checked.min_pt.y)
+	_check_bounds.append(checked.max_pt.x)
+	_check_bounds.append(checked.max_pt.y)
+	_corner.append(BotLos.inflate(ob.poly, _corner_margin))
 
 
 ## [param p] moved inside the inset bounds.
