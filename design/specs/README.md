@@ -18,3 +18,4 @@ feature works precisely enough to build it. Each spec has a **Status** line (`dr
 | [call_ins.md](call_ins.md) | artillery, airstrike, AT-plane overwatch, AA, spotting | draft | 3 |
 | [art_style.md](art_style.md) | look, tank builder spec format, effects, quality bar | draft | 4 |
 | [modular_garage.md](modular_garage.md) | standalone visual demo scene: mix hull / turret / gun of existing tank models freely (not a decided game feature) | as built | - |
+| [modular_progression.md](modular_progression.md) | independent component progression, ownership vs equipped capacity, garage play checks | prototype design | A |
