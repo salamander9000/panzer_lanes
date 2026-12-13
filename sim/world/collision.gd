@@ -158,22 +158,27 @@ static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEve
 
 ## Every active wave vehicle (by id) whose hull overlaps a standing lone tree notes it for [method Scenery.apply_contacts] (tanks noted theirs first).
 static func _units_touch_trees(state: MatchState) -> void:
-	var trees := state.map.contact_trees()
-	if trees.is_empty():
+	var grid := state.map.contact_tree_grid()
+	if grid.is_empty():
 		return
 	for u in state.units:
 		if not u.is_active() or u.is_structure():
 			continue
+		var r := u.def.bound_radius_m   # the cells under the unit's bounding circle (the grid of the trees: no scan of all of them)
 		var poly: ConvexPoly = null
-		for ob in trees:
-			var tp := ob.poly
-			if tp.max_pt.x < u.pos.x - u.def.bound_radius_m or tp.min_pt.x > u.pos.x + u.def.bound_radius_m \
-					or tp.max_pt.y < u.pos.y - u.def.bound_radius_m or tp.min_pt.y > u.pos.y + u.def.bound_radius_m:
-				continue
-			if poly == null:
-				poly = u.hull_obb().to_poly()
-			if sat(poly, tp)["hit"]:
-				Scenery.note_unit_contact(state, ob, u)
+		for cx in range(floori((u.pos.x - r) / MapDef.TREE_CELL_M), floori((u.pos.x + r) / MapDef.TREE_CELL_M) + 1):
+			for cy in range(floori((u.pos.y - r) / MapDef.TREE_CELL_M), floori((u.pos.y + r) / MapDef.TREE_CELL_M) + 1):
+				var cell: Variant = grid.get(MapDef.tree_cell_key(cx, cy))
+				if cell == null:
+					continue
+				for ob: ObstacleDef in cell:
+					var tp := ob.poly
+					if tp.max_pt.x < u.pos.x - r or tp.min_pt.x > u.pos.x + r or tp.max_pt.y < u.pos.y - r or tp.min_pt.y > u.pos.y + r:
+						continue
+					if poly == null:
+						poly = u.hull_obb().to_poly()
+					if sat(poly, tp)["hit"]:
+						Scenery.note_unit_contact(state, ob, u)
 
 
 ## Match mode: every active wave vehicle that overlaps a living tank's hull is pushed out of it (the unit takes all of the

@@ -41,6 +41,7 @@ var _high_obstacles_v: int = -1
 var _contact_trees: Array[ObstacleDef] = []
 var _contact_trees_n: int = -1
 var _contact_trees_v: int = -1
+var _tree_grid: Dictionary = {}
 var _repair_objectives: Array[ObjectiveDef] = []
 var _repair_objectives_n: int = -1
 
@@ -183,17 +184,48 @@ func break_obstacle(ob: ObstacleDef) -> Array[ObstacleDef]:
 	return out
 
 
+## Side (m) of the cells of [method contact_tree_grid]: a spatial index size, not a game number (a few hull lengths).
+const TREE_CELL_M: float = 8.0
+
+
 ## The standing obstacles that break on contact (`contact_break`, the lone trees), in map order (cached by size and [member version]; read-only for callers).
 func contact_trees() -> Array[ObstacleDef]:
-	if _contact_trees_n != obstacles.size() or _contact_trees_v != version:
-		var out: Array[ObstacleDef] = []
-		for ob in obstacles:
-			if ob.contact_break:
-				out.append(ob)
-		_contact_trees = out
-		_contact_trees_n = obstacles.size()
-		_contact_trees_v = version
+	_sync_trees()
 	return _contact_trees
+
+
+## The same trees in a grid of [constant TREE_CELL_M] cells: `cell key (see [method tree_cell_key]) -> Array[ObstacleDef]` (a tree is in every cell its box touches,
+## in map order). A mover looks up the few cells under its own box instead of testing every tree. Cached like [method contact_trees]; read-only for callers.
+func contact_tree_grid() -> Dictionary:
+	_sync_trees()
+	return _tree_grid
+
+
+## Key of grid cell ([param cx], [param cy]) in [method contact_tree_grid].
+static func tree_cell_key(cx: int, cy: int) -> int:
+	return (cx + 4096) * 8192 + (cy + 4096)
+
+
+func _sync_trees() -> void:
+	if _contact_trees_n == obstacles.size() and _contact_trees_v == version:
+		return
+	var out: Array[ObstacleDef] = []
+	var grid: Dictionary = {}
+	for ob in obstacles:
+		if not ob.contact_break:
+			continue
+		out.append(ob)
+		var p := ob.poly
+		for cx in range(floori(p.min_pt.x / TREE_CELL_M), floori(p.max_pt.x / TREE_CELL_M) + 1):
+			for cy in range(floori(p.min_pt.y / TREE_CELL_M), floori(p.max_pt.y / TREE_CELL_M) + 1):
+				var key := MapDef.tree_cell_key(cx, cy)
+				if not grid.has(key):
+					grid[key] = [] as Array[ObstacleDef]
+				(grid[key] as Array[ObstacleDef]).append(ob)
+	_contact_trees = out
+	_tree_grid = grid
+	_contact_trees_n = obstacles.size()
+	_contact_trees_v = version
 
 
 ## The obstacle with [param obstacle_id] (null when there is none, or it was broken away).
