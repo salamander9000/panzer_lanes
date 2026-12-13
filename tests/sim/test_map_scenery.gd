@@ -178,3 +178,58 @@ func test_other_maps_have_no_breakable_scenery() -> void:
 			continue
 		for o: Dictionary in _db.map(id)["obstacles"]:
 			assert_false(o.has("breakable"), "%s / %s: only lanes_03 uses breakable (ADR 0064)" % [id, o["id"]])
+
+
+func _poly_of(o: Dictionary) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if str(o["kind"]) == "box":
+		var c := Vector2(float(o["center"][0]), float(o["center"][1]))
+		var h := deg_to_rad(float(o.get("heading_deg", 0.0)))
+		var right := Vector2(cos(h), sin(h))
+		var fwd := Vector2(sin(h), -cos(h))
+		var hw := float(o["size"][0]) / 2.0
+		var hd := float(o["size"][1]) / 2.0
+		for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			out.append(c + right * (s as Vector2).x * hw + fwd * (s as Vector2).y * hd)
+	else:
+		for p: Array in o["points"]:
+			out.append(Vector2(float(p[0]), float(p[1])))
+	return out
+
+
+func _gap(a: PackedVector2Array, b: PackedVector2Array) -> float:
+	var best := INF
+	for pair in [[a, b], [b, a]]:
+		for v: Vector2 in pair[0]:
+			var other: PackedVector2Array = pair[1]
+			for i in other.size():
+				var e0 := other[i]
+				var e1 := other[(i + 1) % other.size()]
+				var ab := e1 - e0
+				var u := clampf((v - e0).dot(ab) / ab.length_squared(), 0.0, 1.0)
+				best = minf(best, (e0 + ab * u).distance_to(v))
+	return best
+
+
+## Playtest round 2: inside a village a gap between two solid pieces is either closed (< 1 m: a wall abuts its house) or at least 7 m (a hull passes);
+## lone trees break on contact and are left out. Generator: lanes_03_villages.gap_violations.
+func test_village_gaps_are_closed_or_at_least_7_m() -> void:
+	var items: Array[Dictionary] = []
+	for o: Dictionary in _obstacles():
+		if str(o.get("look", "")) == "tree" and str(o["kind"]) == "box":
+			continue
+		items.append(o)
+	var checked := 0
+	for a in items:
+		if not str(a["id"]).begins_with("vil_"):
+			continue
+		var pa := _poly_of(a)
+		for b in items:
+			if a == b or str(b["id"]) < str(a["id"]) and str(b["id"]).begins_with("vil_"):
+				continue
+			var pb := _poly_of(b)
+			var g := _gap(pa, pb)
+			if g < 7.0:
+				checked += 1
+				assert_true(g < 1.0 or g >= 7.0, "%s / %s: gap %.2f m is neither closed (< 1 m) nor passable (>= 7 m)" % [a["id"], b["id"], g])
+	assert_gt(checked, 0, "some village pieces abut (walls at houses)")

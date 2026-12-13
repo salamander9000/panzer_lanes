@@ -447,11 +447,18 @@ def render_village(new, side, tag, out, nums):
 	draw_ruins(cv, new)
 	draw_breakables(cv, new)
 	draw_village_marks(cv, v, labels=True, wall_numbers=True)
+	import lanes_03_villages as VL
+	lay = VL.LAYOUTS[tag][0]
+	for lname, pts in lay["lines"].items():  # the hull-sweep lines (through lines in green)
+		wp = [VL.tf(tag, p) for p in pts]
+		if lname.startswith("through"):
+			cv.line(wp, (20, 140, 60, 255), 2.4)
+			cv.text(wp[0][0], wp[0][1] + (-2.5 if tag == "s" else 2.5), lname.replace("through_", "N-S line "), size=9, bold=True, fill=(20, 110, 50))
 	for i, h in enumerate(v["houses"]):
 		cv.text(h["center"][0], h["center"][1], "H%d" % (i + 1), size=11, bold=True, plate=False, fill=(30, 20, 10))
 	cv.d.rectangle((cv.P(*win[:2]), cv.P(*win[2:])), outline=(90, 100, 80, 255), width=2 * SS)
 	name = "North" if tag == "n" else "South"
-	header(cv, "%s village (%s), 10 px/m close-up" % (name, v["name"]), "intact footprints, remnant (dark) after breaking, dashed blue = the drive strip that opens, orange = lane-side entrances, purple = flank-track entrances, numbers = wall spans")
+	header(cv, "%s village (%s), 10 px/m close-up" % (name, v["name"]), "intact footprints, remnant (dark) after breaking, dashed blue = the drive strip that opens, green = the two straight lane-to-flank through lines, orange / purple = lane-side / flank-track entrances, numbers = wall spans")
 	x0 = cv.ml + cv.w + 20
 	vv = nums["v2"]["villages"][tag]
 	lines = [("Contents", "h"), ("%d houses / barn (breakable, remnant wall 3 m high)" % len(v["houses"]), None), ("%d wall spans (breakable, 6.5-8 m)" % len(v["walls"]), None),

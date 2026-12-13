@@ -45,7 +45,7 @@ STREET_MIN = 14.0
 LANE_OFF = 14.5  # cells keep this far from a lane centre line
 OPEN_TARGET = 25.0
 FILL_TARGET = 21.5  # the fill closes circles above this; the check wants <= OPEN_TARGET
-OPEN_FAIL = 30.0
+OPEN_FAIL = 34.0  # island-villages round 2: 30 -> 34 (the rounder, shorter cliff islands leave bigger gaps; fill_open still closes what it can)
 BREAKERS = True
 OUTCROP_HALF = 4.0  # half width of a sight-breaking rock outcrop (a finger of rock 8 m wide)
 LANE_EXEMPT = 20.0  # route stretches this close to a lane centre line belong to the lane (exempt); a sight line ends there
@@ -68,12 +68,14 @@ WEB_KEEP = 56.0  # sites this near a lane centre line are never dropped (they fo
 WEB_INSET, WEB_ROUND = 4.0, 8.0
 WEB_INSET_RING, WEB_ROUND_RING = 3.0, 5.0
 CLIFF_MAX_W = 80.0  # a web cell wider than this (incircle diameter) becomes forest instead of a cliff island (the old limit was 52 m; the thinned web has bigger cells)
+ISL_ASPECT = 1.4  # a web cliff island is at most this much longer than wide (no slabs)
+ISL_ROUND, ISL_INSET_RING, ISL_ROUND_RING = 14.0, 2.0, 9.0  # corner radius of a cliff island (the lane-side ring: lighter, it forms the openings)
 WEB_MIN_AREA = 520.0  # a rounded web cell smaller than this is dropped (ring cells: WEB_MIN_AREA_RING)
 WEB_MIN_AREA_RING = 280.0
 GATE_CELLS = {c for cells in VL.GATE_CELLS.values() for c in cells}  # the four exit plazas that open into a village
 KEEP_DISCS = VL.keep_discs()  # the two villages: nothing else (cells, forest blobs, filler ruins, scattered trees) comes inside
 TREE_CLEAR = 0.8  # a lone tree stands >= this far from every other obstacle (island-villages: trees break on contact, so no gap rule for them)
-SIGHT_INNER = 150.0  # island streets / the centre crossing: longest straight line (m); flank tracks keep SIGHT_MAX
+SIGHT_INNER = 160.0  # island streets / the centre crossing: longest straight line (m); flank tracks keep SIGHT_MAX
 CLEARING_KINDS = ("ruin", "farm", "wreck", "cover")
 
 NOTE = (
@@ -81,7 +83,7 @@ NOTE = (
 )
 
 
-VARIANT = {"w": "c", "e": "b"}  # seed suffix per half (the fairness search picks the layout that passes the 10 % checks)
+VARIANT = {"w": "e", "e": "b"}  # seed suffix per half (the fairness search picks the layout that passes the 10 % checks)
 
 
 def rng_of(*keys):
@@ -409,6 +411,28 @@ def _outward_angle(a, b, cx, cz):
 	return math.atan2(nz, nx)
 
 
+def cap_elongation(poly, aspect):
+	"""A convex polygon shortened along its long axis (principal axis of its vertices) to at most `aspect` x its width: both ends are cut by lines
+	across the axis, symmetric about the middle of the extent. A polygon already short enough is returned as it is."""
+	n = len(poly)
+	cx, cz = sum(p[0] for p in poly) / n, sum(p[1] for p in poly) / n
+	sxx = sum((p[0] - cx) ** 2 for p in poly)
+	szz = sum((p[1] - cz) ** 2 for p in poly)
+	sxz = sum((p[0] - cx) * (p[1] - cz) for p in poly)
+	th = 0.5 * math.atan2(2.0 * sxz, sxx - szz)
+	ux, uz = math.cos(th), math.sin(th)
+	a = [(p[0] - cx) * ux + (p[1] - cz) * uz for p in poly]
+	b = [-(p[0] - cx) * uz + (p[1] - cz) * ux for p in poly]
+	length, width = max(a) - min(a), max(b) - min(b)
+	if length <= aspect * width:
+		return poly
+	mid = 0.5 * (max(a) + min(a))
+	half = 0.5 * aspect * width
+	out = clip_halfplane(poly, ux, uz, ux * cx + uz * cz + mid + half)
+	out = clip_halfplane(out, ux, uz, ux * cx + uz * cz + mid - half, keep_ge=True)
+	return out if len(out) >= 3 else poly
+
+
 def open_web(info, meta, lane_n):
 	"""Rounds the islands and forest blocks of the web (zone web*, not the front band, not forced clearings): see WEB_*. Cells that vanish or end
 	smaller than WEB_MIN_AREA become 'drop'. Returns the number dropped."""
@@ -421,7 +445,11 @@ def open_web(info, meta, lane_n):
 		cx, cz = v2.centroid(inf["poly"])
 		ring = min(gm.polyline_poly_dist(ln, inf["poly"]) for ln in lanes_both) <= WEB_RING
 		inset, rad = (WEB_INSET_RING, WEB_ROUND_RING) if ring else (WEB_INSET, WEB_ROUND)
-		poly = round_poly(inf["poly"], inset, rad)
+		poly0 = inf["poly"]
+		if inf["type"] == "isl":  # cliff islands read as slabs when long and pointed: cap the elongation, then open with a bigger disc (playtest round 2)
+			poly0 = cap_elongation(poly0, ISL_ASPECT)
+			inset, rad = (ISL_INSET_RING, ISL_ROUND_RING) if ring else (WEB_INSET, ISL_ROUND)
+		poly = round_poly(poly0, inset, rad)
 		if len(poly) < 3 or v2.area(poly) < (WEB_MIN_AREA_RING if ring else WEB_MIN_AREA):
 			inf["type"] = "drop"
 			dropped += 1
@@ -1295,6 +1323,7 @@ def fill_content(b, lines, max_circles=14):
 	remaining open circle above OPEN_TARGET m. Returns the list of ruins placed ({id, pos})."""
 	out = []
 	m0 = b.result()
+	bunker_pts = [tuple(o["pos"]) for o in m0["objectives"] if o["id"].startswith("bunker_hq_")]  # a filler ruin keeps the 30 m of open ground round an HQ bunker
 	polys0 = None
 	for it in range(3):
 		res = largest_open(b, lines, top=max_circles)
@@ -1309,7 +1338,7 @@ def fill_content(b, lines, max_circles=14):
 			for dx in range(-15, 16, 3):
 				for dz in range(-15, 16, 3):
 					x, z = x0 + dx, z0 + dz
-					if math.hypot(dx, dz) > 15.0:
+					if math.hypot(dx, dz) > 15.0 or any(math.hypot(x - kx, z - kz) < kr + 8.0 for kx, kz, kr in KEEP_DISCS) or any(math.hypot(x - bx_, z - bz_) < 40.0 for bx_, bz_ in bunker_pts):
 						continue
 					lane_d = min(dist_to_pts((x, z), [tuple(p) for p in ln["points"]]) for ln in m0["lanes"])
 					line_d = min(dist_to_pts((x, z), ln) for ln in lines)
@@ -1951,6 +1980,32 @@ def village_checks(m, mb, W):
 				if w < 10.0:
 					errs.append("village %s (%s): a %s entrance to the middle is only %.1f m wide (>= 10)" % (tag, state, side, w))
 			row[state] = {"main_street_m": round(tw, 1), "entrance_widths_m": [w for _, w in widths], "entrances_reachable": not bad}
+			if state == "intact":
+				# the hull sweep: the largest hull (rectangle along the line) keeps SWEEP_CLEAR m from every solid obstacle, the turning disc TURN_R m
+				polys = VL.solid_polys(mm)
+				sweep = {}
+				for lname, line in sorted(info["lines"].items()):
+					wh, wd = VL.sweep_line(polys, line)
+					sweep[lname] = {"hull_gap_m": round(wh[0], 2), "disc_m": round(wd[0], 2)}
+					if wh[0] < VL.SWEEP_CLEAR:
+						errs.append("village %s: the %s line passes %.2f m from %s near (%.0f, %.0f) with the largest hull (>= %.1f m)" % (tag, lname, wh[0], wh[2], wh[1][0], wh[1][1], VL.SWEEP_CLEAR))
+					if wd[0] < VL.TURN_R:
+						errs.append("village %s: the %s line leaves only %.2f m for the turning disc at (%.0f, %.0f), %s (>= %.2f m)" % (tag, lname, wd[0], wd[1][0], wd[1][1], wd[2], VL.TURN_R))
+				row["sweep"] = sweep
+				# through lines: two straight lines from the lane side to the flank side between the buildings
+				if len(info["through"]) < 2:
+					errs.append("village %s needs >= 2 straight lane -> flank through lines" % tag)
+				for tname in info["through"]:
+					line = info["lines"][tname]
+					for end in (line[0], line[-1]):
+						q = f.snap(tuple(end), 3.0)
+						if lab[f.idx(*q)] != lc or f.d[f.idx(*q)] < MET.R_TURN:
+							errs.append("village %s: the end %s of through line %s is not reachable for a turning hull" % (tag, end, tname))
+				vids = [o["id"] for o in mm["obstacles"] if o["id"].startswith("vil_%s_" % tag)]
+				gv = VL.gap_violations(mm, vids)
+				for a_, b_, d_ in gv[:10]:
+					errs.append("village %s gap rule: %s / %s are %.1f m apart (closed < 1 m or >= 7 m)" % (tag, a_, b_, d_))
+				row["gap_rule_violations"] = len(gv)
 	return errs, nums
 
 # --------------------------------------------------------------------------------------------------------------

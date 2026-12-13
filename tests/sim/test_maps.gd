@@ -265,9 +265,9 @@ func _lane_at_x(pts: PackedVector2Array, x: float) -> Vector2:
 
 ## Plan routes of the streets through the island web (tools/maps/gen_maps.py plan sidecar `street_*`, simplified to 1.5 m): lane -> street -> lane,
 ## west half through the openings 2 (`street_w_2`) and 3 (`street_w_3`), east half the same (`street_e_2`, `street_e_3`). Streets are about 24 m wide since island-villages (regenerated 2026-12-13).
-const L3_GAP_W2: Array[Vector2] = [Vector2(-268.8, -92.8), Vector2(-256, -86.7), Vector2(-256.4, -84.1), Vector2(-251.7, -80.1), Vector2(-252.6, -77.6), Vector2(-237.5, -72.5), Vector2(-228.8, -76.2), Vector2(-228.7, -74.1), Vector2(-191.8, -56.9), Vector2(-182.9, -49.8), Vector2(-180.1, -2.6), Vector2(-177, 8), Vector2(-174.2, 6.4), Vector2(-172.5, 10.5), Vector2(-172.8, 38.4), Vector2(-189.3, 55.3), Vector2(-222, 71), Vector2(-221.8, 73), Vector2(-229.7, 69.2), Vector2(-223.7, 71.5), Vector2(-221.5, 76), Vector2(-226.4, 69.8), Vector2(-239.1, 66.9), Vector2(-256, 79.5), Vector2(-256, 86.7), Vector2(-268.8, 92.8)]
-const L3_GAP_W3: Array[Vector2] = [Vector2(-183.3, -141.5), Vector2(-173.7, -83.3), Vector2(-163.6, -71.5), Vector2(-163.5, -41.5), Vector2(-160.6, -35.5), Vector2(-158.8, -12.1), Vector2(-158.9, -6.9), Vector2(-163.3, 1.1), Vector2(-172.3, 11.6), Vector2(-172.4, 52.5), Vector2(-166.8, 59.7), Vector2(-166.5, 66.5), Vector2(-175, 90.6), Vector2(-170.4, 97.2), Vector2(-170.9, 102.6), Vector2(-177.9, 109.2), Vector2(-183.3, 141.5)]
-const L3_GAP_E2: Array[Vector2] = [Vector2(147.8, -138.7), Vector2(183.8, -91.9), Vector2(199.5, -78.5), Vector2(199.5, -60.5), Vector2(208.5, -51.5), Vector2(208.5, -45.5), Vector2(232.5, -21.5), Vector2(232.5, -12.5), Vector2(235.5, -9.5), Vector2(235.5, 5.5), Vector2(229.5, 20.5), Vector2(229.5, 29.5), Vector2(199.5, 59.5), Vector2(196.5, 65.5), Vector2(196.5, 80.5), Vector2(176.6, 101.3), Vector2(180.2, 104.4), Vector2(170.6, 116.9), Vector2(162.2, 120), Vector2(147.8, 138.7)]
+const L3_GAP_W2: Array[Vector2] = [Vector2(-174.3, -144.3), Vector2(-172.1, -90), Vector2(-178, -86.1), Vector2(-177.2, -67.9), Vector2(-171.1, -64.4), Vector2(-178.5, -57.5), Vector2(-178.5, -39.5), Vector2(-202.5, -12.5), Vector2(-202.5, -0.5), Vector2(-178.5, 23.5), Vector2(-175.5, 32.5), Vector2(-178.5, 59.5), Vector2(-171.1, 64.4), Vector2(-177.2, 67.9), Vector2(-178, 86.1), Vector2(-172.1, 90), Vector2(-174.3, 144.3)]
+const L3_GAP_W3: Array[Vector2] = [Vector2(-128.3, -132.5), Vector2(-122.8, -60.7), Vector2(-148.5, -36.5), Vector2(-175.5, -42.5), Vector2(-202.5, -12.5), Vector2(-202.5, -0.5), Vector2(-169.5, 35.5), Vector2(-148.5, 38.5), Vector2(-127.5, 59.5), Vector2(-122.8, 60.7), Vector2(-128.3, 132.5)]
+const L3_GAP_E2: Array[Vector2] = [Vector2(147.8, -138.7), Vector2(183.8, -91.9), Vector2(199.5, -78.5), Vector2(199.5, -60.5), Vector2(208.5, -51.5), Vector2(208.5, -45.5), Vector2(232.5, -21.5), Vector2(232.5, 17.5), Vector2(229.5, 20.5), Vector2(229.5, 29.5), Vector2(199.5, 59.5), Vector2(196.5, 80.5), Vector2(176.6, 101.3), Vector2(180.2, 104.4), Vector2(170.6, 116.9), Vector2(162.2, 120), Vector2(147.8, 138.7)]
 const L3_GAP_E3: Array[Vector2] = [Vector2(127.2, -132.3), Vector2(126.1, -65.3), Vector2(136.5, -51.5), Vector2(133.5, -18.5), Vector2(145.5, -6.5), Vector2(145.5, 8.5), Vector2(133.5, 20.5), Vector2(133.5, 53.5), Vector2(126.1, 65.3), Vector2(127.2, 132.3)]
 ## Islands are 10-12 m cliffs, never closer to each other than this (the generator's rule: streets >= 14 m; m).
 const L3_MIN_GAP_M := 14.0
@@ -521,13 +521,35 @@ func test_lanes_03_drive_through_the_east_gap_between_islands_2_and_3() -> void:
 	_drive_route("lanes_03", L3_GAP_E3, "gap_e3", 8.0)
 
 
+## Centre lines of the two villages (tools/maps/lanes_03_villages.py `lines`, world coordinates): the main street and the two straight lane -> flank through lines.
+const VIL_N_MAIN_STREET: Array[Vector2] = [Vector2(-66, -170), Vector2(-62, -150), Vector2(-54, -134), Vector2(-28, -132), Vector2(-8, -131), Vector2(18, -132), Vector2(42, -134), Vector2(50, -150), Vector2(55, -170)]
+const VIL_N_THROUGH_1: Array[Vector2] = [Vector2(-19, -98), Vector2(-19, -165)]
+const VIL_N_THROUGH_2: Array[Vector2] = [Vector2(14.5, -98), Vector2(14.5, -165)]
+const VIL_S_MAIN_STREET: Array[Vector2] = [Vector2(66, 170), Vector2(64, 146), Vector2(62, 130), Vector2(54, 123), Vector2(30, 124), Vector2(6, 130), Vector2(-14, 124), Vector2(-30, 120), Vector2(-52, 124), Vector2(-54, 140), Vector2(-54, 170)]
+const VIL_S_THROUGH_1: Array[Vector2] = [Vector2(32, 98), Vector2(32, 165)]
+const VIL_S_THROUGH_2: Array[Vector2] = [Vector2(-23.5, 98), Vector2(-23.5, 165)]
+
+
+func test_lanes_03_village_north_main_street_and_through_lines_drive() -> void:
+	_drive_route("lanes_03", VIL_N_MAIN_STREET, "vil_n_main", 6.0)
+	_drive_route("lanes_03", VIL_N_THROUGH_1, "vil_n_through_1", 6.0)
+	_drive_route("lanes_03", VIL_N_THROUGH_2, "vil_n_through_2", 6.0)
+
+
+func test_lanes_03_village_south_main_street_and_through_lines_drive() -> void:
+	_drive_route("lanes_03", VIL_S_MAIN_STREET, "vil_s_main", 6.0)
+	_drive_route("lanes_03", VIL_S_THROUGH_1, "vil_s_through_1", 6.0)
+	_drive_route("lanes_03", VIL_S_THROUGH_2, "vil_s_through_2", 6.0)
+
+
+
 func test_lanes_03_cliffs_stop_a_tank_that_drives_into_an_island() -> void:
-	# the island isl_w_n_6 (x -245 .. -204, z -54 .. -29): driving straight into it from the south (x -223) stops at its edge (z -30.0)
+	# the island isl_w_n_5 (x -49 .. -10, z -55 .. -21): driving straight into it from the south (x -30) stops at its edge (z -22.6)
 	var m := _match("lanes_03", "hq", 0)
-	SimTestUtil.place(m, 0, Vector2(-223.1, -8.0), 0.0)
+	SimTestUtil.place(m, 0, Vector2(-30.0, -8.0), 0.0)
 	for i in 450:
-		m.step({0: TankCommand.make(1.0, 0.0, Vector2(-223.1, -60.0))})
-	assert_gt(m.state.tanks[0].pos.y, -29.9, "an island is a wall: the tank stops south of it, got z %.1f" % m.state.tanks[0].pos.y)
+		m.step({0: TankCommand.make(1.0, 0.0, Vector2(-30.0, -60.0))})
+	assert_gt(m.state.tanks[0].pos.y, -22.5, "an island is a wall: the tank stops south of it, got z %.1f" % m.state.tanks[0].pos.y)
 
 
 # --- hidden flanks ---------------------------------------------------------------------------------------------

@@ -4,7 +4,7 @@
   460
  ],
  "lane_total_m": 904,
- "trees": 131,
+ "trees": 130,
  "islands": 15,
  "heal_is_hq_ring": false,
  "spawn_to_depot": {
@@ -24,8 +24,8 @@
  },
  "lane_to_lane_at_depots_m": 292,
  "lane_to_lane_at_centre_m": 160,
- "longest_open_lane_m": 38,
- "longest_open_lane_no_trees_m": 48,
+ "longest_open_lane_m": 45,
+ "longest_open_lane_no_trees_m": 71,
  "openings_per_lane_half": {
   "w_n": 3,
   "w_s": 3,
@@ -56,22 +56,22 @@
    "id": "street",
    "name": "Island street",
    "kind": "inner",
-   "len_m": 334,
-   "t_medium_s": 33.4
+   "len_m": 302,
+   "t_medium_s": 30.2
   },
   {
    "id": "centre",
    "name": "Centre crossing",
    "kind": "crossing",
-   "len_m": 189,
-   "t_medium_s": 18.9
+   "len_m": 186,
+   "t_medium_s": 18.6
   },
   {
    "id": "gate",
    "name": "Front gate (inner)",
    "kind": "inner",
-   "len_m": 45,
-   "t_medium_s": 4.5
+   "len_m": 50,
+   "t_medium_s": 5.0
   }
  ],
  "west": {
@@ -100,108 +100,108 @@
    "t_medium_s": 63.2,
    "t_heavy_s": 97.2
   },
-  "crossing_best_s": 17.0,
-  "crossing_mean_s": 22.5,
+  "crossing_best_s": 16.5,
+  "crossing_mean_s": 22.2,
   "crossing_samples": [
    [
     -230,
-    27.4
+    26.7
    ],
    [
     -220,
-    27.4
+    26.7
    ],
    [
     -210,
-    27.2
-   ],
-   [
-    -210,
-    27.0
-   ],
-   [
-    -200,
     26.8
    ],
    [
+    -210,
+    26.8
+   ],
+   [
+    -200,
+    26.9
+   ],
+   [
     -190,
-    26.6
+    26.8
    ],
    [
     -180,
-    26.6
+    26.7
    ],
    [
     -170,
-    26.3
+    26.4
    ],
    [
     -160,
-    25.5
+    25.6
    ],
    [
     -150,
-    25.0
+    24.6
    ],
    [
     -140,
-    24.4
+    24.0
    ],
    [
     -130,
-    23.9
+    23.5
    ],
    [
     -120,
-    22.8
+    22.6
    ],
    [
     -110,
-    21.9
+    21.8
    ],
    [
     -100,
-    21.0
+    20.8
    ],
    [
     -90,
-    20.2
+    20.0
    ],
    [
     -80,
-    19.4
+    19.2
    ],
    [
     -80,
-    19.4
+    19.2
    ],
    [
     -70,
-    18.9
+    18.5
    ],
    [
     -60,
-    17.7
+    17.9
    ],
    [
     -50,
-    17.2
+    17.1
    ],
    [
     -50,
-    17.2
+    17.1
    ],
    [
     -40,
-    17.0
+    16.7
    ],
    [
     -30,
-    17.2
+    16.5
    ],
    [
     -20,
-    18.0
+    17.0
    ]
   ],
   "nearest_enemy_m": 103.0,
@@ -213,13 +213,13 @@
   "cover40": [
    {
     "id": "depot_w_n",
-    "pieces": 4,
-    "tree_groups": 0
+    "pieces": 3,
+    "tree_groups": 2
    },
    {
     "id": "depot_w_s",
-    "pieces": 4,
-    "tree_groups": 2
+    "pieces": 3,
+    "tree_groups": 1
    }
   ],
   "openings": {
@@ -254,7 +254,7 @@
    "t_heavy_s": 97.2
   },
   "crossing_best_s": 15.3,
-  "crossing_mean_s": 21.9,
+  "crossing_mean_s": 21.8,
   "crossing_samples": [
    [
     20,
@@ -266,43 +266,43 @@
    ],
    [
     40,
-    15.9
+    15.7
    ],
    [
     50,
-    16.7
+    16.4
    ],
    [
     50,
-    16.7
+    16.4
    ],
    [
     60,
-    17.4
+    17.2
    ],
    [
     70,
-    18.5
+    18.4
    ],
    [
     80,
-    19.5
+    19.3
    ],
    [
     80,
-    19.5
+    19.3
    ],
    [
     90,
-    20.5
+    20.4
    ],
    [
     100,
-    21.3
+    21.1
    ],
    [
     110,
-    22.1
+    22.0
    ],
    [
     120,
@@ -322,39 +322,39 @@
    ],
    [
     160,
-    24.7
+    24.8
    ],
    [
     170,
-    25.5
+    25.6
    ],
    [
     180,
-    26.1
-   ],
-   [
-    190,
-    26.9
-   ],
-   [
-    200,
-    26.8
-   ],
-   [
-    210,
-    26.3
-   ],
-   [
-    210,
     26.2
    ],
    [
+    190,
+    27.0
+   ],
+   [
+    200,
+    26.5
+   ],
+   [
+    210,
+    26.0
+   ],
+   [
+    210,
+    25.9
+   ],
+   [
     220,
-    26.1
+    25.7
    ],
    [
     230,
-    26.1
+    25.7
    ]
   ],
   "nearest_enemy_m": 103.0,
@@ -366,13 +366,13 @@
   "cover40": [
    {
     "id": "depot_e_n",
-    "pieces": 4,
-    "tree_groups": 0
+    "pieces": 2,
+    "tree_groups": 2
    },
    {
     "id": "depot_e_s",
-    "pieces": 5,
-    "tree_groups": 0
+    "pieces": 3,
+    "tree_groups": 2
    }
   ],
   "openings": {
@@ -406,12 +406,12 @@
    "east": 632
   },
   "crossing_best_s": {
-   "west": 17.0,
+   "west": 16.5,
    "east": 15.3
   },
   "crossing_mean_s": {
-   "west": 22.5,
-   "east": 21.9
+   "west": 22.2,
+   "east": 21.8
   },
   "nearest_enemy_to_heal_m": {
    "west": 103.0,
@@ -430,7 +430,7 @@
    "east": 4
   },
   "cover40_depot_2": {
-   "west": 6,
+   "west": 5,
    "east": 5
   },
   "spawn_to_front_pillbox_1_m": {
@@ -439,14 +439,14 @@
   },
   "spawn_to_front_pillbox_2_m": {
    "west": 230,
-   "east": 233
+   "east": 238
   },
   "spawn_to_front_pillbox_3_m": {
-   "west": 283,
+   "west": 278,
    "east": 276
   },
   "spawn_to_front_pillbox_4_m": {
-   "west": 284,
+   "west": 279,
    "east": 276
   },
   "enemy_spawn_to_front_pillbox_1_m": {
@@ -454,16 +454,16 @@
    "east": 480
   },
   "enemy_spawn_to_front_pillbox_2_m": {
-   "west": 484,
-   "east": 485
+   "west": 481,
+   "east": 481
   },
   "enemy_spawn_to_front_pillbox_3_m": {
-   "west": 485,
-   "east": 485
+   "west": 482,
+   "east": 483
   },
   "enemy_spawn_to_front_pillbox_4_m": {
    "west": 486,
-   "east": 487
+   "east": 485
   }
  },
  "fairness_errors": [],
@@ -479,23 +479,23 @@
  },
  "nearest_enemy_to_heal_m": 103.0,
  "crossing_best_s": {
-  "west": 17.0,
+  "west": 16.5,
   "east": 15.3
  },
  "crossing_mean_s": {
-  "west": 22.5,
-  "east": 21.9
+  "west": 22.2,
+  "east": 21.8
  },
  "v2": {
   "front_own": {
    "west": {
     "pillbox_front_w_n_inner": 230,
-    "pillbox_front_w_n_lane": 283,
+    "pillbox_front_w_n_lane": 279,
     "pillbox_front_w_s_inner": 230,
-    "pillbox_front_w_s_lane": 284
+    "pillbox_front_w_s_lane": 278
    },
    "east": {
-    "pillbox_front_e_n_inner": 233,
+    "pillbox_front_e_n_inner": 238,
     "pillbox_front_e_n_lane": 276,
     "pillbox_front_e_s_inner": 233,
     "pillbox_front_e_s_lane": 276
@@ -504,70 +504,70 @@
   "front_enemy": {
    "west": {
     "pillbox_front_w_n_inner": 481,
-    "pillbox_front_w_n_lane": 484,
-    "pillbox_front_w_s_inner": 485,
-    "pillbox_front_w_s_lane": 486
+    "pillbox_front_w_n_lane": 486,
+    "pillbox_front_w_s_inner": 481,
+    "pillbox_front_w_s_lane": 482
    },
    "east": {
     "pillbox_front_e_n_inner": 480,
-    "pillbox_front_e_n_lane": 485,
-    "pillbox_front_e_s_inner": 485,
-    "pillbox_front_e_s_lane": 487
+    "pillbox_front_e_n_lane": 483,
+    "pillbox_front_e_s_inner": 481,
+    "pillbox_front_e_s_lane": 485
    }
   },
   "street_width_m": {
    "min": 14.1,
    "mean": 18.2,
-   "count": 400
+   "count": 383
   },
-  "largest_open_circle_m": 29.8,
+  "largest_open_circle_m": 30.5,
   "largest_open_circle_at": [
-   -271,
-   -8
+   -273,
+   1
   ],
   "largest_open_circles_top": [
    [
+    30.5,
+    -273,
+    1
+   ],
+   [
+    30.5,
+    12,
+    -86
+   ],
+   [
+    30.5,
+    12,
+    -86
+   ],
+   [
     29.8,
     -271,
-    -8
+    8
    ],
    [
     29.6,
-    -273,
-    -3
+    -271,
+    -9
    ],
    [
-    29.6,
-    -273,
-    -3
-   ],
-   [
-    28.2,
-    -138,
-    -130
-   ],
-   [
-    27.8,
-    -148,
-    -133
-   ],
-   [
-    27.5,
-    -272,
-    17
+    28.7,
+    -23,
+    -86
    ]
   ],
-  "trees_lone": 131,
+  "trees_lone": 130,
   "lone_trees_pruned": 22,
   "forest_blocks": 25,
   "forest_parts": 309,
-  "forest_area_share": 0.279,
-  "forest_visual_trees": 2860,
+  "forest_area_share": 0.281,
+  "forest_visual_trees": 2887,
   "islands": 15,
-  "island_area_share": 0.037,
-  "clearings": 15,
+  "island_area_share": 0.032,
+  "clearings": 14,
   "clearings_per_half": {
-   "w": 7,
+   "w": 6,
    "e": 8
   },
   "tree_hitbox_m": 2.0,
@@ -653,30 +653,30 @@
    "flank_loop_s_e_2": 30.0,
    "flank_loop_s_w_1": 24.3,
    "flank_loop_s_w_2": 42.5,
-   "street_w_1": 121.3,
-   "street_w_2": 99.0,
-   "street_w_3": 119.6,
-   "street_e_1": 111.6,
-   "street_e_2": 148.4,
+   "street_w_1": 139.2,
+   "street_w_2": 146.8,
+   "street_w_3": 119.3,
+   "street_e_1": 118.1,
+   "street_e_2": 144.4,
    "street_e_3": 127.6,
-   "centre_x": 77.6,
-   "gate_w_n": 39.0,
-   "gate_w_s": 39.0,
+   "centre_x": 76.7,
+   "gate_w_n": 45.0,
+   "gate_w_s": 45.0,
    "gate_e_n": 9.0,
    "gate_e_s": 9.0
   },
   "sight_flank_max_m": 68.0,
-  "sight_streets_max_m": 148.4,
+  "sight_streets_max_m": 146.8,
   "flank_track_m": 1047,
   "flank_loops": 3,
   "flank_pockets": 7,
   "flank_exits": 2,
   "breakable": {
-   "trees": 131,
-   "walls": 32,
+   "trees": 130,
+   "walls": 27,
    "houses": 12,
    "barns": 5,
-   "farm_houses_solid": 0,
+   "farm_houses_solid": 2,
    "broken_state_fairness": {
     "spawn_to_depot_1_m": {
      "west": 265,
@@ -703,11 +703,11 @@
      "east": 632
     },
     "crossing_best_s": {
-     "west": 17.0,
+     "west": 16.5,
      "east": 15.3
     },
     "crossing_mean_s": {
-     "west": 22.5,
+     "west": 22.2,
      "east": 21.8
     },
     "nearest_enemy_to_heal_m": {
@@ -723,12 +723,12 @@
      "east": 3
     },
     "cover40_depot_1": {
-     "west": 3,
-     "east": 4
+     "west": 4,
+     "east": 3
     },
     "cover40_depot_2": {
      "west": 4,
-     "east": 4
+     "east": 3
     },
     "spawn_to_front_pillbox_1_m": {
      "west": 230,
@@ -739,28 +739,28 @@
      "east": 233
     },
     "spawn_to_front_pillbox_3_m": {
-     "west": 281,
+     "west": 276,
      "east": 276
     },
     "spawn_to_front_pillbox_4_m": {
-     "west": 283,
+     "west": 276,
      "east": 276
     },
     "enemy_spawn_to_front_pillbox_1_m": {
-     "west": 476,
+     "west": 480,
      "east": 480
     },
     "enemy_spawn_to_front_pillbox_2_m": {
-     "west": 483,
-     "east": 483
+     "west": 481,
+     "east": 481
     },
     "enemy_spawn_to_front_pillbox_3_m": {
-     "west": 483,
-     "east": 483
+     "west": 482,
+     "east": 482
     },
     "enemy_spawn_to_front_pillbox_4_m": {
-     "west": 485,
-     "east": 484
+     "west": 482,
+     "east": 483
     }
    },
    "broken_state_gate_coverage": {
@@ -813,50 +813,92 @@
   "villages": {
    "n": {
     "intact": {
-     "main_street_m": 18.0,
+     "main_street_m": 19.0,
      "entrance_widths_m": [
-      27.4,
-      27.4,
-      24.1,
-      27.4,
-      24.1,
-      18.0
+      28.7,
+      28.7,
+      28.7,
+      28.7,
+      19.0,
+      21.0
      ],
      "entrances_reachable": true
     },
+    "sweep": {
+     "lane_3_leg": {
+      "hull_gap_m": 4.5,
+      "disc_m": 6.35
+     },
+     "lane_4_leg": {
+      "hull_gap_m": 5.95,
+      "disc_m": 9.56
+     },
+     "main_street": {
+      "hull_gap_m": 4.31,
+      "disc_m": 6.16
+     },
+     "through_1": {
+      "hull_gap_m": 3.48,
+      "disc_m": 5.33
+     },
+     "through_2": {
+      "hull_gap_m": 3.16,
+      "disc_m": 5.01
+     }
+    },
+    "gap_rule_violations": 0,
     "broken": {
-     "main_street_m": 19.6,
+     "main_street_m": 29.0,
      "entrance_widths_m": [
       42.3,
-      41.8,
       42.3,
-      33.0,
-      27.3,
-      19.6
+      42.3,
+      42.3,
+      42.3,
+      29.0
      ],
      "entrances_reachable": true
     }
    },
    "s": {
     "intact": {
-     "main_street_m": 17.4,
+     "main_street_m": 21.1,
      "entrance_widths_m": [
-      17.4,
-      17.4,
-      17.4,
-      17.4,
-      17.4
+      22.4,
+      22.4,
+      22.4,
+      22.4,
+      21.1
      ],
      "entrances_reachable": true
     },
+    "sweep": {
+     "lane_1_leg": {
+      "hull_gap_m": 7.4,
+      "disc_m": 9.67
+     },
+     "main_street": {
+      "hull_gap_m": 3.66,
+      "disc_m": 5.51
+     },
+     "through_1": {
+      "hull_gap_m": 3.82,
+      "disc_m": 5.67
+     },
+     "through_2": {
+      "hull_gap_m": 3.32,
+      "disc_m": 5.17
+     }
+    },
+    "gap_rule_violations": 0,
     "broken": {
-     "main_street_m": 24.6,
+     "main_street_m": 29.5,
      "entrance_widths_m": [
-      29.1,
-      29.1,
-      29.1,
-      29.1,
-      24.6
+      36.6,
+      36.6,
+      36.6,
+      41.0,
+      29.5
      ],
      "entrances_reachable": true
     }
