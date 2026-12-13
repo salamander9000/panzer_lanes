@@ -104,6 +104,7 @@ off**. Each row in [APPROVALS](APPROVALS.md) has the first file to open and the 
 
 | Row | What | First file in `review/` |
 |-----|------|------|
+| A61 | **Prototype on branch `task/island-villages` (not main):** lanes_03 centre opened, two villages, destructible trees / walls / houses (ADR 0064); play `/data/worktrees/pl-island-villages/tools/play.sh` | `island_villages_2026-12-13/README.md`, `10`, `39` |
 | A60 | Wave unit models (8 new, normal + super paint): slots apart at the game camera? far-zoom 251/17 vs 251/22 and T30 vs T48; super paint over weapon parts | `wave_models_2026-12-10/README.md`, `01`, `04`, in game `17`-`24` |
 | A59 | Shadow speckle fix (PCSS -> PCF sun shadow): dots / well checker gone; taste: crisper long shadows of cliffs / trees | `shadow_speckle_2026-12-10/01_before_after_sheet.png`, then `13`-`16` |
 | A57 | Play the reworked waves (ADR 0063): slots read apart? which earn a real model? autocannon / siege threat, shot cues | `wave_roles_2026-12-10/README.md` |
@@ -186,6 +187,7 @@ Sexton) when models are built again (ADR 0051); models started 2026-12-09 (David
   Options: **A** the lane pillbox alone unlocks its depot (inner one is cover only); **B** front pillbox armour ~45 so tier 1 guns hurt it;
   **C** the HQ becomes damageable once a front pillbox of a half falls, or lower HQ hp; **D** bots: a siege "stay" rule (no shop trips /
   later recall during a siege); **E** keep as is. Recommendation: **A + D**, then re-batch (rows B345-B351).
+- **Island villages prototype (2026-12-13, task `island-villages`, branch only, worktree `/data/worktrees/pl-island-villages` kept for David's play, A61):** David's feedback (centre hard to drive, empty ground above / below the lanes, wants a village and destructible cover, lone trees a big box): centre opened, two villages, opt-in `breakable` trees / wall spans / houses with authored ruin remnants ([ADR 0064](decisions/0064-destructible-scenery-villages-lanes03.md), [spec](specs/destructible_scenery.md)). Relaxed map checks (street sight < 160 m, open circle 34 m) are his call; bots don't use destruction (B377); rows B377-B382.
 - **Open rows:** B345-B351 (lanes_03 v2), B301 bots stuck at the HQ stems, B307 stutter when a wave spawns, B308 rock look, B309 void past
   the edge (the closed forest corners help), B310 heal ring looks like the HQ ring, B311 own tanks wedge each other, B304 bot artillery leftovers.
 - Options B and C of the first rework proposal stay as candidates in `design/proposals/`.

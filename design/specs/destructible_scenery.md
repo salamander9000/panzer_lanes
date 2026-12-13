@@ -112,8 +112,39 @@ index, `on_scenery_broken`), `fx_view.gd` (dust), `game/duel/duel.gd` (event glu
 - **Dressing** (`SceneryView`, existing assets only, no runtime rng: variation = a mixed hash of the obstacle id, the fall direction = `dir_deg`):
   tree = a stump (cylinder 0.6 m, pale cut top) + the **same tree glb** lying with its crown along `dir_deg` (+- 14 deg by hash, 0.85-0.98 of the tree's scale, lifted
   until its box rests on the ground); wall = a band of flat rubble along the span, `rock_outcrop_s` boulders and `wall_stone_low` slabs squashed to ~0.4 m,
-  jittered along / across, 9 deg lean; house / barn = `house_ruin` fitted by `KitPlan.place_obstacle` to **each remnant box of the sim** + the same rubble pieces (~1 per
-  8 m^2, 0.5 m high) scattered inside the freed footprint, clear of the remnants. Kit off: grey boxes and prisms stand in. All of it is decoration; colliders are the sim's.
-- **Debug:** `--break-scenery=all|trees|walls|houses|<id>,<id>` (duel args) breaks those obstacles at the start through `Scenery._break` (the sim's own, so the map
+  jittered along / across, 9 deg lean; house / barn (after critic round 1) = a **roofless ruin** on each remnant box of the sim: `wall_stone_high` runs along
+  ~75 % of the box edges with jittered heights (<= 0.8 of the remnant height), gaps and a leaning end piece, boulders heaped inside, and 3-8 rubble pieces within
+  1.5 m of the remnant, so the drive strip stays bare ground (`house_ruin` keeps a baked roof and is the look of the indestructible ruins, so it is not used). A fallen
+  oak's crown is squashed (0.35) and every fallen tree sits 0.7-0.8 of its scale on the ground. Kit off: grey boxes and prisms stand in. All of it is decoration; colliders are the sim's.
+- **Debug:** `--break-scenery=all|trees|walls|houses|<id>,<id>` (duel args) breaks those obstacles at the start through `Scenery.debug_break` (the sim's own, so the map
   list, minimap and fog follow) and the same view handler; not an event of the match. `tools/scenery_look.gd` builds a tiny test map and writes before / after pictures
   (`tools/godot.sh --path . --resolution 1280x720 --fixed-fps 30 --script res://tools/scenery_look.gd -- --out=/tmp/opencode/scenery`).
+
+### lanes_03 layout (2026-12-13, coder; generator details in [tools/maps README](../../tools/maps/README.md))
+
+- **Centre opened:** 42 % of the interior web sites dropped, web islands and forest blocks shrunk 4 m with 8 m rounded corners, the 38 `rock_street_*`
+  fingers and both authored outcrops removed, web cliff islands capped at 1.4 x their width (ovals). Skeleton (lanes, front band islands, gates, front
+  pillboxes, depots, HQs) unchanged. Seed variant `w=e, e=b`.
+- **Villages** (`vil_n_*` "street village" north of the north lane, `vil_s_*` "square village" south of the south lane, both around x ~ 0 between the lane and
+  the flank track; the south one is authored separately and point-mirrored, so a different layout with the same drive numbers): 6 / 5 houses and barns with
+  remnants, 7 / 4 wall spans (6.5-8 m), ruins in the pocket corners, garden trees; a main street (>= 10 m) and two straight lane -> flank through lines per
+  village, entrances from the lane side and the flank-track exit plazas.
+- **Breakable data:** 130 lone trees, all wall spans >= 6.2 m (village, flank pockets, cover walls), 17 houses / barns (villages + the farm clearings; the depot
+  approach houses stay solid as skeleton). Forest blocks stay solid.
+- **New generator checks:** remnant inside its footprint and lower than the house; drive strip >= 6.2 m that opens onto free ground; wall span >= 6.2 m; drive
+  grid checks (objective reach, gate coverage, 10 % fairness) intact **and** all broken; village gap rule (closed < 1 m or >= 7 m); a Tiger rectangle swept
+  along the main streets, through lines and entrance legs keeps >= 1.5 m (turning disc at the centre).
+- **Relaxed (named for David):** island-street sight line 70 -> 160 m (146.8 m built; the < 70 m of ADR 0062 only held with the finger clutter; flank tracks
+  keep 70 m); largest open circle fail 30 -> 34 m (30.5 m built); lone trees keep only 0.8 m from other obstacles (they break on contact).
+- **Numbers** (largest hull Tiger 3.7 x 6.32 m, 1 m grid; `tools/maps/lanes_03_metrics.py`): inner area where the hull fits 64 % -> 77 %; passages 3-10 m
+  44 -> 16; slits 38 -> 2; widest route centre N lane -> S lane 20.5 -> 25.9 m, gate N -> east gate N 5 -> 21.6 m; obstacles 540 -> 583.
+
+### Verification (2026-12-13, Full)
+
+- Full suite 2908/2908; determinism: seeded 3v3 bot matches and a scripted break scenario on the real map (46 breaks) hash identically on repeat and replay;
+  a second match from the same DataDB starts intact; all 180 breakables broken + 3 min 3v3 bot match: no errors, no stuck events.
+- Perf: the first build's per-tick tree contact scan for wave vehicles cost 18 % headless (collision 1.84 ms/tick); fixed with an 8 m contact-tree grid
+  (~1.1 vs 1.0 ms/tick without breakables).
+- Playtest (sim-stepped on Xvfb): tree contact breaks at 14 m/s with no speed loss and no collider left; a wall span breaks after 5 Stuart hits and is
+  drivable; a house after 12 hits, the remnant blocks tank and shell, the freed footprint is drivable. The village street snag and the closed north row
+  it found are fixed (round 2). Bots never break scenery on purpose (B377).

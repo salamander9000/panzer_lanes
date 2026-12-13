@@ -39,4 +39,8 @@ and houses destroyed, so cover changes), and lone trees still feel like a big bo
 - Sim: new state in the hash on lanes_03; cache versioning; bot nav refresh on a break.
 - View: per-instance hide of breakable kit pieces, broken-state dressing from existing assets, minimap / fog refresh.
 - Generator: checks run with everything intact and with everything broken.
+- **Amends ADR 0062's map checks (named for David):** the island-street sight line limit goes from < 70 m to < 160 m (the
+  old limit held only with the rock-finger clutter he found hard to drive; flank tracks keep 70 m), the largest open circle
+  fail from 30 to 34 m, and lone trees no longer need the 2-6.2 m gap rule (they break on contact). The GDD is updated only
+  if David keeps the prototype.
 - Balance not touched (no balancing while building); durability values are first guesses.

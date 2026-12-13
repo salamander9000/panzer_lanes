@@ -15,5 +15,6 @@ feature works precisely enough to build it. Each spec has a **Status** line (`dr
 | [artillery.md](artillery.md) | artillery mode (Deploy) on the howitzer tanks: deployed gun, high arc, splash, reveal, camera, bot reactions | ready to build | 3 |
 | [crew_abilities.md](crew_abilities.md) | crew XP, levels, skill picks; Q/E abilities; blinded, smoke, ambush statuses | ready | 2-3 |
 | [crew_voice.md](crew_voice.md) | crew voice lines of the own tank (view only): sets (ours + local-only references), callouts, cap, language by nation, Settings | as built | 3 |
+| [destructible_scenery.md](destructible_scenery.md) | breakable trees / wall spans / houses (opt-in `breakable`, `rules/scenery.json`), lanes_03 centre opened + two villages (prototype) | as built (prototype) | 3 |
 | [call_ins.md](call_ins.md) | artillery, airstrike, AT-plane overwatch, AA, spotting | draft | 3 |
 | [art_style.md](art_style.md) | look, tank builder spec format, effects, quality bar | draft | 4 |

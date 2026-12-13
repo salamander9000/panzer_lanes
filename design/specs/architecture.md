@@ -200,7 +200,8 @@ m.state_hash() -> int
   effective_mm, pen, r, result, damage, hp, point, distance, hit_height, over}` (`distance` = shell flight distance to the hit;
   `over` = number of tanks the shell had passed over); `shell_expired {shell, owner, reason: range|obstacle|bounds|ground (`low_cover` removed, ADR 0032),
   obstacle, point, hit_height, over}`; `tank_destroyed {tank, by, point}`; `collision {a, b, obstacle, kind: tank|obstacle|bounds, point}`
-  (only when a contact begins); `wreck_expired {tank, obstacle}`. Faces, parts, results are `String`.
+  (only when a contact begins); `wreck_expired {tank, obstacle}`; `scenery_broken {id, kind, cause, by, by_unit, pos, dir_deg, point, remnants}`
+  (a breakable obstacle broke, [destructible_scenery](destructible_scenery.md#as-built)). Faces, parts, results are `String`.
 - **Query helpers** (the only armour model; bots and the HUD outline use these):
   `GunDef.pen_at(distance_m, ammo := "ap")`, `GunDef.base_damage()`; `TankDef.plate(part, face) -> Vector2(mm, slope_rad)`;
   `Armour.resolve(pen, mm, slope_rad, h_rad, base_damage, rules) -> {result, effective_mm, theta, r, damage}` (the
