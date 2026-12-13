@@ -327,7 +327,12 @@
       "note": "Broken-state dressing of the destructible scenery (SceneryView, ADR 0064). View-only sizes, all estimated (look study, lanes_03 prototype); the props are the kit's own. Everything is non-blocking decoration: the sim holds the colliders.",
       "tree": {
         "stump_height_m": 0.6, "stump_radius_frac": 0.9, "stump_flare": 1.25, "cut_radius_frac": 0.92, "cut_color": [0.66, 0.54, 0.36, 1.0],
-        "yaw_jitter_deg": 14, "foot_offset_m": 0.5, "ground_gap_m": 0.03, "scale_min": 0.85, "scale_max": 0.98, "greybox_scale": 0.95
+        "yaw_jitter_deg": 14, "foot_offset_m": 0.5, "ground_gap_m": 0.03, "scale_min": 0.85, "scale_max": 0.98, "greybox_scale": 0.95,
+        "stump_extra_segments": 2, "cut_thickness_m": 0.04, "cut_lift_m": 0.005, "greybox_canopy_lift_frac": 0.45
+      },
+      "stone": {
+        "height_var_min": 0.8, "height_var_max": 1.2, "slab_yaw_spread_rad": 1.4,
+        "fallback_height_m": 1.5, "fallback_footprint_m": [3.0, 3.0], "fallback_box_frac": 0.8
       },
       "wall": {
         "prop": "rock_outcrop_s", "slab_prop": "wall_stone_low", "slab_share": 0.45, "spacing_m": 1.0, "lateral_m": 0.4, "height_m": 0.4,

@@ -764,7 +764,10 @@ func _start_match() -> void:
 	else:
 		get_viewport().warp_mouse(screen_centre)
 	if _break_scenery_arg != "":
-		_debug_break_scenery(_break_scenery_arg)
+		if _demo or DisplayServer.get_name() == "headless":
+			push_warning("--break-scenery is refused in --demo and headless runs: it is a look-shot aid that bypasses the sim's rules and is not replayable")
+		else:
+			_debug_break_scenery(_break_scenery_arg)
 	for i in _fast_forward:
 		_step_once()
 	_fast_forward = 0
@@ -1406,7 +1409,8 @@ func _on_scenery_broken(d: Dictionary) -> void:
 
 ## `--break-scenery=` (debug, look shots): breaks the destructible obstacles named by [param spec] right at the start, through the sim's own break
 ## ([Scenery], so the map list, the minimap and the fog follow) and the same view handler. `all`, a kind list (`trees`, `walls`, `houses`, any
-## mix with commas) or obstacle ids. The shell / contact rules are not involved; the way it fell is a hash of the id. Not in any event log.
+## mix with commas) or obstacle ids. The shell / contact rules are not involved ([method Scenery.debug_break]); the way it fell is a hash of the id. Not in any
+## event log: a run that used it is not replayable (design/specs/destructible_scenery.md), so `--demo` and headless runs refuse it.
 func _debug_break_scenery(spec: String) -> void:
 	var want: PackedStringArray = spec.split(",", false)
 	var kinds := {"trees": &"tree", "walls": &"wall", "houses": &"house"}
@@ -1419,8 +1423,7 @@ func _debug_break_scenery(spec: String) -> void:
 			if kinds.get(w, &"") == ob.breakable_kind:
 				take = true
 		if take:
-			_match.state.scenery_hp[ob.id] = 0.0
-			Scenery._break(_match.state, ob, "debug", -1, -1, MapMath.hash01(ob.id + "_debugdir") * 360.0 - 180.0, ob.poly.centroid, events)
+			events.append_array(Scenery.debug_break(_match.state, ob, MapMath.hash01(ob.id + "_debugdir") * 360.0 - 180.0))
 	for e in events:
 		_on_scenery_broken(e.data)
 

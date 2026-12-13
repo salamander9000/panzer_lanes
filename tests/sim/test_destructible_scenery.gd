@@ -395,7 +395,9 @@ func test_every_obstacle_cache_and_collider_follows_a_break() -> void:
 func test_no_collider_survives_in_the_collision_near_lists_or_the_unit_hull_check() -> void:
 	var m := _match([_tree(TREE, Vector2(0, 0)), _wall(WALL, Vector2(0, -20))])
 	var poly := Obb.make(Vector2(0, 0), 0.0, 4.0, 2.0).to_poly()
-	assert_false(Collision.unit_hull_clear(m.state, poly), "the tree blocks a wave vehicle while it stands")
+	assert_true(Collision.unit_hull_clear(m.state, poly), "a wave vehicle is let into a standing lone tree (it breaks it on contact)")
+	var solid := _match([_tree(TREE, Vector2(0, 0), false)])
+	assert_false(Collision.unit_hull_clear(solid.state, poly), "an unbreakable tree blocks a vehicle")
 	_drive(m, Vector2(0, 10), 0.0, 90)   # the tank breaks the tree and drives on towards the wall (still 7 m short of it)
 	assert_eq(m.state.map.obstacles.size(), 1)
 	assert_true(Collision.unit_hull_clear(m.state, poly), "once broken it blocks no vehicle either")
@@ -464,6 +466,15 @@ func test_the_replayed_nav_equals_one_built_from_the_broken_map() -> void:
 	nav.refresh()
 	var fresh := _nav(m)
 	assert_eq(nav._check.size(), fresh._check.size())
+	var ids: Array[String] = []
+	for ob in nav._src:
+		ids.append(ob.id)
+	var fresh_ids: Array[String] = []
+	for ob in fresh._src:
+		fresh_ids.append(ob.id)
+	assert_eq(ids, fresh_ids, "the same entries in the same order (the remnant keeps the house's place)")
+	assert_eq(nav._check_bounds, fresh._check_bounds)
+	assert_eq(nav._probe_bounds, fresh._probe_bounds)
 	assert_eq(nav._check_bounds.size(), nav._check.size() * 4)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
@@ -480,12 +491,129 @@ func test_the_duel_bot_follows_the_map_version_and_keeps_lone_trees_out_of_its_c
 	var bot := DuelBot.new(_db, m, 0, "normal")
 	assert_eq(bot.errors.size(), 0)
 	assert_eq(bot._high.size(), 2, "the house and the wall, not the lone tree")
+	assert_eq(bot._sight.size(), 3, "but the flat-line checks still see the tree stop a shot")
 	var map := m.state.map
 	map.break_obstacle(map.obstacle_by_id(WALL))
 	map.break_obstacle(map.obstacle_by_id(HOUSE))
 	bot.command_for_tick(m)
 	assert_eq(bot._high.size(), 1, "only the remnant is cover now")
+	assert_eq(bot._sight.size(), 2, "the tree and the remnant")
 	assert_eq(bot._nav._version, map.version)
+
+
+# --- more cases (reviewer round) ----------------------------------------------------------------------------------
+
+func test_fractional_damage_that_sums_to_the_hit_points_breaks_the_wall() -> void:
+	# HE x 0.001 on a 100 damage gun = 0.1 per hit; 0.5 - 5 x 0.1 leaves +2.8e-17 in plain doubles: the epsilon makes it 0
+	var m := _match([_wall(WALL, Vector2(0, 0))], {"gun_mut": _he_gun,
+			"scenery_mut": func(r: Dictionary) -> void:
+				r["wall"]["hp"] = 0.5
+				r["wall"]["he_mult"] = 0.001})
+	var plain := 0.5
+	for i in 5:
+		plain -= 0.1
+	assert_gt(plain, 0.0, "the premise: without an epsilon the wall would stand")
+	assert_eq(_broken(_shoot_north(m, Vector2(0, 30), 4, 1.0, "he")).size(), 0)
+	assert_eq(_broken(_shoot_north(m, Vector2(0, 30), 1, 1.0, "he")).size(), 1, "the fifth hit breaks it")
+
+
+func test_a_shell_stopping_on_a_remnant_changes_no_scenery_state() -> void:
+	var m := _match([_house(HOUSE, Vector2(0, 0))])
+	_shoot_north(m, Vector2(0, 30), 6)
+	var hp: Dictionary = m.state.scenery_hp.duplicate()
+	var broken: Dictionary = m.state.scenery_broken.duplicate()
+	var events := _shoot_north(m, Vector2(-4, 30), 3)
+	assert_eq(SimTestUtil.of_type(events, &"shell_expired").size(), 3, "all three stopped on the ruin")
+	assert_eq(m.state.scenery_hp, hp)
+	assert_eq(m.state.scenery_broken, broken)
+	assert_false(m.state.scenery_hp.has(HOUSE + "_remnant_0"))
+	assert_eq(_broken(events).size(), 0)
+
+
+func test_a_contact_and_a_shell_on_the_same_tree_in_one_tick_give_one_event() -> void:
+	var m := _match([_tree(TREE, Vector2(0, 0))])
+	SimTestUtil.place(m, 0, Vector2(0, 3.5), 0.0)   # the hull overlaps the tree this tick
+	var s := _flat(m, 0, Vector2(0, 10), 0.0, 1.0)   # a shell on its way to the tree (fired by the same tank)
+	var events := _run(m, 3)
+	assert_eq(_broken(events).size(), 1, "one event")
+	assert_eq(_broken(events)[0].data["cause"], "contact", "the collision phase comes first; the shell flies through the gap")
+	assert_eq(SimTestUtil.of_type(events, &"shell_expired").filter(func(e: SimEvent) -> bool: return e.data["reason"] == "obstacle").size(), 0)
+	assert_not_null(s)
+	# direct API: a contact noted, then the shell breaks the tree first: the contact finds it gone
+	var m2 := _match([_tree(TREE, Vector2(0, 0))])
+	var ev: Array[SimEvent] = []
+	Scenery.note_contact(m2.state, m2.state.map.obstacle_by_id(TREE), m2.state.tanks[0])
+	var shell := _flat(m2, 1, Vector2(0, 10), 0.0, 1.0)
+	Scenery.on_shell_stop(m2.state, shell, TREE, Vector2(0, 1), ev)
+	Scenery.apply_contacts(m2.state, ev)
+	assert_eq(_broken(ev).size(), 1)
+	assert_eq(_broken(ev)[0].data["cause"], "shell")
+	assert_true(m2.state.scenery_contacts.is_empty())
+
+
+func test_debug_break_breaks_through_the_same_path_once() -> void:
+	var m := _match([_wall(WALL, Vector2(0, 0)), _house(HOUSE, Vector2(30, 0))])
+	var events := Scenery.debug_break(m.state, m.state.map.obstacle_by_id(HOUSE), 45.0)
+	assert_eq(events.size(), 1)
+	assert_eq(events[0].type, &"scenery_broken")
+	assert_eq(events[0].data["cause"], "debug")
+	assert_eq(events[0].data["remnants"], [HOUSE + "_remnant_0"])
+	assert_almost_eq(float(events[0].data["dir_deg"]), 45.0, 0.001)
+	assert_eq(m.state.map.version, 1)
+	assert_eq(m.state.scenery_hp[HOUSE], 0.0)
+	assert_true(m.state.scenery_broken.has(HOUSE))
+	assert_eq(Scenery.debug_break(m.state, ObstacleDef.new(), 0.0).size(), 0, "an unknown obstacle does nothing")
+	var wall := m.state.map.obstacle_by_id(WALL)
+	assert_eq(Scenery.debug_break(m.state, wall, 0.0).size(), 1)
+	assert_eq(Scenery.debug_break(m.state, wall, 0.0).size(), 0, "already broken: nothing")
+	assert_eq(m.state.map.version, 2)
+
+
+# --- wave vehicles -------------------------------------------------------------------------------------------------
+
+func test_a_wave_vehicle_breaks_a_lone_tree_on_its_lane_and_drives_on() -> void:
+	var db := DataDB.new()
+	assert_eq(db.load_dir("res://data"), PackedStringArray())
+	var setup := MatchSetup.new()
+	setup.map_id = "lanes_01"
+	setup.start = "hq"
+	setup.match_rules = true
+	setup.add_seat(0, "pz4h")
+	setup.add_seat(1, "m4_75")
+	var m := Match.new(db, setup, 1)
+	for u in m.state.units:
+		u.reload_left_s = 1.0e9
+	SimTestUtil.place(m, 1, Vector2(0, 140), 180.0)
+	var def: UnitDef = m.state.unit_defs["sdkfz251_1"]
+	var path: LanePath = m.state.lane_paths[0][0]
+	var s := -45.0 + 245.0
+	var unit := UnitState.make_vehicle(m.state.next_unit_id, 0, def, path.pos_offset(s, 0.0), deg_to_rad(90.0), 0, 0, 0, 0)
+	unit.released = true
+	unit.path_s = s
+	unit.reload_left_s = 1.0e9
+	m.state.next_unit_id += 1
+	m.state.units.append(unit)
+	var tree := ObstacleDef.new()
+	tree.id = "tree_lane"
+	tree.high = true
+	tree.height_m = 10.0
+	tree.look = "tree"
+	tree.breakable_kind = &"tree"
+	tree.contact_break = true
+	tree.poly = Obb.make(unit.pos + Vector2(8, 0), 0.0, 2.0, 2.0).to_poly()
+	m.state.map.obstacles.append(tree)
+	m.state.scenery_rules = SceneryRules.from_dict(SimTestUtil.base_scenery())
+	m.state.scenery_hp["tree_lane"] = 1.0
+	assert_true(Collision.unit_hull_clear(m.state, Obb.make(tree.poly.centroid, 0.0, 6.0, 3.0).to_poly()), "a vehicle is let into a lone tree")
+	var events := _run(m, 200)
+	var broken := _broken(events)
+	assert_eq(broken.size(), 1)
+	assert_eq(broken[0].data["id"], "tree_lane")
+	assert_eq(broken[0].data["cause"], "contact")
+	assert_eq(int(broken[0].data["by"]), -1)
+	assert_eq(int(broken[0].data["by_unit"]), unit.id)
+	assert_gt(unit.pos.x, tree.poly.centroid.x + 3.0, "and the vehicle drove on past it")
+	assert_null(m.state.map.obstacle_by_id("tree_lane"))
 
 
 # --- state, determinism ---------------------------------------------------------------------------------------------

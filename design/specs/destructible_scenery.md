@@ -63,23 +63,32 @@ Files: `sim/world/scenery.gd` (rules), `scenery_rules.gd` (typed `rules/scenery.
 - **What the view reads:** the current obstacle set is `state.map.obstacles` (+ `high_obstacles()` / `high_polys()`); `state.map.version` counts the breaks
   (0 = none); `state.map.break_log[k]` = `{removed: ObstacleDef, added: Array[ObstacleDef]}` for break k (replay it to follow incrementally); remnants are
   ordinary `ObstacleDef`s (`high`, look `ruin`, id `<house>_remnant_<i>`); `ObstacleDef.breakable_kind` tells what an obstacle is. `Scenery.is_standing(state, id)`.
-- **Event** `scenery_broken` `{id, kind, cause "shell" | "contact", by (tank id; -1 for a unit shooter), by_unit (only for a unit shot), pos [x, z] (the
+- **Event** `scenery_broken` `{id, kind, cause "shell" | "contact" | "debug", by (tank id; -1 for a unit shooter or a unit hull), by_unit (only for a unit shot or a unit hull), pos [x, z] (the
   obstacle's centre = its stump / rubble place), dir_deg (heading degrees, 0 = north, clockwise: the way the shell flew / the hull moved; a reversing hull gives
   the reverse way), point [x, z] (shell: where it stopped; contact: the hull's position), remnants [ids that now stand there]}`. Sent after the `shell_expired`
-  of the shell that broke it (tick of the shell phase) or in the collision phase (contact).
+  of the shell that broke it (tick of the shell phase) or in the collision phase (contact). `debug` is [method Scenery.debug_break] (below).
 - **Damage:** the shell that stops on a breakable obstacle (any shooter, `shell_expired` reason `obstacle`) takes `gun.base_damage(round) x shell.damage_mult`
   (x `he_mult` for a round of kind `he`) off the hp; no armour, no random draw (the match rng is untouched), no spread; applied in shell id order after the
-  whole shell phase was swept (all shells of a tick hit the state of its start; hp clamps at 0, one break). A splash shell that stops on the obstacle itself
+  whole shell phase was swept (all shells of a tick hit the state of its start; hp clamps at 0, one break; when several shells of one tick break the same obstacle, the **lowest shell id** takes the hit points to 0 and gets the event;
+  hit points within 1e-6 of 0 count as 0, so fractional damage sums are safe). A splash shell that stops on the obstacle itself
   is a direct hit (once); `_splash` never looks at scenery. Smoke shells do nothing.
 - **Contact:** `Collision._tank_vs_list` tests the hull against a tree (`contact_break`) without pushing, slowing or sending `collision`; the tree is noted
-  once (tank id order, obstacle map order) and broken at the end of the collision phase, before wave vehicles are pushed out. Wave vehicles do not break trees
-  (they are blocked by them like any obstacle); a vehicle is only freed once a tank breaks it.
+  once (tank id order, obstacle map order) and broken at the end of the collision phase, before wave vehicles are pushed out. **Wave vehicles break trees
+  too**: `Collision.unit_hull_clear` lets a hull into a standing lone tree, and after the tanks `Collision._units_touch_trees` notes every tree an active vehicle's
+  hull overlaps (units by id; cause `contact`, `by` -1, `by_unit` = the unit id), so a lane that runs past a tree never stalls the waves. A tree broken by a shell
+  is gone before the collision phase of the next tick, so one tree gives one event whatever touches it (a tank and a unit on the same tick: the tank gets it).
 - **Caches:** `MapDef` caches (`obstacle_bounds`, `high_polys`, `high_obstacles` / `high_bounds`) are valid for (list size, `version`); the collision near
   lists are made per tick; `unit_hull_clear`, vision, shells, `ShotPreview` / bot view states read the map live. `break_obstacle` removes the obstacle and
   inserts a house's remnants at its place in the list.
 - **Bots:** `BotNav.refresh()` (called by `DuelBot.command_for_tick`, so every bot of a match) replays the break log: the entry of a broken obstacle goes, remnants
-  are added (no full rebuild: one break costs a few `BotLos.inflate`); lone trees (`contact_break`) are never entries of the nav (no steering blocker, no
-  detour corner) and are left out of `DuelBot._high` (no cover behind a tree, not a wall of a drive line); a refresh also drops the cached cover / clear-spot answers.
+  are added **at the broken obstacle's place in the list** (no full rebuild: one break costs a few `BotLos.inflate`; the replayed nav equals one built from the broken
+  map, order included); lone trees (`contact_break`) are never entries of the nav (no steering blocker, no
+  detour corner) and are left out of `DuelBot._high` (no cover behind a tree, not a wall of a drive line), but a separate `_sight` list keeps them for the flat-line
+  checks (what a player sees stop a shot); a refresh also drops the cached cover / clear-spot answers.
+- **Debug break:** `Scenery.debug_break(state, ob, dir_deg)` (the duel scene's `--break-scenery=` look-shot flag) writes hp 0 and breaks the obstacle with cause `debug`
+  through the same code, returning the event for the view. It is not a command and in no event log: **a run that used it is not replayable** from its commands, so the
+  duel scene refuses the flag in `--demo` and headless runs, and no sim code, bot or batch tool may call it.
+- **Setup:** a map with breakable obstacles but no `rules/scenery.json` fails loudly in `Scenery.setup` (`push_error` + assert) on top of the validator's error.
 - **Validator** (beyond the contract): a breakable obstacle must be a `box` without `terrain`, `height: "high"` (a low one never stops a shell), the file needs
   `rules/scenery.json`, a house needs >= 1 remnant, a remnant is inside the footprint to 1 cm and not above the house (`height_m`, default high height when the
   house has none), remnant ids `<house>_remnant_<i>` must not collide with obstacle ids; `tank_contact` only on a tree.

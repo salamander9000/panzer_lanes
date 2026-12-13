@@ -106,7 +106,7 @@ func _dress_tree(ob: ObstacleDef, dir_deg: float, holder: Node3D) -> void:
 func _add_stump(holder: Node3D, foot: Vector2, k: float, t: Dictionary) -> void:
 	if _stump_mesh == null:
 		var tree: Dictionary = _cfg["tree"]
-		var segs := int(tree["trunk_segments"]) + 2
+		var segs := int(tree["trunk_segments"]) + int(t["stump_extra_segments"])
 		_stump_mesh = CylinderMesh.new()
 		_stump_mesh.top_radius = 1.0
 		_stump_mesh.bottom_radius = float(t["stump_flare"])
@@ -133,8 +133,8 @@ func _add_stump(holder: Node3D, foot: Vector2, k: float, t: Dictionary) -> void:
 	cut.mesh = _cut_mesh
 	cut.material_override = _cut_mat
 	cut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cut.scale = Vector3(r * float(t["cut_radius_frac"]), 0.04, r * float(t["cut_radius_frac"]))
-	cut.position = Vector3(foot.x, h + 0.005, foot.y)
+	cut.scale = Vector3(r * float(t["cut_radius_frac"]), float(t["cut_thickness_m"]), r * float(t["cut_radius_frac"]))
+	cut.position = Vector3(foot.x, h + float(t["cut_lift_m"]), foot.y)
 	holder.add_child(cut)
 
 
@@ -146,7 +146,7 @@ func _add_greybox_fallen_tree(holder: Node3D, xf: Transform3D, s: float, ob: Obs
 	var trunk_len := total * float(tree["trunk_frac"])
 	var trunk_r := float(f["trunk_radius_m"]) * s
 	var canopy_r := float(f["canopy_radius_m"]) * s
-	var lift := maxf(trunk_r, canopy_r * 0.45)
+	var lift := maxf(trunk_r, canopy_r * float(_scn["tree"]["greybox_canopy_lift_frac"]))
 	var trunk := MeshInstance3D.new()
 	var tm := CylinderMesh.new()
 	tm.top_radius = trunk_r
@@ -200,11 +200,13 @@ func _dress_wall(ob: ObstacleDef, holder: Node3D) -> void:
 func _add_stone(holder: Node3D, prop_id: String, p: Vector2, key: String, height_m: float, w_min: float, w_max: float, sink_frac: float,
 		tilt_deg: float, yaw_base: float = NAN) -> void:
 	var prop: KitProp = _kit.prop(prop_id) if _kit != null else null
-	var nominal_h := prop.height if prop != null else 1.5
-	var nominal_w := prop.footprint if prop != null else Vector2(3.0, 3.0)
+	var st: Dictionary = _scn["stone"]
+	var fb: Array = st["fallback_footprint_m"]
+	var nominal_h := prop.height if prop != null else float(st["fallback_height_m"])
+	var nominal_w := prop.footprint if prop != null else Vector2(float(fb[0]), float(fb[1]))
 	var sxz := lerpf(w_min, w_max, _unit(key + "w"))
-	var sy := height_m * lerpf(0.8, 1.2, _unit(key + "h")) / nominal_h
-	var yaw := _unit(key + "y") * TAU if is_nan(yaw_base) else yaw_base + (_unit(key + "y") - 0.5) * 1.4
+	var sy := height_m * lerpf(float(st["height_var_min"]), float(st["height_var_max"]), _unit(key + "h")) / nominal_h
+	var yaw := _unit(key + "y") * TAU if is_nan(yaw_base) else yaw_base + (_unit(key + "y") - 0.5) * float(st["slab_yaw_spread_rad"])
 	var lean := Basis(Vector3.RIGHT, deg_to_rad((_unit(key + "tx") - 0.5) * 2.0 * tilt_deg)) \
 		* Basis(Vector3.FORWARD, deg_to_rad((_unit(key + "tz") - 0.5) * 2.0 * tilt_deg))
 	var basis := Basis(Vector3.UP, yaw) * lean * Basis.from_scale(Vector3(sxz, sy, sxz))
@@ -216,7 +218,7 @@ func _add_stone(holder: Node3D, prop_id: String, p: Vector2, key: String, height
 		_box_mat = ViewUtil.lit(ViewUtil.color(_cfg["looks"]["wall"]["wall"]))
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(nominal_w.x * 0.8, nominal_h, nominal_w.y * 0.8)
+	bm.size = Vector3(nominal_w.x * float(st["fallback_box_frac"]), nominal_h, nominal_w.y * float(st["fallback_box_frac"]))
 	mi.mesh = bm
 	mi.material_override = _box_mat
 	mi.transform = Transform3D(basis, origin + Vector3(0.0, nominal_h * sy * 0.5, 0.0))

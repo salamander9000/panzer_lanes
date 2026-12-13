@@ -65,28 +65,33 @@ func refresh() -> bool:
 			for _k in 4:
 				_probe_bounds.remove_at(at * 4)
 				_check_bounds.remove_at(at * 4)
+		var slot := at   # the remnants take the broken obstacle's place in the list, as in a nav built from the map afterwards
 		for added: ObstacleDef in entry["added"]:
 			if not is_flimsy(added):
-				_add(added)
+				_add(added, slot)
+				if slot >= 0:
+					slot += 1
 	_version = _map.version
 	return true
 
 
-func _add(ob: ObstacleDef) -> void:
-	_src.append(ob)
+## Adds the entries of [param ob] at the end, or at index [param at] (>= 0).
+func _add(ob: ObstacleDef, at: int = -1) -> void:
+	var i := _src.size() if at < 0 else at
+	_src.insert(i, ob)
 	var inflated := BotLos.inflate(ob.poly, _probe_margin)
-	_probe.append(inflated)
-	_probe_bounds.append(inflated.min_pt.x)
-	_probe_bounds.append(inflated.min_pt.y)
-	_probe_bounds.append(inflated.max_pt.x)
-	_probe_bounds.append(inflated.max_pt.y)
+	_probe.insert(i, inflated)
 	var checked := BotLos.inflate(ob.poly, _check_margin)
-	_check.append(checked)
-	_check_bounds.append(checked.min_pt.x)
-	_check_bounds.append(checked.min_pt.y)
-	_check_bounds.append(checked.max_pt.x)
-	_check_bounds.append(checked.max_pt.y)
-	_corner.append(BotLos.inflate(ob.poly, _corner_margin))
+	_check.insert(i, checked)
+	_corner.insert(i, BotLos.inflate(ob.poly, _corner_margin))
+	var k := i * 4
+	for v: float in [inflated.min_pt.x, inflated.min_pt.y, inflated.max_pt.x, inflated.max_pt.y]:
+		_probe_bounds.insert(k, v)
+		k += 1
+	k = i * 4
+	for v: float in [checked.min_pt.x, checked.min_pt.y, checked.max_pt.x, checked.max_pt.y]:
+		_check_bounds.insert(k, v)
+		k += 1
 
 
 ## [param p] moved inside the inset bounds.

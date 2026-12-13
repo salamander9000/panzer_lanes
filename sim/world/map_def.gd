@@ -38,6 +38,9 @@ var _high_obstacles: Array[ObstacleDef] = []
 var _high_bounds: PackedFloat64Array = PackedFloat64Array()
 var _high_obstacles_n: int = -1
 var _high_obstacles_v: int = -1
+var _contact_trees: Array[ObstacleDef] = []
+var _contact_trees_n: int = -1
+var _contact_trees_v: int = -1
 var _repair_objectives: Array[ObjectiveDef] = []
 var _repair_objectives_n: int = -1
 
@@ -178,6 +181,19 @@ func break_obstacle(ob: ObstacleDef) -> Array[ObstacleDef]:
 	version += 1
 	break_log.append({"removed": ob, "added": out})
 	return out
+
+
+## The standing obstacles that break on contact (`contact_break`, the lone trees), in map order (cached by size and [member version]; read-only for callers).
+func contact_trees() -> Array[ObstacleDef]:
+	if _contact_trees_n != obstacles.size() or _contact_trees_v != version:
+		var out: Array[ObstacleDef] = []
+		for ob in obstacles:
+			if ob.contact_break:
+				out.append(ob)
+		_contact_trees = out
+		_contact_trees_n = obstacles.size()
+		_contact_trees_v = version
+	return _contact_trees
 
 
 ## The obstacle with [param obstacle_id] (null when there is none, or it was broken away).

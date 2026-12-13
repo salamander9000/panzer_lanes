@@ -143,6 +143,8 @@ static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEve
 					moved = true
 		if not moved:
 			break
+	if not state.scenery_hp.is_empty() and not state.units.is_empty():
+		_units_touch_trees(state)   # wave vehicles plough through lone trees too
 	if not state.scenery_contacts.is_empty():
 		Scenery.apply_contacts(state, events)   # before the vehicles are pushed out: a freed tree does not hold them
 	if not state.units.is_empty():
@@ -152,6 +154,26 @@ static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEve
 		keys.append(key)
 	keys.sort()
 	state.contacts = keys
+
+
+## Every active wave vehicle (by id) whose hull overlaps a standing lone tree notes it for [method Scenery.apply_contacts] (tanks noted theirs first).
+static func _units_touch_trees(state: MatchState) -> void:
+	var trees := state.map.contact_trees()
+	if trees.is_empty():
+		return
+	for u in state.units:
+		if not u.is_active() or u.is_structure():
+			continue
+		var poly: ConvexPoly = null
+		for ob in trees:
+			var tp := ob.poly
+			if tp.max_pt.x < u.pos.x - u.def.bound_radius_m or tp.min_pt.x > u.pos.x + u.def.bound_radius_m \
+					or tp.max_pt.y < u.pos.y - u.def.bound_radius_m or tp.min_pt.y > u.pos.y + u.def.bound_radius_m:
+				continue
+			if poly == null:
+				poly = u.hull_obb().to_poly()
+			if sat(poly, tp)["hit"]:
+				Scenery.note_unit_contact(state, ob, u)
 
 
 ## Match mode: every active wave vehicle that overlaps a living tank's hull is pushed out of it (the unit takes all of the
@@ -218,7 +240,10 @@ static func unit_hull_clear(state: MatchState, poly: ConvexPoly) -> bool:
 		var o := i * 4
 		if bounds[o + 2] < lo_x or bounds[o] > hi_x or bounds[o + 3] < lo_y or bounds[o + 1] > hi_y:
 			continue
-		if sat(poly, map.obstacles[i].poly)["hit"]:
+		var ob := map.obstacles[i]
+		if ob.contact_break:
+			continue   # a lone tree yields to a vehicle too (it breaks on contact, [method _units_touch_trees])
+		if sat(poly, ob.poly)["hit"]:
 			return false
 	var water := map.water_bounds()
 	for i in water.size() >> 2:

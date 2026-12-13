@@ -94,6 +94,9 @@ var _tracks: Array[BotTrack] = []
 var _target: BotTrack = null
 ## The high obstacles (they stop the sight and the shells: the cover to hide behind; low walls only block movement).
 var _high: Array[ConvexPoly] = []
+## Every high obstacle that stops a shell and the sight, standing lone breakable trees included (what a player sees stop a shot): the flat-line checks read
+## this one; cover and drive lines use [member _high] (a tree yields to the hull).
+var _sight: Array[ConvexPoly] = []
 ## Scratch tank standing in for this bot in the armour queries (position, heading and turret yaw are overwritten by
 ## `_prepare_self_ghost` and `_hull_damage` before every query; nothing else reads it).
 var _self_ghost: TankState = null
@@ -746,9 +749,12 @@ func _flank_point(me: TankState, enemy: TankState) -> Vector2:
 ## or plan a drive line round).
 func _collect_high() -> void:
 	_high = []
+	_sight = []
 	for ob in _map.obstacles:
-		if ob.high and not BotNav.is_flimsy(ob):
-			_high.append(ob.poly)
+		if ob.high:
+			_sight.append(ob.poly)
+			if not BotNav.is_flimsy(ob):
+				_high.append(ob.poly)
 
 
 ## Looks for a spot just behind a high obstacle (house, cliff) on the side away from [param enemy_pos], out of the enemy's sight. Sets `_cover_pos`; false when none within [param max_dist] is usable.
@@ -1128,7 +1134,7 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 	if me.reload_left_s - m.rules.dt > Gun.RELOAD_EPS:
 		return   # mid-burst, the next round not due this tick: the trigger stays held, the sim fires it when its interval is up
 	shots_commanded += 1
-	if not _arc_class.is_empty() and bool(_lob.get("hits", false)) and BotLos.line_crossed(muzzle, ghost.pos, _high):
+	if not _arc_class.is_empty() and bool(_lob.get("hits", false)) and BotLos.line_crossed(muzzle, ghost.pos, _sight):
 		arc_shots_over_cover += 1
 	_ready_wait = 0
 	_aim_err_until = tick

@@ -30,6 +30,8 @@ var _slots: Dictionary = {}       # breakable obstacle id -> Array of [MultiMesh
 func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void:
 	var kit: Dictionary = map_cfg["kit"]
 	_kit_cfg = kit
+	breakable_items.clear()
+	_slots.clear()
 	var dir := String(kit["dir"])
 	var props: Dictionary = {}
 	for id: String in kit["props"]:
