@@ -114,7 +114,8 @@ func prop(prop_id: String) -> KitProp:
 
 ## Puts prop [param prop_id] at [param xf] under [param parent]: one [MeshInstance3D] per visible part with the material and shadow switch the kit
 ## gives that prop (the fade twin for the tall ones). For a few loose pieces (broken-scenery dressing), not for bulk: use the MultiMeshes for that.
-func spawn_prop(prop_id: String, xf: Transform3D, parent: Node3D) -> Array[MeshInstance3D]:
+## [param part_post] (part name -> [Transform3D]) is applied in the world, in front of that part's transform (a lying tree squashes its crown with it).
+func spawn_prop(prop_id: String, xf: Transform3D, parent: Node3D, part_post: Dictionary = {}) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	var p: KitProp = _props.get(prop_id)
 	if p == null:
@@ -125,7 +126,7 @@ func spawn_prop(prop_id: String, xf: Transform3D, parent: Node3D) -> Array[MeshI
 			continue
 		var mi := MeshInstance3D.new()
 		mi.mesh = part["mesh"]
-		mi.transform = xf * (part["xform"] as Transform3D)
+		mi.transform = (part_post.get(part["name"], Transform3D.IDENTITY) as Transform3D) * xf * (part["xform"] as Transform3D)
 		mi.material_override = _material(bool(cfg["fair"]), (part["mesh"] as Mesh).surface_get_material(0))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(cfg["shadows"]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi)

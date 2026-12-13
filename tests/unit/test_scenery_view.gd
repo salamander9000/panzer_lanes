@@ -171,33 +171,33 @@ func test_wall_break_leaves_low_rubble_along_the_span() -> void:
 
 # --- house -------------------------------------------------------------------------------------------------------
 
-func test_house_break_puts_a_ruin_on_every_remnant_and_rubble_clear_of_them() -> void:
+func test_house_break_leaves_roofless_wall_ruins_on_the_remnants_and_rubble_beside_them() -> void:
 	var map := _map()
 	var h1 := map.obstacle_by_id("h1")
 	var remnants := h1.remnants.duplicate()
 	var mv := _view(map)
 	assert_true(mv.on_scenery_broken({"id": "h1", "dir_deg": 0.0}))
 	assert_eq(mv.hidden_instances, 1, "the intact house body is one instance")
-	var ruin: KitProp = mv.kit.prop("house_ruin")
-	var ruins := 0
+	var wall_mesh: Mesh = mv.kit.prop("wall_stone_high").part("Body")["mesh"]
+	var roofed: Mesh = mv.kit.prop("house_ruin").part("Body")["mesh"]
+	var walls := 0
 	var rubble := 0
 	for mi in _meshes(mv.scenery.holder_of("h1")):
-		if mi.mesh == ruin.part("Body")["mesh"]:
-			ruins += 1
-			var centre := Vector2(mi.position.x, mi.position.z)
-			var on_a_remnant := false
-			for r in remnants:
-				if centre.distance_to(r.poly.centroid) < 0.05:
-					on_a_remnant = true
-			assert_true(on_a_remnant, "each ruin sits on a remnant box")
+		assert_ne(mi.mesh, roofed, "no piece of the roofed ruin glb: a destroyed house is lower than the props' ruins")
+		var p := Vector2(mi.position.x, mi.position.z)
+		var d := INF
+		for r in remnants:
+			d = minf(d, SceneryView._distance_outside(r.poly, p))
+		if mi.mesh == wall_mesh:
+			walls += 1
+			assert_lte(d, 0.5, "a wall run stands on its remnant box")
+			assert_lte(_top(mi), 3.0, "never above the remnant box")
 		else:
 			rubble += 1
-			assert_lt(_top(mi), 1.0, "flat rubble")
-			var p := Vector2(mi.position.x, mi.position.z)
+			assert_lt(_top(mi), 1.4, "flat rubble / a low mound")
+			assert_lte(d, 1.6, "rubble lies against a remnant (the drive strip stays bare)")
 			assert_gte(SceneryView._inside_by(h1.poly, p, 0.0), 0.0, "inside the freed footprint")
-			for r in remnants:
-				assert_lte(SceneryView._inside_by(r.poly, p, -0.5), 0.0, "clear of the remnant box")
-	assert_eq(ruins, remnants.size())
+	assert_gte(walls, 2 * remnants.size(), "at least a few wall runs per remnant")
 	assert_gte(rubble, 3)
 
 
@@ -280,3 +280,21 @@ func test_the_sims_own_event_drives_the_view() -> void:
 	assert_eq(mv.scenery.broken_count, 3)
 	var cull := PreviewCull.new(map)
 	assert_eq(cull.near_indices(Vector2.ZERO, 0.0, 1.5, 200.0, Vector2.ZERO, 1.0).size(), map.obstacles.size())
+
+
+func test_a_fallen_broadleaf_crown_is_flat_and_the_tree_smaller_than_standing() -> void:
+	var map := _map()
+	var mv := _view(map)
+	var it: KitPlan.Item = (mv.kit.breakable_items["t1"] as Array)[0]
+	mv.on_scenery_broken({"id": "t1", "dir_deg": 90.0})
+	var prop := mv.kit.prop(it.prop)
+	var standing := prop.world_aabb(it.xf)
+	var tallest := 0.0
+	for mi in _meshes(mv.scenery.holder_of("t1")):
+		tallest = maxf(tallest, _top(mi))
+	assert_lt(tallest, standing.size.y * 0.45, "a lying tree is low, whatever its crown")
+	if it.prop == "tree_oak":
+		var canopy: Mesh = prop.part("Canopy")["mesh"]
+		for mi in _meshes(mv.scenery.holder_of("t1")):
+			if mi.mesh == canopy:
+				assert_lt((mi.transform * mi.mesh.get_aabb()).size.y, 0.5 * (mi.transform * mi.mesh.get_aabb()).size.x, "the oak's round crown is squashed flat")

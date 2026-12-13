@@ -94,10 +94,20 @@ func _dress_tree(ob: ObstacleDef, dir_deg: float, holder: Node3D) -> void:
 	var basis := (lie * Basis(Vector3.UP, spin)).scaled(Vector3(s, s, s))
 	var origin := Vector3(foot.x, 0.0, foot.y) + up_axis * float(t["foot_offset_m"])
 	if item != null and _kit.prop(item.prop) != null:
+		var kp := _kit.prop(item.prop)
 		var xf := Transform3D(basis, origin)
-		var box := _kit.prop(item.prop).world_aabb(xf)
-		xf.origin.y = float(t["ground_gap_m"]) - box.position.y   # lie on the ground, not in it
-		_kit.spawn_prop(item.prop, xf, holder)
+		# A round crown seen from above reads as a standing tree: it is squashed flat (in the world, about the ground) and every part is lowered
+		# onto the ground by its own lowest point, so the trunk and the crown both lie.
+		var post: Dictionary = {}
+		var squash := float((t["crown_squash"] as Dictionary).get(item.prop, 1.0))
+		for part in kp.parts:
+			if not bool(part["visible"]):
+				continue
+			var flat := Transform3D(Basis.from_scale(Vector3(1.0, squash if String(part["name"]) == "Canopy" else 1.0, 1.0)), Vector3.ZERO)
+			var low := ((flat * xf * (part["xform"] as Transform3D)) * (part["mesh"] as Mesh).get_aabb()).position.y
+			flat.origin.y = float(t["ground_gap_m"]) - low
+			post[part["name"]] = flat
+		_kit.spawn_prop(item.prop, xf, holder, post)
 	else:
 		_add_greybox_fallen_tree(holder, Transform3D(basis, origin), s, ob)
 
@@ -227,38 +237,92 @@ func _add_stone(holder: Node3D, prop_id: String, p: Vector2, key: String, height
 
 # --- house / barn ----------------------------------------------------------------------------------------------------
 
-## The ruin glb fitted to each remnant box of the sim, flat rubble where the walls stood (inside the footprint, clear of the remnants).
+## Each remnant box of the sim becomes a roofless wall ruin (jittered runs of the high stone wall along most of its edges, broken tops, a boulder mound
+## inside: lower than the props' own ruins) and a little rubble lies against it. The rest of the footprint stays bare: that is the drive strip.
 func _dress_house(ob: ObstacleDef, holder: Node3D) -> void:
 	var h: Dictionary = _scn["house"]
-	var centre := (_map.bounds_min + _map.bounds_max) * 0.5
-	var ruin_id := String(h["ruin"])
-	var ruin: KitProp = _kit.prop(ruin_id) if _kit != null else null
+	var wall: KitProp = _kit.prop(String(h["ruin_wall_prop"])) if _kit != null else null
 	for rem in ob.remnants:
-		if ruin != null:
-			var it := KitPlan.place_obstacle(rem, ruin, centre, _cfg["kit"])
-			if it != null:
-				_kit.spawn_prop(ruin_id, it.xf, holder)
+		if wall != null:
+			_dress_remnant(rem, wall, h, holder)
+		else:
+			_add_remnant_prism(holder, rem)
+	for ri in ob.remnants.size():
+		var rem := ob.remnants[ri]
+		var perimeter := 0.0
+		for e in rem.poly.points.size():
+			perimeter += rem.poly.points[e].distance_to(rem.poly.points[(e + 1) % rem.poly.points.size()])
+		var want := clampi(int(round(perimeter / float(h["per_remnant_m"]))), int(h["rubble_min"]), int(h["rubble_max"]))
+		var reach := float(h["rubble_reach_m"])
+		for k in want:
+			for a in int(h["attempts"]):
+				var key := "%s_rubble%d_%d_%d" % [ob.id, ri, k, a]
+				var p := Vector2(lerpf(rem.poly.min_pt.x - reach, rem.poly.max_pt.x + reach, _unit(key + "x")),
+					lerpf(rem.poly.min_pt.y - reach, rem.poly.max_pt.y + reach, _unit(key + "z")))
+				if _inside_by(ob.poly, p, float(h["edge_margin_m"])) < 0.0:
+					continue
+				var d := _distance_outside(rem.poly, p)
+				if d < float(h["remnant_margin_m"]) or d > reach:
+					continue
+				var in_other := false
+				for other in ob.remnants:
+					if other != rem and _inside_by(other.poly, p, -float(h["remnant_margin_m"])) > 0.0:
+						in_other = true
+						break
+				if in_other:
+					continue
+				var slab := _unit(key + "s") < float(h["slab_share"])
+				_add_stone(holder, String(h["slab_prop"]) if slab else String(h["rubble_prop"]), p, key, float(h["height_m"]), float(h["width_min"]),
+					float(h["width_max"]), float(h["sink_frac"]), float(h["tilt_deg"]))
+				break
+
+
+## One remnant box as a ruin: wall runs on most edges (inset by half a wall), each cut into segments of hashed height, the last one of a run leaning
+## down, plus a few boulders heaped inside so the box reads as the solid cover it is.
+func _dress_remnant(rem: ObstacleDef, wall: KitProp, h: Dictionary, holder: Node3D) -> void:
+	var pts := rem.poly.points
+	var n := pts.size()
+	var top := rem.height_m * float(h["ruin_height_frac"])
+	var thick := float(h["ruin_wall_thick_m"])
+	var wall_id := String(h["ruin_wall_prop"])
+	var longest := 0
+	for e in n:
+		if pts[e].distance_to(pts[(e + 1) % n]) > pts[longest].distance_to(pts[(longest + 1) % n]):
+			longest = e
+	for e in n:
+		var key := "%s_edge%d" % [rem.id, e]
+		if e != longest and _unit(key) > float(h["ruin_edge_keep"]):
+			continue
+		var a := pts[e]
+		var b := pts[(e + 1) % n]
+		var dir := (b - a).normalized()
+		var len := a.distance_to(b)
+		var inward := -rem.poly.normals[e]
+		var segs := maxi(int(round(len / float(h["ruin_segment_m"]))), 1)
+		var seg_len := len / float(segs)
+		for s in segs:
+			var skey := "%s_seg%d" % [key, s]
+			var last := s == segs - 1
+			if not last and s > 0 and _unit(skey + "d") < float(h["ruin_seg_drop"]):
+				continue   # a gap in the run
+			var frac := lerpf(float(h["ruin_height_min_frac"]), 1.0, _unit(skey + "h"))
+			var p := a + dir * (float(s) + 0.5) * seg_len + inward * thick * 0.5
+			var yaw := atan2(-dir.y, dir.x)
+			var lean := Basis.IDENTITY
+			if last:
+				lean = Basis(Vector3.FORWARD, deg_to_rad(float(h["ruin_end_tilt_deg"]) * (1.0 if _unit(skey + "t") < 0.5 else -1.0)))
+			var basis := Basis(Vector3.UP, yaw) * lean * Basis.from_scale(Vector3(seg_len / wall.footprint.x, top * frac / wall.height, thick / wall.footprint.y))
+			_kit.spawn_prop(wall_id, Transform3D(basis, Vector3(p.x, 0.0, p.y)), holder)
+	var area := KitPlan.polygon_area(rem.poly)
+	var mounds := clampi(int(round(area / float(h["ruin_mound_m2"]))), 2, int(h["ruin_mound_max"]))
+	for k in mounds:
+		for at in int(h["attempts"]):
+			var key := "%s_mound%d_%d" % [rem.id, k, at]
+			var p := Vector2(lerpf(rem.poly.min_pt.x, rem.poly.max_pt.x, _unit(key + "x")), lerpf(rem.poly.min_pt.y, rem.poly.max_pt.y, _unit(key + "z")))
+			if _inside_by(rem.poly, p, thick) < 0.0:
 				continue
-		_add_remnant_prism(holder, rem)
-	var area := KitPlan.polygon_area(ob.poly)
-	var want := clampi(int(round(area / float(h["m2_per_piece"]))), int(h["min"]), int(h["max"]))
-	for k in want:
-		for a in int(h["attempts"]):
-			var key := "%s_rubble%d_%d" % [ob.id, k, a]
-			var p := Vector2(lerpf(ob.poly.min_pt.x, ob.poly.max_pt.x, _unit(key + "x")),
-				lerpf(ob.poly.min_pt.y, ob.poly.max_pt.y, _unit(key + "z")))
-			if _inside_by(ob.poly, p, float(h["edge_margin_m"])) < 0.0:
-				continue
-			var near_remnant := false
-			for rem in ob.remnants:
-				if _inside_by(rem.poly, p, -float(h["remnant_margin_m"])) > 0.0:
-					near_remnant = true
-					break
-			if near_remnant:
-				continue
-			var slab := _unit(key + "s") < float(h["slab_share"])
-			_add_stone(holder, String(h["slab_prop"]) if slab else String(h["rubble_prop"]), p, key, float(h["height_m"]), float(h["width_min"]),
-				float(h["width_max"]), float(h["sink_frac"]), float(h["tilt_deg"]))
+			_add_stone(holder, String(h["rubble_prop"]), p, key, float(h["ruin_mound_height_m"]), float(h["ruin_mound_w_min"]),
+				float(h["ruin_mound_w_max"]), float(h["sink_frac"]), float(h["tilt_deg"]))
 			break
 
 
@@ -270,6 +334,21 @@ func _add_remnant_prism(holder: Node3D, rem: ObstacleDef) -> void:
 		_prop_mat = FairView.prop_material()
 	mi.material_override = _prop_mat
 	holder.add_child(mi)
+
+
+## Distance (m) from [param p] to the convex [param poly]: 0 inside, else to the nearest edge segment.
+static func _distance_outside(poly: ConvexPoly, p: Vector2) -> float:
+	if _inside_by(poly, p, 0.0) >= 0.0:
+		return 0.0
+	var best := INF
+	var n := poly.points.size()
+	for e in n:
+		var a := poly.points[e]
+		var b := poly.points[(e + 1) % n]
+		var ab := b - a
+		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1.0e-9), 0.0, 1.0)
+		best = minf(best, p.distance_to(a + ab * t))
+	return best
 
 
 ## How far [param p] is inside [param poly] beyond [param need] metres (negative = outside that inset).

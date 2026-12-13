@@ -327,7 +327,7 @@
       "note": "Broken-state dressing of the destructible scenery (SceneryView, ADR 0064). View-only sizes, all estimated (look study, lanes_03 prototype); the props are the kit's own. Everything is non-blocking decoration: the sim holds the colliders.",
       "tree": {
         "stump_height_m": 0.6, "stump_radius_frac": 0.9, "stump_flare": 1.25, "cut_radius_frac": 0.92, "cut_color": [0.66, 0.54, 0.36, 1.0],
-        "yaw_jitter_deg": 14, "foot_offset_m": 0.5, "ground_gap_m": 0.03, "scale_min": 0.85, "scale_max": 0.98, "greybox_scale": 0.95,
+        "yaw_jitter_deg": 14, "foot_offset_m": 0.5, "ground_gap_m": 0.03, "scale_min": 0.7, "scale_max": 0.8, "crown_squash": {"tree_oak": 0.35}, "greybox_scale": 0.95,
         "stump_extra_segments": 2, "cut_thickness_m": 0.04, "cut_lift_m": 0.005, "greybox_canopy_lift_frac": 0.45
       },
       "stone": {
@@ -339,8 +339,11 @@
         "width_min": 0.28, "width_max": 0.55, "sink_frac": 0.15, "tilt_deg": 9
       },
       "house": {
-        "ruin": "house_ruin", "rubble_prop": "rock_outcrop_s", "slab_prop": "wall_stone_low", "slab_share": 0.4, "m2_per_piece": 8.0, "min": 5, "max": 20, "attempts": 8,
-        "edge_margin_m": 0.5, "remnant_margin_m": 0.6, "height_m": 0.5, "width_min": 0.3, "width_max": 0.6, "sink_frac": 0.15, "tilt_deg": 9
+        "ruin_wall_prop": "wall_stone_high", "ruin_wall_thick_m": 0.8, "ruin_segment_m": 2.0, "ruin_height_frac": 0.8, "ruin_height_min_frac": 0.4,
+        "ruin_edge_keep": 0.75, "ruin_seg_drop": 0.15, "ruin_end_tilt_deg": 14, "ruin_mound_m2": 7.0, "ruin_mound_max": 5, "ruin_mound_height_m": 1.0,
+        "ruin_mound_w_min": 0.3, "ruin_mound_w_max": 0.5,
+        "rubble_prop": "rock_outcrop_s", "slab_prop": "wall_stone_low", "slab_share": 0.4, "per_remnant_m": 1.8, "rubble_min": 3, "rubble_max": 8, "rubble_reach_m": 1.5, "attempts": 8,
+        "edge_margin_m": 0.3, "remnant_margin_m": 0.3, "height_m": 0.4, "width_min": 0.3, "width_max": 0.6, "sink_frac": 0.15, "tilt_deg": 9
       }
     },
     "objective": {

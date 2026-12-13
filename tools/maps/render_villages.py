@@ -332,7 +332,7 @@ def render_proposed(new, side, out, nums, mn):
 	y = panel_text(cv, x0, y, [("Legend", "h")], 13)
 	items = [("tree_b", "lone tree: breaks on tank contact (breakable tree)"), ("forest", "forest block: solid, never breakable"),
 		("cliff", "cliff island / rock outcrop: solid"), ("house", "house (breakable: becomes its remnant)"), ("barn", "barn (breakable)"),
-		("remnant", "house with its ruin remnant (dark half, 3 m)"), ("ruin", "ruin piece (indestructible)"), ("wall_b", "wall span, 6.5-8 m (breakable, own opening)"),
+		("remnant", "house with its ruin remnant (dark half, 3 m high)"), ("ruin", "ruin piece (indestructible)"), ("wall_b", "wall span, 6.5-8 m (breakable, own opening)"),
 		("strip", "drive strip that opens when the house breaks"), ("street", "village main street / island street route"),
 		("lane_ent", "village entrance from the lane side"), ("track_ent", "village entrance from the flank-track side"), ("road", "wave lane / road")]
 	for kind, label in items:
@@ -454,11 +454,11 @@ def render_village(new, side, tag, out, nums):
 	header(cv, "%s village (%s), 10 px/m close-up" % (name, v["name"]), "intact footprints, remnant (dark) after breaking, dashed blue = the drive strip that opens, orange = lane-side entrances, purple = flank-track entrances, numbers = wall spans")
 	x0 = cv.ml + cv.w + 20
 	vv = nums["v2"]["villages"][tag]
-	lines = [("Contents", "h"), ("%d houses / barn (breakable, remnant 3 m)" % len(v["houses"]), None), ("%d wall spans (breakable, 6.5-8 m)" % len(v["walls"]), None),
+	lines = [("Contents", "h"), ("%d houses / barn (breakable, remnant wall 3 m high)" % len(v["houses"]), None), ("%d wall spans (breakable, 6.5-8 m)" % len(v["walls"]), None),
 		("%d ruins (indestructible)" % len(v["ruins"]), None), ("%d lone trees (breakable)" % len(v["trees"]), None), ("", None), ("Houses", "h")]
 	for i, h in enumerate(v["houses"]):
 		rem = h["remnant"][0]
-		lines.append(("H%d %s %.0fx%.0f m  remnant %.1fx%.1f m, free strip %.1f m" % (i + 1, h["look"], h["size"][0], h["size"][1], rem["size"][0], rem["size"][1], 6.8), None))
+		lines.append(("H%d %s %.0fx%.0f m  remnant %.1f x %.1f m (3 m high), free width %.1f m" % (i + 1, h["look"], h["size"][0], h["size"][1], rem["size"][0], rem["size"][1], 6.8), None))
 	lines += [("", None), ("Walls", "h")]
 	lines.append(("spans " + ", ".join("%d: %.1f m" % (i + 1, w["size"][0]) for i, w in enumerate(v["walls"])), None))
 	lines += [("", None), ("Routes and entrances", "h"),
