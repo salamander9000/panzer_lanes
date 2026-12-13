@@ -5,7 +5,7 @@ changes, no gameplay, shop or balance. It shows what unrestricted hull / turret 
 (an idea for arcade progression; if David wants it as a feature it needs a design and an ADR of its own).
 
 The playable follow-up, the **modular progression playground (Phase A)**, is described [below](#phase-a-modular-progression-playground-as-built);
-its design is the architect's spec `design/specs/modular_progression.md`. The free-mix scene on this page stays as it is and
+its design is the [modular progression spec](modular_progression.md) ([ADR 0064](../decisions/0064-modular-progression-playground.md)). The free-mix scene on this page stays as it is and
 opens from the playground ("Free mix (old demo)").
 
 ## Scene and launch
