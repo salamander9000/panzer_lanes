@@ -1,0 +1,183 @@
+{
+  "id": "playground",
+  "source": "estimated",
+  "estimated": ["slots", "casemate", "rules"],
+  "note": "Modular progression playground (Phase A): abstract arcade loadout numbers, first guesses, no combat meaning yet. Schema: data/README.md 'garage/playground.json'.",
+  "tiers": [0, 1, 2, 3, 4, 5],
+  "slots": {
+    "hull": {
+      "light": {
+        "name": "Light hull",
+        "tiers": [
+          {"price": 0, "capacity": 10, "mobility": 90, "hp": 80, "protection": 10},
+          {"price": 150, "capacity": 12, "mobility": 88, "hp": 95, "protection": 12},
+          {"price": 300, "capacity": 14, "mobility": 86, "hp": 110, "protection": 14},
+          {"price": 500, "capacity": 16, "mobility": 84, "hp": 125, "protection": 16},
+          {"price": 750, "capacity": 18, "mobility": 82, "hp": 140, "protection": 18},
+          {"price": 1050, "capacity": 20, "mobility": 80, "hp": 155, "protection": 20}
+        ]
+      },
+      "medium": {
+        "name": "Medium hull",
+        "tiers": [
+          {"price": 0, "capacity": 14, "mobility": 70, "hp": 120, "protection": 14},
+          {"price": 200, "capacity": 17, "mobility": 66, "hp": 140, "protection": 17},
+          {"price": 400, "capacity": 20, "mobility": 62, "hp": 160, "protection": 20},
+          {"price": 650, "capacity": 23, "mobility": 58, "hp": 180, "protection": 23},
+          {"price": 950, "capacity": 26, "mobility": 54, "hp": 200, "protection": 26},
+          {"price": 1300, "capacity": 29, "mobility": 50, "hp": 220, "protection": 29}
+        ]
+      },
+      "heavy": {
+        "name": "Heavy hull",
+        "tiers": [
+          {"price": 0, "capacity": 18, "mobility": 50, "hp": 170, "protection": 20},
+          {"price": 300, "capacity": 22, "mobility": 43, "hp": 200, "protection": 24},
+          {"price": 550, "capacity": 26, "mobility": 36, "hp": 230, "protection": 28},
+          {"price": 850, "capacity": 30, "mobility": 29, "hp": 260, "protection": 32},
+          {"price": 1200, "capacity": 34, "mobility": 22, "hp": 290, "protection": 36},
+          {"price": 1600, "capacity": 38, "mobility": 15, "hp": 320, "protection": 40}
+        ]
+      }
+    },
+    "turret": {
+      "light": {
+        "name": "Light turret",
+        "tiers": [
+          {"price": 0, "cp": 2, "hp": 10, "protection": 8, "vision": 50, "turn": 90},
+          {"price": 80, "cp": 3, "hp": 14, "protection": 10, "vision": 54, "turn": 95},
+          {"price": 160, "cp": 4, "hp": 18, "protection": 12, "vision": 58, "turn": 100},
+          {"price": 260, "cp": 5, "hp": 22, "protection": 14, "vision": 62, "turn": 105},
+          {"price": 380, "cp": 6, "hp": 26, "protection": 16, "vision": 66, "turn": 110},
+          {"price": 520, "cp": 7, "hp": 30, "protection": 18, "vision": 70, "turn": 115}
+        ]
+      },
+      "medium": {
+        "name": "Medium turret",
+        "tiers": [
+          {"price": 0, "cp": 4, "hp": 20, "protection": 12, "vision": 45, "turn": 70},
+          {"price": 100, "cp": 5, "hp": 26, "protection": 15, "vision": 48, "turn": 74},
+          {"price": 200, "cp": 7, "hp": 32, "protection": 18, "vision": 51, "turn": 78},
+          {"price": 320, "cp": 9, "hp": 38, "protection": 21, "vision": 54, "turn": 82},
+          {"price": 470, "cp": 11, "hp": 44, "protection": 24, "vision": 57, "turn": 86},
+          {"price": 650, "cp": 13, "hp": 50, "protection": 27, "vision": 60, "turn": 90}
+        ]
+      },
+      "heavy": {
+        "name": "Heavy turret",
+        "tiers": [
+          {"price": 0, "cp": 6, "hp": 30, "protection": 18, "vision": 40, "turn": 50},
+          {"price": 150, "cp": 8, "hp": 38, "protection": 22, "vision": 42, "turn": 52},
+          {"price": 280, "cp": 10, "hp": 46, "protection": 26, "vision": 44, "turn": 54},
+          {"price": 430, "cp": 13, "hp": 54, "protection": 30, "vision": 46, "turn": 56},
+          {"price": 620, "cp": 16, "hp": 62, "protection": 34, "vision": 48, "turn": 58},
+          {"price": 850, "cp": 19, "hp": 70, "protection": 38, "vision": 50, "turn": 60}
+        ]
+      }
+    },
+    "gun": {
+      "light": {
+        "name": "Light gun",
+        "tiers": [
+          {"price": 0, "cp": 2, "firepower": 10},
+          {"price": 80, "cp": 3, "firepower": 12},
+          {"price": 160, "cp": 4, "firepower": 14},
+          {"price": 260, "cp": 5, "firepower": 16},
+          {"price": 380, "cp": 6, "firepower": 18},
+          {"price": 520, "cp": 7, "firepower": 20}
+        ]
+      },
+      "medium": {
+        "name": "Medium gun",
+        "tiers": [
+          {"price": 0, "cp": 4, "firepower": 16},
+          {"price": 100, "cp": 5, "firepower": 20},
+          {"price": 200, "cp": 7, "firepower": 24},
+          {"price": 320, "cp": 9, "firepower": 28},
+          {"price": 470, "cp": 11, "firepower": 32},
+          {"price": 650, "cp": 13, "firepower": 36}
+        ]
+      },
+      "heavy": {
+        "name": "Heavy gun",
+        "note": "Provisional demo placeholder.",
+        "tiers": [
+          {"price": 0, "cp": 6, "firepower": 24},
+          {"price": 150, "cp": 8, "firepower": 30},
+          {"price": 280, "cp": 10, "firepower": 36},
+          {"price": 430, "cp": 13, "firepower": 42},
+          {"price": 620, "cp": 16, "firepower": 48},
+          {"price": 850, "cp": 19, "firepower": 54}
+        ]
+      }
+    },
+    "engine": {
+      "standard": {
+        "name": "Engine",
+        "tiers": [
+          {"price": 0, "cp": 2, "mobility": 0},
+          {"price": 100, "cp": 3, "mobility": 5},
+          {"price": 200, "cp": 4, "mobility": 10},
+          {"price": 320, "cp": 5, "mobility": 16},
+          {"price": 470, "cp": 7, "mobility": 22},
+          {"price": 650, "cp": 9, "mobility": 28}
+        ]
+      }
+    },
+    "radio": {
+      "standard": {
+        "name": "Radio",
+        "tiers": [
+          {"price": 0, "cp": 1, "utility": 0},
+          {"price": 50, "cp": 2, "utility": 2},
+          {"price": 100, "cp": 2, "utility": 4},
+          {"price": 160, "cp": 3, "utility": 6},
+          {"price": 230, "cp": 3, "utility": 8},
+          {"price": 320, "cp": 4, "utility": 10}
+        ]
+      }
+    }
+  },
+  "casemate": {
+    "allowed_hulls": ["medium", "heavy"],
+    "families": {
+      "medium": {
+        "name": "Medium casemate",
+        "tiers": [
+          {"cp": 3, "hp": 30, "protection": 15, "vision": 36, "turn": 12},
+          {"cp": 4, "hp": 38, "protection": 18, "vision": 38, "turn": 12},
+          {"cp": 5, "hp": 46, "protection": 21, "vision": 40, "turn": 12},
+          {"cp": 7, "hp": 54, "protection": 24, "vision": 42, "turn": 12},
+          {"cp": 8, "hp": 62, "protection": 27, "vision": 44, "turn": 12},
+          {"cp": 10, "hp": 70, "protection": 30, "vision": 46, "turn": 12}
+        ]
+      },
+      "heavy": {
+        "name": "Heavy casemate",
+        "tiers": [
+          {"cp": 4, "hp": 45, "protection": 22, "vision": 32, "turn": 8},
+          {"cp": 6, "hp": 55, "protection": 26, "vision": 33, "turn": 8},
+          {"cp": 7, "hp": 65, "protection": 30, "vision": 34, "turn": 8},
+          {"cp": 9, "hp": 75, "protection": 34, "vision": 35, "turn": 8},
+          {"cp": 12, "hp": 85, "protection": 38, "vision": 36, "turn": 8},
+          {"cp": 14, "hp": 95, "protection": 42, "vision": 37, "turn": 8}
+        ]
+      }
+    }
+  },
+  "rules": {
+    "protection_weights": {"hull": 0.65, "turret": 0.35},
+    "incompatible": [
+      {"turret": "light", "gun": "heavy", "text": "Light turret cannot carry a heavy gun"}
+    ],
+    "demo_budget": 3000,
+    "starter_build": {
+      "hull": {"family": "medium", "tier": 0},
+      "turret": {"family": "medium", "tier": 0},
+      "gun": {"family": "medium", "tier": 0},
+      "engine": {"family": "standard", "tier": 0},
+      "radio": {"family": "standard", "tier": 0},
+      "casemate": false
+    }
+  }
+}

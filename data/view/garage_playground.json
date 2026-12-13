@@ -1,0 +1,66 @@
+{
+	"id": "garage_playground",
+	"source": "estimated",
+	"note": "View data of the modular progression playground (game/garage/playground.gd), design/specs/modular_garage.md; the sim never reads it. Maps each hull / turret / gun family and tier to an existing base model (assets/models/tanks/<id>.glb) as a visual stand-in; entries with stand_in true are not that tier's own model and the UI says so. casemate: look of the proxy wedge (scales of the hull's own turret size).",
+	"names": {
+		"pz2": "Panzer II",
+		"luchs": "Luchs",
+		"pz3": "Panzer III",
+		"pz4g": "Panzer IV",
+		"panther": "Panther",
+		"tiger1": "Tiger I",
+		"stuart": "Stuart",
+		"m24": "Chaffee",
+		"crusader": "Crusader",
+		"m4_75": "Sherman",
+		"comet": "Comet",
+		"matilda2": "Matilda II",
+		"churchill": "Churchill",
+		"pershing": "Pershing"
+	},
+	"factions": {
+		"axis": {
+			"title": "Axis",
+			"families": {
+				"light": [
+					{"model": "pz2"}, {"model": "pz2", "stand_in": true}, {"model": "luchs"},
+					{"model": "luchs", "stand_in": true}, {"model": "luchs", "stand_in": true}, {"model": "luchs", "stand_in": true}
+				],
+				"medium": [
+					{"model": "pz3", "stand_in": true}, {"model": "pz3"}, {"model": "pz4g"},
+					{"model": "panther"}, {"model": "panther", "stand_in": true}, {"model": "panther", "stand_in": true}
+				],
+				"heavy": [
+					{"model": "tiger1", "stand_in": true}, {"model": "tiger1", "stand_in": true}, {"model": "tiger1", "stand_in": true},
+					{"model": "tiger1"}, {"model": "tiger1", "stand_in": true}, {"model": "tiger1", "stand_in": true}
+				]
+			}
+		},
+		"allies": {
+			"title": "Allies",
+			"families": {
+				"light": [
+					{"model": "stuart"}, {"model": "stuart", "stand_in": true}, {"model": "m24"},
+					{"model": "m24", "stand_in": true}, {"model": "m24", "stand_in": true}, {"model": "m24", "stand_in": true}
+				],
+				"medium": [
+					{"model": "crusader", "stand_in": true}, {"model": "crusader"}, {"model": "m4_75"},
+					{"model": "comet"}, {"model": "comet", "stand_in": true}, {"model": "comet", "stand_in": true}
+				],
+				"heavy": [
+					{"model": "matilda2", "stand_in": true}, {"model": "matilda2"}, {"model": "churchill"},
+					{"model": "pershing"}, {"model": "pershing", "stand_in": true}, {"model": "pershing", "stand_in": true}
+				]
+			}
+		}
+	},
+	"casemate": {
+		"label": "Casemate: proxy, no casemate model",
+		"width_scale": 0.9,
+		"length_scale": 0.8,
+		"height_scale": 0.45,
+		"front_slope": 0.35,
+		"gun_inset_m": 0.3
+	},
+	"no_visual": "no visual part"
+}
