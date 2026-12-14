@@ -22,17 +22,22 @@ func _obstacles() -> Array:
 
 func test_every_lone_tree_is_breakable_and_forest_blocks_are_solid() -> void:
 	var trees := 0
+	var village_trees := 0
 	for o: Dictionary in _obstacles():
 		var look := str(o.get("look", ""))
 		if look == "tree":
 			trees += 1
+			if str(o["id"]).begins_with("vil_"):
+				village_trees += 1
 			assert_eq(str(o["kind"]), "box", "%s: a lone tree is a box" % o["id"])
 			assert_true(o.has("breakable"), "%s: every lone tree is breakable" % o["id"])
 			if o.has("breakable"):
 				assert_eq(str((o["breakable"] as Dictionary)["kind"]), "tree", "%s: breakable kind tree" % o["id"])
 		elif look == "forest":
 			assert_false(o.has("breakable"), "%s: a forest block stays solid" % o["id"])
-	assert_gt(trees, 50, "the map has lone trees")
+	# round 2: the open centre keeps few lone trees; the orchards of the two villages are a good part of them
+	assert_gt(trees, 15, "the map has lone trees")
+	assert_gte(village_trees, 8, "the villages have orchard / garden trees")
 
 
 func test_only_trees_walls_and_houses_are_breakable_with_the_right_look() -> void:
@@ -48,6 +53,9 @@ func test_only_trees_walls_and_houses_are_breakable_with_the_right_look() -> voi
 				assert_eq(look, "wall", "%s: a breakable wall has look wall" % o["id"])
 			"house":
 				assert_true(look == "house" or look == "barn", "%s: a breakable house is a house or barn" % o["id"])
+			"fence":
+				assert_eq(look, "fence", "%s: a breakable fence has look fence" % o["id"])
+				assert_eq(str(o.get("height", "")), "low", "%s: a fence is low (it yields on contact, shells pass)" % o["id"])
 			_:
 				fail_test("%s: unknown breakable kind %s" % [o["id"], kind])
 		assert_eq(str(o["kind"]), "box", "%s: a breakable obstacle is a box" % o["id"])
@@ -55,6 +63,7 @@ func test_only_trees_walls_and_houses_are_breakable_with_the_right_look() -> voi
 
 func test_breakable_walls_are_single_spans_of_at_least_6_2_m() -> void:
 	var n := 0
+	var village_walls := 0
 	for o: Dictionary in _obstacles():
 		if str(o.get("look", "")) == "wall":
 			var size: Array = o["size"]
@@ -65,9 +74,11 @@ func test_breakable_walls_are_single_spans_of_at_least_6_2_m() -> void:
 			else:
 				assert_lt(longest, PASS_GAP_M, "%s: a wall of 6.2 m or more is breakable" % o["id"])
 			if str(o["id"]).begins_with("vil_"):
+				village_walls += 1
 				assert_gte(longest, 6.5 - 0.01, "%s: village wall span 6.5-8 m" % o["id"])
 				assert_lte(longest, 8.0 + 0.01, "%s: village wall span 6.5-8 m" % o["id"])
-	assert_gt(n, 10, "walls are breakable")
+	assert_gt(n, 5, "walls are breakable")
+	assert_gte(village_walls, 4, "the street village has breakable yard wall spans")
 
 
 func test_breakable_houses_keep_the_remnant_inside_and_a_drive_strip_of_6_2_m() -> void:
