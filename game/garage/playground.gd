@@ -1413,7 +1413,8 @@ func _caption_lines(pend: Dictionary) -> String:
 		var v := _visual(slot, str(p["family"]), int(p["tier"]))
 		if slot == "hull" and real_casemate:
 			v = {"name": str(ce["name"]) + " hull", "stand_in": false}
-		lines.append("%s · T%d %s: %s model%s" % [str(SLOT_TITLES[slot]).capitalize(), int(p["tier"]), str(p["family"]),
+		var tier_text := "Starter" if int(p["tier"]) == 0 else "T%d %s" % [int(p["tier"]), str(p["family"])]
+		lines.append("%s · %s: %s model%s" % [str(SLOT_TITLES[slot]).capitalize(), tier_text,
 			str(v.get("name", "?")), GarageArt.mark(v)])
 	lines.append("Engine / Radio: " + str(_view.get("no_visual", "no visual part")))
 	return "\n".join(lines)
