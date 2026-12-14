@@ -95,7 +95,17 @@ static func rasterise(map: MapDef, terrain_cfg: Dictionary) -> TerrainSplat:
 	ground.sort_custom(func(p: ObstacleDef, q: ObstacleDef) -> bool: return look_order.find(p.look) < look_order.find(q.look))
 	var group_key := ""
 	var group: Array[ObstacleDef] = []
-	for g in ground:   # 1. the decals, in the order of the `decals` table (stable for equal looks)
+	# a merge group is painted when its run of decals ends, so the looks of one group must sit next to each other in the `decals` table (sort_custom is not stable: only
+	# the order BETWEEN looks is the table's, decals of one look may come in any order, which does not matter: they paint the same layer)
+	var seen_groups: Dictionary = {}
+	var last_group := ""
+	for look: String in look_order:
+		var key_t := String((decals[look] as Dictionary).get("merge", ""))
+		if key_t != "" and key_t != last_group:
+			assert(not seen_groups.has(key_t), "TerrainSplat: the looks of merge group '%s' are not next to each other in map.terrain.splat.decals" % key_t)
+			seen_groups[key_t] = true
+		last_group = key_t
+	for g in ground:   # 1. the decals, looks in the order of the `decals` table
 		if not decals.has(g.look):
 			continue
 		var d: Dictionary = decals[g.look]

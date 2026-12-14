@@ -23,21 +23,43 @@ class Item:
 	var radius: float = 0.0
 
 
+## What the view takes from the raw map file besides the obstacles ([method overrides]): the forced kit props, the boxes' frames and the dressing list. Three separate
+## things, not one dictionary that shares its keys with obstacle ids. A plain `{obstacle id: prop id}` dictionary is accepted wherever one is expected ([method coerce]).
+class Overrides:
+	extends RefCounted
+	## Obstacle id -> forced kit prop id (`prop` of the map file).
+	var props: Dictionary = {}
+	## Obstacle id -> `[heading_deg, width, depth]` of every `box` obstacle ([method KitPlan.heading_xf]).
+	var frames: Dictionary = {}
+	## The map's top-level `dressing` list ([method KitPlan.dressing_items]).
+	var dressing: Array = []
+
+	## [param v] as an [Overrides]: itself, or a legacy `{obstacle id: prop id}` dictionary (no frames, no dressing).
+	static func coerce(v: Variant) -> Overrides:
+		if v is Overrides:
+			return v
+		var o := Overrides.new()
+		if v is Dictionary:
+			o.props = v
+		return o
+
+
 ## Everything the map can contain: [param map_cfg] = `world.json` `map`; [param props] = id -> [KitProp]; [param overrides] = obstacle id
 ## -> forced prop id (`prop` key of the map file). Returns the items in a stable order (obstacles in file order, then the deck, the cliff
 ## rocks, the clutter). A `stretch` / `scatter` item per obstacle, `tile` items per segment; an obstacle the kit cannot draw (a look
 ## without a rule, a polygon with other than 4 points) is not in the list and stays a prism.
-static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides: Dictionary = {}) -> Array[Item]:
+static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides_in: Variant = {}) -> Array[Item]:
+	var overrides := Overrides.coerce(overrides_in)
 	var out: Array[Item] = []
 	var kit: Dictionary = map_cfg["kit"]
 	var centre := (map.bounds_min + map.bounds_max) * 0.5
 	var looks: Dictionary = kit["looks"]
-	var frames: Dictionary = overrides.get("@frames", {})   # obstacle id -> [heading_deg, width, depth] of the map file ([method overrides])
+	var frames: Dictionary = overrides.frames
 	for ob in map.obstacles:
 		if ob.terrain == &"cliff" or ob.look == "forest":   # forest parts get their trees below
 			continue
 		var rule: Dictionary = looks.get(ob.look, {})
-		var prop_id := String(overrides.get(ob.id, ""))
+		var prop_id := String(overrides.props.get(ob.id, ""))
 		var forced_missing := false
 		if prop_id != "" and not props.has(prop_id):
 			prop_id = ""   # the forced kit glb is not there (not delivered yet): today's props by the look rule
@@ -66,27 +88,24 @@ static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides:
 				out.append_array(cliff_dressing(ob, kit, map_cfg["cliff"], props))
 	if bool((kit["clutter"] as Dictionary)["enabled"]):
 		out.append_array(clutter(map, kit, props))
-	out.append_array(dressing_items(overrides.get("@dressing", []), kit, props))
+	out.append_array(dressing_items(overrides.dressing, kit, props))
 	return out
 
 
-## Obstacle id -> prop id of the optional view-only `prop` key of the raw map data (`data/maps/<id>.json`): forces a kit variant (a glb that is not in the
-## kit falls back to the look's rule). The reserved key `@frames` (only when some box has them) maps the id of every `box` obstacle to `[heading_deg, width,
-## depth]` (its `heading_deg` and `size`): a prop that declares its front axis (`front_axis` `+Z`, the village kit) is turned by the map's heading, not by
-## [method fit_box]. Both ride in the one dictionary the duel hands to [method WorldKitView.build].
-static func overrides(map_dict: Dictionary) -> Dictionary:
-	var out: Dictionary = {}
-	var frames: Dictionary = {}
+## The [Overrides] of the raw map data (`data/maps/<id>.json`): `props` = obstacle id -> prop id of the optional view-only `prop` key (forces a kit variant; a glb that is not
+## in the kit falls back to the look's rule, placed by the heading with the door on +Z), `frames` = id -> `[heading_deg, width, depth]` of every `box` obstacle (a prop that declares
+## its front axis, `front_axis` `+Z`, the village kit, is turned by the map's heading, not by [method fit_box]), `dressing` = the map's view-only `dressing` list. The duel hands
+## the object to [method WorldKitView.build] as it is.
+static func overrides(map_dict: Dictionary) -> Overrides:
+	var out := Overrides.new()
 	for o: Variant in map_dict.get("obstacles", []):
 		if o is Dictionary and (o as Dictionary).get("prop") is String:
-			out[o["id"]] = o["prop"]
+			out.props[o["id"]] = o["prop"]
 		if o is Dictionary and (o as Dictionary).get("kind") == "box" and (o as Dictionary).get("size") is Array and (o as Dictionary).has("id"):
 			var sz: Array = o["size"]
-			frames[o["id"]] = [float(o.get("heading_deg", 0.0)), float(sz[0]), float(sz[1])]
-	if not frames.is_empty():
-		out["@frames"] = frames
-	if map_dict.get("dressing") is Array and not (map_dict["dressing"] as Array).is_empty():
-		out["@dressing"] = map_dict["dressing"]   # view-only props of the map file ([method dressing_items])
+			out.frames[o["id"]] = [float(o.get("heading_deg", 0.0)), float(sz[0]), float(sz[1])]
+	if map_dict.get("dressing") is Array:
+		out.dressing = map_dict["dressing"]
 	return out
 
 
@@ -176,8 +195,8 @@ static func heading_xf(centre: Vector2, heading_deg: float, width: float, depth:
 
 
 ## The view-only `dressing` of the map file (`[{id, prop, center: [x, z], heading_deg, size?: [w, d]}]`: wells, carts, troughs, woodpiles, a washing line): never a collider, no
-## obstacle. The prop is the kit glb `prop` when it is loaded (the village kit); otherwise `kit.dressing.fallback.<prop>` = `{prop, scale}` (an existing piece of a similar
-## role: a well becomes a small stone block), else `kit.dressing.default`. A prop with `front_axis` `+Z` is turned by the heading (and fitted to `size` when given), any other
+## obstacle. The prop is the kit glb `prop` when it is loaded (the village kit); otherwise `kit.dressing.fallback.<prop>` = `{prop, scale}` or `{pieces: [{prop, offset,
+## yaw_deg, scale}]}` (existing pieces of a similar role: a well becomes a short ring of low stone wall pieces), else `kit.dressing.default`. A prop with `front_axis` `+Z` is turned by the heading (and fitted to `size` when given), any other
 ## one is rotated by the heading and scaled uniformly (`fit_frac`: its footprint fills `size`).
 static func dressing_items(list: Array, kit: Dictionary, props: Dictionary) -> Array[Item]:
 	var out: Array[Item] = []
@@ -187,28 +206,42 @@ static func dressing_items(list: Array, kit: Dictionary, props: Dictionary) -> A
 			continue
 		var d: Dictionary = e
 		var prop_id := String(d.get("prop", ""))
-		var k := 1.0
-		if not props.has(prop_id):
-			var fb: Dictionary = (cfg.get("fallback", {}) as Dictionary).get(prop_id, {"prop": cfg.get("default", ""), "scale": 1.0})
-			prop_id = String(fb.get("prop", ""))
-			k = float(fb.get("scale", 1.0))
-		if prop_id == "" or not props.has(prop_id):
-			continue
-		var prop: KitProp = props[prop_id]
 		var c: Array = d["center"]
 		var centre := Vector2(float(c[0]), float(c[1]))
 		var heading := float(d.get("heading_deg", 0.0))
-		var it := Item.new()
-		it.prop = prop_id
-		it.source = String(d.get("id", "dressing"))
-		it.role = "dressing"
-		it.radius = 0.5 * prop.footprint.length() * k
-		if prop.front_axis == "+Z":
-			var sz: Array = d.get("size", [prop.footprint.x, prop.footprint.y])
-			it.xf = heading_xf(centre, heading, float(sz[0]), float(sz[1]), prop, prop.height * float(sz[0]) / prop.footprint.x)
-		else:
-			it.xf = Transform3D(Basis(Vector3.UP, -deg_to_rad(heading)).scaled(Vector3(k, k, k)), Vector3(centre.x, 0.0, centre.y))
-		out.append(it)
+		if props.has(prop_id):
+			var prop: KitProp = props[prop_id]
+			var it := Item.new()
+			it.prop = prop_id
+			it.source = String(d.get("id", "dressing"))
+			it.role = "dressing"
+			it.radius = 0.5 * prop.footprint.length()
+			if prop.front_axis == "+Z":
+				var sz: Array = d.get("size", [prop.footprint.x, prop.footprint.y])
+				it.xf = heading_xf(centre, heading, float(sz[0]), float(sz[1]), prop, prop.height * float(sz[0]) / prop.footprint.x)
+			else:
+				it.xf = Transform3D(Basis(Vector3.UP, -deg_to_rad(heading)), Vector3(centre.x, 0.0, centre.y))
+			out.append(it)
+			continue
+		# not delivered: the fallback of the table, one scaled piece or `pieces` (a small built structure from several existing ones), else the default piece
+		var fb: Dictionary = (cfg.get("fallback", {}) as Dictionary).get(prop_id, {"prop": cfg.get("default", ""), "scale": 1.0})
+		var pieces: Array = fb["pieces"] if fb.has("pieces") else [{"prop": fb.get("prop", ""), "offset": [0.0, 0.0], "yaw_deg": 0.0, "scale": [fb.get("scale", 1.0), fb.get("scale", 1.0), fb.get("scale", 1.0)]}]
+		var rot := Basis(Vector3.UP, -deg_to_rad(heading))
+		for piece: Dictionary in pieces:
+			var pid := String(piece["prop"])
+			if pid == "" or not props.has(pid):
+				continue
+			var off: Array = piece["offset"]
+			var sc: Array = piece["scale"]
+			var it2 := Item.new()
+			it2.prop = pid
+			it2.source = String(d.get("id", "dressing"))
+			it2.role = "dressing"
+			it2.radius = 0.5 * (props[pid] as KitProp).footprint.length() * float(sc[0])
+			var at := rot * Vector3(float(off[0]), 0.0, float(off[1]))
+			it2.xf = Transform3D(rot * Basis(Vector3.UP, -deg_to_rad(float(piece["yaw_deg"]))) * Basis.from_scale(Vector3(float(sc[0]), float(sc[1]), float(sc[2]))),
+				Vector3(centre.x + at.x, 0.0, centre.y + at.z))
+			out.append(it2)
 	return out
 
 

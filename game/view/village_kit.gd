@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## Manifest (read tolerantly; every key optional unless said):
 ## `dir` (default `res://assets/models/world/village/`), `props`: `{id: {fair, shadows, range_m, dir, height_m, broken}}` (an entry whose glb is missing is skipped;
-## `fair` defaults to true for a prop of 3 m or more, `shadows` true, `range_m` 0 / 480 for a tall / low one), `broken` = a glb id (a wall tile: the rubble tile) or
+## a key it omits comes from `world.json map.kit.village_kit_defaults`: `tall_height_m`, `fair_tall` / `fair_low`, `shadows`, `range_tall_m` / `range_low_m`), `broken` = a glb id (a wall tile: the rubble tile) or
 ## `{xn: id, xp: id}` (a house: the broken glb whose remnant stands at local -X / +X), `looks_suggested`: `{look: rule}` merged into `kit.looks.<look>` when every prop id
 ## the rule names exists.
 
@@ -33,27 +33,34 @@ static func load_manifest(path: String = "") -> Dictionary:
 	return parsed if parsed is Dictionary else {}
 
 
-## [param kit] (= `world.json map.kit`) with the manifest merged in: a deep copy (the data dictionary is never touched); [param kit] itself when the manifest is empty.
+## True when [param manifest] has props to merge (then [method apply] returns a copy, otherwise the very same dictionary).
+static func is_active(manifest: Dictionary) -> bool:
+	return not manifest.is_empty() and manifest.get("props") is Dictionary
+
+
+## [param kit] (= `world.json map.kit`) with the manifest merged in: a deep copy (the data dictionary is never touched); [param kit] itself when the manifest is not
+## [method is_active].
 static func apply(kit: Dictionary, manifest: Dictionary) -> Dictionary:
-	if manifest.is_empty() or not (manifest.get("props") is Dictionary):
+	if not is_active(manifest):
 		return kit
 	var out: Dictionary = kit.duplicate(true)
 	var props: Dictionary = out["props"]
 	var dir := String(manifest.get("dir", DEFAULT_DIR))
+	var defaults: Dictionary = kit["village_kit_defaults"]
 	var added: Dictionary = {}
 	for id: String in manifest["props"]:
 		var e: Dictionary = manifest["props"][id] if manifest["props"][id] is Dictionary else {}
 		var pdir := String(e.get("dir", dir))
 		if props.has(id) or not ResourceLoader.exists(pdir + id + ".glb"):
 			continue
-		var tall := float(e.get("height_m", 0.0)) >= 3.0
-		props[id] = {"fair": bool(e.get("fair", tall)), "shadows": bool(e.get("shadows", true)), "range_m": float(e.get("range_m", 0.0 if tall else 480.0)),
-			"dir": pdir}
+		var tall := float(e.get("height_m", 0.0)) >= float(defaults["tall_height_m"])
+		props[id] = {"fair": bool(e.get("fair", defaults["fair_tall"] if tall else defaults["fair_low"])), "shadows": bool(e.get("shadows", defaults["shadows"])),
+			"range_m": float(e.get("range_m", defaults["range_tall_m"] if tall else defaults["range_low_m"])), "dir": pdir}
 		added[id] = e
 	for id: String in added:   # a broken glb the manifest names but does not list as a prop of its own is loaded too
 		for b in broken_ids(added[id]):
 			if not props.has(b) and ResourceLoader.exists(dir + b + ".glb"):
-				props[b] = {"fair": true, "shadows": true, "range_m": 0.0, "dir": dir}
+				props[b] = {"fair": bool(defaults["fair_tall"]), "shadows": bool(defaults["shadows"]), "range_m": float(defaults["range_tall_m"]), "dir": dir}
 	var looks: Dictionary = out["looks"]
 	var suggested: Dictionary = manifest.get("looks_suggested", {}) if manifest.get("looks_suggested") is Dictionary else {}
 	for look: String in suggested:

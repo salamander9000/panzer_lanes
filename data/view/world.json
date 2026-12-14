@@ -279,10 +279,14 @@
            "per_100m": 5.0, "scale_min": 1.1, "scale_max": 1.8, "squash": 0.8, "sink_frac": 0.4, "spacing_m": 1.0, "reach_frac": 0.15}
         ]},
       "door_minus_z": ["house_c"],
+      "village_kit_defaults": {"tall_height_m": 3.0, "fair_tall": true, "fair_low": false, "shadows": true, "range_tall_m": 0.0, "range_low_m": 480.0},
       "dressing": {
         "default": "crate_stack",
         "fallback": {
-          "vk_well": {"prop": "rock_outcrop_s", "scale": 0.6}, "vk_trough": {"prop": "rock_outcrop_s", "scale": 0.4},
+          "vk_well": {"prop": "wall_stone_low", "scale": 1.0, "pieces": [
+            {"prop": "wall_stone_low", "offset": [0.0, -0.8], "yaw_deg": 0, "scale": [0.45, 0.6, 0.6]}, {"prop": "wall_stone_low", "offset": [0.0, 0.8], "yaw_deg": 0, "scale": [0.45, 0.6, 0.6]},
+            {"prop": "wall_stone_low", "offset": [-0.8, 0.0], "yaw_deg": 90, "scale": [0.45, 0.6, 0.6]}, {"prop": "wall_stone_low", "offset": [0.8, 0.0], "yaw_deg": 90, "scale": [0.45, 0.6, 0.6]}]},
+          "vk_trough": {"prop": "wall_stone_low", "scale": 1.0, "pieces": [{"prop": "wall_stone_low", "offset": [0.0, 0.0], "yaw_deg": 0, "scale": [0.55, 0.5, 0.55]}]},
           "vk_gateposts_stone": {"prop": "rock_outcrop_s", "scale": 0.35}, "vk_gate_wood": {"prop": "fence_wood_low", "scale": 1.0},
           "vk_woodpile": {"prop": "hay_bales", "scale": 0.9}, "vk_cart_farm": {"prop": "cart_wreck", "scale": 1.0},
           "vk_laundry_line": {"prop": "telegraph_pole", "scale": 0.6}

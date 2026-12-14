@@ -27,10 +27,11 @@ var _kit_cfg: Dictionary = {}     # `map.kit`
 var _slots: Dictionary = {}       # breakable obstacle id -> Array of [MultiMesh, instance index] (what [method hide_obstacle] zeroes)
 
 
-## Builds the kit of [param map]; [param map_cfg] = `world.json` `map`, [param overrides] = obstacle id -> forced prop id (`prop` of the map file).
-func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void:
-	var kit: Dictionary = VillageKit.apply(map_cfg["kit"], VillageKit.load_manifest())   # the village kit when it is delivered, else the config as it is
-	if kit != map_cfg["kit"]:
+## Builds the kit of [param map]; [param map_cfg] = `world.json` `map`, [param overrides] = [method KitPlan.overrides] of the raw map data (forced `prop`s, frames, dressing), or a plain `{obstacle id: prop id}` dictionary.
+func build(map: MapDef, map_cfg: Dictionary, overrides: Variant = {}) -> void:
+	var manifest := VillageKit.load_manifest()
+	var kit: Dictionary = VillageKit.apply(map_cfg["kit"], manifest)   # the village kit when it is delivered, else the config as it is
+	if VillageKit.is_active(manifest):
 		map_cfg = map_cfg.duplicate()
 		map_cfg["kit"] = kit
 	_kit_cfg = kit

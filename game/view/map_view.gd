@@ -40,8 +40,8 @@ var _grey_slots: Dictionary = {}       # destructible tree id -> [trunk MultiMes
 var _prism_nodes: Dictionary = {}      # destructible obstacle id -> its own MeshInstance3D (a prism drawn without the kit)
 
 
-## Draws [param map] with [param map_cfg] (= `world.json` `map`); [param overrides] = obstacle id -> forced kit prop ([method KitPlan.overrides]).
-func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void:
+## Draws [param map] with [param map_cfg] (= `world.json` `map`); [param overrides] = [method KitPlan.overrides] of the raw map data (or a plain `{obstacle id: prop id}` dictionary).
+func build(map: MapDef, map_cfg: Dictionary, overrides: Variant = {}) -> void:
 	_map = map
 	_cfg = map_cfg
 	_structure_ids.clear()

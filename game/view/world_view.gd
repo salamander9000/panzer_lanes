@@ -11,8 +11,8 @@ var map_view: MapView = null
 var terrain: TerrainView = null
 
 
-## [param overrides] = obstacle id -> forced world-kit prop ([method KitPlan.overrides] of the raw map data); default none.
-func build(map: MapDef, cfg: Dictionary, overrides: Dictionary = {}) -> void:
+## [param overrides] = the [KitPlan.Overrides] of the raw map data ([method KitPlan.overrides]: forced props, box frames, dressing; a plain `{obstacle id: prop id}` dictionary also works); default none.
+func build(map: MapDef, cfg: Dictionary, overrides: Variant = {}) -> void:
 	var size := map.bounds_max - map.bounds_min
 	var centre := (map.bounds_min + map.bounds_max) * 0.5
 	if bool(cfg["map"]["terrain"]["enabled"]):

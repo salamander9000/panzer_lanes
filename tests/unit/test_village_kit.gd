@@ -37,7 +37,7 @@ func _map(remnants_x: Array) -> MapDef:
 	return MapDef.from_dict("vk_test", d, SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")))
 
 
-func _view(map: MapDef, overrides: Dictionary = {}) -> MapView:
+func _view(map: MapDef, overrides: Variant = {}) -> MapView:
 	var wv: WorldView = autofree(WorldView.new())
 	wv.build(map, _world, overrides)
 	return wv.map_view
@@ -108,10 +108,13 @@ func test_a_forced_prop_that_is_missing_falls_back_to_the_look_rule() -> void:
 
 func test_overrides_carry_the_map_frame_of_every_box() -> void:
 	var o := KitPlan.overrides({"obstacles": [{"id": "a", "kind": "box", "size": [11, 7.5], "heading_deg": 90, "prop": "x"}, {"id": "b", "kind": "poly"}]})
-	assert_eq(o["a"], "x")
-	assert_eq(o["@frames"]["a"], [90.0, 11.0, 7.5])
-	assert_false((o["@frames"] as Dictionary).has("b"))
-	assert_eq(KitPlan.overrides({"obstacles": [{"id": "b"}]}), {})
+	assert_eq(o.props, {"a": "x"}, "the forced props are their own dictionary")
+	assert_eq(o.frames["a"], [90.0, 11.0, 7.5])
+	assert_false(o.frames.has("b"))
+	assert_eq(KitPlan.overrides({"obstacles": [{"id": "b"}]}).props, {})
+	assert_eq(KitPlan.Overrides.coerce({"a": "barn"}).props, {"a": "barn"}, "a plain dictionary still works")
+	assert_eq(KitPlan.Overrides.coerce({"a": "barn"}).frames, {})
+	assert_true(KitPlan.Overrides.coerce(o) == o)
 
 
 # --- the +Z front axis follows the map's heading -------------------------------------------------------------------
@@ -229,9 +232,8 @@ func _props() -> Dictionary:
 
 func test_overrides_carry_the_dressing_list() -> void:
 	var d := [{"id": "well_1", "prop": "vk_well", "center": [1, 2], "heading_deg": 30}]
-	assert_eq(KitPlan.overrides({"obstacles": [], "dressing": d})["@dressing"], d)
-	assert_false(KitPlan.overrides({"obstacles": []}).has("@dressing"))
-	assert_false(KitPlan.overrides({"obstacles": [], "dressing": []}).has("@dressing"))
+	assert_eq(KitPlan.overrides({"obstacles": [], "dressing": d}).dressing, d)
+	assert_true(KitPlan.overrides({"obstacles": []}).dressing.is_empty())
 
 
 func test_a_dressing_prop_that_is_not_delivered_falls_back_to_a_similar_existing_piece() -> void:
@@ -242,15 +244,21 @@ func test_a_dressing_prop_that_is_not_delivered_falls_back_to_a_similar_existing
 		{"id": "odd_n", "prop": "vk_something_new", "center": [18.0, -20.0], "heading_deg": 0},
 	]
 	var items := KitPlan.dressing_items(list, kit, _props())
-	assert_eq(items.size(), 3, "every entry is drawn, none dropped")
-	assert_eq(items[0].prop, "rock_outcrop_s", "a well: a small stone block")
-	assert_eq(items[1].prop, "cart_wreck")
-	assert_eq(items[2].prop, kit["dressing"]["default"], "an unknown id: the default piece")
+	assert_eq(items.size(), 6, "the well is four pieces, the cart and the unknown one piece each: none dropped")
+	for k in 4:
+		assert_eq(items[k].prop, "wall_stone_low", "a well: a short ring of low stone wall pieces, not a boulder")
+		assert_eq(items[k].source, "well_n")
+		assert_lt(Vector2(items[k].xf.origin.x - 10.0, items[k].xf.origin.z + 20.0).length(), 1.0, "pieces around the centre")
+	var ring_x := 0.0
+	for k in 4:
+		ring_x += items[k].xf.origin.x
+	assert_almost_eq(ring_x / 4.0, 10.0, 1e-4, "the ring is centred on the well")
+	assert_eq(items[4].prop, "cart_wreck")
+	assert_eq(items[5].prop, kit["dressing"]["default"], "an unknown id: the default piece")
 	for it in items:
 		assert_eq(it.role, "dressing")
-	assert_almost_eq(items[0].xf.origin.x, 10.0, 1e-5)
-	assert_almost_eq(items[0].xf.origin.z, -20.0, 1e-5)
-	assert_almost_eq(items[0].xf.basis.get_scale().x, 0.6, 1e-4, "the fallback's own scale")
+	assert_almost_eq(items[4].xf.origin.x, 14.0, 1e-5)
+	assert_almost_eq(items[4].xf.origin.z, -20.0, 1e-5)
 
 
 func test_a_delivered_plus_z_dressing_prop_is_turned_by_its_heading_and_fitted_to_its_size() -> void:
@@ -270,7 +278,9 @@ func test_a_delivered_plus_z_dressing_prop_is_turned_by_its_heading_and_fitted_t
 func test_dressing_is_drawn_by_the_kit_and_never_blocks() -> void:
 	var map := _map([38.0])
 	var wv: WorldView = autofree(WorldView.new())
-	wv.build(map, _world, {"@dressing": [{"id": "well_n", "prop": "vk_well", "center": [0.0, 30.0], "heading_deg": 0}]})
+	var ov := KitPlan.Overrides.new()
+	ov.dressing = [{"id": "well_n", "prop": "vk_well", "center": [0.0, 30.0], "heading_deg": 0}]
+	wv.build(map, _world, ov)
 	var found := false
 	for it in wv.map_view.kit.items:
 		if it.source == "well_n":

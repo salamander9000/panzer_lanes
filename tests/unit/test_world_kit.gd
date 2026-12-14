@@ -131,7 +131,7 @@ func test_prop_override_forces_a_variant() -> void:
 		if it.source == "house_w3":
 			now = it.prop
 	assert_eq(now, "house_c")
-	assert_eq(KitPlan.overrides({"obstacles": [{"id": "a", "prop": "barn"}, {"id": "b"}]}), {"a": "barn"})
+	assert_eq(KitPlan.overrides({"obstacles": [{"id": "a", "prop": "barn"}, {"id": "b"}]}).props, {"a": "barn"})
 	assert_true(was != "" and base.size() == forced.size())
 
 
