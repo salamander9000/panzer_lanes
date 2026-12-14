@@ -187,3 +187,36 @@ func test_the_table_lists_failures_with_their_positions() -> void:
 	assert_true(text.contains("FAIL"))
 	assert_true(text.contains("collision: tank 0 with block at ("), text)
 	assert_true(text.contains("summary: 0/1 pass, 1 fail (of which 0 on designed single-track lanes)"), text)
+
+
+# --- pass_kr (keep right as far as the local free width allows) -----------------------------------------------------------------------
+
+func test_keep_right_offsets_follow_the_free_width_between_the_declared_minimum_and_the_road_cap() -> void:
+	var db := _db(14.0)
+	var map := MapDef.from_dict("m_test", db.map("m_test"), SimRules.from_dicts(db.rules("sim"), db.rules("armour")))
+	var path := PackedVector2Array([Vector2(0, -50), Vector2(0, 50)])   # drives south: its right is west (-x)
+	var kr := RouteDriveLib.keep_right_paths(map, path, 3.0, 14.0)
+	var mid := kr[0][kr[0].size() / 2]
+	assert_almost_eq(mid.x, -4.5, 0.2, "free half-width 7 - hull / 2 1.5 - margin 1 = 4.5 (also the cap 7 - 1.5 - 1)")
+	var other := kr[1][kr[1].size() / 2]
+	assert_almost_eq(other.x, 4.5, 0.2, "the other tank drives north: its right is east")
+	var tight := MapDef.from_dict("m_test", _db(6.5).map("m_test"), SimRules.from_dicts(db.rules("sim"), db.rules("armour")))
+	var kr2 := RouteDriveLib.keep_right_paths(tight, path, 3.0, 6.5)
+	assert_almost_eq(kr2[0][kr2[0].size() / 2].x, -2.1, 0.05, "never less than the declared-width offset (hull / 2 + 0.6)")
+
+
+func test_pass_kr_runs_next_to_pass_and_passes_where_the_road_is_wide_enough() -> void:
+	var res := RouteDriveLib.run_all(_db(14.0), "m_test", [_route("wide", [[0, -90], [0, 90]], 14.0)], false, ["pass", "pass_kr"])
+	assert_true(_case(res, "pass")["ok"])
+	assert_true(_case(res, "pass_kr")["ok"], str(_case(res, "pass_kr")["reasons"]))
+	assert_eq((_case(res, "pass_kr")["traces"] as Array).size(), 2)
+	var pinch := RouteDriveLib.run_all(_db(6.5), "m_test", [_route("pinch", [[0, -90], [0, 90]], 6.5)], false, ["pass", "pass_kr"])
+	assert_false(_case(pinch, "pass_kr")["ok"], "a 6.5 m road gives no more room than the declared offset: pass_kr fails like pass")
+
+
+func test_pass_kr_is_an_extra_outside_the_baseline_and_never_a_baseline_pass() -> void:
+	var res := RouteDriveLib.run_all(_db(14.0), "m_test", [_route("wide", [[0, -90], [0, 90]], 14.0)], false, ["pass", "pass_kr"], {}, ["wide|pass", "wide|pass_gone"])
+	assert_eq(res["summary"]["cases"], 1, "only wide|pass is a baseline case")
+	assert_eq(res["summary"]["extra"]["cases"], 1, "pass_kr is an extra")
+	assert_eq(res["summary"]["baseline_total"], 2)
+	assert_eq(res["summary"]["baseline_missing"], ["wide|pass_gone"])

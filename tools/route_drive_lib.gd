@@ -32,7 +32,10 @@ const PASS_GAP_M: float = 0.6
 const OFFSET_MARGIN_M: float = 2.0
 const TRACE_EVERY_S: float = 0.5
 
-const CASES: Array[String] = ["fwd", "rev", "back", "long", "off+", "off-", "pass"]
+const CASES: Array[String] = ["fwd", "rev", "back", "long", "off+", "off-", "pass", "pass_kr"]
+const KR_STEP_M: float = 2.0   # `pass_kr`: the path is sampled this often for the local free width
+const KR_MARGIN_M: float = 1.0
+const KR_SMOOTH_PASSES: int = 3
 
 
 # --- picking the hulls ---------------------------------------------------------------------------------------------------------------
@@ -361,7 +364,7 @@ static func run_route(db: DataDB, map_id: String, route: Dictionary, hulls: Dict
 		var note := ""
 		if endpoints_only:
 			var clear := 0.5 * Vector2(float(hull["length"]), float(hull["width"])).length()
-			if case_id == "pass":
+			if case_id == "pass" or case_id == "pass_kr":
 				clear += float(hull["width"]) * 0.5 + PASS_GAP_M   # a path two hulls abreast can use: the half-diagonal plus the offset of one of them
 			var key := "%s|%.2f" % [hull["id"], clear]
 			if not planned.has(key):
@@ -392,6 +395,10 @@ static func run_route(db: DataDB, map_id: String, route: Dictionary, hulls: Dict
 					continue   # the road is too narrow for a lateral offset case
 				result = drive(db, map_id, [{"tank": hull["id"], "path": offset_path(path, o if case_id == "off+" else -o)}], _limit_s(length, float(hull["fwd"])))
 				rec["offset_m"] = o if case_id == "off+" else -o
+			"pass_kr":
+				var kr := keep_right_paths(_map_of(db, map_id, grid_cache), path, float(hull["width"]), width_m)
+				rec["offsets"] = [_pts_out(kr[0]), _pts_out(kr[1])]
+				result = drive(db, map_id, [{"tank": hull["id"], "path": kr[0]}, {"tank": hull["id"], "path": kr[1]}], _limit_s(length, float(hull["fwd"])))
 			"pass":
 				var o2 := float(hull["width"]) * 0.5 + PASS_GAP_M
 				var a := offset_path(path, o2)
@@ -405,6 +412,83 @@ static func run_route(db: DataDB, map_id: String, route: Dictionary, hulls: Dict
 		rec["limit_s"] = _limit_s(length, float(hull["rev"]) if case_id == "back" else float(hull["fwd"]))
 		out.append(rec)
 	return out
+
+
+## The two paths of the **keep-right pass** (`pass_kr`, how players would drive): [param path] sampled every [constant KR_STEP_M]; each sample's offset to the right of the
+## direction of travel is the local free half-width (distance to the nearest solid obstacle, water or low obstacle; breakable trees / fences not counted) minus half the hull width
+## minus [constant KR_MARGIN_M], smoothed ([constant KR_SMOOTH_PASSES] passes of 1-2-1), never less than the declared-width pass offset (half a hull + [constant PASS_GAP_M]) and not
+## more than the road's declared half-width minus half a hull minus the margin (three times the minimum when no width is declared). `[0]` = forwards, `[1]` = the other tank, which
+## drives the reversed route keeping to **its** right.
+static func keep_right_paths(map: MapDef, path: PackedVector2Array, hull_width: float, width_m: float) -> Array[PackedVector2Array]:
+	var pts := resample(path, KR_STEP_M)
+	var solid := solid_of(map)
+	var base := hull_width * 0.5 + PASS_GAP_M
+	var cap := maxf(base, width_m * 0.5 - hull_width * 0.5 - KR_MARGIN_M) if width_m > 0.0 else base * 3.0
+	var offs := PackedFloat32Array()
+	for p in pts:
+		offs.append(clampf(clearance_at(solid, p) - hull_width * 0.5 - KR_MARGIN_M, base, cap))
+	for _pass in KR_SMOOTH_PASSES:
+		var sm := offs.duplicate()
+		for i in offs.size():
+			var lo := offs[maxi(i - 1, 0)]
+			var hi := offs[mini(i + 1, offs.size() - 1)]
+			sm[i] = maxf((lo + 2.0 * offs[i] + hi) * 0.25, base)
+		offs = sm
+	var back_offs := PackedFloat32Array()
+	for i in range(offs.size() - 1, -1, -1):
+		back_offs.append(offs[i])
+	return [offset_path_var(pts, offs), offset_path_var(reversed(pts), back_offs)]
+
+
+## [param pts] resampled so that no segment is longer than [param step_m] (the vertices stay).
+static func resample(pts: PackedVector2Array, step_m: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if pts.is_empty():
+		return out
+	out.append(pts[0])
+	for i in range(1, pts.size()):
+		var n := maxi(int(ceil(pts[i - 1].distance_to(pts[i]) / step_m)), 1)
+		for k in range(1, n + 1):
+			out.append(pts[i - 1].lerp(pts[i], float(k) / float(n)))
+	return out
+
+
+## [method offset_path] with an own offset (m, right of the direction of travel) per vertex.
+static func offset_path_var(pts: PackedVector2Array, offsets: PackedFloat32Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := pts.size()
+	for i in n:
+		var d_in := (pts[i] - pts[i - 1]).normalized() if i > 0 else Vector2.ZERO
+		var d_out := (pts[i + 1] - pts[i]).normalized() if i < n - 1 else Vector2.ZERO
+		var d := (d_in + d_out).normalized() if d_in != Vector2.ZERO and d_out != Vector2.ZERO else (d_in if d_out == Vector2.ZERO else d_out)
+		if d == Vector2.ZERO:
+			d = d_in if d_in != Vector2.ZERO else d_out
+		var scale := 1.0
+		if d_in != Vector2.ZERO and d_out != Vector2.ZERO:
+			scale = minf(1.0 / maxf(d.dot(d_out), 0.5), 2.0)
+		out.append(pts[i] + SimMath.right(SimMath.heading_of(d)) * offsets[i] * scale)
+	return out
+
+
+## The solid obstacles for clearance questions: every obstacle (low ones too) except the breakable trees and fences, and the water.
+static func solid_of(map: MapDef) -> Array[ObstacleDef]:
+	var solid: Array[ObstacleDef] = []
+	for ob in map.obstacles:
+		if ob.breakable_kind != &"tree" and ob.breakable_kind != &"fence":
+			solid.append(ob)
+	solid.append_array(map.water)
+	return solid
+
+
+## Distance (m, capped at 49.5) from [param p] to the nearest of [param solid].
+static func clearance_at(solid: Array[ObstacleDef], p: Vector2) -> float:
+	var best := 49.5
+	for ob in solid:
+		var q := ob.poly
+		if p.x < q.min_pt.x - best or p.x > q.max_pt.x + best or p.y < q.min_pt.y - best or p.y > q.max_pt.y + best:
+			continue
+		best = minf(best, Sweep.point_poly_distance(p, q))
+	return best
 
 
 static func _map_of(db: DataDB, map_id: String, cache: Dictionary) -> MapDef:
