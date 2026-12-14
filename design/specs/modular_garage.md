@@ -110,14 +110,17 @@ build), `--pg-apply`, `--pg-spin=off`, `--pg-yaw=<deg>`.
 | Rules (pure, deterministic, `RefCounted`) | `sim/garage/modular_playground.gd` (`ModularPlayground`) |
 | Numbers | `data/garage/playground.json` (own loader, not `DataDB`; schema in [data/README](../../data/README.md#garageplaygroundjson-modular-playground); checked by `tools/validate_data.sh`) |
 | Scene (renders and forwards clicks only) | `game/garage/playground.tscn`, `game/garage/playground.gd` (`ModularPlaygroundScene`) |
-| Model per faction / family / tier, stand-in flags, casemate proxy look | `data/view/garage_playground.json` |
-| Casemate proxy mount | `GarageBuilder.build_casemate` (additive in `game/garage/garage_builder.gd`) |
-| Tests | `tests/sim/test_modular_playground.gd` (rules, on the frozen copy `tests/fixtures/garage/playground.json`), `tests/unit/test_modular_playground_scene.gd` (scene) |
+| Art per faction / slot / family / tier (starter, hull, turret, gun, casemate; variant part names, labels), Allied olive list, casemate proxy look | `data/view/garage_playground.json` |
+| Art resolver (entries, assembly, Allied olive override, caption) | `game/garage/garage_art.gd` (`GarageArt`) |
+| Part mounting (base and `_variants.glb` parts), casemate proxy | `GarageBuilder.build_parts` / `build_casemate_parts` (additive in `game/garage/garage_builder.gd`; the old `build` / `build_casemate` stay for the free-mix demo) |
+| Allied olive albedo atlases (garage only) | `assets/textures/tanks/<id>/<id>_albedo_olive.png` (churchill, comet, crusader, matilda2), script `assets/source/textures/garage_allied_olive.py` |
+| Tests | `tests/sim/test_modular_playground.gd` (rules, on the frozen copy `tests/fixtures/garage/playground.json`), `tests/unit/test_modular_playground_scene.gd` (scene), `tests/unit/test_garage_art.gd` (art resolver) |
 
 ### Rules as built
 
 - **Slots**: hull, turret, gun (families light / medium / heavy, plus autocannon / howitzer: see the follow-up), engine, radio (one family `standard` each; engine and gun / radio
-  are provisional placeholders). Tiers T0-T5 per family. T0 of every family is the free starter, owned from the start.
+  are provisional placeholders). Tiers T0-T5. **Since 2026-12-14 (ADR 0065) T0 is one shared starter per slot** (the light family's T0;
+  the other families start at T1): see [Single starter and live component art](#single-starter-and-live-component-art-2026-12-14).
 - **Capacity (CP)**: the hull provides CP, rising with tier, more for heavier families; turret, gun, engine and radio cost CP.
   Over capacity is a reason on the pending build, not a block, so a swap at capacity can edit several slots and apply them at once.
 - **Stats**: protection = 0.65 x hull + 0.35 x turret (or casemate) (`rules.protection_weights`); HP = hull + turret / casemate
@@ -132,7 +135,7 @@ build), `--pg-apply`, `--pg-spin=off`, `--pg-yaw=<deg>`.
   family, so switching the casemate off later never equips an unpaid turret). Orchestrator choice; see open points.
 - **Ownership and gold**: buying tier t when tier m is the highest owned costs the prices of m+1..t together (cumulative) and grants
   all of them; lower tiers stay owned, re-equipping an owned tier is free, nothing is ever sold automatically.
-- **Modes**: *Sandbox* (everything owned, free) and *Demo budget* (`rules.demo_budget` = 3000 gold, only T0 owned). Each mode keeps
+- **Modes**: *Sandbox* (everything owned, free) and *Demo budget* (`rules.demo_budget` = 3000 gold, only the starters owned). Each mode keeps
   its own state; switching modes loses nothing. *Reset* resets the current mode.
 - **Pending vs equipped**: every click edits the pending build, previewed live on the model and in the stat compare
   (equipped -> pending, coloured deltas). *Apply* is atomic: it validates the whole pending build incl. gold, then buys every
@@ -153,6 +156,7 @@ Backspace revert, Esc quit; drag rotates / tilts, wheel zooms. Checked at 1920x1
 
 ### Models and stand-ins
 
+*Superseded on 2026-12-14 by [live component art](#single-starter-and-live-component-art-2026-12-14); kept as the Phase A history.*
 Only existing base models (no new models, never `_variants.glb`, `pz4g` instead of `pz4h`). Hull, turret and gun each use the model
 of their own family and tier; `*` = stand-in, labelled "(stand-in)" in the slot row and the caption:
 
@@ -174,7 +178,7 @@ without its turret plus a flat-coloured sloped wedge sized from the hull's turre
 Task `garage-families`. David liked Phase A and wanted more gun options: **howitzers** and **autocannons**; each turret gets its own use.
 Garage preview only: no match, shop, bot, combat or `DataDB` change. Both are fictional arcade families, independent of the other
 three, T0-T5 each, with the same per-tier keys (`price`, `cp`, `firepower`; first guesses, `estimated`, no calibres / mm / rates of
-fire anywhere in data or UI). T0 of each is a free owned starter; ownership, cumulative tier pricing, free lower-tier re-equip and
+fire anywhere in data or UI). T0 of each was a free owned starter (replaced on 2026-12-14 by the one shared starter); ownership, cumulative tier pricing, free lower-tier re-equip and
 "nothing is ever sold" apply to each family on its own.
 
 | Gun family | `desc` (data, shown in the UI) | cp / price (first guess) |
@@ -239,6 +243,57 @@ Tests: `tests/sim/test_modular_playground.gd` (mount x gun table in both blockin
 casemate off blocked, hull change under a casemate, click reachability, independent ownership and cost, no accidental purchase, saves
 with the new families, data checks and validator rejections) and `tests/unit/test_modular_playground_scene.gd` (five buttons inside
 the panel in two rows, descs, blocked buttons and their reasons, cost lines, recall of an incompatible build, stand-ins per faction).
+
+### Single starter and live component art (2026-12-14)
+
+Task `garage-art-live`, on [ADR 0065](../decisions/0065-modular-visual-progression.md) and the art proposals
+([hulls](../proposals/modular_hulls.md), [turrets](../proposals/modular_turrets.md), [weapons](../proposals/modular_weapon_art.md),
+[casemates](../proposals/modular_casemates.md)). Garage only: match, shop, bots, `DataDB` and the free-mix demo are unchanged.
+
+**One starter per slot (rules, `sim/garage/modular_playground.gd`).** `rules.starter_family` (`light` for hull, turret and gun) is
+the only family with a T0; that T0 is the slot's shared starter (Panzer II / Stuart look). Every other hull / turret / gun family and
+both casemate families have T0 `null` and branch at T1; engine and radio keep their single family. Consequences:
+
+- `(non-starter family, 0)` is not a part: hard reason `no_tier0` ("Medium hull starts at T1; T0 is the shared starter",
+  `missing_part_text`), `option_status` blocked, never priced. No free T0 swap between families.
+- Ownership stays "highest owned tier per family"; for a family without a T0, 0 means nothing owned. Buying family F up to t costs
+  F's tiers m+1..t (from nothing: T1..t) and grants them; the starter is never lost; re-equipping it is free; slots are independent
+  (a medium hull T1 costs its T1 only and keeps the starter turret and gun). Demo starts with the starters (+ engine / radio T0) owned;
+  sandbox owns everything. Capacity, compatibility, Apply / Revert and saves work as before; the starter turret is a light mount and
+  the starter gun a light gun, so a heavy gun or a howitzer needs a medium / heavy turret first (and capacity from a bigger hull).
+- Casemate apply fallback: when the turret family under a casemate has no owned tier that exists, the equipped turret falls back to
+  the starter turret.
+- Old saves with a non-starter T0 show the reason per slot and cannot be applied; recall buys nothing.
+- Helpers for the UI (which holds no rule): `starter_family`, `has_part`, `tier_for_family` (a family button at T0 selects that
+  family's T1, at T1+ keeps the tier), `family_for_tier`, `missing_part_text`.
+- UI: the T0 button of every tiered slot reads "Starter" and always selects the starter; a non-starter T0 never looks free or buyable.
+
+**Live component art (view, `GarageArt` + `data/view/garage_playground.json`).** Each slot uses its own art, independent of the
+others; entries name a base model or a part of `<model>_variants.glb` (`part` = the node name, `art_id` = the
+December 14 audit (local `review/modular_asset_audit/scripts/labels.json`) id). `*` = labelled placeholder (the UI and caption say
+"stand-in: ...", "repeat of starter" or "proxy: ..."); T4-T5 keep the Phase A placeholders; no new models.
+
+| Faction | Slot | Starter | Light T1-T3 | Medium T1-T3 | Heavy T1-T3 | Autocannon T1-T3 | Howitzer T1-T3 |
+|---|---|---|---|---|---|---|---|
+| Axis | hull | pz2 | pz2*, luchs, luchs* | pz3, pz4g, panther | tiger1*, tiger1*, tiger1 | - | - |
+| Axis | turret | pz2 | pz2.T02, luchs, luchs.T02 | pz3, pz4g, panther | tiger1*, tiger1*, tiger1 | - | - |
+| Axis | gun | pz2 | pz2.G01, pz3, luchs.G02 | pz4g.G02, pz4g, panther | stug3, tiger1, panther.G02 | pz2*, luchs, luchs* | pz3.G01, stug3.G03, pz4g.G05 |
+| Allies | hull | stuart | stuart*, m24, m24* | crusader, m4_75, comet | matilda2, churchill, pershing | - | - |
+| Allies | turret | stuart | stuart*, m24, m4_75.T02 | crusader, m4_75, comet | matilda2, churchill, pershing | - | - |
+| Allies | gun | stuart | matilda2, crusader, m24 | m4_75, comet, m4_75.G01 | m4_75.G05, pershing, m4_75.G03 | stuart.G01, stuart.G01*, stuart.G01* | crusader.G01, churchill.G02, m4_75.G04 |
+
+Integrated casemates follow the hull: Axis medium T1 StuG III (the whole `stug3`, its casemate is its hull mesh), T2 Jagdpanzer IV
+(`pz4g` `Hull_jagdpanzer_iv` + `Turret_jagdpanzer_iv`), T3 Jagdpanther (`panther` `Hull_jagdpanther` + `Turret_jagdpanther`), each with the
+chosen gun on the conversion's own mount; every other casemate (Axis heavy, Allied, T4-T5) keeps the labelled wedge proxy.
+
+Mounting: a turret (base or variant) sits on the chosen hull's turret ring; the gun goes on the chosen turret's mount (the gun part
+posed for that turret variant, else the base `Gun` node) with its own muzzle; the matched conversion superstructures keep their own
+transform. Kit parts are not drawn in the garage.
+
+**Unified Allied olive (garage only).** For Allies, the UK models (churchill, comet, crusader, matilda2) get a duplicated body
+material with `<id>_albedo_olive.png` (HSV quantile transfer onto the Sherman olive median, markings and weathering kept,
+tracks untouched; stuart, m24, pershing and m7_priest already measure as the same olive, no file); the shared match materials are
+never modified (tested). The Allied wedge proxy uses the olive (`allied_paint.proxy_color`).
 
 ### Limitations and open points
 

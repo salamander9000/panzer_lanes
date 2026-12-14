@@ -1,7 +1,7 @@
 {
 	"id": "garage_playground",
 	"source": "estimated",
-	"note": "View data of the modular progression playground (game/garage/playground.gd), design/specs/modular_garage.md; the sim never reads it. Maps each hull / turret / gun family (gun families autocannon and howitzer: gun only) and tier to an existing base model (assets/models/tanks/<id>.glb) as a visual stand-in; entries with stand_in true are not that tier's own model and the UI says so. casemate: look of the proxy wedge (scales of the hull's own turret size).",
+	"note": "View data of the modular progression playground (game/garage/playground.gd, game/garage/garage_art.gd), design/specs/modular_garage.md; the sim never reads it. factions.<f>.starter + hull / turret / gun .<family>[tier 1..5] (index 0 = null: only the light family has a T0, the starter) + casemate.<family>[tier] map each slot independently to art: model = tank id (assets/models/tanks/<model>.glb), part = a mesh node of <model>_variants.glb (Hull_<v> / Turret_<v> / Gun_<id>; omitted = the base model's own), art_id = the audit tile id of the modular art proposals (design/proposals/modular_*.md; pz2.T02 etc.; a plain model id = the base render), stand_in true = a labelled placeholder (label = the UI text), name = display name (else names[art_id], names[model]). casemate entries: {proxy: true} = the wedge proxy (look: top-level casemate), else {name, art_id, hull, turret} = real art: its own hull part + a turret part (own_transform: sits at the part's own transform, not the hull's turret ring) and the chosen gun. casemate (top level): look of the proxy wedge (scales of the hull's own turret size). allied_paint: see its note.",
 	"names": {
 		"pz2": "Panzer II",
 		"luchs": "Luchs",
@@ -18,56 +18,281 @@
 		"churchill": "Churchill",
 		"pershing": "Pershing",
 		"wespe": "Wespe",
-		"m7_priest": "M7 Priest"
+		"m7_priest": "M7 Priest",
+		"stug3": "StuG III",
+		"jagdpanzer_iv": "Jagdpanzer IV",
+		"jagdpanther": "Jagdpanther",
+		"pz2.T02": "Panzer II Patrol",
+		"luchs.T02": "Luchs Scout",
+		"m4_75.T02": "Open Scout",
+		"pz2.G01": "Panzer II long gun",
+		"luchs.G02": "Luchs long gun",
+		"pz4g.G02": "Panzer IV early gun",
+		"pz3.G01": "Panzer III short gun",
+		"stug3.G03": "StuG III howitzer",
+		"pz4g.G05": "Brummbaer howitzer",
+		"panther.G02": "Jagdpanther gun",
+		"m4_75.G01": "Sherman long gun",
+		"m4_75.G03": "Sherman heavy gun",
+		"m4_75.G04": "Sherman howitzer",
+		"m4_75.G05": "Sherman tank-destroyer gun",
+		"stuart.G01": "Stuart twin MG",
+		"crusader.G01": "Crusader howitzer",
+		"churchill.G02": "Churchill howitzer"
 	},
 	"factions": {
 		"axis": {
 			"title": "Axis",
-			"families": {
+			"starter": {
+				"hull": {"model": "pz2", "art_id": "pz2"},
+				"turret": {"model": "pz2", "art_id": "pz2"},
+				"gun": {"model": "pz2", "art_id": "pz2"}
+			},
+			"hull": {
 				"light": [
-					{"model": "pz2"}, {"model": "pz2", "stand_in": true}, {"model": "luchs"},
-					{"model": "luchs", "stand_in": true}, {"model": "luchs", "stand_in": true}, {"model": "luchs", "stand_in": true}
+					null,
+					{"model": "pz2", "art_id": "pz2", "stand_in": true, "label": "stand-in: Patrol look not built"},
+					{"model": "luchs", "art_id": "luchs"},
+					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: VK 16.02 not built"},
+					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"medium": [
-					{"model": "pz3", "stand_in": true}, {"model": "pz3"}, {"model": "pz4g"},
-					{"model": "panther"}, {"model": "panther", "stand_in": true}, {"model": "panther", "stand_in": true}
+					null,
+					{"model": "pz3", "art_id": "pz3"},
+					{"model": "pz4g", "art_id": "pz4g"},
+					{"model": "panther", "art_id": "panther"},
+					{"model": "panther", "art_id": "panther", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "panther", "art_id": "panther", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"heavy": [
-					{"model": "tiger1", "stand_in": true}, {"model": "tiger1", "stand_in": true}, {"model": "tiger1", "stand_in": true},
-					{"model": "tiger1"}, {"model": "tiger1", "stand_in": true}, {"model": "tiger1", "stand_in": true}
+					null,
+					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "proxy: early heavy not built"},
+					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "proxy: heavy prototype not built"},
+					{"model": "tiger1", "art_id": "tiger1"},
+					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "stand-in: later tier, art not built"}
+				]
+			},
+			"turret": {
+				"light": [
+					null,
+					{"model": "pz2", "part": "Turret_f_37", "art_id": "pz2.T02"},
+					{"model": "luchs", "art_id": "luchs"},
+					{"model": "luchs", "part": "Turret_l_50", "art_id": "luchs.T02"},
+					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"}
+				],
+				"medium": [
+					null,
+					{"model": "pz3", "art_id": "pz3"},
+					{"model": "pz4g", "art_id": "pz4g"},
+					{"model": "panther", "art_id": "panther"},
+					{"model": "panther", "art_id": "panther", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "panther", "art_id": "panther", "stand_in": true, "label": "stand-in: later tier, art not built"}
+				],
+				"heavy": [
+					null,
+					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "proxy: early heavy not built"},
+					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "proxy: heavy prototype not built"},
+					{"model": "tiger1", "art_id": "tiger1"},
+					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "stand-in: later tier, art not built"}
+				]
+			},
+			"gun": {
+				"light": [
+					null,
+					{"model": "pz2", "part": "Gun_kwk36_l45_37", "art_id": "pz2.G01"},
+					{"model": "pz3", "art_id": "pz3"},
+					{"model": "luchs", "part": "Gun_kwk39_l60", "art_id": "luchs.G02"},
+					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"}
+				],
+				"medium": [
+					null,
+					{"model": "pz4g", "part": "Gun_kwk40_l43", "art_id": "pz4g.G02"},
+					{"model": "pz4g", "art_id": "pz4g"},
+					{"model": "panther", "art_id": "panther"},
+					{"model": "panther", "art_id": "panther", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "panther", "art_id": "panther", "stand_in": true, "label": "stand-in: later tier, art not built"}
+				],
+				"heavy": [
+					null,
+					{"model": "stug3", "art_id": "stug3"},
+					{"model": "tiger1", "art_id": "tiger1"},
+					{"model": "panther", "part": "Gun_pak43_3_l71_jagdpanther", "art_id": "panther.G02"},
+					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"autocannon": [
-					{"model": "pz2", "stand_in": true}, {"model": "pz2", "stand_in": true}, {"model": "pz2", "stand_in": true},
-					{"model": "luchs", "stand_in": true}, {"model": "luchs", "stand_in": true}, {"model": "luchs", "stand_in": true}
+					null,
+					{"model": "pz2", "art_id": "pz2", "stand_in": true, "label": "repeat of starter"},
+					{"model": "luchs", "art_id": "luchs"},
+					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "repeat of starter"},
+					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"howitzer": [
-					{"model": "wespe", "stand_in": true}, {"model": "wespe", "stand_in": true}, {"model": "wespe", "stand_in": true},
-					{"model": "wespe", "stand_in": true}, {"model": "wespe", "stand_in": true}, {"model": "wespe", "stand_in": true}
+					null,
+					{"model": "pz3", "part": "Gun_kwk37_l24", "art_id": "pz3.G01"},
+					{"model": "stug3", "part": "Gun_stuh42_105", "art_id": "stug3.G03"},
+					{"model": "pz4g", "part": "Gun_stuh43_150", "art_id": "pz4g.G05"},
+					{"model": "wespe", "art_id": "wespe", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "wespe", "art_id": "wespe", "stand_in": true, "label": "stand-in: later tier, art not built"}
+				]
+			},
+			"casemate": {
+				"medium": [
+					null,
+					{
+						"art_id": "stug3",
+						"name": "StuG III",
+						"hull": {"model": "stug3", "art_id": "stug3"},
+						"turret": {"model": "stug3", "art_id": "stug3"}
+					},
+					{
+						"art_id": "jagdpanzer_iv",
+						"name": "Jagdpanzer IV",
+						"hull": {"model": "pz4g", "part": "Hull_jagdpanzer_iv", "art_id": "pz4g.H02"},
+						"turret": {"model": "pz4g", "part": "Turret_jagdpanzer_iv", "art_id": "pz4g.T02", "own_transform": true}
+					},
+					{
+						"art_id": "jagdpanther",
+						"name": "Jagdpanther",
+						"hull": {"model": "panther", "part": "Hull_jagdpanther", "art_id": "panther.H01"},
+						"turret": {"model": "panther", "part": "Turret_jagdpanther", "art_id": "panther.T02", "own_transform": true}
+					},
+					{"proxy": true},
+					{"proxy": true}
+				],
+				"heavy": [
+					null,
+					{"proxy": true},
+					{"proxy": true},
+					{"proxy": true},
+					{"proxy": true},
+					{"proxy": true}
 				]
 			}
 		},
 		"allies": {
 			"title": "Allies",
-			"families": {
+			"starter": {
+				"hull": {"model": "stuart", "art_id": "stuart"},
+				"turret": {"model": "stuart", "art_id": "stuart"},
+				"gun": {"model": "stuart", "art_id": "stuart"}
+			},
+			"hull": {
 				"light": [
-					{"model": "stuart"}, {"model": "stuart", "stand_in": true}, {"model": "m24"},
-					{"model": "m24", "stand_in": true}, {"model": "m24", "stand_in": true}, {"model": "m24", "stand_in": true}
+					null,
+					{"model": "stuart", "art_id": "stuart", "stand_in": true, "label": "stand-in: Patrol look not built"},
+					{"model": "m24", "art_id": "m24"},
+					{"model": "m24", "art_id": "m24", "stand_in": true, "label": "stand-in: Hellcat not built"},
+					{"model": "m24", "art_id": "m24", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "m24", "art_id": "m24", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"medium": [
-					{"model": "crusader", "stand_in": true}, {"model": "crusader"}, {"model": "m4_75"},
-					{"model": "comet"}, {"model": "comet", "stand_in": true}, {"model": "comet", "stand_in": true}
+					null,
+					{"model": "crusader", "art_id": "crusader"},
+					{"model": "m4_75", "art_id": "m4_75"},
+					{"model": "comet", "art_id": "comet"},
+					{"model": "comet", "art_id": "comet", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "comet", "art_id": "comet", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"heavy": [
-					{"model": "matilda2", "stand_in": true}, {"model": "matilda2"}, {"model": "churchill"},
-					{"model": "pershing"}, {"model": "pershing", "stand_in": true}, {"model": "pershing", "stand_in": true}
+					null,
+					{"model": "matilda2", "art_id": "matilda2"},
+					{"model": "churchill", "art_id": "churchill"},
+					{"model": "pershing", "art_id": "pershing"},
+					{"model": "pershing", "art_id": "pershing", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "pershing", "art_id": "pershing", "stand_in": true, "label": "stand-in: later tier, art not built"}
+				]
+			},
+			"turret": {
+				"light": [
+					null,
+					{"model": "stuart", "art_id": "stuart", "stand_in": true, "label": "repeat of starter"},
+					{"model": "m24", "art_id": "m24"},
+					{"model": "m4_75", "part": "Turret_m10", "art_id": "m4_75.T02"},
+					{"model": "m24", "art_id": "m24", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "m24", "art_id": "m24", "stand_in": true, "label": "stand-in: later tier, art not built"}
+				],
+				"medium": [
+					null,
+					{"model": "crusader", "art_id": "crusader"},
+					{"model": "m4_75", "art_id": "m4_75"},
+					{"model": "comet", "art_id": "comet"},
+					{"model": "comet", "art_id": "comet", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "comet", "art_id": "comet", "stand_in": true, "label": "stand-in: later tier, art not built"}
+				],
+				"heavy": [
+					null,
+					{"model": "matilda2", "art_id": "matilda2"},
+					{"model": "churchill", "art_id": "churchill"},
+					{"model": "pershing", "art_id": "pershing"},
+					{"model": "pershing", "art_id": "pershing", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "pershing", "art_id": "pershing", "stand_in": true, "label": "stand-in: later tier, art not built"}
+				]
+			},
+			"gun": {
+				"light": [
+					null,
+					{"model": "matilda2", "art_id": "matilda2"},
+					{"model": "crusader", "art_id": "crusader"},
+					{"model": "m24", "art_id": "m24"},
+					{"model": "m24", "art_id": "m24", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "m24", "art_id": "m24", "stand_in": true, "label": "stand-in: later tier, art not built"}
+				],
+				"medium": [
+					null,
+					{"model": "m4_75", "art_id": "m4_75"},
+					{"model": "comet", "art_id": "comet"},
+					{"model": "m4_75", "part": "Gun_m1a1_76", "art_id": "m4_75.G01"},
+					{"model": "comet", "art_id": "comet", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "comet", "art_id": "comet", "stand_in": true, "label": "stand-in: later tier, art not built"}
+				],
+				"heavy": [
+					null,
+					{"model": "m4_75", "part": "Gun_m7_3in", "art_id": "m4_75.G05"},
+					{"model": "pershing", "art_id": "pershing"},
+					{"model": "m4_75", "part": "Gun_m3_90_m36", "art_id": "m4_75.G03"},
+					{"model": "pershing", "art_id": "pershing", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "pershing", "art_id": "pershing", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"autocannon": [
-					{"model": "stuart", "stand_in": true}, {"model": "stuart", "stand_in": true}, {"model": "stuart", "stand_in": true},
-					{"model": "stuart", "stand_in": true}, {"model": "stuart", "stand_in": true}, {"model": "stuart", "stand_in": true}
+					null,
+					{"model": "stuart", "part": "Gun_m2hb_twin", "art_id": "stuart.G01"},
+					{"model": "stuart", "part": "Gun_m2hb_twin", "art_id": "stuart.G01", "stand_in": true, "label": "repeat of starter"},
+					{"model": "stuart", "part": "Gun_m2hb_twin", "art_id": "stuart.G01", "stand_in": true, "label": "repeat of starter"},
+					{"model": "stuart", "art_id": "stuart", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "stuart", "art_id": "stuart", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"howitzer": [
-					{"model": "m7_priest", "stand_in": true}, {"model": "m7_priest", "stand_in": true}, {"model": "m7_priest", "stand_in": true},
-					{"model": "m7_priest", "stand_in": true}, {"model": "m7_priest", "stand_in": true}, {"model": "m7_priest", "stand_in": true}
+					null,
+					{"model": "crusader", "part": "Gun_qf3in_how", "art_id": "crusader.G01"},
+					{"model": "churchill", "part": "Gun_qf95_how", "art_id": "churchill.G02"},
+					{"model": "m4_75", "part": "Gun_m4_105", "art_id": "m4_75.G04"},
+					{"model": "m7_priest", "art_id": "m7_priest", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "m7_priest", "art_id": "m7_priest", "stand_in": true, "label": "stand-in: later tier, art not built"}
+				]
+			},
+			"casemate": {
+				"medium": [
+					null,
+					{"proxy": true},
+					{"proxy": true},
+					{"proxy": true},
+					{"proxy": true},
+					{"proxy": true}
+				],
+				"heavy": [
+					null,
+					{"proxy": true},
+					{"proxy": true},
+					{"proxy": true},
+					{"proxy": true},
+					{"proxy": true}
 				]
 			}
 		}
@@ -79,6 +304,12 @@
 		"height_scale": 0.45,
 		"front_slope": 0.35,
 		"gun_inset_m": 0.3
+	},
+	"allied_paint": {
+		"note": "Garage only (ADR 0065): every assembled Allied mesh whose model id is listed here and has the texture file gets a duplicated body material with albedo_map swapped to the unified olive drab atlas (tracks, shared resources and the match are untouched). A listed id without the file is skipped (logged once). proxy_color = flat colour of the Allied casemate wedge (Sherman painted median).",
+		"texture": "res://assets/textures/tanks/%s/%s_albedo_olive.png",
+		"ids": ["churchill", "comet", "crusader", "matilda2"],
+		"proxy_color": "#4d4728"
 	},
 	"no_visual": "no visual part"
 }

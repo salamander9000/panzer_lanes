@@ -18,22 +18,26 @@ extends RefCounted
 ## switching the casemate off brings the owned turret back). Helpers: [method make_part], [method starter_build].
 ##
 ## **Modes.** `sandbox`: every family is owned at every tier, buying is free, gold is not used. `demo`: a finite budget
-## (`rules.demo_budget`), only tier 0 of every family owned at the start. Each mode keeps its own gold, ownership, equipped and
+## (`rules.demo_budget`), only the starters owned at the start (T0 of each slot's starter family, T0 of engine and radio). Each mode keeps its own gold, ownership, equipped and
 ## pending build; [method set_mode] switches without losing the other. The saved builds are per session and shared by both modes.
 ##
+## **One starter per slot** (ADR 0065). Tier 0 exists only in the slot's starter family (`rules.starter_family`: light hull, light turret,
+## light gun; engine / radio have one family); every other family has no T0 (`null` in the data) and branches at T1, so `(medium, 0)`
+## is not a part ([method has_part], reason code `no_tier0`). The starter is the shared root of every family and is never lost.
+##
 ## **Ownership.** Owned tiers of a slot family are `0..max` ([method owned_max_tier]); lower tiers are always kept, nothing is
-## ever sold. Buying tier t when tier m is owned costs the cumulative price of tiers m+1..t and grants all of them. Re-equipping
-## an owned tier is free.
+## ever sold. Buying tier t when tier m is owned costs the cumulative price of tiers m+1..t and grants all of them (a family
+## without a T0 starts at m = 0 = nothing owned, so T1..t are paid). Re-equipping an owned tier is free.
 ##
 ## **Editing and applying.** [method select] / [method set_casemate] only edit the **pending** build (a preview: it may be invalid,
 ## [method validate] explains why). [method apply] is atomic: it validates the whole pending build (rules, capacity, gold), buys
 ## every unowned part and makes it the equipped build, or changes nothing. This lets the player change several slots at once
 ## (a bigger hull and a bigger gun) although each step alone would be over capacity.
 ##
-## **Reason codes** of [method validate] (`{code, slot, text, hard, slots}`): `unknown_part` (slot has no such family / tier),
+## **Reason codes** of [method validate] (`{code, slot, text, hard, slots}`): `unknown_part` (slot has no such family / tier), `no_tier0` (T0 of a non-starter family, which does not exist),
 ## `casemate_hull` (casemate on a hull that cannot carry one), `incompatible` (a mount / gun pair the data forbids; the reason also carries the optional hints `fix_gun` / `fix_mount`),
-## `over_capacity` (CP used above the hull's capacity), `no_gold` (the purchases cost more than the gold). `hard` is true for the
-## first three (a combination that can never work); `slots` lists the slots involved.
+## `over_capacity` (CP used above the hull's capacity), `no_gold` (the purchases cost more than the gold). `hard` is true for
+## the structural ones, all but the last two (a combination that can never work); `slots` lists the slots involved.
 ## Pure and deterministic: no nodes, no clock, no RNG.
 
 ## Default location of the data file.
@@ -139,7 +143,43 @@ func gun_allowed(mount: String, gun_family: String) -> bool:
 	return _incompatibility(mount, gun_family).is_empty()
 
 
-## A copy of the data row of a part (`price`, `capacity`, `cp`, ... of that slot), empty when unknown.
+## The starter family of [param slot] (data `rules.starter_family`; a slot with a single family, engine / radio, is its own starter), "" when unknown.
+## Only this family has a tier 0.
+func starter_family(slot: String) -> String:
+	var sf: Variant = _rules().get("starter_family")
+	if sf is Dictionary and (sf as Dictionary).get(slot) is String:
+		return str(sf[slot])
+	var fams := _slot_families(slot)
+	return str(fams.keys()[0]) if fams.size() == 1 else ""
+
+
+## The tier a switch to [param family] selects when [param from_tier] is pending: the same tier, but T1 when that is T0 and the family has no T0
+## (only the starter family has one: other families branch at T1). Selecting never buys anything.
+func tier_for_family(slot: String, family: String, from_tier: int) -> int:
+	if from_tier < 1 and _slot_families(slot).has(family) and family != starter_family(slot):
+		return 1
+	return from_tier
+
+
+## The family a part at [param tier] belongs to when [param family] is shown: the slot's starter family at tier 0 (the shared starter),
+## else [param family] unchanged. This is what the T0 button selects whatever family is shown.
+func family_for_tier(slot: String, family: String, tier: int) -> String:
+	if tier == 0 and _slot_families(slot).has(starter_family(slot)):
+		return starter_family(slot)
+	return family
+
+
+## The text of the `no_tier0` reason ("Medium hull starts at T1; T0 is the shared starter"): the single source for the UI.
+func missing_part_text(slot: String, family: String) -> String:
+	return "%s starts at T1; T0 is the shared starter" % family_name(slot, family)
+
+
+## True when the part exists: the family and tier are in the data and the row is not a missing T0 (T0 only exists in the starter family).
+func has_part(slot: String, family: String, tier: int) -> bool:
+	return not _row(slot, family, tier).is_empty()
+
+
+## A copy of the data row of a part (`price`, `capacity`, `cp`, ... of that slot), empty when unknown or when it does not exist (T0 of a non-starter family).
 func part_info(slot: String, family: String, tier: int) -> Dictionary:
 	return _row(slot, family, tier).duplicate()
 
@@ -228,7 +268,8 @@ func revert() -> void:
 	s["pending"] = _copy_build(s["equipped"])
 
 
-## The highest owned tier of a slot family (-1 for an unknown family); tiers 0..max are owned. Sandbox: the top tier of everything.
+## The highest owned tier of a slot family (-1 for an unknown family). For the starter family tiers 0..max are owned; a family without a T0
+## owns tiers 1..max, so 0 means nothing of it is owned. Sandbox: the top tier of everything (only existing parts count).
 func owned_max_tier(slot: String, family: String) -> int:
 	if not _slot_families(slot).has(family):
 		return -1
@@ -287,7 +328,10 @@ func rule_reasons(build: Dictionary) -> Array[Dictionary]:
 		var ok := part is Dictionary and not _row(slot, str(part.get("family", "")), int(part.get("tier", -1))).is_empty()
 		if not ok:
 			broken = true
-			reasons.append(_reason("unknown_part", slot, "Unknown %s part" % slot, true, [slot]))
+			if part is Dictionary:
+				reasons.append(_missing_part_reason(slot, str(part.get("family", "")), int(part.get("tier", -1))))
+			else:
+				reasons.append(_reason("unknown_part", slot, "Unknown %s part" % slot, true, [slot]))
 	if broken:
 		return reasons
 	var hull_family := str(build["hull"]["family"])
@@ -320,7 +364,7 @@ func option_status(slot: String, family: String, tier: int) -> Dictionary:
 	var row := _row(slot, family, tier)
 	if row.is_empty():
 		return {"owned": false, "buy_cost": 0, "cp": 0, "capacity": 0, "blocked": true,
-			"reasons": [_reason("unknown_part", slot, "Unknown %s part" % slot, true, [slot])]}
+			"reasons": [_missing_part_reason(slot, family, tier)]}
 	var cand := pending()
 	cand[slot] = make_part(family, tier)
 	var buy := 0
@@ -378,7 +422,8 @@ func compare(from_build: Dictionary, to_build: Dictionary) -> Dictionary:
 ## Applies the pending build **atomically**: `{ok, reasons, spent, bought}`. It must pass [method validate] (rules, capacity, gold);
 ## then every unowned part is bought (gold deducted in demo, `bought` = the items of [method purchase_cost]), equipped := pending.
 ## On failure nothing changes (`ok` false, `reasons` filled). With the casemate on, an unowned pending turret is not bought: the
-## equipped turret keeps its family and drops to the highest owned tier of it.
+## equipped turret keeps its family and drops to the highest owned tier of it, or to the starter turret (T0) when that is below T1
+## (nothing of the family owned, or the pending entry is a stale `(family, 0)` of a family without a T0, e.g. a recalled old build).
 func apply() -> Dictionary:
 	var s := _st()
 	var pend: Dictionary = s["pending"]
@@ -394,7 +439,11 @@ func apply() -> Dictionary:
 	var eq := _copy_build(pend)
 	if bool(eq.get("casemate", false)):
 		var tf := str(eq["turret"]["family"])
-		eq["turret"] = make_part(tf, mini(int(eq["turret"]["tier"]), owned_max_tier("turret", tf)))
+		var kept := mini(int(eq["turret"]["tier"]), owned_max_tier("turret", tf))
+		if kept < 1 and tf != starter_family("turret"):
+			eq["turret"] = make_part(starter_family("turret"), 0)   # nothing of that family is owned (no T0 outside the starter family)
+		else:
+			eq["turret"] = make_part(tf, kept)
 	s["equipped"] = eq
 	s["pending"] = _copy_build(eq)
 	return {"ok": true, "reasons": [], "spent": int(cost["gold"]), "bought": cost["items"]}
@@ -463,9 +512,9 @@ func state_hash() -> int:
 # --- data validation (tools/validate_data.gd) ---------------------------------------------------------------------
 
 ## Structural check of a parsed `playground.json`; problems as readable lines, empty = fine. Never crashes on malformed input (wrong types
-## give errors). Checks: keys and types, whole non-negative numbers, 6 complete tiers per family, tier 0 free, prices not falling with tier,
+## give errors). Checks: keys and types, whole non-negative numbers, 6 tiers per family (a full row each, except the `null` T0 of every non-starter family), the starter family's tier 0 free, prices not falling with tier,
 ## hull capacity rising with tier and family weight, hull mobility falling with tier (heavy the most), casemate cp in (0, matching turret cp),
-## rules, the demo budget buying at least the cheapest tier 1 part, and that the starter build is valid at tier 0.
+## rules, the demo budget buying at least the cheapest tier 1 part, `rules.starter_family` (a family per slot, the only one with a T0) and that the starter build is made of those starters and is valid.
 static func validate_data(d: Dictionary) -> PackedStringArray:
 	var errs := PackedStringArray()
 	var rel := "garage/playground.json"
@@ -501,13 +550,35 @@ static func validate_data(d: Dictionary) -> PackedStringArray:
 		"engine": ["price", "cp", "mobility"],
 		"radio": ["price", "cp", "utility"],
 	}
+	var rules_in: Dictionary = d["rules"]
+	var sf_in: Variant = rules_in.get("starter_family")
+	if not (sf_in is Dictionary):
+		errs.append("%s: rules.starter_family is missing (an object: slot -> the family that has tier 0)" % rel)
+	else:
+		for k: Variant in sf_in:
+			if not (k is String) or not need.has(k):
+				errs.append("%s: rules.starter_family has an unknown slot '%s'" % [rel, str(k)])
+	var starters: Dictionary = {}   # slot -> its starter family ("" = unknown, reported)
 	for slot: String in SLOTS:
 		if not (slots.get(slot) is Dictionary) or (slots[slot] as Dictionary).is_empty():
 			errs.append("%s: slots.%s needs at least one family" % [rel, slot])
 			continue
 		var fams: Dictionary = slots[slot]
+		var starter := ""
+		var listed: Variant = (sf_in as Dictionary).get(slot) if sf_in is Dictionary else null
+		if listed != null:
+			if listed is String and fams.has(listed):
+				starter = str(listed)
+			else:
+				errs.append("%s: rules.starter_family.%s must name a %s family" % [rel, slot, slot])
+		elif fams.size() == 1:
+			starter = str(fams.keys()[0])   # a single family is its own starter
+		elif sf_in is Dictionary:
+			errs.append("%s: rules.starter_family.%s is missing" % [rel, slot])
+		starters[slot] = starter
 		for fam: Variant in fams:
-			errs.append_array(_check_family(fams[fam], "%s: slots.%s.%s" % [rel, slot, str(fam)], need[slot], n, true))
+			var t0 := "any" if starter == "" else ("full" if str(fam) == starter else "none")
+			errs.append_array(_check_family(fams[fam], "%s: slots.%s.%s" % [rel, slot, str(fam)], need[slot], n, true, t0))
 	for slot: Variant in slots:
 		if not need.has(str(slot)):
 			errs.append("%s: unknown slot '%s'" % [rel, str(slot)])
@@ -519,7 +590,7 @@ static func validate_data(d: Dictionary) -> PackedStringArray:
 		var fams: Dictionary = slots[slot]
 		for fam: String in fams:
 			var rows: Array = fams[fam]["tiers"]
-			for t in range(1, n):
+			for t in range(_first_tier(rows) + 1, n):
 				if int(rows[t]["price"]) < int(rows[t - 1]["price"]):
 					errs.append("%s: slots.%s.%s price must not fall with tier (tier %d)" % [rel, slot, fam, t])
 			if cheapest_t1 < 0 or int(rows[1]["price"]) < cheapest_t1:
@@ -528,21 +599,23 @@ static func validate_data(d: Dictionary) -> PackedStringArray:
 	var hulls: Dictionary = slots["hull"]
 	for fam: String in hulls:
 		var rows: Array = hulls[fam]["tiers"]
-		for t in range(1, n):
+		for t in range(_first_tier(rows) + 1, n):
 			if int(rows[t]["capacity"]) <= int(rows[t - 1]["capacity"]):
 				errs.append("%s: slots.hull.%s capacity must rise with tier (tier %d)" % [rel, fam, t])
 			if int(rows[t]["mobility"]) >= int(rows[t - 1]["mobility"]):
 				errs.append("%s: slots.hull.%s mobility must fall with tier (tier %d)" % [rel, fam, t])
 	if hulls.has("light") and hulls.has("medium") and hulls.has("heavy"):
-		for t in n:
+		for t in n:   # compared where all three exist (a family without T0 starts at tier 1)
+			if not (hulls["light"]["tiers"][t] is Dictionary and hulls["medium"]["tiers"][t] is Dictionary and hulls["heavy"]["tiers"][t] is Dictionary):
+				continue
 			var cl := int(hulls["light"]["tiers"][t]["capacity"])
 			var cmed := int(hulls["medium"]["tiers"][t]["capacity"])
 			var ch := int(hulls["heavy"]["tiers"][t]["capacity"])
 			if not (cl < cmed and cmed < ch):
 				errs.append("%s: slots.hull capacity must be light < medium < heavy at tier %d" % [rel, t])
-		var drop_l := int(hulls["light"]["tiers"][0]["mobility"]) - int(hulls["light"]["tiers"][n - 1]["mobility"])
-		var drop_m := int(hulls["medium"]["tiers"][0]["mobility"]) - int(hulls["medium"]["tiers"][n - 1]["mobility"])
-		var drop_h := int(hulls["heavy"]["tiers"][0]["mobility"]) - int(hulls["heavy"]["tiers"][n - 1]["mobility"])
+		var drop_l := int(hulls["light"]["tiers"][1]["mobility"]) - int(hulls["light"]["tiers"][n - 1]["mobility"])   # from tier 1: every family has it
+		var drop_m := int(hulls["medium"]["tiers"][1]["mobility"]) - int(hulls["medium"]["tiers"][n - 1]["mobility"])
+		var drop_h := int(hulls["heavy"]["tiers"][1]["mobility"]) - int(hulls["heavy"]["tiers"][n - 1]["mobility"])
 		if not (drop_h > drop_m and drop_m > drop_l):
 			errs.append("%s: slots.hull mobility must decline steepest for heavy, then medium, then light" % rel)
 	# casemate
@@ -562,14 +635,19 @@ static func validate_data(d: Dictionary) -> PackedStringArray:
 		if not (h is String) or not hulls.has(hs):
 			errs.append("%s: casemate.allowed_hulls %s is not a hull family" % [rel, hs])
 			continue
+		if hs == str(starters.get("hull", "")):
+			errs.append("%s: casemate.allowed_hulls %s is the starter hull family (the casemate has no tier 0)" % [rel, hs])
+			continue
 		if not cfams.has(hs) or not (slots["turret"] as Dictionary).has(hs):
 			errs.append("%s: casemate.families needs '%s' (and a turret family of that name to compare with)" % [rel, hs])
 			continue
-		var crows := _check_family(cfams[hs], "%s: casemate.families.%s" % [rel, hs], ["cp", "hp", "protection", "vision", "turn"], n, false)
+		var crows := _check_family(cfams[hs], "%s: casemate.families.%s" % [rel, hs], ["cp", "hp", "protection", "vision", "turn"], n, false, "none")
 		errs.append_array(crows)
 		if not crows.is_empty():
 			continue
 		for t in n:
+			if not (cfams[hs]["tiers"][t] is Dictionary) or not (slots["turret"][hs]["tiers"][t] is Dictionary):
+				continue   # tier 0: the casemate follows a hull, and no non-starter hull has a T0
 			var crow: Dictionary = cfams[hs]["tiers"][t]
 			var cc := int(crow["cp"])
 			var tc := int(slots["turret"][hs]["tiers"][t]["cp"])
@@ -622,6 +700,8 @@ static func validate_data(d: Dictionary) -> PackedStringArray:
 			if not (p is Dictionary) or not (p.get("family") is String) or not _is_whole(p.get("tier")) or int(p["tier"]) != 0 \
 					or not (slots[slot] as Dictionary).has(p["family"]):
 				errs.append("%s: rules.starter_build.%s must be a known family at tier 0" % [rel, slot])
+			elif str(starters.get(slot, "")) != "" and str(p["family"]) != str(starters[slot]):
+				errs.append("%s: rules.starter_build.%s must be the starter family '%s' (only it has tier 0)" % [rel, slot, str(starters[slot])])
 		if (sb as Dictionary).has("casemate") and not ((sb as Dictionary)["casemate"] is bool):
 			errs.append("%s: rules.starter_build.casemate must be a bool" % rel)
 	if not errs.is_empty():
@@ -662,8 +742,14 @@ static func _check_mount_coverage(slots: Dictionary, inc: Array) -> PackedString
 	return errs
 
 
+## 0 when tier 0 of [param rows] exists, 1 when it is `null` (the family starts at tier 1).
+static func _first_tier(rows: Array) -> int:
+	return 0 if rows[0] is Dictionary else 1
+
+
 ## Checks one family block `{name?, tiers: [row x n]}`: every row has all [param keys] as whole numbers >= 0; `price` (when listed) is 0 at tier 0.
-static func _check_family(fam: Variant, where: String, keys: Array, n: int, has_price: bool) -> PackedStringArray:
+## [param t0]: `full` (the starter family: tier 0 must be a row), `none` (any other family: tier 0 must be `null`) or `any` (not checked).
+static func _check_family(fam: Variant, where: String, keys: Array, n: int, has_price: bool, t0: String = "any") -> PackedStringArray:
 	var errs := PackedStringArray()
 	if not (fam is Dictionary) or not ((fam as Dictionary).get("tiers") is Array):
 		errs.append("%s: needs a 'tiers' array" % where)
@@ -675,8 +761,14 @@ static func _check_family(fam: Variant, where: String, keys: Array, n: int, has_
 		errs.append("%s: tiers has %d rows, need %d" % [where, rows.size(), n])
 		return errs
 	for t in n:
+		if t == 0 and t0 == "none":
+			if rows[0] != null:
+				errs.append("%s: tier 0 must be null (only the starter family has a tier 0; families branch at tier 1)" % where)
+			continue
+		if t == 0 and t0 == "any" and rows[0] == null:
+			continue
 		if not (rows[t] is Dictionary):
-			errs.append("%s: tier %d must be an object" % [where, t])
+			errs.append("%s: tier %d must be %s" % [where, t, "an object" if t > 0 or t0 != "full" else "an object (the starter family needs a tier 0)"])
 			continue
 		for k: String in keys:
 			var v: Variant = (rows[t] as Dictionary).get(k)
@@ -808,6 +900,14 @@ func _status(row: Dictionary, owned: bool, buy: int, cand: Dictionary, slot: Str
 
 func _reason(code: String, slot: String, text: String, hard: bool, involved: Array) -> Dictionary:
 	return {"code": code, "slot": slot, "text": text, "hard": hard, "slots": involved}
+
+
+## Why `(slot, family, tier)` is not a part: `no_tier0` for the missing T0 of a known non-starter family, else `unknown_part`.
+func _missing_part_reason(slot: String, family: String, tier: int) -> Dictionary:
+	var fams := _slot_families(slot)
+	if tier == 0 and fams.has(family) and family != starter_family(slot):
+		return _reason("no_tier0", slot, missing_part_text(slot, family), true, [slot])
+	return _reason("unknown_part", slot, "Unknown %s part" % slot, true, [slot])
 
 
 func _fresh_state(mode: String) -> Dictionary:

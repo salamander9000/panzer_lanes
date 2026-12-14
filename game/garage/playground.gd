@@ -57,6 +57,7 @@ const COL_GOLD: Color = Color(1.0, 0.86, 0.35)
 
 var _pg: ModularPlayground = ModularPlayground.from_file()
 var _view: Dictionary = {}
+var _art: GarageArt
 var _faction: String = "axis"
 var _auto_rotate: bool = true
 var _yaw_deg: float = 150.0
@@ -104,6 +105,7 @@ var _old_button: Button
 
 func _ready() -> void:
 	_view = _load_view()
+	_art = GarageArt.new(_view)
 	_build_world()
 	_build_ui()
 	_apply_user_args()
@@ -210,6 +212,11 @@ func auto_rotate() -> bool:
 ## The assembled pending model (see [GarageBuilder]).
 func tank_model() -> Node3D:
 	return _model
+
+
+## The art ids of the shown model (`{hull, turret, gun, casemate}`, the audit ids of the art proposals, see [GarageArt]); empty without a model.
+func art_ids() -> Dictionary:
+	return (_model.get_meta("art_ids", {}) as Dictionary) if _model != null else {}
 
 
 ## The tank model ids the pending build is shown with: `{hull, turret, gun, casemate}` (`turret` is "" with the casemate on).
@@ -339,17 +346,10 @@ static func _load_view() -> Dictionary:
 	return {}
 
 
-## The visual entry of (slot, family, tier) in the current faction: `{model, stand_in, name}`; empty for engine / radio.
+## The visual entry of (slot, family, tier) in the current faction ([method GarageArt.entry]: `{model, part, art_id, stand_in, label, name}`);
+## empty for engine / radio. Tier 0 is the shared starter.
 func _visual(slot: String, family: String, tier: int) -> Dictionary:
-	if slot not in VISUAL_SLOTS:
-		return {}
-	var fac: Dictionary = (_view.get("factions", {}) as Dictionary).get(_faction, {})
-	var rows: Array = (fac.get("families", {}) as Dictionary).get(family, [])
-	if tier < 0 or tier >= rows.size():
-		return {}
-	var e: Dictionary = rows[tier]
-	var id := str(e.get("model", ""))
-	return {"model": id, "stand_in": bool(e.get("stand_in", false)), "name": str((_view.get("names", {}) as Dictionary).get(id, id))}
+	return _art.entry(_faction, slot, family, tier)
 
 
 func _model_ids(pend: Dictionary) -> Dictionary:
@@ -359,6 +359,11 @@ func _model_ids(pend: Dictionary) -> Dictionary:
 			continue
 		var p: Dictionary = pend[slot]
 		out[slot] = str(_visual(slot, str(p["family"]), int(p["tier"])).get("model", ""))
+	if bool(out["casemate"]):   # a real casemate model replaces the hull too (the StuG III, the Jagdpanzer IV)
+		var hull: Dictionary = pend["hull"]
+		var ce := _art.casemate_entry(_faction, str(hull["family"]), int(hull["tier"]))
+		if not ce.is_empty() and not bool(ce.get("proxy", false)):
+			out["hull"] = str((ce["hull"] as Dictionary)["model"])
 	return out
 
 
@@ -465,8 +470,7 @@ func _place_camera() -> void:
 # --- model --------------------------------------------------------------------------------------------------------------------
 
 func _rebuild_model(pend: Dictionary) -> void:
-	var ids := _model_ids(pend)
-	var key := "%s|%s|%s|%s|%s" % [ids["hull"], ids["turret"], ids["gun"], ids["casemate"], _faction]
+	var key := "%s|%s" % [_faction, [pend["hull"], pend["turret"], pend["gun"], pend["casemate"]]]
 	if key == _model_key and _model != null:
 		return
 	_model_key = key
@@ -474,10 +478,7 @@ func _rebuild_model(pend: Dictionary) -> void:
 		_pivot.remove_child(_model)
 		_model.free()
 		_model = null
-	if bool(ids["casemate"]):
-		_model = GarageBuilder.build_casemate(str(ids["hull"]), str(ids["gun"]), _view.get("casemate", {}) as Dictionary)
-	else:
-		_model = GarageBuilder.build(str(ids["hull"]), str(ids["turret"]), str(ids["gun"]))
+	_model = _art.build(_faction, pend)
 	if _model != null:
 		_pivot.add_child(_model)
 		_measure_model()
@@ -899,13 +900,13 @@ static func _box(fill: Color, border: Color, border_w: int) -> StyleBoxFlat:
 # --- UI behaviour -------------------------------------------------------------------------------------------------------------
 
 func _on_family(slot: String, family: String) -> void:
-	var tier := int((_pg.pending()[slot] as Dictionary)["tier"])
-	select_option(slot, family, tier)
+	select_option(slot, family, _pg.tier_for_family(slot, family, int((_pg.pending()[slot] as Dictionary)["tier"])))
 
 
+## A tier button selects that tier of the shown family; the family the sim says it belongs to ([method ModularPlayground.family_for_tier]:
+## the starter family at T0).
 func _on_tier(slot: String, tier: int) -> void:
-	var family := str((_pg.pending()[slot] as Dictionary)["family"])
-	select_option(slot, family, tier)
+	select_option(slot, _pg.family_for_tier(slot, str((_pg.pending()[slot] as Dictionary)["family"]), tier), tier)
 
 
 ## Mouse over a family button ([param tier] -1: the pending tier) or a tier button ([param family] "": the pending family).
@@ -982,7 +983,8 @@ func _refresh_slot(slot: String, pend: Dictionary, eq: Dictionary, reasons: Arra
 	var blocked_by: Dictionary = {}   # reason text -> names of the blocked families (one note per text)
 	for f: String in (ui["family_buttons"] as Dictionary):
 		var b := (ui["family_buttons"] as Dictionary)[f] as Button
-		var st := _pg.option_status(slot, f, tier)
+		var ftier := _pg.tier_for_family(slot, f, tier)   # what a click selects (T1 for a family without T0 while T0 is pending)
+		var st := _pg.option_status(slot, f, ftier)
 		var is_pending := f == fam
 		var is_eq := str((eq[slot] as Dictionary)["family"]) == f
 		var blocked := bool(st["blocked"]) and not is_pending
@@ -1001,13 +1003,14 @@ func _refresh_slot(slot: String, pend: Dictionary, eq: Dictionary, reasons: Arra
 			(blocked_by[why] as Array).append(f.capitalize())
 		_style_button(b, fill, border, font, 3 if is_eq else 2)
 		b.disabled = blocked or locked
-		b.tooltip_text = ("Blocked: " + _block_text(slot, st) if blocked else _option_line(slot, f, tier, pend, eq)) + "\n" + _pg.family_desc(slot, f)
-	# tier buttons
+		b.tooltip_text = ("Blocked: " + _block_text(slot, st) if blocked else _option_line(slot, f, ftier, pend, eq)) + "\n" + _pg.family_desc(slot, f)
+	# tier buttons; the family of each is the sim's call (T0 = the starter family, whatever family is shown)
 	for t in _pg.tier_count():
 		var b := tier_button(slot, t)
-		var st := _pg.option_status(slot, fam, t)
-		var is_pending := t == tier
-		var is_eq := _part_is(eq, slot, fam, t)
+		var tfam := _pg.family_for_tier(slot, fam, t)
+		var st := _pg.option_status(slot, tfam, t)
+		var is_pending := _part_is(pend, slot, tfam, t)
+		var is_eq := _part_is(eq, slot, tfam, t)
 		var owned := bool(st["owned"])
 		var buy := int(st["buy_cost"])
 		var blocked := bool(st["blocked"]) and not is_pending
@@ -1042,9 +1045,10 @@ func _refresh_slot(slot: String, pend: Dictionary, eq: Dictionary, reasons: Arra
 		if is_pending and bool(st["blocked"]):
 			border = COL_BAD   # the pending part is part of a rule violation
 		_style_button(b, fill, border, font, bw)
-		b.text = "T%d\n%s" % [t, sub]
+		var head := "Starter" if t == 0 else "T%d" % t
+		b.text = "%s\n%s" % [head, sub]
 		b.disabled = blocked or locked
-		var tip := "%s T%d" % [_pg.family_name(slot, fam), t]
+		var tip := "%s T%d" % [_pg.family_name(slot, tfam), t]
 		if slot == "hull":
 			tip += " · provides %d CP" % int(st["capacity"])
 		else:
@@ -1055,7 +1059,9 @@ func _refresh_slot(slot: String, pend: Dictionary, eq: Dictionary, reasons: Arra
 			tip += "\nBuy cost: %d gold (cumulative from your highest owned tier)" % buy
 		elif is_eq:
 			tip += "\nEquipped"
-		b.tooltip_text = tip + "\n" + _option_line(slot, fam, t, pend, eq)
+		if tfam != fam:   # the T0 button of a family without a T0
+			tip += "\n" + _pg.missing_part_text(slot, fam)
+		b.tooltip_text = tip + "\n" + _option_line(slot, tfam, t, pend, eq)
 	# info line
 	var info := _slot_info(slot, pend, eq)
 	(ui["info"] as Label).text = info
@@ -1105,6 +1111,8 @@ static func _reason_text(r: Dictionary, slot: String) -> String:
 func _option_line(slot: String, family: String, tier: int, pend: Dictionary, eq: Dictionary, with_name: bool = true) -> String:
 	var st := _pg.option_status(slot, family, tier)
 	var parts: Array[String] = []
+	if not _pg.has_part(slot, family, tier):   # no T0 outside the starter family: never shown as free or buyable
+		return "%s T%d · BLOCKED: %s" % [_pg.family_name(slot, family), tier, _block_text(slot, st)]
 	if with_name:
 		parts.append("%s T%d" % [_pg.family_name(slot, family), tier])
 	var demo := _pg.mode() == ModularPlayground.MODE_DEMO
@@ -1168,8 +1176,11 @@ func _refresh_cost(slot: String) -> void:
 	if not _hover.is_empty() and str(_hover["slot"]) == slot:
 		if str(_hover["family"]) != "":
 			fam = str(_hover["family"])
+			tier = _pg.tier_for_family(slot, fam, tier)   # a family button selects T1 when the pending tier is T0 and it has no T0
 		if int(_hover["tier"]) >= 0:
 			tier = int(_hover["tier"])
+			if tier == 0:
+				fam = _pg.family_for_tier(slot, fam, 0)   # the T0 button is the shared starter
 	var hovering := not _hover.is_empty() and str(_hover["slot"]) == slot
 	desc.text = _pg.family_desc(slot, fam)
 	cost.text = _option_line(slot, fam, tier, pend, eq, hovering and not _part_is(pend, slot, fam, tier))
@@ -1187,17 +1198,24 @@ func _slot_info(slot: String, pend: Dictionary, eq: Dictionary) -> String:
 		var row := _pg.casemate_info(str(hull["family"]), int(hull["tier"]))
 		parts.append("Casemate %s T%d" % [str(hull["family"]), int(hull["tier"])])
 		parts.append("%d CP" % int(row.get("cp", 0)))
-		parts.append(str((_view.get("casemate", {}) as Dictionary).get("label", "casemate proxy")))
+		var ce := _art.casemate_entry(_faction, str(hull["family"]), int(hull["tier"]))
+		if ce.is_empty() or bool(ce.get("proxy", false)):
+			parts.append(str((_view.get("casemate", {}) as Dictionary).get("label", "casemate proxy")))
+		else:
+			parts.append("%s model" % str(ce["name"]))
 		return " · ".join(parts)
 	var row := _pg.part_info(slot, fam, tier)
 	parts.append("%s T%d" % [_pg.family_name(slot, fam), tier])
+	if row.is_empty():   # a recalled old build: this part has no T0
+		parts.append("does not exist (%s)" % _pg.missing_part_text(slot, fam))
+		return " · ".join(parts)
 	if slot == "hull":
 		parts.append("provides %d CP" % int(row.get("capacity", 0)))
 	else:
 		parts.append("%d CP" % int(row.get("cp", 0)))
 	if slot in VISUAL_SLOTS:
 		var v := _visual(slot, fam, tier)
-		parts.append("%s model%s" % [str(v.get("name", "?")), " (stand-in)" if bool(v.get("stand_in", false)) else ""])
+		parts.append("%s model%s" % [str(v.get("name", "?")), GarageArt.mark(v)])
 	else:
 		parts.append(str(_view.get("no_visual", "no visual part")))
 	return " · ".join(parts)
@@ -1376,15 +1394,27 @@ func _build_summary(b: Dictionary) -> String:
 
 func _caption_lines(pend: Dictionary) -> String:
 	var lines: Array[String] = []
+	var hull_p: Dictionary = pend["hull"]
+	var ce := {}
+	if bool(pend["casemate"]):
+		ce = _art.casemate_entry(_faction, str(hull_p["family"]), int(hull_p["tier"]))
+		if ce.is_empty():
+			ce = {"proxy": true}
+	var real_casemate := not ce.is_empty() and not bool(ce.get("proxy", false))
 	for slot in VISUAL_SLOTS:
 		var p: Dictionary = pend[slot]
-		if slot == "turret" and bool(pend["casemate"]):
-			lines.append(str((_view.get("casemate", {}) as Dictionary).get("label", "Casemate: proxy")) + "  (hull %s T%d)" % [
-				str((pend["hull"] as Dictionary)["family"]), int((pend["hull"] as Dictionary)["tier"])])
+		if slot == "turret" and not ce.is_empty():
+			if real_casemate:
+				lines.append("Casemate · %s model  (hull %s T%d)" % [str(ce["name"]), str(hull_p["family"]), int(hull_p["tier"])])
+			else:
+				lines.append(str((_view.get("casemate", {}) as Dictionary).get("label", "Casemate: proxy")) + "  (hull %s T%d)" % [
+					str(hull_p["family"]), int(hull_p["tier"])])
 			continue
 		var v := _visual(slot, str(p["family"]), int(p["tier"]))
+		if slot == "hull" and real_casemate:
+			v = {"name": str(ce["name"]) + " hull", "stand_in": false}
 		lines.append("%s · T%d %s: %s model%s" % [str(SLOT_TITLES[slot]).capitalize(), int(p["tier"]), str(p["family"]),
-			str(v.get("name", "?")), " (stand-in)" if bool(v.get("stand_in", false)) else ""])
+			str(v.get("name", "?")), GarageArt.mark(v)])
 	lines.append("Engine / Radio: " + str(_view.get("no_visual", "no visual part")))
 	return "\n".join(lines)
 

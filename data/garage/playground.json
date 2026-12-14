@@ -2,7 +2,7 @@
   "id": "playground",
   "source": "estimated",
   "estimated": ["slots", "casemate", "rules"],
-  "note": "Modular progression playground (Phase A): abstract arcade loadout numbers, first guesses, no combat meaning yet. Gun families autocannon and howitzer are fictional arcade families (no real-world figures); the compatibility table is experimental (rules.incompatible). Schema: data/README.md 'garage/playground.json'.",
+  "note": "Modular progression playground (Phase A): abstract arcade loadout numbers, first guesses, no combat meaning yet. Gun families autocannon and howitzer are fictional arcade families (no real-world figures); the compatibility table is experimental (rules.incompatible). One shared T0 starter per slot (ADR 0065): T0 exists only in the family named by rules.starter_family (light hull / turret / gun; engine and radio have one family); every other family has a null T0 and branches at T1 (casemate families too). All numbers of the remaining tiers are unchanged first guesses. Schema: data/README.md 'garage/playground.json'.",
   "tiers": [0, 1, 2, 3, 4, 5],
   "slots": {
     "hull": {
@@ -22,7 +22,7 @@
         "name": "Medium hull",
         "desc": "Balanced; can carry a casemate",
         "tiers": [
-          {"price": 0, "capacity": 14, "mobility": 70, "hp": 120, "protection": 14},
+          null,
           {"price": 200, "capacity": 17, "mobility": 66, "hp": 140, "protection": 17},
           {"price": 400, "capacity": 20, "mobility": 62, "hp": 160, "protection": 20},
           {"price": 650, "capacity": 23, "mobility": 58, "hp": 180, "protection": 23},
@@ -34,7 +34,7 @@
         "name": "Heavy hull",
         "desc": "Slow and tough, most capacity; can carry a casemate",
         "tiers": [
-          {"price": 0, "capacity": 18, "mobility": 50, "hp": 170, "protection": 20},
+          null,
           {"price": 300, "capacity": 22, "mobility": 43, "hp": 200, "protection": 24},
           {"price": 550, "capacity": 26, "mobility": 36, "hp": 230, "protection": 28},
           {"price": 850, "capacity": 30, "mobility": 29, "hp": 260, "protection": 32},
@@ -60,7 +60,7 @@
         "name": "Medium turret",
         "desc": "Flexible: carries light, medium or heavy guns, less CP than heavy",
         "tiers": [
-          {"price": 0, "cp": 4, "hp": 20, "protection": 12, "vision": 45, "turn": 70},
+          null,
           {"price": 100, "cp": 5, "hp": 26, "protection": 15, "vision": 48, "turn": 74},
           {"price": 200, "cp": 7, "hp": 32, "protection": 18, "vision": 51, "turn": 78},
           {"price": 320, "cp": 9, "hp": 38, "protection": 21, "vision": 54, "turn": 82},
@@ -72,7 +72,7 @@
         "name": "Heavy turret",
         "desc": "Toughest; carries heavy guns and howitzers",
         "tiers": [
-          {"price": 0, "cp": 6, "hp": 30, "protection": 18, "vision": 40, "turn": 50},
+          null,
           {"price": 150, "cp": 8, "hp": 38, "protection": 22, "vision": 42, "turn": 52},
           {"price": 280, "cp": 10, "hp": 46, "protection": 26, "vision": 44, "turn": 54},
           {"price": 430, "cp": 13, "hp": 54, "protection": 30, "vision": 46, "turn": 56},
@@ -98,7 +98,7 @@
         "name": "Medium gun",
         "desc": "All-rounder",
         "tiers": [
-          {"price": 0, "cp": 4, "firepower": 16},
+          null,
           {"price": 100, "cp": 5, "firepower": 20},
           {"price": 200, "cp": 7, "firepower": 24},
           {"price": 320, "cp": 9, "firepower": 28},
@@ -111,7 +111,7 @@
         "desc": "Hard hits, slow reload",
         "note": "Provisional demo placeholder.",
         "tiers": [
-          {"price": 0, "cp": 6, "firepower": 24},
+          null,
           {"price": 150, "cp": 8, "firepower": 30},
           {"price": 280, "cp": 10, "firepower": 36},
           {"price": 430, "cp": 13, "firepower": 42},
@@ -124,7 +124,7 @@
         "desc": "Rapid bursts, low damage per hit",
         "note": "Provisional demo placeholder: one abstract firepower number, no rate of fire.",
         "tiers": [
-          {"price": 0, "cp": 3, "firepower": 12},
+          null,
           {"price": 90, "cp": 4, "firepower": 15},
           {"price": 190, "cp": 5, "firepower": 18},
           {"price": 310, "cp": 7, "firepower": 21},
@@ -137,7 +137,7 @@
         "desc": "Slow arcing shells with splash",
         "note": "Provisional demo placeholder: one abstract firepower number, no splash model.",
         "tiers": [
-          {"price": 0, "cp": 7, "firepower": 20},
+          null,
           {"price": 160, "cp": 9, "firepower": 26},
           {"price": 300, "cp": 11, "firepower": 32},
           {"price": 450, "cp": 14, "firepower": 38},
@@ -181,7 +181,7 @@
       "medium": {
         "name": "Medium casemate",
         "tiers": [
-          {"cp": 3, "hp": 30, "protection": 15, "vision": 36, "turn": 12},
+          null,
           {"cp": 4, "hp": 38, "protection": 18, "vision": 38, "turn": 12},
           {"cp": 5, "hp": 46, "protection": 21, "vision": 40, "turn": 12},
           {"cp": 7, "hp": 54, "protection": 24, "vision": 42, "turn": 12},
@@ -192,7 +192,7 @@
       "heavy": {
         "name": "Heavy casemate",
         "tiers": [
-          {"cp": 4, "hp": 45, "protection": 22, "vision": 32, "turn": 8},
+          null,
           {"cp": 6, "hp": 55, "protection": 26, "vision": 33, "turn": 8},
           {"cp": 7, "hp": 65, "protection": 30, "vision": 34, "turn": 8},
           {"cp": 9, "hp": 75, "protection": 34, "vision": 35, "turn": 8},
@@ -219,10 +219,11 @@
         "fix_gun": "Turn the casemate off and pick a light turret first", "fix_mount": "Switch the gun first"}
     ],
     "demo_budget": 3000,
+    "starter_family": {"hull": "light", "turret": "light", "gun": "light"},
     "starter_build": {
-      "hull": {"family": "medium", "tier": 0},
-      "turret": {"family": "medium", "tier": 0},
-      "gun": {"family": "medium", "tier": 0},
+      "hull": {"family": "light", "tier": 0},
+      "turret": {"family": "light", "tier": 0},
+      "gun": {"family": "light", "tier": 0},
       "engine": {"family": "standard", "tier": 0},
       "radio": {"family": "standard", "tier": 0},
       "casemate": false

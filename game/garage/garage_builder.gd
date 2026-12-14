@@ -135,6 +135,213 @@ static func build_casemate(hull_id: String, gun_id: String, look: Dictionary = {
 	return root
 
 
+## Like [method build], but every slot is a spec `{model: tank id, part?: node name in <model>_variants.glb, art_id?, own_transform?}`
+## (the art layer, [GarageArt]). `part` empty = the base model's own mesh; a part is the mesh of the variants glb's top-level node
+## (`Hull_<v>`, `Turret_<v>`, `Gun_<id>`; a gun brings its `Muzzle_*` child as `Muzzle`). Mounting is as in [method build]: the turret
+## sits at the hull model's own `Turret` node transform (the turret spec's `own_transform` true: at the turret part's own transform in
+## the variants glb, for a matched casemate hull + superstructure pair), the gun at the gun mount of the turret: the transform of the gun
+## part posed for the turret variant (extras `turret`), else the base turret's `Gun` node. The hull spec may name a variant hull part
+## (its mesh replaces the hull's; tracks stay). Nodes carry the metas `garage_source` (model id) and `garage_art_id`; the root has
+## `hull_id`, `turret_id`, `gun_id` (model ids). Null when a model / part is missing.
+static func build_parts(hull_spec: Dictionary, turret_spec: Dictionary, gun_spec: Dictionary) -> Node3D:
+	var junk: Array[Node] = []
+	var root := _instance(str(hull_spec.get("model", "")))
+	var hull := root.find_child("Hull", true, false) as MeshInstance3D if root != null else null
+	var hull_turret := root.find_child("Turret", true, false) as MeshInstance3D if root != null else null
+	var turret := _take_turret(turret_spec, junk)
+	var gun := _take_gun(gun_spec, junk)
+	if hull != null and str(hull_spec.get("part", "")) != "":
+		var hp := _part(str(hull_spec["model"]), str(hull_spec["part"]), "hull")
+		if hp.is_empty():
+			hull = null
+		else:
+			hull.mesh = hp["mesh"]
+	if hull == null or hull_turret == null or turret.is_empty() or gun == null:
+		var trash: Array = junk.duplicate()
+		trash.append_array([root, gun, turret.get("node")])
+		_free_loose(trash)
+		push_error("GarageBuilder: cannot build %s / %s / %s" % [hull_spec, turret_spec, gun_spec])
+		return null
+	var turret_node := turret["node"] as MeshInstance3D
+	var turret_xf: Transform3D = turret["own"] if bool(turret_spec.get("own_transform", false)) else hull_turret.transform
+	hull_turret.get_parent().remove_child(hull_turret)
+	hull_turret.free()
+	turret_node.transform = turret_xf
+	hull.add_child(turret_node)
+	gun.transform = turret["mount"]
+	turret_node.add_child(gun)
+	for n: Node in junk:
+		n.free()
+	root.name = "Tank"
+	root.set_meta("hull_id", str(hull_spec["model"]))
+	root.set_meta("turret_id", str(turret_spec["model"]))
+	root.set_meta("gun_id", str(gun_spec["model"]))
+	_tag_spec(hull, hull_spec)
+	_tag_spec(turret_node, turret_spec)
+	_tag_spec(gun, gun_spec)
+	return root
+
+
+## Like [method build_casemate] with spec dictionaries (see [method build_parts]; [param hull_spec] may name a variant hull part, [param gun_spec]
+## a variant gun). [param look] may also carry `flat_color` (an HTML colour string): the wedge's flat colour instead of the hull turret's
+## average (the unified Allied olive).
+static func build_casemate_parts(hull_spec: Dictionary, gun_spec: Dictionary, look: Dictionary = {}) -> Node3D:
+	var junk: Array[Node] = []
+	var root := _instance(str(hull_spec.get("model", "")))
+	var hull := root.find_child("Hull", true, false) as MeshInstance3D if root != null else null
+	var hull_turret := root.find_child("Turret", true, false) as MeshInstance3D if root != null else null
+	var gun := _take_gun(gun_spec, junk)
+	if hull == null or hull_turret == null or gun == null:
+		var trash: Array = junk.duplicate()
+		trash.append_array([root, gun])
+		_free_loose(trash)
+		push_error("GarageBuilder: cannot build a casemate on %s with %s" % [hull_spec, gun_spec])
+		return null
+	var mount := hull_turret.transform
+	var box_aabb := hull_turret.get_aabb()
+	var material: Material = null
+	if hull_turret.mesh != null and hull_turret.mesh.get_surface_count() > 0:
+		material = hull_turret.mesh.surface_get_material(0)
+	hull_turret.get_parent().remove_child(hull_turret)
+	hull_turret.free()   # takes its gun with it
+	var size := Vector3(box_aabb.size.x * float(look.get("width_scale", 1.0)),
+		box_aabb.size.y * float(look.get("height_scale", 0.6)), box_aabb.size.z * float(look.get("length_scale", 0.9)))
+	var centre := mount * (box_aabb.position + Vector3(box_aabb.size.x * 0.5, 0.0, box_aabb.size.z * 0.5))
+	var box := MeshInstance3D.new()
+	box.name = "Casemate"
+	var slope_m := size.z * float(look.get("front_slope", 0.3))
+	box.mesh = _wedge_mesh(size, slope_m)
+	var flat := _flat_like(material)
+	if str(look.get("flat_color", "")) != "":
+		flat.albedo_color = Color.html(str(look["flat_color"]))
+	box.material_override = flat
+	box.position = Vector3(centre.x, centre.y, centre.z)
+	hull.add_child(box)
+	gun.position = Vector3(centre.x, centre.y + size.y * 0.5, centre.z - size.z * 0.5 + slope_m * 0.5 + float(look.get("gun_inset_m", 0.3)))
+	gun.rotation = Vector3.ZERO
+	hull.add_child(gun)
+	for n: Node in junk:
+		n.free()
+	root.name = "Tank"
+	root.set_meta("hull_id", str(hull_spec["model"]))
+	root.set_meta("gun_id", str(gun_spec["model"]))
+	root.set_meta("casemate", true)
+	_tag_spec(hull, hull_spec)
+	box.set_meta("garage_source", str(hull_spec["model"]))
+	box.set_meta("garage_art_id", str(hull_spec.get("art_id", hull_spec["model"])))
+	_tag_spec(gun, gun_spec)
+	return root
+
+
+## The top-level mesh node [param part_name] of the variants glb of [param model] with the expected extras `slot` ([param slot]):
+## `{mesh, transform, extras, muzzle?}` ([method VariantAssembly.load_parts]); `{}` when missing or of another slot.
+static func part_of(model: String, part_name: String, slot: String) -> Dictionary:
+	return _part(model, part_name, slot)
+
+
+static func _part(model: String, part_name: String, slot: String) -> Dictionary:
+	var parts := VariantAssembly.load_parts(VariantAssembly.variants_path(scene_path(model)))
+	if not parts.has(part_name):
+		push_error("GarageBuilder: %s has no part %s" % [model, part_name])
+		return {}
+	var p: Dictionary = parts[part_name]
+	if str((p["extras"] as Dictionary).get("slot", "")) != slot:
+		push_error("GarageBuilder: %s of %s is not a %s part" % [part_name, model, slot])
+		return {}
+	return p
+
+
+## A detached `Turret` mesh node for [param spec] and where things go: `{node, own, mount}` (`own`: its own transform, in the hull's frame,
+## `mount`: the gun mount in its frame); `{}` when missing. Scene instances that remain are appended to [param junk] (free them).
+static func _take_turret(spec: Dictionary, junk: Array[Node]) -> Dictionary:
+	var model := str(spec.get("model", ""))
+	var part := str(spec.get("part", ""))
+	var src := _instance(model)
+	if src == null:
+		return {}
+	junk.append(src)
+	var base_turret := src.find_child("Turret", true, false) as MeshInstance3D
+	var base_gun := src.find_child("Gun", true, false) as Node3D
+	if base_turret == null or base_gun == null:
+		return {}
+	if part == "":
+		var out := {"own": base_turret.transform, "mount": base_gun.transform}
+		base_turret.get_parent().remove_child(base_turret)
+		base_gun.get_parent().remove_child(base_gun)
+		base_gun.free()
+		base_turret.owner = null
+		out["node"] = base_turret
+		return out
+	var p := _part(model, part, "turret")
+	if p.is_empty():
+		return {}
+	var node := MeshInstance3D.new()
+	node.name = "Turret"
+	node.mesh = p["mesh"]
+	var mount := base_gun.transform   # no gun posed for this turret variant: the base turret's mount
+	var variant := str((p["extras"] as Dictionary).get("variant", ""))
+	var parts := VariantAssembly.load_parts(VariantAssembly.variants_path(scene_path(model)))
+	var names: Array = parts.keys()
+	names.sort()
+	var found := false
+	for n: String in names:
+		var ex: Dictionary = (parts[n] as Dictionary)["extras"]
+		if str(ex.get("slot", "")) != "gun" or str(ex.get("turret", "base")) != variant:
+			continue
+		if not found or bool(ex.get("base", false)):
+			mount = (parts[n] as Dictionary)["transform"]
+			found = true
+	return {"node": node, "own": p["transform"], "mount": mount}
+
+
+## A detached `Gun` mesh node for [param spec] with its `Muzzle` child; null when missing. Remaining scene instances go to [param junk].
+static func _take_gun(spec: Dictionary, junk: Array[Node]) -> MeshInstance3D:
+	var model := str(spec.get("model", ""))
+	var part := str(spec.get("part", ""))
+	if part == "":
+		var src := _instance(model)
+		if src == null:
+			return null
+		junk.append(src)
+		var gun := src.find_child("Gun", true, false) as MeshInstance3D
+		if gun == null:
+			return null
+		gun.get_parent().remove_child(gun)
+		gun.owner = null
+		return gun
+	var p := _part(model, part, "gun")
+	if p.is_empty():
+		return null
+	var node := MeshInstance3D.new()
+	node.name = "Gun"
+	node.mesh = p["mesh"]
+	var mz := Node3D.new()
+	mz.name = "Muzzle"
+	if p.has("muzzle"):
+		mz.transform = p["muzzle"]
+	node.add_child(mz)
+	return node
+
+
+static func _free_loose(nodes: Array) -> void:
+	for n: Variant in nodes:
+		if n != null and is_instance_valid(n) and (n as Node).get_parent() == null:
+			(n as Node).free()
+
+
+## [method _tag] plus the spec's `art_id` (the metas `garage_source` = model id, `garage_art_id`), on the hull's tracks and wheels too.
+static func _tag_spec(node: Node, spec: Dictionary) -> void:
+	var model := str(spec.get("model", ""))
+	var art := str(spec.get("art_id", model))
+	node.set_meta("garage_source", model)
+	node.set_meta("garage_art_id", art)
+	if node.name == &"Hull":
+		for c: Node in node.get_children():
+			if c.name != &"Turret":
+				c.set_meta("garage_source", model)
+				c.set_meta("garage_art_id", art)
+
+
 ## A box of [param size] (centred on x / z, standing on y = 0) whose front (-Z) top edge is pulled back by [param slope_m]: a casemate-like wedge. Flat shaded.
 static func _wedge_mesh(size: Vector3, slope_m: float) -> ArrayMesh:
 	var hx := size.x * 0.5
