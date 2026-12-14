@@ -275,7 +275,7 @@ func _load_with_prop(prop: String, manifest: Variant = null, drop_ids: bool = fa
 
 func test_every_contract_kit_id_is_accepted_without_a_manifest() -> void:
 	var ids: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/view/village_kit_ids.json"))
-	assert_eq((ids["props"] as Array).size(), 14)
+	assert_eq((ids["props"] as Array).size(), 21, "the 14 building / wall ids and the 7 decorative ones")
 	for id: String in ids["props"]:
 		assert_eq(_load_with_prop(id), PackedStringArray(), id)
 
@@ -291,3 +291,53 @@ func test_the_manifests_props_are_accepted_and_its_shape_is_checked() -> void:
 	_expect(_load_with_prop("vk_extra_prop"), "unknown world-kit prop 'vk_extra_prop'")
 	_expect(_load_with_prop("house_a", {"props": {"vk_x": 5}}), "props.vk_x: expected an object")
 	_expect(_load_with_prop("house_a", {"props": [1]}), "props: expected an object")
+
+
+# --- map `dressing` (view-only decorative props) -----------------------------------------------------------------
+
+func _dressing_map(entries: Array, prop_world: bool = true) -> PackedStringArray:
+	var dir := SimTestUtil.tmp_path("pl_test_dressing_%d" % _tmp_dirs.size())
+	_remove_recursive(dir)
+	_copy_recursive("res://data", dir)
+	_tmp_dirs.append(dir)
+	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/maps/lanes_01.json"))
+	map["dressing"] = entries
+	_write(dir + "/maps/lanes_01.json", map)
+	return DataDB.new().load_dir(dir)
+
+
+func _dress(id: String, prop: String, center: Array = [10, 10]) -> Dictionary:
+	return {"id": id, "prop": prop, "center": center, "heading_deg": 30, "size": [2, 1]}
+
+
+func test_dressing_with_known_props_is_valid_and_the_decorative_contract_ids_are_listed() -> void:
+	var ids: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/view/village_kit_ids.json"))
+	for id in ["vk_gateposts_stone", "vk_gate_wood", "vk_well", "vk_trough", "vk_woodpile", "vk_cart_farm", "vk_laundry_line"]:
+		assert_true((ids["props"] as Array).has(id), id)
+	assert_eq(_dressing_map([_dress("d1", "vk_well"), _dress("d2", "vk_cart_farm", [-20, 5]), {"id": "d3", "prop": "house_a", "center": [0, 0]}]), PackedStringArray())
+	assert_eq(_dressing_map([]), PackedStringArray(), "an empty list is fine")
+
+
+func test_dressing_is_checked_for_unique_ids_bounds_prop_and_shape() -> void:
+	_expect(_dressing_map([_dress("d1", "vk_well"), _dress("d1", "vk_trough")]), "dressing[1].id: duplicate dressing id 'd1'")
+	_expect(_dressing_map([_dress("d1", "vk_well", [9999, 0])]), "dressing[0].center: dressing lies outside the map bounds")
+	_expect(_dressing_map([_dress("d1", "vk_no_such_prop")]), "dressing[0].prop: unknown world-kit prop 'vk_no_such_prop'")
+	_expect(_dressing_map([{"id": "d1", "prop": "vk_well"}]), "dressing[0].center: missing required key")
+	var flat := _dress("d1", "vk_well")
+	flat["size"] = [0, 1]
+	_expect(_dressing_map([flat]), "dressing[0].size: width and depth must be > 0")
+	_expect(_dressing_map([5]), "dressing[0]: expected an object")
+
+
+func test_dressing_is_invisible_to_the_sim() -> void:
+	var db := SimTestUtil.new_db({"map_mut": func(m: Dictionary) -> void:
+		m["dressing"] = [{"id": "d1", "prop": "vk_well", "center": [5, 5]}]})
+	var setup := MatchSetup.new()
+	setup.map_id = "m_test"
+	setup.start = "a"
+	setup.add_seat(0, "t_med")
+	setup.add_seat(1, "t_med")
+	var with_dressing := Match.new(db, setup, 1)
+	var plain := Match.new(SimTestUtil.new_db(), setup, 1)
+	assert_eq(with_dressing.state.map.obstacles.size(), 0, "no collider")
+	assert_eq(with_dressing.state_hash(), plain.state_hash(), "not hashed")

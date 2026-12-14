@@ -5,6 +5,7 @@
   "props": [
     "vk_house_stone_cottage", "vk_house_plaster_farm", "vk_house_halftimber", "vk_inn_landmark",
     "vk_barn_stone", "vk_barn_timber", "vk_barn_halftimber", "vk_lean_to", "vk_outbuilding",
-    "vk_wall_stone_high", "vk_wall_brick_high", "vk_wall_stone_low", "vk_fence_rail", "vk_fence_paling"
+    "vk_wall_stone_high", "vk_wall_brick_high", "vk_wall_stone_low", "vk_fence_rail", "vk_fence_paling",
+    "vk_gateposts_stone", "vk_gate_wood", "vk_well", "vk_trough", "vk_woodpile", "vk_cart_farm", "vk_laundry_line"
   ]
 }

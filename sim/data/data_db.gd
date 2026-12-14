@@ -285,6 +285,7 @@ const _MAP_SCHEMA: Dictionary = {
 	"obstacles": "arr",   # elements checked separately
 	"starts": {},         # scenario -> seats, checked separately
 	"ground?": "arr",     # view-only decals, checked separately
+	"dressing?": "arr",   # view-only decorative props, checked separately (`_check_dressing`, `_check_kit_prop_overrides`)
 	"lanes?": "arr",
 	"objectives?": "arr",
 	"team_size?": "int+",   # seats per team the map is made for (the shop's caps table is chosen by it)
@@ -2673,6 +2674,12 @@ func _check_kit_prop_overrides() -> void:
 		for id: Variant in manifest["props"]:
 			known[id] = true
 	for map_id: String in _maps:
+		var dressing: Variant = _maps[map_id].get("dressing")
+		if dressing is Array:
+			for i in (dressing as Array).size():
+				var dr: Variant = dressing[i]
+				if dr is Dictionary and dr.get("prop") is String and not known.has(dr["prop"]):
+					_err("maps/%s.json" % map_id, "dressing[%d].prop" % i, "unknown world-kit prop '%s' (world.json map.kit.props, view/village_kit_ids.json, view/village_kit.json props)" % dr["prop"])
 		var obstacles: Variant = _maps[map_id].get("obstacles")
 		if not (obstacles is Array):
 			continue
@@ -3025,6 +3032,16 @@ func _check_map(d: Dictionary, rel: String) -> void:
 				_err(rel, path, "expected an object, got %s" % _describe(o))
 				continue
 			_check_obstacle(o, rel, path, seen)
+	var dressing: Variant = d.get("dressing")
+	if dressing is Array:
+		var seen_dressing := {}
+		for i in (dressing as Array).size():
+			var path := "dressing[%d]" % i
+			var dr: Variant = dressing[i]
+			if not (dr is Dictionary):
+				_err(rel, path, "expected an object, got %s" % _describe(dr))
+				continue
+			_check_dressing(dr, rel, path, seen_dressing, has_bounds, b_lo, b_hi)
 	var ground: Variant = d.get("ground")
 	if ground is Array:
 		var seen_ground := {}
@@ -3190,6 +3207,21 @@ static func _inside_convex(poly: ConvexPoly, p: Vector2, tol: float) -> bool:
 		if poly.normals[i].dot(p - poly.points[i]) > tol:
 			return false
 	return true
+
+
+## One `dressing` entry (view-only decorative prop, never collides, never read by the sim): `{id (unique among the dressing), prop (a kit prop id, checked against the kit
+## in [method _check_kit_prop_overrides]), center [x, z] inside the map bounds, heading_deg?, size? [w, d] (> 0)}`.
+func _check_dressing(g: Dictionary, rel: String, path: String, seen: Dictionary, has_bounds: bool, lo: Vector2, hi: Vector2) -> void:
+	_check_obj(g, {"id": "str", "prop": "str", "center": "vec2", "heading_deg?": "float", "size?": "vec2"}, rel, path)
+	if g.get("id") is String:
+		if seen.has(g["id"]):
+			_err(rel, path + ".id", "duplicate dressing id '%s'" % g["id"])
+		seen[g["id"]] = true
+	if has_bounds and _is_vec2(g.get("center")) and not _in_bounds(g["center"], lo, hi):
+		_err(rel, path + ".center", "dressing lies outside the map bounds")
+	var size: Variant = g.get("size")
+	if _is_vec2(size) and (float(size[0]) <= 0.0 or float(size[1]) <= 0.0):
+		_err(rel, path + ".size", "width and depth must be > 0")
 
 
 ## View-only ground area: an id, a `look` and a convex shape (no height, never collides).
