@@ -1,6 +1,6 @@
 # Modular hull roster · review draft
 
-2026-12-14 · [Direction](../decisions/0065-modular-visual-progression.md) ·
+2026-12-14 · [Direction](../decisions/0065-modular-visual-progression.md) · [T0–T3 turret art](modular_turrets.md) ·
 [Garage](../specs/modular_progression.md). These are game art assignments,
 not changes to the match roster. An asset ID means reuse current art;
 “develop” means a visual pass on the starter. “New” and “later” are names
