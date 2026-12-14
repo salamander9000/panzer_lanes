@@ -8,6 +8,17 @@ extends PanelContainer
 
 signal start_requested(player_tank: String, target_tank: String, start: String, opponent: String)
 
+## The "Modular garage" button was pressed (before the scene changes to [constant GARAGE_ENTRY_SCENE]).
+signal garage_requested
+
+## The modular garage playground with a way back to this panel (`game/garage_entry/`).
+const GARAGE_ENTRY_SCENE: String = "res://game/garage_entry/playground_from_menu.tscn"
+
+## The small "Modular garage" button beside Start (null until the panel is built).
+var garage_button: Button = null
+## Off in tests: [method open_garage] then only emits [signal garage_requested].
+var switch_scene_on_garage: bool = true
+
 ## The sandbox choices (the duel's own instance when [method setup] got one).
 var settings: SandboxSettings = null
 var _sandbox: SandboxPanel = SandboxPanel.new()
@@ -213,13 +224,32 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	go.pressed.connect(func() -> void:
 		start_requested.emit(settings.player.tank_id, settings.bot.tank_id, _start.get_item_text(_start.selected),
 			_selected_opponent()))
-	box.add_child(go)
+	var go_row := HBoxContainer.new()   # Start stays the big primary button; the garage entry is a small plain one beside it
+	go_row.add_theme_constant_override("separation", 12)
+	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	go_row.add_child(go)
+	garage_button = Button.new()
+	garage_button.text = "Modular garage"
+	garage_button.tooltip_text = "Open the modular garage playground (test screen, no match)"
+	garage_button.custom_minimum_size = Vector2(160, 40)
+	garage_button.pressed.connect(open_garage)
+	go_row.add_child(garage_button)
+	box.add_child(go_row)
 	if selected_mode() == "match":
 		_pick_match_map(not map_supports_match(selected_map()))   # a given map that hosts a match stays (the Teams size is capped instead); else the first map for the default Teams (lanes_03, 3v3)
 	elif selected_mode() == "skirmish" and not map_supports_skirmish(selected_map()):
 		_pick_skirmish_map()
 	_sync_mode()
 	go.grab_focus.call_deferred()
+
+
+## Opens the modular garage playground (a test screen, no match): emits [signal garage_requested], then switches to
+## [constant GARAGE_ENTRY_SCENE] unless [member switch_scene_on_garage] is off (tests).
+func open_garage() -> void:
+	garage_requested.emit()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # the playground is all buttons: the pointer must be free on arrival
+	if switch_scene_on_garage and is_inside_tree():
+		get_tree().change_scene_to_file(GARAGE_ENTRY_SCENE)
 
 
 func _selected_opponent() -> String:

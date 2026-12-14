@@ -63,6 +63,12 @@ in a small start panel), restart key R. Launch: `tools/play.sh res://game/duel/d
 
 ## As built
 
+- **Modular garage entry (task `garage-entry`, 2026-12-14).** The start panel has a small "Modular garage" button beside Start
+  (`StartPanel.open_garage`, signal `garage_requested`; frees the mouse, then changes to `game/garage_entry/playground_from_menu.tscn`).
+  That scene is the modular garage playground plus a "◀ Main menu" button (top left, below the faction buttons) and Esc = back
+  to the start panel (`back_to_menu()`: the project's main scene, duel.tscn without arguments); Esc in the save-name field still only
+  leaves the field. The standalone `game/garage/playground.tscn` keeps Esc = quit. Tests: `test_garage_entry`.
+
 - **Start fixes (2026-12-01).** The start panel greys every Teams size a map cannot seat (more seats per team than the map's
   `duel.json` `match_start` start has places for that team; `StartPanel.max_per_team`) and falls back to the largest that fits, with a
   note under the row ("front_01: match not ready yet for bigger teams (1 HQ start place per team)"); the size you picked comes back on
