@@ -568,6 +568,14 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 			"patches": {"scale_m": "pos", "threshold": "frac", "softness": "nonneg", "strength": "frac"},
 			"grade": {"saturation": "nonneg", "brightness": "nonneg", "contrast": "nonneg"},
 			"outer": {"tint": "color"},
+			"road?": {   # the road look of the terrain shader (round 2): the street edge / kerb and the wobbly road edges; the rut keys are the shader's own
+				"enabled?": "bool",
+				"street?": {"edge_share": "frac", "noise_share": "frac", "kerb_dark": "frac"},
+				"edge?": {"distort_mult": "nonneg", "scale_m": "pos", "amp_m": "nonneg", "breakup_mult": "nonneg"},
+			},
+		},
+		"scenery?": {   # the broken-state dressing of destructible scenery (SceneryView); only the fence is checked (its prop must be a kit prop)
+			"fence?": {"prop": "str", "spacing_m": "pos", "lateral_m": "nonneg", "height_m": "pos", "width_min": "pos", "width_max": "pos", "sink_frac": "frac", "tilt_deg": "nonneg"},
 		},
 		"water_shader": {
 			"normal_texture": "str", "noise_texture": "str", "shallow_color": "color", "deep_color": "color", "foam_color": "color",
@@ -582,6 +590,10 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 		},
 		"kit": {
 			"enabled": "bool", "dir": "str", "orient_slack": "nonneg", "cell_m": "pos", "props": "obj", "looks": "obj",
+			"door_minus_z?": "strs",   # kit props whose door is on their -Z side (checked against `props`)
+			"dressing?": {"default": "str", "fallback": "obj"},   # view-only map `dressing` props with no glb: entries `{prop, scale}` (checked against `props`)
+			"village_kit_defaults?": {   # defaults for the props of the village kit manifest (game/view/village_kit.gd): tall threshold, fair / shadows, view range
+				"tall_height_m?": "pos", "fair_tall?": "bool", "fair_low?": "bool", "shadows?": "bool", "range_tall_m?": "nonneg", "range_low_m?": "nonneg"},
 			"deck": {"look": "str", "prop": "str", "extra_width_m": "nonneg", "y_scale": "pos"},
 			"cliff_rocks": {
 				"enabled": "bool", "props": "strs", "area_per_rock_m2": "pos", "min": "int0", "max": "int0", "sink_frac": "frac",
@@ -591,6 +603,8 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 				"enabled": "bool", "pole": "str", "pole_spacing_m": "pos", "pole_offset_m": "nonneg", "pole_chance": "frac", "spacing_m": "nonneg",
 				"attempts": "int+", "objective_kinds": "strs", "depot_count": "int0", "depot_spread_m": "nonneg", "village_per_1000m2": "nonneg",
 				"house_chance": "frac", "house_spread_m": "nonneg", "props": "obj",
+				"yard_per_100m2?": "nonneg", "yard_max?": "int0", "yard_band_m?": "vec2",   # life inside `yard` decals (round 2)
+				"avoid_decals?": "obj",   # ground look -> metres clutter keeps off it (checked: known looks, >= 0)
 				"margins": {"edge_m": "nonneg", "obstacle_m": "nonneg", "ring_m": "nonneg", "lane_m": "nonneg", "start_m": "nonneg"},
 			},
 		},
@@ -2308,8 +2322,15 @@ func _check_world_terrain(m: Dictionary, rel: String) -> void:
 			if not (d is Dictionary):
 				_err(rel, "map.terrain.splat.decals." + look, "expected an object {layer, strength}, got %s" % _describe(d))
 				continue
-			_check_obj(d, {"layer": "str", "strength": "frac", "water_depth?": "frac"}, rel, "map.terrain.splat.decals." + look)
+			_check_obj(d, {"layer": "str", "strength": "frac", "water_depth?": "frac", "merge?": "str", "layer2?": "str", "strength2?": "frac",
+					"verge?": {"layer": "str", "strength": "frac", "width_m": "pos"}}, rel, "map.terrain.splat.decals." + look)
 			_check_painted_layer(d.get("layer"), rel, "map.terrain.splat.decals.%s.layer" % look)
+			if d.has("layer2"):
+				_check_painted_layer(d.get("layer2"), rel, "map.terrain.splat.decals.%s.layer2" % look)
+				if not d.has("strength2"):
+					_err(rel, "map.terrain.splat.decals.%s.strength2" % look, "missing required key (layer2 needs its strength)")
+			if d.get("verge") is Dictionary:
+				_check_painted_layer(d["verge"].get("layer"), rel, "map.terrain.splat.decals.%s.verge.layer" % look)
 		for look: String in decals:
 			if not _GROUND_LOOKS.split("|").has(look):
 				_err(rel, "map.terrain.splat.decals." + look, "unknown ground look (one of %s)" % _GROUND_LOOKS.replace("|", ", "))
@@ -2364,7 +2385,15 @@ func _check_world_kit(m: Dictionary, rel: String) -> void:
 			if not (props[id] is Dictionary):
 				_err(rel, path, "expected an object {fair, shadows, range_m}, got %s" % _describe(props[id]))
 				continue
-			_check_obj(props[id], {"fair": "bool", "shadows": "bool", "range_m": "nonneg"}, rel, path)
+			_check_obj(props[id], {"fair": "bool", "shadows": "bool", "range_m": "nonneg", "tint?": "vec3", "min_thickness_m?": "pos", "max_thickness_m?": "pos"}, rel, path)
+			var tint: Variant = props[id].get("tint")
+			if tint is Array and (tint as Array).size() == 3:
+				for c: Variant in tint:
+					if _is_num(c) and float(c) < 0.0:
+						_err(rel, path + ".tint", "colour multipliers must be >= 0, got %s" % str(tint))
+						break
+			if _is_num(props[id].get("min_thickness_m")) and _is_num(props[id].get("max_thickness_m")) and float(props[id]["min_thickness_m"]) > float(props[id]["max_thickness_m"]):
+				_err(rel, path + ".min_thickness_m", "must not be above max_thickness_m")
 			prop_ids.append(id)
 			var dir: Variant = (kit as Dictionary).get("dir")
 			if dir is String and not ResourceLoader.exists(String(dir) + id + ".glb"):
@@ -2391,6 +2420,52 @@ func _check_world_kit(m: Dictionary, rel: String) -> void:
 					if not prop_ids.has(id):
 						_err(rel, "%s.%s" % [lp, key], "unknown kit prop '%s'" % str(id))
 	_check_forest_rule(m, (kit as Dictionary).get("looks"), rel)
+	for id: Variant in ((kit as Dictionary).get("door_minus_z") if (kit as Dictionary).get("door_minus_z") is Array else []):
+		if not prop_ids.has(id):
+			_err(rel, "map.kit.door_minus_z", "unknown kit prop '%s'" % str(id))
+	var dressing: Variant = (kit as Dictionary).get("dressing")
+	if dressing is Dictionary:
+		if dressing.get("default") is String and not prop_ids.has(dressing["default"]):
+			_err(rel, "map.kit.dressing.default", "unknown kit prop '%s'" % dressing["default"])
+		var fb: Variant = dressing.get("fallback")
+		if fb is Dictionary:
+			for id: String in fb:
+				var fp := "map.kit.dressing.fallback." + id
+				if not (fb[id] is Dictionary):
+					_err(rel, fp, "expected an object {prop, scale}, got %s" % _describe(fb[id]))
+					continue
+				if fb[id].has("pieces"):   # a fallback made of several kit props: `pieces: [{prop, offset? [x, z], yaw_deg?, scale? (a number or [x, y, z])}]`
+					var pieces: Variant = fb[id]["pieces"]
+					if not (pieces is Array) or (pieces as Array).is_empty():
+						_err(rel, fp + ".pieces", "needs a non-empty list of {prop, offset?, yaw_deg?, scale?}")
+						continue
+					for k in (pieces as Array).size():
+						var pp := "%s.pieces[%d]" % [fp, k]
+						if not (pieces[k] is Dictionary):
+							_err(rel, pp, "expected an object, got %s" % _describe(pieces[k]))
+							continue
+						_check_obj(pieces[k], {"prop": "str", "offset?": "vec2", "yaw_deg?": "float"}, rel, pp)
+						if pieces[k].get("prop") is String and not prop_ids.has(pieces[k]["prop"]):
+							_err(rel, pp + ".prop", "unknown kit prop '%s'" % pieces[k]["prop"])
+						var sc: Variant = pieces[k].get("scale")
+						if sc is Array:
+							_check_value(sc, "vec3", rel, pp + ".scale")
+							for c: Variant in sc:
+								if _is_num(c) and float(c) <= 0.0:
+									_err(rel, pp + ".scale", "every factor must be > 0, got %s" % str(sc))
+									break
+						elif sc != null:
+							_check_value(sc, "pos", rel, pp + ".scale")
+					continue
+				_check_obj(fb[id], {"prop": "str", "scale": "pos"}, rel, fp)
+				if fb[id].get("prop") is String and not prop_ids.has(fb[id]["prop"]):
+					_err(rel, fp + ".prop", "unknown kit prop '%s'" % fb[id]["prop"])
+	var fence_rule: Variant = (m.get("scenery") as Dictionary).get("fence") if m.get("scenery") is Dictionary else null
+	if fence_rule is Dictionary:
+		if fence_rule.get("prop") is String and not prop_ids.has(fence_rule["prop"]):
+			_err(rel, "map.scenery.fence.prop", "unknown kit prop '%s'" % fence_rule["prop"])
+		if _is_num(fence_rule.get("width_min")) and _is_num(fence_rule.get("width_max")) and float(fence_rule["width_min"]) > float(fence_rule["width_max"]):
+			_err(rel, "map.scenery.fence.width_min", "must not be above width_max")
 	var deck: Variant = (kit as Dictionary).get("deck")
 	if deck is Dictionary and deck.get("prop") is String and not prop_ids.has(deck["prop"]):
 		_err(rel, "map.kit.deck.prop", "unknown kit prop '%s'" % deck["prop"])
@@ -2403,8 +2478,26 @@ func _check_world_kit(m: Dictionary, rel: String) -> void:
 	if clutter is Dictionary:
 		if clutter.get("pole") is String and not prop_ids.has(clutter["pole"]):
 			_err(rel, "map.kit.clutter.pole", "unknown kit prop '%s'" % clutter["pole"])
+		var band: Variant = clutter.get("yard_band_m")
+		if _is_vec2(band) and (float(band[0]) < 0.0 or float(band[0]) > float(band[1])):
+			_err(rel, "map.kit.clutter.yard_band_m", "expected [min, max] with 0 <= min <= max, got %s" % str(band))
+		var avoid: Variant = clutter.get("avoid_decals")
+		if avoid is Dictionary:
+			for look: String in avoid:
+				if not _GROUND_LOOKS.split("|").has(look):
+					_err(rel, "map.kit.clutter.avoid_decals." + look, "unknown ground look (one of %s)" % _GROUND_LOOKS.replace("|", ", "))
+				else:
+					_check_value(avoid[look], "nonneg", rel, "map.kit.clutter.avoid_decals." + look)
 		var lists: Variant = clutter.get("props")
 		if lists is Dictionary:
+			if (lists as Dictionary).has("yard"):
+				var yl: Variant = lists["yard"]
+				if not (yl is Array) or (yl as Array).is_empty():
+					_err(rel, "map.kit.clutter.props.yard", "needs a non-empty list of kit props")
+				else:
+					for id: Variant in yl:
+						if not prop_ids.has(id):
+							_err(rel, "map.kit.clutter.props.yard", "unknown kit prop '%s'" % str(id))
 			for kind: String in ["depot", "village", "house"]:
 				var l: Variant = (lists as Dictionary).get(kind)
 				if not (l is Array) or (l as Array).is_empty():
@@ -4922,6 +5015,8 @@ func _check_unit_arc(w: Dictionary, rel: String) -> void:
 
 ## `rules/scenery.json`: `tank_contact` belongs to the tree and the fence only (a wall or a house is never broken by a hull); the schema checks types and ranges.
 func _check_scenery_rules(d: Dictionary, rel: String) -> void:
+	if d.get("fence") is Dictionary and (d["fence"] as Dictionary).get("tank_contact", true) != true:
+		_err(rel, "fence.tank_contact", "a fence always breaks on hull contact (it is low: shells never touch it); set true or remove the key")
 	for kind: String in ["wall", "house"]:
 		if d.get(kind) is Dictionary and (d[kind] as Dictionary).has("tank_contact"):
 			_err(rel, kind + ".tank_contact", "only a tree or a fence breaks on tank contact; remove the key")

@@ -17,7 +17,7 @@ static func from_dict(d: Dictionary) -> SceneryRules:
 		var k: Dictionary = d[kind]
 		r._hp[StringName(kind)] = float(k["hp"])
 		r._he_mult[StringName(kind)] = float(k["he_mult"])
-		r._tank_contact[StringName(kind)] = bool(k.get("tank_contact", false))
+		r._tank_contact[StringName(kind)] = bool(k.get("tank_contact", kind == "fence"))   # a fence always yields to a hull (absent = true; the validator rejects false)
 	return r
 
 

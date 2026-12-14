@@ -341,3 +341,75 @@ func test_dressing_is_invisible_to_the_sim() -> void:
 	var plain := Match.new(SimTestUtil.new_db(), setup, 1)
 	assert_eq(with_dressing.state.map.obstacles.size(), 0, "no collider")
 	assert_eq(with_dressing.state_hash(), plain.state_hash(), "not hashed")
+
+
+# --- fence tank_contact, the view keys of round 2 -------------------------------------------------------------------
+
+func test_a_fence_must_break_on_contact_and_absent_means_true() -> void:
+	var r := _valid_rules()
+	r["fence"]["tank_contact"] = false
+	_expect(_load([], r), "fence.tank_contact: a fence always breaks on hull contact")
+	var absent := _valid_rules()
+	absent["fence"].erase("tank_contact")
+	absent["tree"].erase("tank_contact")
+	assert_eq(_load([], absent), PackedStringArray())
+	assert_true(SceneryRules.from_dict(absent).tank_contact_of(&"fence"), "an absent key is true for a fence")
+	assert_false(SceneryRules.from_dict(absent).tank_contact_of(&"tree"), "and false for a tree as before")
+
+
+## Loads a copy of the live data after [param mutate] changed its view/world.json `map` part; returns the errors.
+func _load_world(mutate: Callable) -> PackedStringArray:
+	var dir := SimTestUtil.tmp_path("pl_test_world_%d" % _tmp_dirs.size())
+	_remove_recursive(dir)
+	_copy_recursive("res://data", dir)
+	_tmp_dirs.append(dir)
+	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/view/world.json"))
+	mutate.call(world["map"])
+	_write(dir + "/view/world.json", world)
+	return DataDB.new().load_dir(dir)
+
+
+func test_the_live_world_json_round_2_keys_validate() -> void:
+	assert_eq(_load_world(func(_m: Dictionary) -> void: pass), PackedStringArray())
+
+
+func test_world_scenery_fence_and_kit_dressing_keys_are_checked() -> void:
+	_expect(_load_world(func(m: Dictionary) -> void: m["scenery"]["fence"]["prop"] = "no_such_prop"), "map.scenery.fence.prop: unknown kit prop 'no_such_prop'")
+	_expect(_load_world(func(m: Dictionary) -> void: m["scenery"]["fence"]["width_min"] = 2.0), "map.scenery.fence.width_min: must not be above width_max")
+	_expect(_load_world(func(m: Dictionary) -> void: m["scenery"]["fence"].erase("spacing_m")), "map.scenery.fence.spacing_m: missing required key")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["dressing"]["default"] = "nope"), "map.kit.dressing.default: unknown kit prop 'nope'")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["dressing"]["fallback"]["vk_gate_wood"]["prop"] = "nope"), "map.kit.dressing.fallback.vk_gate_wood.prop: unknown kit prop")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["dressing"]["fallback"]["vk_gate_wood"]["scale"] = 0), "map.kit.dressing.fallback.vk_gate_wood.scale: must be > 0")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["dressing"]["fallback"]["vk_well"]["pieces"][0]["prop"] = "nope"), "vk_well.pieces[0].prop: unknown kit prop 'nope'")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["dressing"]["fallback"]["vk_well"]["pieces"][0]["scale"] = [0.5, 0.0, 0.5]), "vk_well.pieces[0].scale: every factor must be > 0")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["dressing"]["fallback"]["vk_well"]["pieces"] = []), "vk_well.pieces: needs a non-empty list")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["door_minus_z"] = ["not_a_prop"]), "map.kit.door_minus_z: unknown kit prop 'not_a_prop'")
+	assert_eq(_load_world(func(m: Dictionary) -> void: m["kit"].erase("village_kit_defaults")), PackedStringArray(), "optional")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["village_kit_defaults"]["tall_height_m"] = 0), "map.kit.village_kit_defaults.tall_height_m: must be > 0")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["village_kit_defaults"]["fair_tall"] = "yes"), "village_kit_defaults.fair_tall: expected true or false")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["village_kit_defaults"] = 5), "map.kit.village_kit_defaults: expected an object")
+
+
+func test_world_clutter_yard_props_thickness_decal_and_road_keys_are_checked() -> void:
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["clutter"]["yard_band_m"] = [3.0, 0.8]), "map.kit.clutter.yard_band_m")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["clutter"]["yard_max"] = -1), "map.kit.clutter.yard_max")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["clutter"]["avoid_decals"]["tarmac"] = 2.0), "avoid_decals.tarmac: unknown ground look")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["clutter"]["avoid_decals"]["road"] = -1.0), "avoid_decals.road: must be >= 0")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["clutter"]["props"]["yard"] = ["nope"]), "map.kit.clutter.props.yard: unknown kit prop 'nope'")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["props"]["fence_wood_low"]["tint"] = [1.0, -1.0, 1.0]), "tint: colour multipliers must be >= 0")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["props"]["fence_wood_low"]["min_thickness_m"] = 9.0), "min_thickness_m: must not be above max_thickness_m")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["splat"]["decals"]["street"]["verge"]["layer"] = "grass"), "decals.street.verge.layer: must be a painted ground layer")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["splat"]["decals"]["yard"].erase("strength2")), "decals.yard.strength2: missing required key")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["splat"]["decals"]["yard"]["layer2"] = "grass"), "decals.yard.layer2: must be a painted ground layer")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["road"]["edge"]["amp_m"] = -1.0), "map.terrain.road.edge.amp_m: must be >= 0")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["road"]["street"]["kerb_dark"] = 2.0), "map.terrain.road.street.kerb_dark: must be between 0 and 1")
+
+
+func test_a_dressing_fallback_may_be_pieces_only_or_prop_and_scale_only() -> void:
+	assert_eq(_load_world(func(m: Dictionary) -> void:
+		var well: Dictionary = m["kit"]["dressing"]["fallback"]["vk_well"]
+		well.erase("prop")
+		well.erase("scale")), PackedStringArray(), "pieces alone: no dummy prop / scale needed")
+	assert_eq(_load_world(func(m: Dictionary) -> void:
+		m["kit"]["dressing"]["fallback"]["vk_well"] = {"prop": "rock_outcrop_s", "scale": 0.6}), PackedStringArray(), "the one-piece form")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["dressing"]["fallback"]["vk_well"] = {"prop": "rock_outcrop_s"}), "vk_well.scale: missing required key")

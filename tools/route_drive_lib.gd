@@ -470,11 +470,17 @@ static func offset_path_var(pts: PackedVector2Array, offsets: PackedFloat32Array
 	return out
 
 
-## The solid obstacles for clearance questions: every obstacle (low ones too) except the breakable trees and fences, and the water.
+## True for an obstacle a hull breaks by contact (a lone breakable tree or fence): no obstacle for the planner, the clearance and the narrowest-spot questions.
+static func is_contact_breakable(ob: ObstacleDef) -> bool:
+	return ob.breakable_kind == &"tree" or ob.breakable_kind == &"fence"
+
+
+## The solid obstacles for clearance questions: every obstacle (low ones too) except the contact-breakable ones ([method is_contact_breakable]), and the water. The one list
+## the planner's blocked grid, [method narrowest] and the keep-right offsets share.
 static func solid_of(map: MapDef) -> Array[ObstacleDef]:
 	var solid: Array[ObstacleDef] = []
 	for ob in map.obstacles:
-		if ob.breakable_kind != &"tree" and ob.breakable_kind != &"fence":
+		if not is_contact_breakable(ob):
 			solid.append(ob)
 	solid.append_array(map.water)
 	return solid
@@ -500,11 +506,7 @@ static func _map_of(db: DataDB, map_id: String, cache: Dictionary) -> MapDef:
 ## The tightest spot of [param path]: `{m: twice the smallest distance (sampled every metre) from the path to a solid obstacle, a low one or the water - the free width for
 ## a hull centred on it, breakable trees and fences not counted; at: [x, z]}`. `m` is INF-capped at 99.
 static func narrowest(map: MapDef, path: PackedVector2Array) -> Dictionary:
-	var solid: Array[ObstacleDef] = []
-	for ob in map.obstacles:
-		if ob.breakable_kind != &"tree" and ob.breakable_kind != &"fence":
-			solid.append(ob)
-	solid.append_array(map.water)
+	var solid := solid_of(map)
 	var best := 49.5
 	var at := path[0]
 	for i in range(1, path.size()):
@@ -657,13 +659,7 @@ static func _blocked_grid(map: MapDef, clearance_m: float, cell_m: float, w: int
 	var lo := map.bounds_min
 	var blocked := PackedByteArray()
 	blocked.resize(w * h)
-	var solid: Array[ObstacleDef] = []
-	for ob in map.obstacles:
-		if ob.breakable_kind == &"tree" or ob.breakable_kind == &"fence":
-			continue
-		solid.append(ob)
-	solid.append_array(map.water)
-	for ob in solid:
+	for ob in solid_of(map):
 		var p := ob.poly
 		var x0 := maxi(int(floor((p.min_pt.x - clearance_m - lo.x) / cell_m)), 0)
 		var x1 := mini(int(ceil((p.max_pt.x + clearance_m - lo.x) / cell_m)), w - 1)
