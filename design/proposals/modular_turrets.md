@@ -1,7 +1,7 @@
 # Modular turret art · T0–T3 review draft
 
 2026-12-14 · [Visual direction](../decisions/0065-modular-visual-progression.md) ·
-[Hull roster](modular_hulls.md). This is a proposed art mapping, not a component
+[Hull roster](modular_hulls.md) · [Weapon art](modular_weapon_art.md). This is a proposed art mapping, not a component
 purchase rule. One starter per side; the three rows are independent of hull choice.
 T4–T5 art is deferred. Integrated casemates follow the hull, outside this roster.
 
