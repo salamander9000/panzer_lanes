@@ -147,7 +147,7 @@ static func point_ahead(pts: PackedVector2Array, seg: int, p: Vector2, ahead: fl
 
 # --- the driver ----------------------------------------------------------------------------------------------------------------------
 
-## Pure pursuit at full throttle over [member path]: forward = the tank's nose follows the route, `reverse` = the tank backs along it.
+## Pure pursuit at full throttle over [member path]: forward = the tank's nose follows the route, `reverse` = the tank backs along it. At the end it stops (throttle 0).
 class Driver extends RefCounted:
 	var path: PackedVector2Array
 	var reverse: bool = false
@@ -185,7 +185,10 @@ class Driver extends RefCounted:
 		for i in seg:
 			done_m += path[i].distance_to(path[i + 1])
 		progress_m = maxf(progress_m, done_m + path[seg].distance_to(best_p))
-		reached = t.pos.distance_to(path[path.size() - 1]) < RouteDriveLib.REACH_M
+		# at the end: within REACH_M of the last point, or past it (the projection is on the last segment and its progress is at the end): the tank stops there
+		reached = reached or t.pos.distance_to(path[path.size() - 1]) < RouteDriveLib.REACH_M or (seg >= path.size() - 2 and progress_m >= total_m - 1.0)
+		if reached:
+			return Vector2.ZERO
 		var ahead := clampf(3.0 + 0.5 * absf(t.speed), 4.0, 9.0)
 		var target := RouteDriveLib.point_ahead(path, seg, best_p, ahead)
 		var want := SimMath.heading_of(target - t.pos)
