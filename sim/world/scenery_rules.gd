@@ -10,10 +10,10 @@ var _he_mult: Dictionary = {}
 var _tank_contact: Dictionary = {}
 
 
-## Builds the rules from the file's dictionary (`{tree: {hp, he_mult, tank_contact?}, wall: {...}, house: {...}}`; validated by DataDB).
+## Builds the rules from the file's dictionary (`{tree: {hp, he_mult, tank_contact?}, wall: {...}, house: {...}, fence: {...}}`; validated by DataDB).
 static func from_dict(d: Dictionary) -> SceneryRules:
 	var r := SceneryRules.new()
-	for kind: String in ["tree", "wall", "house"]:
+	for kind: String in ["tree", "wall", "house", "fence"]:
 		var k: Dictionary = d[kind]
 		r._hp[StringName(kind)] = float(k["hp"])
 		r._he_mult[StringName(kind)] = float(k["he_mult"])

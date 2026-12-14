@@ -81,6 +81,7 @@ static func base_scenery() -> Dictionary:
 	return {
 		"id": "scenery", "source": "estimated",
 		"tree": {"hp": 1, "he_mult": 1, "tank_contact": true},
+		"fence": {"hp": 1, "he_mult": 1, "tank_contact": true},
 		"wall": {"hp": 250, "he_mult": 1.5},
 		"house": {"hp": 600, "he_mult": 1.5},
 	}

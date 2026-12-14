@@ -27,7 +27,7 @@ func _house() -> Dictionary:
 
 
 ## Loads a copy of the fixture with the scenery rules (unless [param rules] is null) and [param extra] obstacles appended to the map.
-func _load(extra: Array, rules: Variant = null) -> PackedStringArray:
+func _load(extra: Array, rules: Variant = null, ground: Array = []) -> PackedStringArray:
 	var dir := SimTestUtil.tmp_path("pl_test_scenery_%d" % _tmp_dirs.size())
 	_remove_recursive(dir)
 	_copy_recursive("res://tests/fixtures/data_valid", dir)
@@ -35,6 +35,11 @@ func _load(extra: Array, rules: Variant = null) -> PackedStringArray:
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + MAP))
 	for o: Dictionary in extra:
 		map["obstacles"].append(o)
+	if not ground.is_empty():
+		if not map.has("ground"):
+			map["ground"] = []
+		for g: Dictionary in ground:
+			map["ground"].append(g)
 	_write(dir + "/" + MAP, map)
 	if rules != null:
 		_write(dir + "/" + RULES, rules)
@@ -150,6 +155,47 @@ func test_the_kind_must_fit_the_look_and_the_obstacle_must_be_high() -> void:
 	assert_eq(_load([b], _valid_rules()), PackedStringArray(), "a barn may be a house")
 
 
+# --- fence ----------------------------------------------------------------------------------------------------
+
+func _fence() -> Dictionary:
+	var o := SimTestUtil.box("fence_b", "low", Vector2(0, -30), 8.0, 0.4, 0.0, 1.2)
+	o["look"] = "fence"
+	o["breakable"] = {"kind": "fence"}
+	return o
+
+
+func test_a_low_fence_with_look_fence_is_valid_and_the_new_looks_are_known() -> void:
+	assert_eq(_load([_fence()], _valid_rules()), PackedStringArray())
+	var plain := _fence()
+	plain.erase("breakable")
+	assert_eq(_load([plain], _valid_rules()), PackedStringArray(), "look fence alone is fine")
+	for look in ["road_main", "street", "path", "yard", "garden", "road"]:
+		var g := {"id": "g_" + look, "kind": "box", "center": [0, 20], "size": [4, 4], "look": look}
+		assert_eq(_load([], _valid_rules(), [g]), PackedStringArray(), "ground look %s" % look)
+	var bad := {"id": "g_x", "kind": "box", "center": [0, 20], "size": [4, 4], "look": "tarmac"}
+	_expect(_load([], _valid_rules(), [bad]), "tarmac")
+	var live := DataDB.new()
+	assert_eq(live.load_dir("res://data"), PackedStringArray(), "the live data has the view entries of every ground look")
+
+
+func test_a_fence_must_be_low_look_fence_and_a_wall_must_not_be() -> void:
+	var high := _fence()
+	high["height"] = "high"
+	_expect(_load([high], _valid_rules()), "a breakable fence must have height \"low\"")
+	var wrong := _fence()
+	wrong["look"] = "hedge"
+	_expect(_load([wrong], _valid_rules()), "a breakable fence needs look fence, got 'hedge'")
+	var stray := _fence()
+	stray["breakable"]["remnant"] = [{"center": [0, -30], "size": [1, 1], "height_m": 1}]
+	_expect(_load([stray], _valid_rules()), "only a house has remnant boxes")
+	var low_wall := _wall()
+	low_wall["height"] = "low"
+	_expect(_load([low_wall], _valid_rules()), "must have height \"high\"")
+	var r := _valid_rules()
+	r.erase("fence")
+	_expect(_load([], r), "rules/scenery.json: fence: missing required key")
+
+
 # --- remnants ---------------------------------------------------------------------------------------------------
 
 func test_a_remnant_outside_the_footprint_is_rejected() -> void:
@@ -199,7 +245,7 @@ func test_scenery_rules_are_checked() -> void:
 	_expect(_load([], r), "rules/scenery.json: house: missing required key")
 	r = _valid_rules()
 	r["wall"]["tank_contact"] = true
-	_expect(_load([], r), "wall.tank_contact: only a tree breaks on tank contact")
+	_expect(_load([], r), "wall.tank_contact: only a tree or a fence breaks on tank contact")
 	r = _valid_rules()
 	r["tree"]["he_mult"] = "big"
 	_expect(_load([], r), "tree.he_mult: expected a number")

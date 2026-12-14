@@ -291,8 +291,12 @@ const _MAP_SCHEMA: Dictionary = {
 }
 
 const _TERRAINS: Array[String] = ["obstacle", "water", "cliff"]
-const _OBSTACLE_LOOKS: String = "house|barn|ruin|wall|hedge|tree|forest|rock|river|bridge_rail|hq|depot|bunker|pillbox|sandbags|tank_traps|supply|repair|observation"
-const _GROUND_LOOKS: String = "road|ford|bridge|field|mud|woods_floor|village"
+const _OBSTACLE_LOOKS: String = "house|barn|ruin|wall|hedge|fence|tree|forest|rock|river|bridge_rail|hq|depot|bunker|pillbox|sandbags|tank_traps|supply|repair|observation"
+const _GROUND_LOOKS_BASE: String = "road|ford|bridge|field|mud|woods_floor|village"
+## Ground looks added by island-villages round 2 (the broad road, village streets, footpaths, yards, gardens): a map may use them; `view/world.json` `map.ground_looks` /
+## `map.terrain.splat.decals` hold an entry for each (checked when present) but a world.json from before them is still valid (frozen test fixtures).
+const _GROUND_LOOKS_EXTRA: String = "road_main|street|path|yard|garden"
+const _GROUND_LOOKS: String = _GROUND_LOOKS_BASE + "|" + _GROUND_LOOKS_EXTRA
 const _OBJECTIVE_KINDS: String = "hq|depot|supply|repair|observation|bunker|spawn"
 
 # View data (`data/view/*.json`): every key the game reads is required; extra keys are allowed and not checked.
@@ -2220,10 +2224,15 @@ func _check_world_map(d: Dictionary, rel: String) -> void:
 	if not (m is Dictionary):
 		return   # the schema check reported it
 	var tables: Array = [
-		["ground_looks", _GROUND_LOOKS.split("|"), {"color": "color", "y_m": "nonneg"}],
+		["ground_looks", _GROUND_LOOKS_BASE.split("|"), {"color": "color", "y_m": "nonneg"}],
 		["looks", _MAP_PRISM_LOOKS, {"wall": "color", "roof": "color", "team_roof?": "bool"}],
 		["structures", _MAP_STRUCTURE_LOOKS, {"model": "str", "footprint_m": "vec2", "height_m": "nonneg"}],
 	]
+	var extra_looks: Variant = (m as Dictionary).get("ground_looks")
+	if extra_looks is Dictionary:
+		for look: String in _GROUND_LOOKS_EXTRA.split("|"):
+			if (extra_looks as Dictionary).has(look):
+				_check_obj((extra_looks as Dictionary)[look] if (extra_looks as Dictionary)[look] is Dictionary else {}, {"color": "color", "y_m": "nonneg"}, rel, "map.ground_looks." + look)
 	if (m as Dictionary).get("objective") is Dictionary:
 		tables.append(["objective.kinds", _OBJECTIVE_KINDS.split("|"),
 				{"font_size": "int+", "label_height_m": "nonneg", "label_alpha": "frac", "alpha_mul": "frac"}])
@@ -2287,6 +2296,8 @@ func _check_world_terrain(m: Dictionary, rel: String) -> void:
 	if decals is Dictionary:
 		for look: String in _GROUND_LOOKS.split("|"):
 			var d: Variant = (decals as Dictionary).get(look)
+			if d == null and _GROUND_LOOKS_EXTRA.split("|").has(look):
+				continue   # a look added later: optional
 			if not (d is Dictionary):
 				_err(rel, "map.terrain.splat.decals." + look, "expected an object {layer, strength}, got %s" % _describe(d))
 				continue
@@ -3079,9 +3090,10 @@ func _check_obstacle(o: Dictionary, rel: String, path: String, seen: Dictionary)
 		_check_breakable(o, rel, path, seen)
 
 
-## The `breakable` object of an obstacle (design/specs/destructible_scenery.md): `{"kind": "tree" | "wall" | "house", "remnant": [...]}`. A tree is a `box`
-## with look `tree`, a wall a `box` with look `wall`, a house a `box` with look `house` / `barn` (the remnant boxes are required and only there); all three are
-## `high` plain obstacles (a low one never stops a shell, so it could never be hit) and the file has `rules/scenery.json`. Forests, ruins, rocks, cliffs, water and
+## The `breakable` object of an obstacle (design/specs/destructible_scenery.md): `{"kind": "tree" | "wall" | "house" | "fence", "remnant": [...]}`. A tree is a `box`
+## with look `tree`, a wall a `box` with look `wall`, a house a `box` with look `house` / `barn` (the remnant boxes are required and only there), a fence a `box` with
+## look `fence`; tree, wall and house are `high` plain obstacles (a low one never stops a shell, so it could never be hit), a fence is a `low` one (it breaks on hull
+## contact like a tree, shells never touch it) and the file has `rules/scenery.json`. Forests, ruins, rocks, cliffs, water and
 ## structures have no `breakable`. A remnant is `{center, size, heading_deg?, height_m}` like a box, lies inside the house's footprint (to 1 cm) and is not taller than the house
 ## (`height_m`, or the class default of `rules/sim.json` when the house has none); its id `<house id>_remnant_<i>` must be unused.
 func _check_breakable(o: Dictionary, rel: String, path: String, seen: Dictionary) -> void:
@@ -3093,14 +3105,17 @@ func _check_breakable(o: Dictionary, rel: String, path: String, seen: Dictionary
 		return
 	if not _rules.has("scenery"):
 		_err(rel, bp, "a breakable obstacle needs rules/scenery.json (hit points per kind)")
-	var looks: Dictionary = {"tree": ["tree"], "wall": ["wall"], "house": ["house", "barn"]}
+	var looks: Dictionary = {"tree": ["tree"], "wall": ["wall"], "house": ["house", "barn"], "fence": ["fence"]}
 	if o.get("kind") != "box":
 		_err(rel, bp, "a breakable obstacle must be a box, got kind '%s'" % str(o.get("kind")))
 	if not (looks[kind] as Array).has(str(o.get("look", ""))):
 		_err(rel, bp, "a breakable %s needs look %s, got '%s'" % [kind, " or ".join(looks[kind]), str(o.get("look", ""))])
 	if o.get("terrain", "obstacle") != "obstacle":
 		_err(rel, bp, "only a plain obstacle (no terrain key) can be breakable, got terrain '%s'" % str(o.get("terrain")))
-	if o.get("height") != "high":
+	if kind == "fence":
+		if o.get("height") != "low":
+			_err(rel, bp, "a breakable fence must have height \"low\" (it breaks on contact; a high one would be a wall)")
+	elif o.get("height") != "high":
 		_err(rel, bp, "a breakable obstacle must have height \"high\" (a low one never stops a shell)")
 	if kind != "house":
 		if b.has("remnant"):
@@ -4721,9 +4736,10 @@ const _SLOT_FREE_KEYS: Array[String] = ["id", "name", "side", "historical", "not
 const _SLOT_FREE_GUN_KEYS: Array[String] = ["name", "caliber_mm"]
 const _SLOT_FREE_AMMO_KEYS: Array[String] = ["pen_mm_table_ref", "name", "tag"]
 ## `rules/scenery.json` (destructible scenery, design/specs/destructible_scenery.md): per kind the hit points, the HE multiplier and (trees) the tank-contact flag.
-const _SCENERY_KINDS: Array[String] = ["tree", "wall", "house"]
+const _SCENERY_KINDS: Array[String] = ["tree", "wall", "house", "fence"]
 const _SCENERY_RULES_SCHEMA: Dictionary = {
 	"tree": {"hp": "pos", "he_mult": "pos", "tank_contact?": "bool"},
+	"fence": {"hp": "pos", "he_mult": "pos", "tank_contact?": "bool"},
 	"wall": {"hp": "pos", "he_mult": "pos"},
 	"house": {"hp": "pos", "he_mult": "pos"},
 }
@@ -4844,11 +4860,11 @@ func _check_unit_arc(w: Dictionary, rel: String) -> void:
 		_err(rel, "weapon.arc_deg", "at most 360, got %s" % str(w["arc_deg"]))
 
 
-## `rules/scenery.json`: `tank_contact` belongs to the tree only (a wall or a house is never broken by a hull); the schema checks types and ranges.
+## `rules/scenery.json`: `tank_contact` belongs to the tree and the fence only (a wall or a house is never broken by a hull); the schema checks types and ranges.
 func _check_scenery_rules(d: Dictionary, rel: String) -> void:
 	for kind: String in ["wall", "house"]:
 		if d.get(kind) is Dictionary and (d[kind] as Dictionary).has("tank_contact"):
-			_err(rel, kind + ".tank_contact", "only a tree breaks on tank contact; remove the key")
+			_err(rel, kind + ".tank_contact", "only a tree or a fence breaks on tank contact; remove the key")
 
 
 ## `rules/skirmish.json`: `kill_score` maps a team size (whole number >= 1, as a string key) to the kills to win (whole number >= 1), at least one entry.

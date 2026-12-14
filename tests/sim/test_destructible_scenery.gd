@@ -198,6 +198,63 @@ func test_a_shell_over_the_tree_does_not_hurt_it() -> void:
 	assert_eq(m.state.map.obstacles.size(), 1)
 
 
+# --- fences (low, break on hull contact like a tree) ----------------------------------------------------------------
+
+func _fence(id: String, at: Vector2, w: float = 8.0, breakable: bool = true) -> Dictionary:
+	var o := SimTestUtil.box(id, "low", at, w, 0.4, 0.0, 1.2)
+	o["look"] = "fence"
+	if breakable:
+		o["breakable"] = {"kind": "fence"}
+	return o
+
+
+func test_a_tank_drives_through_a_fence_breaking_it_without_a_push_or_a_collision() -> void:
+	var m := _match([_fence("fence_a", Vector2(0, 0))])
+	assert_true(m.state.map.obstacles[0].contact_break)
+	assert_false(m.state.map.obstacles[0].high)
+	var events := _drive(m, Vector2(0, 15), 0.0, 150)
+	var broken := _broken(events)
+	assert_eq(broken.size(), 1)
+	assert_eq(broken[0].data["kind"], "fence")
+	assert_eq(broken[0].data["cause"], "contact")
+	assert_eq(int(broken[0].data["by"]), 0)
+	assert_lt(m.state.tanks[0].pos.y, -10.0, "through")
+	assert_gt(m.state.tanks[0].speed, 9.0, "not slowed")
+	assert_eq(SimTestUtil.of_type(events, &"collision").size(), 0)
+	assert_true(m.state.map.obstacles.is_empty())
+
+
+func test_an_unbreakable_fence_stops_the_tank_and_a_hedge_like_low_wall_is_unchanged() -> void:
+	var m := _match([_fence("fence_a", Vector2(0, 0), 8.0, false)])
+	_drive(m, Vector2(0, 15), 0.0, 150)
+	assert_gt(m.state.tanks[0].pos.y, 3.0, "a plain low fence blocks")
+
+
+func test_a_shell_flies_over_a_low_fence_and_leaves_it_standing() -> void:
+	var m := _match([_fence("fence_a", Vector2(0, 0))])
+	var events := _shoot_north(m, Vector2(0, 30), 2)
+	assert_eq(_broken(events).size(), 0)
+	assert_eq(m.state.scenery_hp["fence_a"], 1.0)
+	assert_eq(m.state.map.obstacles.size(), 1)
+
+
+func test_fences_are_no_blockers_for_bots_and_are_in_the_contact_grid() -> void:
+	var m := _match([_fence("fence_a", Vector2(0, 0)), _fence("fence_solid", Vector2(30, 0), 8.0, false)])
+	var nav := _nav(m)
+	assert_true(nav.point_free(Vector2(0, 0)), "the breakable fence is no nav blocker")
+	assert_eq(nav.first_block(Vector2(0, 10), Vector2(0, -10)), -1)
+	assert_false(nav.point_free(Vector2(30, 0)), "an unbreakable one is")
+	var grid := m.state.map.contact_tree_grid()
+	var found := false
+	for key: int in grid:
+		for ob: ObstacleDef in grid[key]:
+			found = found or ob.id == "fence_a"
+			assert_ne(ob.id, "fence_solid")
+	assert_true(found, "the grid indexes the breakable fence")
+	var poly := Obb.make(Vector2(0, 0), 0.0, 4.0, 2.0).to_poly()
+	assert_true(Collision.unit_hull_clear(m.state, poly), "a wave vehicle is let into it")
+
+
 # --- walls ---------------------------------------------------------------------------------------------------------
 
 func test_a_wall_takes_three_hits_then_opens_and_a_tank_drives_through_the_gap() -> void:
