@@ -28,16 +28,20 @@ var _slots: Dictionary = {}       # breakable obstacle id -> Array of [MultiMesh
 
 ## Builds the kit of [param map]; [param map_cfg] = `world.json` `map`, [param overrides] = obstacle id -> forced prop id (`prop` of the map file).
 func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void:
-	var kit: Dictionary = map_cfg["kit"]
+	var kit: Dictionary = VillageKit.apply(map_cfg["kit"], VillageKit.load_manifest())   # the village kit when it is delivered, else the config as it is
+	if kit != map_cfg["kit"]:
+		map_cfg = map_cfg.duplicate()
+		map_cfg["kit"] = kit
 	_kit_cfg = kit
 	breakable_items.clear()
 	_slots.clear()
 	var dir := String(kit["dir"])
 	var props: Dictionary = {}
 	for id: String in kit["props"]:
-		var p := KitProp.load_prop(dir, id)
+		var pdir := String((kit["props"][id] as Dictionary).get("dir", dir))
+		var p := KitProp.load_prop(pdir, id)
 		if p == null:
-			push_warning("WorldKitView: prop %s%s.glb is missing" % [dir, id])
+			push_warning("WorldKitView: prop %s%s.glb is missing" % [pdir, id])
 		else:
 			props[id] = p
 	_props = props
@@ -105,6 +109,16 @@ func hide_obstacle(obstacle_id: String) -> int:
 ## True while [method hide_obstacle] still has instances of [param obstacle_id] to hide.
 func has_slots(obstacle_id: String) -> bool:
 	return _slots.has(obstacle_id)
+
+
+## The kit configuration in use (`world.json map.kit` with the village kit manifest merged in, [VillageKit]).
+func config() -> Dictionary:
+	return _kit_cfg
+
+
+## Every loaded prop, id -> [KitProp].
+func loaded_props() -> Dictionary:
+	return _props
 
 
 ## The kit prop [param prop_id] (null when the kit has none, or its glb is missing).

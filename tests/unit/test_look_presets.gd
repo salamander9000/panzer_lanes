@@ -199,6 +199,19 @@ func _new_world() -> Dictionary:
 	(m["terrain"]["splat"] as Dictionary).erase("obstacle_decals")
 	(m["objective"] as Dictionary).erase("lock")
 	m.erase("scenery")   # ADR 0064: the broken-state dressing of the destructible scenery (not a cliffs / ground look)
+	# island-villages round 2 (road hierarchy, fence look, clutter off the roads): not part of the cliffs / ground looks either, put back to the old values
+	var old_map := _old_world()["map"] as Dictionary
+	var decals := m["terrain"]["splat"]["decals"] as Dictionary
+	for look in ["road_main", "street", "path", "yard", "garden"]:
+		decals.erase(look)
+		(m["ground_looks"] as Dictionary).erase(look)
+	decals["road"] = old_map["terrain"]["splat"]["decals"]["road"]
+	m["terrain"]["splat"]["track"]["decal_looks"] = ["road"]
+	(m["terrain"]["splat"]["track"] as Dictionary).erase("kinds")
+	(m["terrain"]["road"] as Dictionary).erase("street")
+	(m["kit"]["looks"] as Dictionary).erase("fence")
+	(m["looks"] as Dictionary).erase("fence")
+	m["kit"]["clutter"] = old_map["kit"]["clutter"]
 	m["objective"]["kinds"]["bunker"]["font_size"] = 22.0   # round 2: the pillbox names are bigger (34) and fully opaque
 	m["objective"]["kinds"]["bunker"]["label_alpha"] = 0.8
 	w["light"] = _old_world()["light"]   # 2026-12-10 shadow filter fix (B121: PCSS off): the sun / shadow keys are not part of these looks (preset `shadow_today`)

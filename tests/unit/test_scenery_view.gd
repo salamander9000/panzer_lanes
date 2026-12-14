@@ -298,3 +298,41 @@ func test_a_fallen_broadleaf_crown_is_flat_and_the_tree_smaller_than_standing() 
 		for mi in _meshes(mv.scenery.holder_of("t1")):
 			if mi.mesh == canopy:
 				assert_lt((mi.transform * mi.mesh.get_aabb()).size.y, 0.5 * (mi.transform * mi.mesh.get_aabb()).size.x, "the oak's round crown is squashed flat")
+
+
+# --- fence (island-villages round 2) ---------------------------------------------------------------------------
+
+func _fence_map() -> MapDef:
+	var d := _dict()
+	(d["obstacles"] as Array).append({"id": "f1", "look": "fence", "kind": "box", "center": [-10, 20], "size": [12, 0.3], "heading_deg": 90, "height": "low",
+		"height_m": 1.1, "breakable": {"kind": "fence"}})
+	(d["obstacles"] as Array).append({"id": "f2", "look": "fence", "kind": "box", "center": [10, 20], "size": [12, 0.3], "heading_deg": 90, "height": "low",
+		"height_m": 1.1})
+	return MapDef.from_dict("scenery_test", d, SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")))
+
+
+func test_fence_look_is_drawn_by_the_kit_and_a_destructible_one_is_indexed() -> void:
+	var mv := _view(_fence_map())
+	assert_true(mv.kit.covered.has("f1") and mv.kit.covered.has("f2"), "the fence look is drawn by the kit (tiles of fence_wood_low)")
+	assert_true(mv.kit.has_slots("f1"), "the destructible fence is indexed")
+	assert_false(mv.kit.has_slots("f2"), "a plain fence is not")
+	for it in mv.kit.items:
+		if it.source == "f1":
+			assert_eq(it.prop, "fence_wood_low")
+			assert_eq(it.role, "tile")
+	assert_gte((mv.kit.breakable_items["f1"] as Array).size(), 3, "a 12 m run: whole segments")
+
+
+func test_fence_break_hides_the_run_and_leaves_flat_boards() -> void:
+	var mv := _view(_fence_map())
+	var n := (mv.kit.breakable_items["f1"] as Array).size()
+	assert_true(mv.on_scenery_broken({"id": "f1", "dir_deg": 0.0}))
+	assert_eq(mv.hidden_instances, n, "every tile of that run, one instance each (the fence glb has one part)")
+	var boards := _meshes(mv.scenery.holder_of("f1"))
+	assert_gte(boards.size(), 4)
+	for mi in boards:
+		assert_lt(_top(mi), 0.7, "boards on the ground, not a fence")
+		assert_lt(absf(mi.position.x + 10.0), 2.0, "along the run")
+		assert_gt(mi.position.z, 13.0)
+		assert_lt(mi.position.z, 27.0)
+	assert_false(mv.on_scenery_broken({"id": "f2", "dir_deg": 0.0}), "a plain fence does not break")

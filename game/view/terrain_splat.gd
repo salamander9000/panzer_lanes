@@ -18,13 +18,18 @@ extends RefCounted
 ## centre line (G, B = 128 + 127 x), and A = 255 on a lane / 0 on a `track.decal_looks` decal (a street). Lanes: the nearest segment of the
 ## lane polyline; decals: the lateral axis of the box (its short edge) from its centroid; where two overlap the nearer centre line wins. The terrain
 ## shader cuts wheel ruts, a worn centre and ragged edges from it. Off (the default): no picture, no cost.
+## **Decal options** (`decals.<look>`, round 2 of island-villages): `merge` = a group name: every decal of the group is painted as ONE coverage (the maximum of the
+## boxes' coverages), so boxes of a chained road overlap at bends and junctions without a seam or a blob (plain "over" painting adds up the soft rims twice);
+## `verge` = `{layer, strength, width_m}`: a shoulder of another layer under the decal, fading out over `width_m` outside it (a dirt margin along a road, a kerb of a
+## street); `layer2` / `strength2`: a second layer painted over the first with its own strength (a yard = packed ground + a little mud). `track.kinds` gives the
+## picture-C kind byte of a look (255 = wide road: second rut pair; 0 = single rut pair, the default).
 ## Every edge is soft (`edge_soft_m`); the shader distorts the borders with noise so they stop looking like polygons.
 
 ## Version of the rasteriser, part of the staleness key of a baked splat ([TerrainSplatBake]). **Bump it whenever the output of
 ## [method rasterise] changes for the same map and config** (a painting rule, a constant, the pixel layout): every shipped bake is then stale
 ## until `tools/bake_splat.sh` is run (the test `test_every_shipped_bake_is_fresh` says so). `test_baked_splat_equals_a_fresh_rasterise`
 ## compares a bake of a small map with a fresh run and catches a change that forgot the bump.
-const BAKE_VERSION: int = 2
+const BAKE_VERSION: int = 3
 
 ## Layer ids in shader order (index 0 = grass, the remainder). Splat channel k of the seven painted ones is `LAYERS[k + 1]`.
 const LAYERS: PackedStringArray = ["grass", "field", "dirt", "mud", "road", "forest", "village", "rock"]
@@ -50,6 +55,9 @@ var _track_on: bool = false
 var _track_reach: float = 3.0
 var _track_fillet: float = 0.0
 var _track_max: float = 10.0   # metres that byte 254 of the lateral distance stands for
+var _cover: PackedFloat32Array = PackedFloat32Array()   # the merged coverage of the decal group being painted (see _paint_group)
+var _cover_lo: PackedInt32Array = PackedInt32Array()     # per row: the first / last pixel column a cover write may have touched
+var _cover_hi: PackedInt32Array = PackedInt32Array()
 var _ppx: float = 1.0   # pixels per metre along x / z
 var _ppz: float = 1.0
 
@@ -85,11 +93,22 @@ static func rasterise(map: MapDef, terrain_cfg: Dictionary) -> TerrainSplat:
 	var look_order: Array = decals.keys()
 	var ground: Array[ObstacleDef] = map.ground.duplicate()
 	ground.sort_custom(func(p: ObstacleDef, q: ObstacleDef) -> bool: return look_order.find(p.look) < look_order.find(q.look))
+	var group_key := ""
+	var group: Array[ObstacleDef] = []
 	for g in ground:   # 1. the decals, in the order of the `decals` table (stable for equal looks)
-		if decals.has(g.look):
-			var d: Dictionary = decals[g.look]
-			var d_soft := float(d.get("soft_m", -1.0))   # per look: its own softness (< 0 = edge_soft_m) and corner rounding
-			s._fill_poly(g.poly, LAYERS.find(String(d["layer"])) - 1, float(d["strength"]), d_soft if d_soft >= 0.0 else soft, float(d.get("round_m", 0.0)))
+		if not decals.has(g.look):
+			continue
+		var d: Dictionary = decals[g.look]
+		var key := String(d.get("merge", ""))
+		if key != group_key or key == "":
+			s._paint_group(group, decals, soft)   # a merged group ends where the next decal is of another group
+			group = []
+			group_key = key
+		if key != "":
+			group.append(g)
+			continue
+		s._paint_decal(g.poly, d, soft)
+	s._paint_group(group, decals, soft)
 	if s._track_on:   # 1b. the centre lines of the road decals
 		s._track_decals(ground, decals, track)
 	var odecals: Dictionary = cfg.get("obstacle_decals", {})   # 1c. obstacle looks that paint a layer under themselves (a forest part: the forest floor)
@@ -114,6 +133,86 @@ static func rasterise(map: MapDef, terrain_cfg: Dictionary) -> TerrainSplat:
 		if decals.has(g.look) and (decals[g.look] as Dictionary).has("water_depth"):
 			s._water_poly(g.poly, float(decals[g.look]["water_depth"]), float(water["deep_m"]), float(water["shore_m"]))
 	return s
+
+
+## One decal on its own: the shoulder (`verge`) first, then its layer, then `layer2` over it.
+func _paint_decal(poly: ConvexPoly, d: Dictionary, soft: float) -> void:
+	var d_soft := float(d.get("soft_m", -1.0))   # per look: its own softness (< 0 = edge_soft_m) and corner rounding
+	var verge: Dictionary = d.get("verge", {})
+	if not verge.is_empty():
+		_fringe_poly(poly, LAYERS.find(String(verge["layer"])) - 1, float(verge["strength"]), float(verge["width_m"]))
+	_fill_poly(poly, LAYERS.find(String(d["layer"])) - 1, float(d["strength"]), d_soft if d_soft >= 0.0 else soft, float(d.get("round_m", 0.0)))
+	if d.has("layer2"):
+		_fill_poly(poly, LAYERS.find(String(d["layer2"])) - 1, float(d["strength2"]), d_soft if d_soft >= 0.0 else soft, float(d.get("round_m", 0.0)))
+
+
+## The decals of one `merge` group painted as one: the shoulders first (one coverage, the maximum of the boxes'), then the layer (one coverage). Boxes of a
+## chained road overlap at its bends: with "over" painting the soft rims of two boxes would add up there (a blob, a seam); with the maximum they do not.
+## Every decal of a group paints the layer of its first decal (the strength and softness are the decal's own).
+func _paint_group(group: Array[ObstacleDef], decals: Dictionary, soft: float) -> void:
+	if group.is_empty():
+		return
+	var first: Dictionary = decals[group[0].look]
+	var verge: Dictionary = {}   # the shoulder layer of the group: the first decal that has one
+	for g in group:
+		if (decals[g.look] as Dictionary).has("verge"):
+			verge = decals[g.look]["verge"]
+			break
+	if not verge.is_empty():
+		_cover_begin()
+		for g in group:
+			var dv: Dictionary = decals[g.look]
+			if dv.has("verge"):
+				_scan_poly(g.poly, Kind.COVER_FRINGE, 0, float((dv["verge"] as Dictionary)["strength"]), float((dv["verge"] as Dictionary)["width_m"]), 0.0, 1.0)
+		_cover_commit(LAYERS.find(String(verge["layer"])) - 1)
+	_cover_begin()
+	for g in group:
+		var d: Dictionary = decals[g.look]
+		var d_soft := float(d.get("soft_m", -1.0))
+		_rr = float(d.get("round_m", 0.0))
+		var sf := d_soft if d_soft >= 0.0 else soft
+		_scan_poly(g.poly, Kind.COVER, 0, float(d["strength"]), sf, maxf(sf, _rr), 1.0)
+		_rr = 0.0
+	_cover_commit(LAYERS.find(String(first["layer"])) - 1)
+	if first.has("layer2"):   # a second layer over the first, again as one coverage (a street: road + a grey packed-gravel mix)
+		_cover_begin()
+		for g in group:
+			var d2: Dictionary = decals[g.look]
+			if d2.has("layer2"):
+				var d_soft2 := float(d2.get("soft_m", -1.0))
+				_rr = float(d2.get("round_m", 0.0))
+				var sf2 := d_soft2 if d_soft2 >= 0.0 else soft
+				_scan_poly(g.poly, Kind.COVER, 0, float(d2["strength2"]), sf2, maxf(sf2, _rr), 1.0)
+				_rr = 0.0
+		_cover_commit(LAYERS.find(String(first["layer2"])) - 1)
+
+
+func _cover_begin() -> void:
+	if _cover.size() != size.x * size.y:
+		_cover.resize(size.x * size.y)
+		_cover.fill(0.0)
+		_cover_lo.resize(size.y)
+		_cover_hi.resize(size.y)
+	_cover_lo.fill(size.x)
+	_cover_hi.fill(-1)
+
+
+## Paints the merged coverage as layer [param ch] "over" the ground and clears the buffer.
+func _cover_commit(ch: int) -> void:
+	for iz in size.y:
+		var hi := _cover_hi[iz]
+		var row := iz * size.x
+		for ix in range(_cover_lo[iz], hi + 1):
+			var v := _cover[row + ix]
+			if v > 0.0:
+				_paint((row + ix) * 4, ch, v)
+				_cover[row + ix] = 0.0
+
+
+## `_cover[i]` = the larger of it and [param v].
+func _cover_max(i: int, v: float) -> void:
+	if v > _cover[i]:
+		_cover[i] = v
 
 
 ## [param poly] grown by [param g] m on every side (the offset of a convex polygon: every corner moves along its bisector, at most 1 / 0.35 of
@@ -266,7 +365,7 @@ func _paint2(i4: int, ch: int, cov: float, ch2: int, cov2: float) -> void:
 
 
 ## What [method _scan_poly] paints under a polygon.
-enum Kind { FILL, FRINGE, WATER }
+enum Kind { FILL, FRINGE, WATER, COVER, COVER_FRINGE }
 
 
 ## Layer [param ch] under the convex [param poly], soft over [param soft] m either side of the border, scaled by [param strength].
@@ -328,6 +427,16 @@ func _scan_poly(poly: ConvexPoly, kind: int, ch: int, strength: float, reach: fl
 			c0 = clampi(int(ceil((lo - origin.x) * _ppx - 0.5)), r[0], r[2] + 1) if lo > -INF else r[0]
 			c1 = clampi(int(floor((hi - origin.x) * _ppx - 0.5)), r[0] - 1, r[2]) if hi < INF else r[2]
 		var row := iz * size.x
+		if kind >= Kind.COVER:   # a merged group: the maximum into the coverage buffer, the row's touched range noted
+			_cover_lo[iz] = mini(_cover_lo[iz], r[0])
+			_cover_hi[iz] = maxi(_cover_hi[iz], r[2])
+			for ix in range(c0, c1 + 1):
+				_cover_max(row + ix, strength)
+			for ix in range(r[0], mini(c0, r[2] + 1)):
+				_edge_pixel(row + ix, origin.x + (float(ix) + 0.5) / _ppx, z, n, px, pz, nx, nz, kind, ch, strength, reach, deep)
+			for ix in range(maxi(c1 + 1, c0), r[2] + 1):
+				_edge_pixel(row + ix, origin.x + (float(ix) + 0.5) / _ppx, z, n, px, pz, nx, nz, kind, ch, strength, reach, deep)
+			continue
 		for ix in range(r[0], c0):
 			_edge_pixel(row + ix, origin.x + (float(ix) + 0.5) / _ppx, z, n, px, pz, nx, nz, kind, ch, strength, reach, deep)
 		if c1 >= c0:
@@ -370,6 +479,10 @@ func _edge_pixel(i: int, x: float, z: float, n: int, px: PackedFloat32Array, pz:
 			_paint(i * 4, ch, smoothstep(reach, -reach, out_d) * strength)
 		Kind.FRINGE:
 			_paint(i * 4, ch, smoothstep(reach, 0.0, out_d) * strength if out_d > 0.0 else strength)
+		Kind.COVER:
+			_cover_max(i, smoothstep(reach, -reach, out_d) * strength)
+		Kind.COVER_FRINGE:
+			_cover_max(i, smoothstep(reach, 0.0, out_d) * strength if out_d > 0.0 else strength)
 		_:
 			var j := i * 4 + 3
 			b[j] = maxi(b[j], int(minf(clampf((reach - out_d) / deep, 0.0, 1.0), strength) * 255.0 + 0.5))
@@ -452,10 +565,12 @@ func _track_decals(ground: Array[ObstacleDef], decals: Dictionary, track: Dictio
 	var looks: Array = track["decal_looks"]
 	var chains: Dictionary = {}
 	var singles: Array[ObstacleDef] = []
+	var kind_of: Dictionary = {}   # decal id -> the kind byte of its look (`track.kinds`, default 0)
 	for g in ground:
 		if not looks.has(g.look):
 			continue
 		var parts := String(g.id).rsplit("_", true, 1)
+		kind_of[g.id] = int((track.get("kinds", {}) as Dictionary).get(g.look, 0))
 		if bool(track.get("chain_decals", false)) and parts.size() == 2 and parts[1].is_valid_int():
 			if not chains.has(parts[0]):
 				chains[parts[0]] = []
@@ -471,18 +586,19 @@ func _track_decals(ground: Array[ObstacleDef], decals: Dictionary, track: Dictio
 		var pts := PackedVector2Array()
 		for it in items:
 			pts.append((it[1] as ObstacleDef).poly.centroid)
+		var kind_k: int = kind_of[(items[0][1] as ObstacleDef).id]
 		var first: ConvexPoly = (items[0][1] as ObstacleDef).poly
 		var last: ConvexPoly = (items[items.size() - 1][1] as ObstacleDef).poly
 		var half_w := _short_edge(first) * 0.5
 		var piece := PackedVector2Array([pts[0]])
 		for k in range(1, pts.size()):
 			if k >= 2 and (pts[k - 1] - pts[k - 2]).normalized().dot((pts[k] - pts[k - 1]).normalized()) < -0.17:   # turns by more than 100 degrees
-				_track_path(fillet(_stretch(piece, _long_edge(first) * 0.5, _long_edge(last) * 0.5), _track_fillet), half_w + _track_reach, 0)
+				_track_path(fillet(_stretch(piece, _long_edge(first) * 0.5, _long_edge(last) * 0.5), _track_fillet), half_w + _track_reach, kind_k)
 				piece = PackedVector2Array([pts[k - 1]])
 			piece.append(pts[k])
-		_track_path(fillet(_stretch(piece, _long_edge(first) * 0.5, _long_edge(last) * 0.5), _track_fillet), half_w + _track_reach, 0)
+		_track_path(fillet(_stretch(piece, _long_edge(first) * 0.5, _long_edge(last) * 0.5), _track_fillet), half_w + _track_reach, kind_k)
 	for g in singles:
-		_track_poly(g.poly, _track_reach)
+		_track_poly(g.poly, _track_reach, kind_of[g.id])
 
 
 static func _short_edge(poly: ConvexPoly) -> float:
@@ -573,7 +689,7 @@ func _track_path(pts: PackedVector2Array, big_r: float, kind: int) -> void:
 
 ## The centre line of a road decal (a convex polygon, normally a box) into picture C: lateral axis = the direction of its shortest edge, centre =
 ## its centroid, painted over the polygon grown by [param reach] m (the row spans come from the edge half-planes, like [method _scan_poly]).
-func _track_poly(poly: ConvexPoly, reach: float) -> void:
+func _track_poly(poly: ConvexPoly, reach: float, kind: int = 0) -> void:
 	var n := poly.points.size()
 	var short_len := INF
 	var lat_axis := Vector2.RIGHT
@@ -605,7 +721,7 @@ func _track_poly(poly: ConvexPoly, reach: float) -> void:
 			var x := origin.x + (float(ix) + 0.5) / _ppx
 			var lat := (x - poly.centroid.x) * lat_axis.x + (z - poly.centroid.y) * lat_axis.y
 			var away := lat_axis if lat >= 0.0 else -lat_axis
-			_track_pixel((iz * size.x + ix) * 4, absf(lat), away.x, away.y, 1.0, 0)
+			_track_pixel((iz * size.x + ix) * 4, absf(lat), away.x, away.y, 1.0, kind)
 
 
 ## The x range `(min, max)` of the points within [param rad] of the segment [param p0]-[param p1] on the row z; min > max = none.

@@ -17,6 +17,11 @@ var fit: String = "scatter"
 var blocks: String = "none"
 ## Tile props: length along X that one piece covers.
 var segment_m: float = 0.0
+## The side of the glb the main facade (door) is on: `-Z` (the default and what the old kit's extras say, whatever the model really shows: the 78e0f7f
+## buildings have it on +Z, see design/specs/art_style.md) or `+Z` (`front_axis` of the village kit glbs: the map's heading orients them, [method KitPlan.heading_xf]).
+var front_axis: String = "-Z"
+## The broken-state glb ids the glb names in its extras (`broken`: an id, or an array of ids); the manifest's entry wins ([VillageKit]).
+var broken_ids: Array[String] = []
 ## Trees: radius of the canopy from the centre (it may overhang the box, inside the circumscribed circle).
 var canopy_radius_m: float = 0.0
 ## Parts: `{name: String, mesh: Mesh, xform: Transform3D, visible: bool}`; a part of the glb that is hidden on import (Wreck) has `visible` false.
@@ -64,6 +69,13 @@ static func _read(path: String, id: String) -> KitProp:
 	p.blocks = String(ex.get("blocks", "none"))
 	p.segment_m = float(ex.get("segment_m", 0.0))
 	p.canopy_radius_m = float(ex.get("canopy_radius_m", 0.0))
+	p.front_axis = String(ex.get("front_axis", "-Z"))
+	var br: Variant = ex.get("broken", [])
+	if br is String:
+		p.broken_ids.append(br)
+	elif br is Array:
+		for b: Variant in br:
+			p.broken_ids.append(String(b))
 	_collect(root, holder, p)
 	root.free()
 	return p

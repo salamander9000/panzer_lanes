@@ -1,0 +1,15 @@
+{
+  "id": "village_kit_fixture",
+  "note": "Test fixture of the VillageKit loader: existing world glbs stand in for the village kit (house_a broken at -X = house_ruin, at +X = barn_shed; wall tiles break into rock_outcrop_s). Not the real manifest.",
+  "dir": "res://assets/models/world/",
+  "props": {
+    "house_a": {"height_m": 5.5, "broken": {"xn": "house_ruin", "xp": "barn_shed"}},
+    "wall_stone_low": {"height_m": 1.0, "broken": "rock_outcrop_s"},
+    "fence_wood_low": {"height_m": 1.0, "broken": "rock_outcrop_s"},
+    "vk_not_delivered_yet": {"height_m": 7.0, "broken": {"xn": "vk_not_delivered_yet_broken_xn"}}
+  },
+  "looks_suggested": {
+    "house": {"variants": ["house_a", "house_b"]},
+    "barn": {"prop": "vk_not_delivered_yet", "narrow": "barn_shed"}
+  }
+}

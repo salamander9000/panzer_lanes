@@ -759,6 +759,18 @@ band of flat rubble (`rock_outcrop_s` boulders and flattened `wall_stone_low` sl
 `house_ruin` glb stretched over each remnant box of the sim (they stay solid cover), with the same flat rubble on the freed footprint and a dust cloud at the moment of
 collapse. Numbers: `world.json` `map.scenery` and `effects.json` `scenery_break` (estimated). The splat is not rebaked (the yard decal stays under a ruin).
 
+**Road hierarchy and village ground (2026-12-14, island-villages round 2, view side):** ground decals `road_main` (the broad cross-map road: road layer, 2 m soft rim, a 3 m dirt
+shoulder, two rut pairs), `road` (secondary: 0.9 strength, one rut pair), `street` (village: road layer + 60 % packed-gravel `village` layer, crisp edge, 1.2 m dirt kerb, no ruts: the
+shader sees picture-C kind 100 and keeps 30 % of the border distortion and 35 % of the noise break-up and height blend, plus a darker kerb line), `path` (dirt, 0.8 m rim),
+`yard` (gravel + 30 % mud), `garden` (field + 22 % mud). Decal options in `world.json map.terrain.splat.decals`: `merge` (a group painted as ONE maximum coverage: chained boxes
+and junction pads overlap without a seam or blob), `verge`, `layer2` / `strength2`; `track.kinds` gives the picture-C kind byte (`road_main` 255, `street` 100, default 0).
+`TerrainSplat.BAKE_VERSION` 3 (every bake is stale until `tools/bake_splat.sh`). Clutter (`kit.clutter`) keeps `avoid_decals` + 2 m off roads, streets and paths, yard life
+stands only in a `yard` decal along its edge (0.8-3 m in); house / village clutter lost the cart wrecks and fuel drums. `fence` look = `fence_wood_low` tiles (breakable: contact),
+broken planks from the same piece. Village kit r2 drop-in: `VillageKit` merges `data/view/village_kit.json` (when present) into the kit; a forced `prop` that is not delivered
+falls back to the look's rule; a prop with `front_axis: "+Z"` is oriented by the map's `heading_deg` (facade opposite to the box forward axis), the old glbs by `fit_box`
+(their real facade is +Z too, see the finding in the status file: `fit_box` puts it away from the map centre); a house with manifest `broken.xn` / `broken.xp` swaps in place for the
+broken glb on the remnant's side, a wall for its `broken` tile; without them the wall-run ruin / rubble band stays. Look tools: `tools/roads_look.gd`.
+
 ### Forest blocks and trees at real size (2026-12-08)
 
 View half of [ADR 0062](../decisions/0062-front-line-pillboxes-structure-scaling-lanes03-v2.md) (lanes_03 v2; sim half: [progression as built](progression.md#lanes_03-v2-front-line-and-structure-scaling-2026-12-08)).

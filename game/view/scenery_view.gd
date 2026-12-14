@@ -67,6 +67,8 @@ func break_obstacle(d: Dictionary) -> bool:
 			_dress_tree(ob, float(d.get("dir_deg", 0.0)), holder)
 		&"wall":
 			_dress_wall(ob, holder)
+		&"fence":
+			_dress_fence(ob, holder)
 		&"house":
 			_dress_house(ob, holder)
 	return true
@@ -182,9 +184,29 @@ func _add_greybox_fallen_tree(holder: Node3D, xf: Transform3D, s: float, ob: Obs
 
 # --- wall ----------------------------------------------------------------------------------------------------------
 
+## The village kit's rubble tile (`<wall id>_broken`, or the manifest's `broken`) on every tile of the span, with the intact tile's transform; false when the span has
+## no such glb (then the rubble band below).
+func _dress_wall_glb(ob: ObstacleDef, holder: Node3D) -> bool:
+	if _kit == null or not _kit.breakable_items.has(ob.id):
+		return false
+	var tiles: Array = _kit.breakable_items[ob.id]
+	var ids: Array[String] = []
+	for it: KitPlan.Item in tiles:
+		var prop := _kit.prop(it.prop)
+		var id := VillageKit.broken_for(_kit.config(), prop, 0.0, _kit.loaded_props()) if prop != null else ""
+		if id == "":
+			return false
+		ids.append(id)
+	for i in tiles.size():
+		_kit.spawn_prop(ids[i], (tiles[i] as KitPlan.Item).xf, holder)
+	return not tiles.is_empty()
+
+
 ## A band of low rubble along the span: flat boulders and broken-off slabs of the wall's own stone, jittered along and across it, a few dm high, so it reads
 ## as drivable. Slabs lie roughly along the span, boulders any way.
 func _dress_wall(ob: ObstacleDef, holder: Node3D) -> void:
+	if _dress_wall_glb(ob, holder):
+		return
 	var w: Dictionary = _scn["wall"]
 	var c := ob.poly.points
 	var u := c[1] - c[0]
@@ -235,11 +257,53 @@ func _add_stone(holder: Node3D, prop_id: String, p: Vector2, key: String, height
 	holder.add_child(mi)
 
 
+## A fence run that yielded (a hull drove through it): broken boards and posts lying flat along the run, the fence's own kit piece scaled low and leaning.
+func _dress_fence(ob: ObstacleDef, holder: Node3D) -> void:
+	var f: Dictionary = _scn["fence"]
+	var c := ob.poly.points
+	var u := c[1] - c[0]
+	var v := c[2] - c[1]
+	var along: Vector2 = u.normalized() if u.length() >= v.length() else v.normalized()
+	var length := maxf(u.length(), v.length())
+	var thick := minf(u.length(), v.length())
+	var across := Vector2(-along.y, along.x)
+	var n := maxi(int(ceil(length / float(f["spacing_m"]))), 1)
+	var span_yaw := atan2(-along.y, along.x)
+	for i in n:
+		var key := "%s_board%d" % [ob.id, i]
+		var t := (float(i) + _unit(key + "a")) / float(n)
+		var off := (_unit(key + "o") - 0.5) * 2.0 * (thick * 0.5 + float(f["lateral_m"]))
+		var p := ob.poly.centroid + along * (t - 0.5) * length + across * off
+		_add_stone(holder, String(f["prop"]), p, key, float(f["height_m"]), float(f["width_min"]), float(f["width_max"]), float(f["sink_frac"]),
+			float(f["tilt_deg"]), span_yaw)
+
+
 # --- house / barn ----------------------------------------------------------------------------------------------------
+
+## The village kit's broken glb of this house (manifest `broken.xn` / `broken.xp`, the side where the remnant stands in the house's own frame) drawn with the intact
+## house's transform; false when the house is not a kit house or the kit has no broken glb for it (the dressing below then applies).
+func _dress_house_glb(ob: ObstacleDef, holder: Node3D) -> bool:
+	if _kit == null or not _kit.breakable_items.has(ob.id):
+		return false
+	var it: KitPlan.Item = (_kit.breakable_items[ob.id] as Array)[0]
+	var prop := _kit.prop(it.prop)
+	if prop == null or ob.remnants.is_empty():
+		return false
+	var rx := 0.0
+	for rem in ob.remnants:
+		rx += (it.xf.affine_inverse() * Vector3(rem.poly.centroid.x, 0.0, rem.poly.centroid.y)).x
+	var id := VillageKit.broken_for(_kit.config(), prop, rx / float(ob.remnants.size()), _kit.loaded_props())
+	if id == "":
+		return false
+	_kit.spawn_prop(id, it.xf, holder)
+	return true
+
 
 ## Each remnant box of the sim becomes a roofless wall ruin (jittered runs of the high stone wall along most of its edges, broken tops, a boulder mound
 ## inside: lower than the props' own ruins) and a little rubble lies against it. The rest of the footprint stays bare: that is the drive strip.
 func _dress_house(ob: ObstacleDef, holder: Node3D) -> void:
+	if _dress_house_glb(ob, holder):
+		return
 	var h: Dictionary = _scn["house"]
 	var wall: KitProp = _kit.prop(String(h["ruin_wall_prop"])) if _kit != null else null
 	for rem in ob.remnants:

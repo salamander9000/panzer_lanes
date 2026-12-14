@@ -32,11 +32,14 @@ static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides:
 	var kit: Dictionary = map_cfg["kit"]
 	var centre := (map.bounds_min + map.bounds_max) * 0.5
 	var looks: Dictionary = kit["looks"]
+	var frames: Dictionary = overrides.get("@frames", {})   # obstacle id -> [heading_deg, width, depth] of the map file ([method overrides])
 	for ob in map.obstacles:
 		if ob.terrain == &"cliff" or ob.look == "forest":   # forest parts get their trees below
 			continue
 		var rule: Dictionary = looks.get(ob.look, {})
 		var prop_id := String(overrides.get(ob.id, ""))
+		if prop_id != "" and not props.has(prop_id):
+			prop_id = ""   # the forced kit glb is not there (not delivered yet): today's props by the look rule
 		if prop_id == "" and not rule.is_empty():
 			prop_id = pick_prop(ob, rule, props)
 		if prop_id == "" or not props.has(prop_id):
@@ -44,7 +47,7 @@ static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides:
 		if (props[prop_id] as KitProp).fit == "tile":
 			out.append_array(tile_items(ob, props[prop_id], centre))
 			continue
-		var it := place_obstacle(ob, props[prop_id], centre, kit)
+		var it := place_obstacle(ob, props[prop_id], centre, kit, (frames.get(ob.id, []) as Array))
 		if it != null:
 			out.append(it)
 	if looks.has("forest"):
@@ -63,12 +66,21 @@ static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides:
 	return out
 
 
-## Obstacle id -> prop id of the optional view-only `prop` key of the raw map data (`data/maps/<id>.json`): forces a kit variant.
+## Obstacle id -> prop id of the optional view-only `prop` key of the raw map data (`data/maps/<id>.json`): forces a kit variant (a glb that is not in the
+## kit falls back to the look's rule). The reserved key `@frames` (only when some box has them) maps the id of every `box` obstacle to `[heading_deg, width,
+## depth]` (its `heading_deg` and `size`): a prop that declares its front axis (`front_axis` `+Z`, the village kit) is turned by the map's heading, not by
+## [method fit_box]. Both ride in the one dictionary the duel hands to [method WorldKitView.build].
 static func overrides(map_dict: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
+	var frames: Dictionary = {}
 	for o: Variant in map_dict.get("obstacles", []):
 		if o is Dictionary and (o as Dictionary).get("prop") is String:
 			out[o["id"]] = o["prop"]
+		if o is Dictionary and (o as Dictionary).get("kind") == "box" and (o as Dictionary).get("size") is Array and (o as Dictionary).has("id"):
+			var sz: Array = o["size"]
+			frames[o["id"]] = [float(o.get("heading_deg", 0.0)), float(sz[0]), float(sz[1])]
+	if not frames.is_empty():
+		out["@frames"] = frames
 	return out
 
 
@@ -121,7 +133,7 @@ static func box_extents(poly: ConvexPoly) -> Vector2:
 # --- fitting -------------------------------------------------------------------------------------------------------
 
 ## The prop [param prop] on obstacle [param ob] by its fit rule; null when the obstacle is not a 4-point box (it stays a prism).
-static func place_obstacle(ob: ObstacleDef, prop: KitProp, centre: Vector2, kit: Dictionary) -> Item:
+static func place_obstacle(ob: ObstacleDef, prop: KitProp, centre: Vector2, kit: Dictionary, frame: Array = []) -> Item:
 	var it := Item.new()
 	it.prop = prop.id
 	it.source = ob.id
@@ -130,6 +142,9 @@ static func place_obstacle(ob: ObstacleDef, prop: KitProp, centre: Vector2, kit:
 			if ob.poly.points.size() != 4:
 				return null
 			it.role = "stretch"
+			if prop.front_axis == "+Z" and frame.size() == 3:   # the village kit: facade on local +Z, the map's own heading orients it (see [method heading_xf])
+				it.xf = heading_xf(ob.poly.centroid, float(frame[0]), float(frame[1]), float(frame[2]), prop, ob.height_m)
+				return it
 			var fit := fit_box(ob.poly, prop.footprint, centre, float(kit["orient_slack"]))
 			it.xf = stretch_xf(fit["centre"], fit["xdir"], fit["front"], float(fit["ext_x"]) / prop.footprint.x,
 				ob.height_m / prop.height, float(fit["ext_z"]) / prop.footprint.y)
@@ -139,6 +154,14 @@ static func place_obstacle(ob: ObstacleDef, prop: KitProp, centre: Vector2, kit:
 			it.role = "scatter"
 			it.xf = scatter_xf(ob, prop, kit)
 	return it
+
+
+## The transform of a prop whose facade is on local +Z on a box of the map file: model +X along the box's right axis (`size[0]`, [param width]), model -Z along the
+## box's forward axis `SimMath.dir(heading)` (`size[1]`, [param depth]), so the facade (+Z) faces the opposite way: south at heading 0, west at 90, north at 180, east
+## at 270 (-90). Scaled per axis to the box and to [param height].
+static func heading_xf(centre: Vector2, heading_deg: float, width: float, depth: float, prop: KitProp, height: float) -> Transform3D:
+	var h := deg_to_rad(heading_deg)
+	return stretch_xf(centre, SimMath.right(h), SimMath.dir(h), width / prop.footprint.x, height / prop.height, depth / prop.footprint.y)
 
 
 ## `[Item]` of the segments of a tile prop on [param ob]: whole segments along the long side, each scaled to fit exactly.
@@ -426,6 +449,8 @@ class Free:
 	var map: MapDef
 	var m: Dictionary
 	var decals: Array[ObstacleDef] = []
+	## Road-like ground decals ([member decal_margins] has their look): no clutter on them or in their verge. `[poly, margin_m]` pairs.
+	var avoid: Array = []
 
 	## True when a circle of [param r] metres at [param p] touches none of them.
 	func clear(p: Vector2, r: float) -> bool:
@@ -441,6 +466,9 @@ class Free:
 				return false
 		for g in decals:
 			if _out(g.poly, p) < om:
+				return false
+		for a: Array in avoid:
+			if _out(a[0], p) < float(a[1]) + r:
 				return false
 		for o in map.objectives:
 			if o.pos.distance_to(p) < o.radius_m + float(m["ring_m"]) + r:
@@ -479,6 +507,10 @@ static func free_space(map: MapDef, kit: Dictionary) -> Free:
 	for g in map.ground:   # fords and the bridge deck are no place for a crate
 		if g.look == "ford" or g.look == "bridge":
 			f.decals.append(g)
+	var avoid_looks: Dictionary = (kit["clutter"] as Dictionary).get("avoid_decals", {})   # B378 / B379: nothing on a road, street or path or in its verge
+	for g in map.ground:
+		if avoid_looks.has(g.look):
+			f.avoid.append([g.poly, float(avoid_looks[g.look])])
 	return f
 
 
@@ -519,6 +551,11 @@ static func clutter(map: MapDef, kit: Dictionary, props: Dictionary) -> Array[It
 				var r := 0.5 * prop.footprint.length()
 				if anchor.has("poly"):
 					p = _point_in(anchor["poly"], key)
+				if anchor.has("band"):   # yard life stands along the edge of its court (inside it), not in the middle
+					var depth := -Free._out(anchor["poly"], p)
+					var band: Array = anchor["band"]
+					if depth < float(band[0]) + r or depth > float(band[1]) + r:
+						continue
 				if free.clear(p, r) and not _crowded(out, p, r, spacing):
 					out.append(_clutter_item(prop, p, MapMath.hash01(key + "y") * TAU, r))
 					break
@@ -552,6 +589,12 @@ static func _anchors(map: MapDef, cfg: Dictionary) -> Array[Dictionary]:
 		if g.look == "village":
 			var n := int(round(polygon_area(g.poly) / 1000.0 * float(cfg["village_per_1000m2"])))
 			out.append({"id": g.id, "kind": "village", "pos": g.poly.centroid, "r_in": 0.0, "r_out": 0.0, "count": n, "poly": g.poly})
+	for g in map.ground:
+		if g.look == "yard":
+			var n := clampi(int(round(polygon_area(g.poly) / 100.0 * float(cfg.get("yard_per_100m2", 0.0)))), 0, int(cfg.get("yard_max", 0)))
+			if n > 0:
+				out.append({"id": g.id, "kind": "yard", "pos": g.poly.centroid, "r_in": 0.0, "r_out": 0.0, "count": n, "poly": g.poly,
+					"band": cfg["yard_band_m"]})
 	for ob in map.obstacles:
 		if (ob.look == "house" or ob.look == "barn") and MapMath.hash01(map.id + ob.id + "_clutter") < float(cfg["house_chance"]):
 			var circ := 0.0

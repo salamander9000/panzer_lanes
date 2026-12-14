@@ -70,6 +70,7 @@ uniform vec4 road_b = vec4(0.15, 9.0, 0.35, 0.07);      // rut wander (m), wande
 uniform vec4 road_c = vec4(0.55, 0.5, 3.0, 0.5);        // centre strip width (m), its strength, second rut pair position (m, lane roads only), its strength
 uniform vec4 road_d = vec4(0.45, 0.0, 6.0, 0.0);        // rut darkening, dust variation of the road, its scale (m), wide-road edge wear
 uniform vec4 road_e = vec4(1000.0, 2000.0, 1.0, 0.0);   // ruts fade from camera distance near to far (m) down to this share, rut width variation (fraction)
+uniform vec4 street_cfg = vec4(0.0, 0.3, 0.35, 0.2);      // village streets (picture C kind ~0.39): enabled, share of the border distortion / of the noise break-up / of the height blend that stays (1 = like a road), kerb darkening
 uniform vec4 road_f = vec4(0.0, 11.0, 0.15, 0.0);       // rut gauge variation (m), its scale (m), the least rut strength where the noise breaks them up
 uniform vec3 rut_tint = vec3(0.62, 0.55, 0.47);         // rut colour multiplier (linear)
 uniform vec3 centre_tint = vec3(0.86, 1.0, 0.7);        // the worn centre strip's grass tuft tint (linear)
@@ -107,7 +108,7 @@ vec3 grade_layer(vec3 c, vec4 la, vec4 lb) {
 }
 
 void add_layer(float w, float idx, sampler2D alb, sampler2D nrm, vec4 la, vec4 lb, float rough_i, float detail, float hgain, float anti, vec2 p, vec2 dpx,
-		vec2 dpy, inout vec3 col, inout vec2 nxy, inout float rough, inout float wsum) {
+		vec2 dpy, float hbm, inout vec3 col, inout vec2 nxy, inout float rough, inout float wsum) {
 	if (w > 0.004) {
 		vec2 q = p / lb.z;
 		vec2 gx = dpx / lb.z;
@@ -130,7 +131,7 @@ void add_layer(float w, float idx, sampler2D alb, sampler2D nrm, vec4 la, vec4 l
 		if (hblend.x > 0.0) {   // height blend: the texel's luminance (and noise) decides who wins where two layers meet
 			float rel = dot(c, vec3(0.2126, 0.7152, 0.0722)) / max(dot(m, vec3(0.2126, 0.7152, 0.0722)), 0.01) - 1.0;
 			float nz = texture(macro_tex, p / hblend.w + vec2(idx * 0.173, idx * 0.311)).r - 0.5;
-			w *= exp(hblend.x * (rel * hblend.y * hgain + nz * macro_gain * hblend.z));
+			w *= exp(hblend.x * hbm * (rel * hblend.y * hgain + nz * macro_gain * hblend.z));
 		}
 		col += w * grade_layer(c, la, lb);
 		nxy += w * (vec2(0.5) + (n - vec2(0.5)) * lb.w);
@@ -152,13 +153,18 @@ void fragment() {
 	float nb = (texture(macro_tex, p / (edge_scale_m * 0.41) + vec2(0.13, 0.57)).r - 0.5) * macro_gain;
 
 	vec2 uv0 = (p - splat_rect.xy) / splat_rect.zw;
-	vec2 uv = (p + off - splat_rect.xy) / splat_rect.zw;
+	float street = 0.0;   // a village street (kind byte ~100 of picture C): a crisp-ish edge, no ruts, a kerb
+	if (road_a.x > 0.5 && street_cfg.x > 0.5) {
+		vec4 tc0 = texture(splat_c, uv0);
+		street = step(0.02, tc0.r) * step(0.3, tc0.a) * (1.0 - step(0.9, tc0.a));
+	}
+	vec2 uv = (p + off * mix(1.0, street_cfg.y, street) - splat_rect.xy) / splat_rect.zw;
 	bool inside = uv0.x >= 0.0 && uv0.y >= 0.0 && uv0.x <= 1.0 && uv0.y <= 1.0;
 	vec4 wa = texture(splat_a, uv);
 	vec4 wb = texture(splat_b, uv);
 	float depth_w = wb.a;
 	wb.a = 0.0;
-	vec4 k = vec4(4.0 * edge_breakup * nb);
+	vec4 k = vec4(4.0 * edge_breakup * nb * mix(1.0, street_cfg.z, street));
 	wa = clamp(wa + wa * (vec4(1.0) - wa) * k, 0.0, 1.0);   // noise only moves the soft part of a border, never the pure areas
 	wb = clamp(wb + wb * (vec4(1.0) - wb) * k, 0.0, 1.0);
 	if (mask_warp.x > 0.0) {   // the area masks (not the roads) get a noisy, sharper ramp: ragged patches instead of straight painted edges
@@ -183,18 +189,19 @@ void fragment() {
 	float patch_t = smoothstep(patches.y, patches.y + patches.z, texture(macro_tex, p / patches.x + vec2(0.81, 0.29)).r);
 	float patch_w = grass * patch_t * patches.w;
 
+	float hbm = mix(1.0, street_cfg.z, street);   // height blend: tufts poke into a road, much less into a street
 	vec3 col = vec3(0.0);
 	vec2 nxy = vec2(0.0);
 	float rough = 0.0;
 	float wsum = 0.0;
-	add_layer(grass - patch_w, float(0), alb_0, nrm_0, layer_a[0], layer_b[0], layer_rough[0], layer_detail[0], layer_hgain[0], layer_anti[0], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.x * norm, float(1), alb_1, nrm_1, layer_a[1], layer_b[1], layer_rough[1], layer_detail[1], layer_hgain[1], layer_anti[1], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.y * norm + patch_w, float(2), alb_2, nrm_2, layer_a[2], layer_b[2], layer_rough[2], layer_detail[2], layer_hgain[2], layer_anti[2], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.z * norm, float(3), alb_3, nrm_3, layer_a[3], layer_b[3], layer_rough[3], layer_detail[3], layer_hgain[3], layer_anti[3], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.w * norm, float(4), alb_4, nrm_4, layer_a[4], layer_b[4], layer_rough[4], layer_detail[4], layer_hgain[4], layer_anti[4], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wb.x * norm, float(5), alb_5, nrm_5, layer_a[5], layer_b[5], layer_rough[5], layer_detail[5], layer_hgain[5], layer_anti[5], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wb.y * norm, float(6), alb_6, nrm_6, layer_a[6], layer_b[6], layer_rough[6], layer_detail[6], layer_hgain[6], layer_anti[6], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wb.z * norm, float(7), alb_7, nrm_7, layer_a[7], layer_b[7], layer_rough[7], layer_detail[7], layer_hgain[7], layer_anti[7], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(grass - patch_w, float(0), alb_0, nrm_0, layer_a[0], layer_b[0], layer_rough[0], layer_detail[0], layer_hgain[0], layer_anti[0], p, dpx, dpy, hbm, col, nxy, rough, wsum);
+	add_layer(wa.x * norm, float(1), alb_1, nrm_1, layer_a[1], layer_b[1], layer_rough[1], layer_detail[1], layer_hgain[1], layer_anti[1], p, dpx, dpy, hbm, col, nxy, rough, wsum);
+	add_layer(wa.y * norm + patch_w, float(2), alb_2, nrm_2, layer_a[2], layer_b[2], layer_rough[2], layer_detail[2], layer_hgain[2], layer_anti[2], p, dpx, dpy, hbm, col, nxy, rough, wsum);
+	add_layer(wa.z * norm, float(3), alb_3, nrm_3, layer_a[3], layer_b[3], layer_rough[3], layer_detail[3], layer_hgain[3], layer_anti[3], p, dpx, dpy, hbm, col, nxy, rough, wsum);
+	add_layer(wa.w * norm, float(4), alb_4, nrm_4, layer_a[4], layer_b[4], layer_rough[4], layer_detail[4], layer_hgain[4], layer_anti[4], p, dpx, dpy, hbm, col, nxy, rough, wsum);
+	add_layer(wb.x * norm, float(5), alb_5, nrm_5, layer_a[5], layer_b[5], layer_rough[5], layer_detail[5], layer_hgain[5], layer_anti[5], p, dpx, dpy, hbm, col, nxy, rough, wsum);
+	add_layer(wb.y * norm, float(6), alb_6, nrm_6, layer_a[6], layer_b[6], layer_rough[6], layer_detail[6], layer_hgain[6], layer_anti[6], p, dpx, dpy, hbm, col, nxy, rough, wsum);
+	add_layer(wb.z * norm, float(7), alb_7, nrm_7, layer_a[7], layer_b[7], layer_rough[7], layer_detail[7], layer_hgain[7], layer_anti[7], p, dpx, dpy, hbm, col, nxy, rough, wsum);
 	float inv = 1.0 / max(wsum, 0.001);
 	col *= inv;
 	nxy *= inv;
@@ -222,7 +229,7 @@ void fragment() {
 			float wvar = 1.0 + road_e.w * clamp((texture(macro_tex, p / (road_f.y * 0.6) + vec2(0.05, 0.9)).r - 0.5) * macro_gain, -1.0, 1.0);
 			float cam_fade = mix(1.0, road_e.z, smoothstep(road_e.x, road_e.y, -VERTEX.z));
 			float l = lat + wander;
-			float in_road = smoothstep(0.45, 0.9, wa.w);
+			float in_road = smoothstep(0.45, 0.9, wa.w) * (1.0 - street);
 			float brk = clamp(1.0 + nbk * road_b.z * 3.0, road_f.z, 1.15);
 			float rw = road_a.w * wvar;
 			float pos1 = road_a.z + gauge;
@@ -242,6 +249,9 @@ void fragment() {
 			float dh = road_b.w * (g1 * 2.0 * (l - pos1) / (rw * rw) + g2 * 2.0 * (l - road_c.z - gauge * 1.7) / (rw * rw * 1.69)) * in_road * cam_fade;
 			nxy += 0.5 * vec2(-away.x, away.y) * dh;
 		}
+	}
+	if (street > 0.5) {   // the kerb: a darker line where the street's coverage falls off
+		col *= 1.0 - street_cfg.w * smoothstep(0.2, 0.5, wa.w + wb.y) * (1.0 - smoothstep(0.6, 0.9, wa.w + wb.y));
 	}
 	if (detail_cfg.y > 0.0) {   // fine bump normal on top, fading out with the distance
 		float fd = 1.0 - smoothstep(detail_cfg.z, detail_cfg.w, -VERTEX.z);
