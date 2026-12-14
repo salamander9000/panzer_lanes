@@ -289,8 +289,8 @@ def strip_of(o):
 # --------------------------------------------------------------------------------------------------------------
 # the plan: a list of pieces / streets / decals in the north frame, built by small helpers
 # --------------------------------------------------------------------------------------------------------------
-STREET_REQ = {"main": 14.0, "side": 9.0, "court": 7.0}  # clear width between solid things (main street: two big hulls pass)
-STREET_W = {"main": 8.0, "side": 6.5, "court": 5.0}  # painted width of the surfaced street decal
+STREET_REQ = {"main": 14.0, "through": 13.0, "side": 9.0, "court": 7.0}  # clear width between solid things (main street: two big hulls pass)
+STREET_W = {"main": 8.0, "through": 7.5, "side": 6.5, "court": 5.0}  # painted width of the surfaced street decal
 
 
 class Plan:
@@ -457,8 +457,9 @@ class Plan:
 	def entry(self, eid, side, point, dir_deg, width):
 		self.entries.append(dict(id=eid, side=side, point=point, dir=dir_deg, width=width))
 
-	def route(self, rid, pts, width=14.0):
-		self.routes.append(dict(id=rid, pts=list(pts), width=width))
+	def route(self, rid, pts, width=14.0, pass_=True):
+		"""A drive route lane -> flank (or lane -> square): `pass_` False only for a single-track farm-court / yard stub (none today: every route here is a through road)."""
+		self.routes.append(dict(id=rid, pts=list(pts), width=width, pass_=pass_))
 
 	def tree(self, x, z):
 		self.trees.append((x, z))
@@ -490,10 +491,10 @@ def layout_north():
 	sq = (0.0, -128.0)
 	# --- streets (control points; main street 14 m clear, side streets 9 m) ---
 	p.street("main", [(-3.0, -96.0), (-4.5, -104.0), (-3.0, -112.0), (-2.0, -117.0)], "main")
-	p.street("west", [(-4.4, -108.0), (-20.0, -107.5), (-36.0, -108.0), (-50.0, -111.5), (-62.0, -118.0), (-71.5, -123.5)], "side")
-	p.street("east", [(-3.8, -99.5), (14.0, -99.5), (32.0, -103.5), (48.0, -109.5), (60.0, -116.0), (70.0, -123.5)], "side")
-	p.street("branch_w", [(-11.0, -139.0), (-17.0, -147.0), (-27.0, -157.0), (-36.0, -166.0)], "side", 7.0)
-	p.street("branch_e", [(11.0, -139.0), (17.0, -147.0), (24.0, -157.0), (31.0, -166.0)], "side", 7.0)
+	p.street("west", [(-4.4, -108.0), (-20.0, -107.5), (-36.0, -108.0), (-50.0, -111.5), (-62.0, -118.0), (-71.5, -123.5)], "through")
+	p.street("east", [(-3.8, -99.5), (14.0, -99.5), (32.0, -103.5), (48.0, -109.5), (60.0, -116.0), (70.0, -123.5)], "through")
+	p.street("branch_w", [(-11.0, -139.0), (-17.0, -147.0), (-27.0, -157.0), (-36.0, -166.0)], "through", 7.0)
+	p.street("branch_e", [(11.0, -139.0), (17.0, -147.0), (24.0, -157.0), (31.0, -166.0)], "through", 7.0)
 	p.decal("square", "street", sq, (28.0, 22.0), 0.0)
 	p.entry("L1", "lane", (-3.0, -95.0), 180.0, 14.0)
 	p.entry("L2", "lane", (-72.0, -124.0), 215.0, 9.0)
@@ -503,8 +504,8 @@ def layout_north():
 	main = [(-3.0, -96.0), (-4.5, -104.0), (-3.0, -112.0), (-2.0, -117.0)]
 	p.route("main_flank_w", main + [(-7.5, -128.0), (-11.0, -139.0), (-17.0, -147.0), (-27.0, -157.0), (-36.0, -167.0)])
 	p.route("main_flank_e", main + [(7.5, -128.0), (11.0, -139.0), (17.0, -147.0), (24.0, -157.0), (31.0, -167.0)])
-	p.route("west_street", [(-4.5, -104.0), (-4.4, -108.0), (-20.0, -107.5), (-36.0, -108.0), (-50.0, -111.5), (-62.0, -118.0), (-71.5, -123.5)], 9.0)
-	p.route("east_street", [(-4.5, -104.0), (-3.8, -99.5), (14.0, -99.5), (32.0, -103.5), (48.0, -109.5), (60.0, -116.0), (70.0, -123.5)], 9.0)
+	p.route("west_street", [(-4.5, -104.0), (-4.4, -108.0), (-20.0, -107.5), (-36.0, -108.0), (-50.0, -111.5), (-62.0, -118.0), (-71.5, -123.5)], 13.0)
+	p.route("east_street", [(-4.5, -104.0), (-3.8, -99.5), (14.0, -99.5), (32.0, -103.5), (48.0, -109.5), (60.0, -116.0), (70.0, -123.5)], 13.0)
 	# --- the square: well in the middle, the inn at the fork, orchards in the two corners ---
 	p.prop("vk_well", (0.0, -128.0))  # the well in the middle of the square: decoration (blocks nothing), the drive routes pass it on both sides
 	p.piece("inn", "inn", (0.0, -152.0), 180.0, rem=1)
@@ -513,16 +514,16 @@ def layout_north():
 	p.decal("garden_w", "garden", (-25.0, -137.0), (24.0, 28.0), 0.0)
 	p.decal("garden_e", "garden", (25.0, -137.0), (24.0, 28.0), 0.0)
 	# --- main street stub east side, west and east rows (doors to the street) ---
-	p.piece("main_e", "cottage", (10.5, -111.0), 270.0)
-	p.row("row_w", "west", 29.0, 1, 7.0, ["cottage", "timber"])
-	p.piece("e_cot", "cottage", (40.5, -158.8), 270.0)
-	p.row("bw", "branch_w", 18.0, -1, 6.0, ["cottage"])
+	p.piece("main_e", "cottage", (10.5, -113.0), 270.0)
+	p.row("row_w", "west", 29.0, 1, 7.8, ["cottage", "timber"])
+	p.piece("e_cot", "cottage", (41.8, -158.8), 270.0)
+	p.row("bw", "branch_w", 18.0, -1, 6.8, ["cottage"])
 	# inn yard walls: a span either side of the inn, abutting its gables
 	p.run("fence", "fence_og_w", (-37.5, -150.0), 180.0, [8.0], "fence_paling")
 	p.run("fence", "fence_og_e", (35.5, -128.0), 0.0, [9.0], "fence_paling")
 	p.run("fence", "fence_inn_w", (-8.0, -152.0), 270.0, [4.5], "fence_paling")
 	p.run("fence", "fence_inn_e", (8.0, -152.0), 90.0, [4.5], "fence_paling")
-	p.row("row_e", "east", 45.0, -1, 7.0, ["farmhouse", "cottage"])
+	p.row("row_e", "east", 45.0, -1, 7.8, ["farmhouse", "cottage"])
 	# --- Farm A (west): farmhouse on the north, barn on the west, wall with a gate to the south ---
 	p.piece("fa_house", "farmhouse", (-54.0, -158.5), 180.0)
 	p.piece("fa_barn", "barn_timber", (-73.0, -148.0), 90.0)
@@ -553,20 +554,20 @@ def layout_south():
 	F = (3.0, -131.0)
 	p.centre = F
 	# --- the bending lane with a fork; two field tracks to the lane slopes ---
-	p.street("lane", [(22.0, -96.0), (20.5, -106.0), (13.0, -116.0), (6.0, -125.0), F], "side", 6.5)
-	p.street("nw", [F, (-10.0, -138.0), (-22.0, -147.0), (-31.0, -157.0), (-37.0, -165.0), (-41.0, -171.0)], "side", 6.5)
-	p.street("ne", [F, (14.0, -139.0), (26.0, -148.0), (34.0, -158.0), (41.0, -167.0), (43.0, -171.0)], "side", 6.5)
-	p.street("track_w", [(-18.0, -143.0), (-30.0, -136.0), (-42.0, -126.0), (-56.0, -120.5), (-68.0, -121.5)], "court", 5.0)
-	p.street("track_e", [(15.0, -111.0), (30.0, -109.0), (46.0, -112.0), (58.0, -117.0), (70.0, -123.5)], "court", 5.0)
+	p.street("lane", [(22.0, -96.0), (20.5, -106.0), (13.0, -116.0), (6.0, -125.0), F], "through", 7.0)
+	p.street("nw", [F, (-10.0, -138.0), (-22.0, -147.0), (-31.0, -157.0), (-37.0, -165.0), (-41.0, -171.0)], "through", 7.0)
+	p.street("ne", [F, (14.0, -139.0), (26.0, -148.0), (34.0, -158.0), (41.0, -167.0), (43.0, -171.0)], "through", 7.0)
+	p.street("track_w", [(-18.0, -143.0), (-30.0, -136.0), (-42.0, -126.0), (-56.0, -120.5), (-68.0, -121.5)], "through", 7.0)
+	p.street("track_e", [(15.0, -111.0), (30.0, -109.0), (46.0, -112.0), (58.0, -117.0), (70.0, -123.5)], "through", 7.0)
 	p.entry("L1", "lane", (22.0, -95.0), 180.0, 9.0)
 	p.entry("L2", "lane", (-72.5, -125.0), 215.0, 9.0)
 	p.entry("L3", "lane", (70.5, -124.0), 145.0, 9.0)
 	p.entry("F1", "flank", (-41.0, -171.5), 0.0, 10.0)
 	p.entry("F2", "flank", (43.0, -172.0), 0.0, 10.0)
-	p.route("lane_nw", [(22.0, -96.0), (20.5, -106.0), (13.0, -116.0), (6.0, -125.0), F, (-10.0, -138.0), (-22.0, -147.0), (-31.0, -157.0), (-37.0, -165.0), (-41.0, -171.0)], 9.0)
-	p.route("lane_ne", [(22.0, -96.0), (20.5, -106.0), (13.0, -116.0), (6.0, -125.0), F, (14.0, -139.0), (26.0, -148.0), (34.0, -158.0), (41.0, -167.0), (43.0, -171.0)], 9.0)
-	p.route("track_w", [(-10.0, -138.0), (-18.0, -143.0), (-30.0, -136.0), (-42.0, -126.0), (-56.0, -120.5), (-68.0, -121.5), (-72.5, -123.5)], 7.0)
-	p.route("track_e", [(13.0, -116.0), (15.0, -111.0), (30.0, -109.0), (46.0, -112.0), (58.0, -117.0), (70.0, -123.5)], 7.0)
+	p.route("lane_nw", [(22.0, -96.0), (20.5, -106.0), (13.0, -116.0), (6.0, -125.0), F, (-10.0, -138.0), (-22.0, -147.0), (-31.0, -157.0), (-37.0, -165.0), (-41.0, -171.0)], 13.0)
+	p.route("lane_ne", [(22.0, -96.0), (20.5, -106.0), (13.0, -116.0), (6.0, -125.0), F, (14.0, -139.0), (26.0, -148.0), (34.0, -158.0), (41.0, -167.0), (43.0, -171.0)], 13.0)
+	p.route("track_w", [(-10.0, -138.0), (-18.0, -143.0), (-30.0, -136.0), (-42.0, -126.0), (-56.0, -120.5), (-68.0, -121.5), (-72.5, -123.5)], 13.0)
+	p.route("track_e", [(13.0, -116.0), (15.0, -111.0), (30.0, -109.0), (46.0, -112.0), (58.0, -117.0), (70.0, -123.5)], 13.0)
 	# --- the fork: a well on a green, a lone house behind it ---
 	p.prop("vk_well", (11.0, -142.0))  # well on the green at the fork (decoration)
 	p.piece("fork_house", "timber", (3.0, -153.0), 180.0)
@@ -579,17 +580,16 @@ def layout_south():
 	# --- Farm 2 (east of the lane, north of the east track): house west, barn north ---
 	p.piece("f2_house", "timber", (30.0, -127.0), 90.0)
 	p.piece("f2_barn", "barn_ht", (49.0, -140.0), 180.0)
-	p.run("fence", "fence_f2_s", (36.0, -117.0), 90.0, [8.0], "fence_rail")
+	p.run("fence", "fence_f2_s", (36.0, -119.0), 90.0, [8.0], "fence_rail")
 	p.decal("f2_court", "yard", (46.0, -128.0), (26.0, 18.0), 0.0)
 	# --- Farm 3 (far north-east) ---
 	p.piece("f3_house", "cottage", (62.0, -158.0), 270.0)
 	p.piece("f3_shed", "outbuilding", (70.0, -142.5), 180.0)
 	# --- paling fences along the green, field edges ---
-	p.run("fence", "fence_ch_w", (-5.5, -139.0), 0.0, [9.5, ("gap", 3.0), 6.5], "fence_paling")
+	p.run("fence", "fence_ch_w", (-3.5, -142.0), 0.0, [8.0, ("gap", 3.0), 5.0], "fence_paling")
 	p.run("hedge", "hedge_nw", (-78.0, -163.5), 90.0, [15.0], None)
-	p.row("lc", "lane", 24.0, -1, 7.0, ["cottage"])
-	p.run("hedge", "hedge_p1", (-13.0, -104.0), 0.0, [12.0, 11.0])
-	p.piece("f1_shed", "lean_to", (-37.6, -150.0), 90.0)
+	p.row("lc", "lane", 30.0, -1, 8.0, ["cottage"])
+	p.run("hedge", "hedge_p1", (-19.0, -104.0), 0.0, [12.0, 11.0])
 	p.piece("f2_shed", "outbuilding", (38.2, -142.0), 180.0)
 	p.decal("field_e", "field", (72.0, -162.0), (22.0, 20.0), 0.0)
 	p.decal("field_w", "field", (-70.0, -166.0), (28.0, 12.0), 0.0)
@@ -795,7 +795,7 @@ def realise(tag):
 	trees = [dict(id="vil_%s_tree_%d" % (tag, i + 1), c=_wpt(tag, t)) for i, t in enumerate(frame_trees)]
 	ent = [dict(id=e["id"], side=e["side"], point=list(_wpt(tag, e["point"])), dir_deg=gm.r1((e["dir"] + (180.0 if LAYOUTS[tag] else 0.0)) % 360.0), width_m=e["width"]) for e in plan.entries]
 	streets = [dict(id=s["id"], kind=s["kind"], width_m=s["width"], clear_m=STREET_REQ[s["kind"]], points=[list(_wpt(tag, q)) for q in s["line"]]) for s in plan.streets]
-	routes = [dict(id=r["id"], kind="village", width_m=r["width"], points=[list(_wpt(tag, q)) for q in smooth(r["pts"], 2.0)]) for r in plan.routes]
+	routes = [dict(id=r["id"], kind="village", **{"pass": r["pass_"]}, width_m=r["width"], points=[list(_wpt(tag, q)) for q in smooth(r["pts"], 2.0)]) for r in plan.routes]
 	dressing = [dict(prop=pr, center=list(_wpt(tag, c)), heading_deg=gm.r1(th(tag, h))) for pr, c, h in plan.dressing]
 	info.update(trees_spec=trees, entries=ent, streets=streets, drive_routes=routes, dressing=dressing)
 	return dict(obstacles=obs, grounds=gr, info=info)
