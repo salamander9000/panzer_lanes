@@ -4,7 +4,7 @@
   460
  ],
  "lane_total_m": 904,
- "trees": 26,
+ "trees": 81,
  "islands": 10,
  "heal_is_hq_ring": false,
  "spawn_to_depot": {
@@ -25,7 +25,7 @@
  "lane_to_lane_at_depots_m": 292,
  "lane_to_lane_at_centre_m": 160,
  "longest_open_lane_m": 53,
- "longest_open_lane_no_trees_m": 71,
+ "longest_open_lane_no_trees_m": 85,
  "openings_per_lane_half": {
   "w_n": 2,
   "w_s": 2,
@@ -56,8 +56,8 @@
    "id": "road",
    "name": "cross map",
    "kind": "inner",
-   "len_m": 430,
-   "t_medium_s": 43.0
+   "len_m": 433,
+   "t_medium_s": 43.3
   },
   {
    "id": "road_link",
@@ -98,23 +98,23 @@
   "crossing_samples": [
    [
     -230,
-    26.7
+    27.0
    ],
    [
     -220,
-    26.7
+    27.0
    ],
    [
     -210,
-    26.7
+    27.0
    ],
    [
     -210,
-    26.7
+    27.0
    ],
    [
     -200,
-    26.7
+    26.9
    ],
    [
     -190,
@@ -130,19 +130,19 @@
    ],
    [
     -160,
-    24.6
+    24.7
    ],
    [
     -150,
-    24.1
+    24.2
    ],
    [
     -140,
-    23.5
+    23.6
    ],
    [
     -130,
-    23.0
+    23.1
    ],
    [
     -120,
@@ -150,47 +150,47 @@
    ],
    [
     -110,
-    21.9
+    21.7
    ],
    [
     -100,
-    21.0
+    20.8
    ],
    [
     -90,
-    20.2
+    20.0
    ],
    [
     -80,
-    19.4
+    19.2
    ],
    [
     -80,
-    19.4
+    19.2
    ],
    [
     -70,
-    18.6
+    18.4
    ],
    [
     -60,
-    17.5
+    17.2
    ],
    [
     -50,
-    17.1
+    16.8
    ],
    [
     -50,
-    17.1
+    16.8
    ],
    [
     -40,
-    16.1
+    16.0
    ],
    [
     -30,
-    15.4
+    15.3
    ],
    [
     -20,
@@ -263,55 +263,55 @@
    ],
    [
     50,
-    16.9
+    16.6
    ],
    [
     50,
-    16.9
+    16.6
    ],
    [
     60,
-    17.4
+    17.2
    ],
    [
     70,
-    18.6
+    18.4
    ],
    [
     80,
-    19.4
+    19.2
    ],
    [
     80,
-    19.4
+    19.2
    ],
    [
     90,
-    20.2
+    20.0
    ],
    [
     100,
-    21.0
+    20.8
    ],
    [
     110,
-    21.9
+    21.7
    ],
    [
     120,
-    22.5
+    22.6
    ],
    [
     130,
-    22.9
+    23.0
    ],
    [
     140,
-    23.4
+    23.5
    ],
    [
     150,
-    24.0
+    24.1
    ],
    [
     160,
@@ -331,23 +331,23 @@
    ],
    [
     200,
-    26.7
+    26.9
    ],
    [
     210,
-    26.7
+    27.0
    ],
    [
     210,
-    26.7
+    27.0
    ],
    [
     220,
-    26.7
+    27.0
    ],
    [
     230,
-    26.7
+    27.0
    ]
   ],
   "nearest_enemy_m": 103.0,
@@ -431,8 +431,8 @@
    "east": 230
   },
   "spawn_to_front_pillbox_2_m": {
-   "west": 230,
-   "east": 230
+   "west": 231,
+   "east": 231
   },
   "spawn_to_front_pillbox_3_m": {
    "west": 275,
@@ -443,12 +443,12 @@
    "east": 276
   },
   "enemy_spawn_to_front_pillbox_1_m": {
-   "west": 470,
-   "east": 470
+   "west": 471,
+   "east": 471
   },
   "enemy_spawn_to_front_pillbox_2_m": {
-   "west": 470,
-   "east": 470
+   "west": 472,
+   "east": 471
   },
   "enemy_spawn_to_front_pillbox_3_m": {
    "west": 482,
@@ -482,13 +482,13 @@
  "v2": {
   "front_own": {
    "west": {
-    "pillbox_front_w_n_inner": 230,
+    "pillbox_front_w_n_inner": 231,
     "pillbox_front_w_n_lane": 275,
     "pillbox_front_w_s_inner": 230,
     "pillbox_front_w_s_lane": 276
    },
    "east": {
-    "pillbox_front_e_n_inner": 230,
+    "pillbox_front_e_n_inner": 231,
     "pillbox_front_e_n_lane": 276,
     "pillbox_front_e_s_inner": 230,
     "pillbox_front_e_s_lane": 276
@@ -496,15 +496,15 @@
   },
   "front_enemy": {
    "west": {
-    "pillbox_front_w_n_inner": 470,
+    "pillbox_front_w_n_inner": 472,
     "pillbox_front_w_n_lane": 482,
-    "pillbox_front_w_s_inner": 470,
+    "pillbox_front_w_s_inner": 471,
     "pillbox_front_w_s_lane": 482
    },
    "east": {
-    "pillbox_front_e_n_inner": 470,
+    "pillbox_front_e_n_inner": 471,
     "pillbox_front_e_n_lane": 482,
-    "pillbox_front_e_s_inner": 470,
+    "pillbox_front_e_s_inner": 471,
     "pillbox_front_e_s_lane": 483
    }
   },
@@ -513,51 +513,51 @@
    "mean": null,
    "count": 0
   },
-  "largest_open_circle_m": 52.7,
+  "largest_open_circle_m": 48.4,
   "largest_open_circle_at": [
-   -249,
-   0
+   -253,
+   -3
   ],
   "largest_open_circles_top": [
    [
-    52.7,
-    -249,
-    0
+    48.4,
+    -253,
+    -3
    ],
    [
-    52.6,
-    249,
-    -1
+    48.4,
+    -253,
+    -3
    ],
    [
-    48.6,
-    -189,
-    -9
+    48.3,
+    253,
+    -4
    ],
    [
-    47.8,
-    -190,
-    9
+    48.3,
+    253,
+    -4
    ],
    [
-    47.8,
-    191,
-    -9
+    48.3,
+    253,
+    -4
    ],
    [
-    47.4,
-    191,
-    9
+    43.0,
+    250,
+    108
    ]
   ],
-  "trees_lone": 26,
+  "trees_lone": 81,
   "lone_trees_pruned": 0,
   "forest_blocks": 16,
   "forest_parts": 294,
-  "forest_area_share": 0.282,
-  "forest_visual_trees": 2908,
+  "forest_area_share": 0.28,
+  "forest_visual_trees": 2890,
   "islands": 10,
-  "island_area_share": 0.028,
+  "island_area_share": 0.027,
   "clearings": 0,
   "clearings_per_half": {
    "w": 0,
@@ -654,7 +654,7 @@
   "flank_pockets": 7,
   "flank_exits": 2,
   "breakable": {
-   "trees": 26,
+   "trees": 81,
    "walls": 8,
    "houses": 15,
    "barns": 4,
@@ -689,8 +689,8 @@
      "east": 15.3
     },
     "crossing_mean_s": {
-     "west": 21.9,
-     "east": 21.9
+     "west": 21.8,
+     "east": 21.8
     },
     "nearest_enemy_to_heal_m": {
      "west": 103.0,
@@ -797,7 +797,7 @@
    "corridor": {
     "cross_map": {
      "width_m": 32.0,
-     "clear_half_m": 99.0
+     "clear_half_m": 18.9
     },
     "crossing_c": {
      "width_m": 28.0,
@@ -805,11 +805,11 @@
     },
     "crossing_e": {
      "width_m": 28.0,
-     "clear_half_m": 18.6
+     "clear_half_m": 17.2
     },
     "crossing_w": {
      "width_m": 28.0,
-     "clear_half_m": 18.2
+     "clear_half_m": 16.0
     },
     "east_north_leg": {
      "width_m": 28.0,
@@ -828,64 +828,64 @@
      "clear_half_m": 20.5
     },
     "link_n_F1": {
-     "width_m": 10.0,
+     "width_m": 13.0,
      "clear_half_m": 8.3
     },
     "link_n_F2": {
-     "width_m": 10.0,
-     "clear_half_m": 6.5
+     "width_m": 13.0,
+     "clear_half_m": 7.6
     },
     "link_n_L1": {
      "width_m": 14.0,
-     "clear_half_m": 13.9
+     "clear_half_m": 15.4
     },
     "link_n_L2": {
-     "width_m": 10.0,
+     "width_m": 13.0,
      "clear_half_m": 8.0
     },
     "link_n_L3": {
-     "width_m": 10.0,
+     "width_m": 13.0,
      "clear_half_m": 14.1
     },
     "link_s_F1": {
-     "width_m": 10.0,
+     "width_m": 13.0,
      "clear_half_m": 11.6
     },
     "link_s_F2": {
-     "width_m": 10.0,
+     "width_m": 13.0,
      "clear_half_m": 12.5
     },
     "link_s_L1": {
-     "width_m": 10.0,
+     "width_m": 13.0,
      "clear_half_m": 99.0
     },
     "link_s_L2": {
-     "width_m": 10.0,
-     "clear_half_m": 8.7
+     "width_m": 13.0,
+     "clear_half_m": 11.1
     },
     "link_s_L3": {
-     "width_m": 10.0,
-     "clear_half_m": 99.0
+     "width_m": 13.0,
+     "clear_half_m": 12.0
     }
    },
    "radius": {
-    "cross_map": 9999.0,
+    "cross_map": 282.2,
     "crossing_c": 9999.0,
-    "crossing_e": 9999.0,
-    "crossing_w": 9999.0,
+    "crossing_e": 207.4,
+    "crossing_w": 207.4,
     "east_north_leg": 41.4,
     "east_south_leg": 41.4,
     "west_north_leg": 41.4,
     "west_south_leg": 41.4
    },
    "junctions": {
-    "-72,0": 40.2,
-    "0,0": 42.3,
-    "72,0": 41.2,
-    "-215,0": 48.8,
-    "215,0": 49.0
+    "-215,0": 31.3,
+    "215,0": 32.6,
+    "-65,-18": 36.3,
+    "0,-22": 37.5,
+    "65,-18": 34.1
    }
   },
-  "cover_masses": 16
+  "cover_masses": 28
  }
 }

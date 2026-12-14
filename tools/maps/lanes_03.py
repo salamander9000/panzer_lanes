@@ -2196,7 +2196,7 @@ def break_sights(b, W, plan, rounds=8):
 	return placed
 
 
-def mouth_cover(b, W, plan):
+def mouth_cover(b, W, plan, avoid=None):
 	"""Where a flank route is within 50 m of a lane, more than 40 m of track from its mouth, with nothing high (>= 4 m) on the line to the lane
 	(the flank check of `lanes_rework_lib.flank_checks`): one 4.5 m rock outcrop in the middle of that line. Returns the rocks placed."""
 	placed = []
@@ -2224,11 +2224,11 @@ def mouth_cover(b, W, plan):
 				continue
 			ux, uz = (q[0] - q_[0]) / dq, (q[1] - q_[1]) / dq
 			done = False
-			for fr in (0.5, 0.4, 0.6, 0.3, 0.7, 0.25, 0.75):
-				for a_, b_ in ((5.0, 3.0), (3.5, 2.5)):
-					mid = (q_[0] + (q[0] - q_[0]) * fr, q_[1] + (q[1] - q_[1]) * fr)
+			for fr in (0.5, 0.4, 0.6, 0.3, 0.7, 0.25, 0.75, 0.2, 0.8, 0.15, 0.85, 0.1, 0.9):
+				for (a_, b_), lat in ((ab_, lat_) for ab_ in ((5.0, 3.0), (3.5, 2.5)) for lat_ in (0.0, 2.5, -2.5)):
+					mid = (q_[0] + (q[0] - q_[0]) * fr - uz * lat, q_[1] + (q[1] - q_[1]) * fr + ux * lat)
 					poly = strictify([(gm.r1(c[0]), gm.r1(c[1])) for c in T.lens(mid, (-uz, ux), a_, b_)])
-					if len(poly) >= 3 and item_ok(b, [poly]) and clear_of_all(b, [poly], m["objectives"], 16.0) and all(gm.polyline_poly_dist(rr["pts"], poly) >= 5.0 for rr in plan["routes"] if rr["kind"] in ("flank", "loop")):
+					if len(poly) >= 3 and item_ok(b, [poly]) and clear_of_all(b, [poly], m["objectives"], 16.0) and all(gm.polyline_poly_dist(rr["pts"], poly) >= 5.0 for rr in plan["routes"] if rr["kind"] in ("flank", "loop")) and all(gm.polyline_poly_dist(ap, poly) >= need_ for ap, need_ in (avoid or [])):
 						oid = "rock_cover_%d" % (len(placed) + 1)
 						with b.asym():
 							b.poly(oid, "rock", poly, "high", 4.5, terrain="cliff")
@@ -2691,6 +2691,8 @@ class Hosted:
 				o = dict(o, label="Front pillbox", gates=["depot_%s_%s" % (p[2], p[3])])
 			objs.append(o)
 		m["objectives"] = objs
+		if getattr(self.b, "dressing", None):
+			m["dressing"] = list(self.b.dressing)
 		return m
 
 	def trees(self):

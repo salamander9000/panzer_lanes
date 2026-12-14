@@ -423,6 +423,11 @@ def serialise(m):
 		for i, o in enumerate(m[key]):
 			out.append("    " + line(o) + ("," if i < len(m[key]) - 1 else ""))
 		out.append("  ],")
+	if m.get("dressing"):  # view-only decorative props (lanes_03 villages): one per line
+		out.append('  "dressing": [')
+		for i, o in enumerate(m["dressing"]):
+			out.append("    " + line(o) + ("," if i < len(m["dressing"]) - 1 else ""))
+		out.append("  ],")
 	out.append('  "starts": {')
 	names = list(m["starts"].keys())
 	for si, name in enumerate(names):

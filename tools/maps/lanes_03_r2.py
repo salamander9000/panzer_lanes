@@ -26,7 +26,7 @@ import gen_maps as gm  # noqa: E402
 import lanes_03 as L  # noqa: E402
 VL = L.VL  # the village module (lanes_03_villages.py: pocket / entries / add_village / checks)
 import lanes_v2_lib as v2  # noqa: E402
-from lanes_rework_lib import (Grid, noisy_blob, strictify, sample, zflip, pmirror, z_at, extra_checks, finish_plan, plan_json, obstacle_polys)  # noqa: E402
+from lanes_rework_lib import (Grid, noisy_blob, strictify, sample, zflip, pmirror, z_at, dist_to_pts, extra_checks, finish_plan, plan_json, obstacle_polys)  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -37,16 +37,23 @@ PAINT = 16.0  # painted width of road_main inside the corridor
 SECONDARY = 9.0  # painted width of `road` links (village approach, flank connectors)
 MIN_RADIUS = 40.0
 LEG_RADIUS = 45.0
-XC = (-72.0, 0.0, 72.0)  # the north-south crossings
+XC = (-72.0, 0.0, 72.0)  # the north-south crossings (x at the lanes)
+BOW_M = 22.0  # the cross-map road bows north by this much in the middle (z = -BOW_M (1 - (x / MX)^2)^2: flat at both ends, one hump, radius >= 500 m)
+BOW_X = 7.0  # the outer crossings bow toward the centre by this much at z = 0 (radius >= 300 m); the centre crossing stays straight (the x-mirror axis)
+PAD_R = 16.0  # half size of a rounded-square junction pad
 LEG_NW = [(-MX, 0.0), (-240.0, -2.0), (-262.0, -26.0), (-276.3, -68.0)]  # west north leg: M's west junction -> the north lane next to the HQ stem
 JUNCTION_R = 17.5  # a junction keeps a disc of 35 m diameter free of obstacles
 GATE_R = {"inner": 48.0, "lane": 40.0}  # gate-coverage disc round a front pillbox (m): the inner pillboxes cover M at 43 m (gun range 50 m)
 GATES = {"w": {"center": (-105.0, -26.0), "width_m": 106.0}, "e": {"center": (105.0, -26.0), "width_m": 106.0}}  # inner gate = the opening between the band's two cliffs
 BAND = {"n_b1": (103.0, -82.0, 12.5, 28.0), "s_b1": (103.0, 82.0, 12.5, 28.0)}  # band cliffs: |x|, z, rx, rz (the centre island of the band is gone)
 
-# cover masses of the north-west quadrant: (id, x, z, rx, rz, rot); the other quadrants copy the positions (z-flip, point mirror) with their own kinds / seeds
-MASSES_NW = [("a", -38.0, -47.0, 15.0, 18.0, 5.0), ("b", -160.0, -72.0, 28.0, 22.0, 12.0), ("c", -222.0, -64.0, 15.0, 21.0, 80.0)]
-KINDS = {"nw": ("forest", "cliff", "forest"), "sw": ("cliff", "forest", "cliff"), "ne": ("cliff", "cliff", "forest"), "se": ("forest", "forest", "cliff")}
+# cover masses: (id, x, z, rx, rz, rot) for the north-west and the south-west quadrant (the east half is their x-mirror: the road bows north, so north
+# and south differ; west and east are mirror images, which is what the 10 % fairness needs). Kinds per quadrant, same order.
+MASSES = {"nw": [("a", -36.0, -56.0, 10.0, 12.0, 5.0), ("b", -160.0, -72.0, 28.0, 22.0, 12.0), ("c", -222.0, -64.0, 15.0, 21.0, 80.0)],
+	"sw": [("a", -38.0, 38.0, 12.0, 16.0, -5.0), ("b", -160.0, 60.0, 28.0, 22.0, -12.0), ("c", -222.0, 55.0, 15.0, 21.0, -80.0)]}
+KINDS = {"nw": ("forest", "cliff", "forest"), "ne": ("cliff", "cliff", "forest"), "sw": ("cliff", "forest", "cliff"), "se": ("forest", "forest", "cliff")}
+# tree groups (copses of 4-5 lone trees, breakable) beside the roads, in the x-mirrored pairs; centres only, the placement keeps them out of the corridors
+COPSES = [(100.0, -36.0), (100.0, 38.0), (135.0, -38.0), (135.0, 30.0), (200.0, -32.0), (200.0, 34.0), (60.0, -60.0), (62.0, 50.0)]
 
 
 def _known(look):
@@ -128,7 +135,9 @@ def min_radius(pts, base=12.0):
 	return best
 
 
-LANE_EDGE = 7.0  # roads end this far from a lane centre line (the lane strip is 12 m wide; the painted road overlaps its edge)
+TWO_TIGERS = 13.0  # two Tigers abreast: 2 x 3.7 m + 2.5 m between + 2 x 1.5 m at the edges, rounded (declared width of every main route)
+LANE_EDGE = 7.0
+EXTEND_M = 0.0  # the corridor check continues a lane join this far beyond the road's end (the road ends LANE_EDGE m from the lane centre line)  # roads end this far from a lane centre line (the lane strip is 12 m wide; the painted road overlaps its edge)
 
 
 def trim_from_lane(pts, lane_pts, d=LANE_EDGE):
@@ -147,20 +156,63 @@ def trim_from_lane(pts, lane_pts, d=LANE_EDGE):
 	return out
 
 
+def lane_points():
+	lane_n0 = L.LANE_A + [(-x, z) for x, z in reversed(L.LANE_A)]
+	return sample(lane_n0, 1.0) + sample(zflip(lane_n0), 1.0)
+
+
+def extend_to_lane(pts, lane_pts):
+	"""The polyline with each end that touches a lane (within LANE_EDGE + 1 m of its centre line) continued straight on past the lane centre line by 2 m:
+	the corridor of a road includes the hull joining the lane."""
+	out = list(pts)
+	for end in (0, -1):
+		q = out[end]
+		dl = min(math.hypot(q[0] - c[0], q[1] - c[1]) for c in lane_pts)
+		if dl < LANE_EDGE + 1.0:
+			nb = out[end + (1 if end == 0 else -1)]
+			ux, uz = q[0] - nb[0], q[1] - nb[1]
+			ln = math.hypot(ux, uz) or 1.0
+			e = (q[0] + ux / ln * EXTEND_M, q[1] + uz / ln * EXTEND_M)
+			out = out + [e] if end == -1 else [e] + out
+	return out
+
+
+def m_z(x):
+	"""z of the cross-map road at x (a flat-ended hump to the north)."""
+	u = max(-1.0, min(1.0, x / MX))
+	return -BOW_M * (1.0 - u * u) ** 2
+
+
+def x_cross(x0, z, zm):
+	"""x of the crossing that meets the lane at x0 (zm = its half length) at height z (bowing toward the centre, flat at both ends)."""
+	if abs(x0) < 1e-6:
+		return 0.0
+	w = max(-1.0, min(1.0, z / zm))
+	return x0 - math.copysign(BOW_X, x0) * (1.0 - w * w) ** 2
+
+
 def network():
 	"""The road network: ({id: {"kind", "pts", "width_m" (clear corridor), "paint_m", "class"}}, junction points)."""
 	lane_n0 = L.LANE_A + [(-x, z) for x, z in reversed(L.LANE_A)]
 	lane_pts = sample(lane_n0, 1.0)
 	leg = trim_from_lane(fillet(LEG_NW, LEG_RADIUS), lane_pts)
 	legs = {"west_north_leg": leg, "west_south_leg": zflip(leg), "east_south_leg": pmirror(leg), "east_north_leg": pmirror(zflip(leg))}
-	lane_n = L.LANE_A + [(-x, z) for x, z in reversed(L.LANE_A)]
-	roads = {"cross_map": {"kind": "gate_to_gate", "pts": [(-MX, 0.0), (MX, 0.0)], "width_m": CLEAR_MAIN, "paint_m": PAINT, "class": "main"}}
+	roads = {"cross_map": {"kind": "gate_to_gate", "pts": [(x, m_z(x)) for x in [-MX + 5.0 * k for k in range(int(2 * MX / 5.0) + 1)]], "width_m": CLEAR_MAIN, "paint_m": PAINT, "class": "main"}}
 	for name, pts in legs.items():
 		roads[name] = {"kind": "lane_entry", "pts": pts, "width_m": CLEAR_LEG, "paint_m": PAINT, "class": "main"}
-	for x in XC:
-		zn = z_at(lane_n, x)
-		roads["crossing_%s" % ("w" if x < 0 else "e" if x > 0 else "c")] = {"kind": "north_south", "pts": [(x, zn + LANE_EDGE), (x, -zn - LANE_EDGE)], "width_m": CLEAR_X, "paint_m": PAINT, "class": "main"}
-	junctions = [(x, 0.0) for x in XC] + [(-MX, 0.0), (MX, 0.0)]
+	junctions = [(-MX, 0.0), (MX, 0.0)]
+	for x0 in XC:
+		zn = z_at(lane_n0, x0)
+		zm = -zn - LANE_EDGE
+		zs = [-zm + 6.0 * k for k in range(int(2 * zm / 6.0) + 1)]
+		if zs[-1] < zm - 0.5:
+			zs.append(zm)
+		pts = [(x_cross(x0, z, zm), z) for z in zs]
+		roads["crossing_%s" % ("w" if x0 < 0 else "e" if x0 > 0 else "c")] = {"kind": "north_south", "pts": pts, "width_m": CLEAR_X, "paint_m": PAINT, "class": "main"}
+		z = 0.0
+		for _ in range(30):  # where the crossing meets the cross-map road
+			z = m_z(x_cross(x0, z, zm))
+		junctions.append((x_cross(x0, z, zm), z))
 	return roads, junctions
 
 
@@ -180,19 +232,22 @@ def paint(b, prefix, look, pts, width, step=8.0, ext=3.0):
 	return n
 
 
-def pad(b, pid, look, x, z, size=26.0):
-	"""A junction pad: a square and the same square turned 45 degrees (an octagon of the road's look)."""
-	b.ground(pid + "_a", look, x, z, size, size, 0.0, mirror=False)
-	b.ground(pid + "_b", look, x, z, size, size, 45.0, mirror=False)
+def pad(b, pid, look, x, z, r=PAD_R):
+	"""A junction pad: a rounded square (superellipse |u|^4 + |v|^4 = r^4, convex) of the road's look, 2 r across."""
+	pts = []
+	for k in range(32):
+		a = 2.0 * math.pi * k / 32.0
+		c, sn = math.cos(a), math.sin(a)
+		rr = r / (c ** 4 + sn ** 4) ** 0.25
+		pts.append([gm.r1(x + rr * c), gm.r1(z + rr * sn)])
+	b._add("ground", {"id": pid, "look": look, "kind": "poly", "points": pts}, None, False, False)
 
 
-def cover_masses(b):
-	"""The cover masses and the band's cliffs. Returns the list of {id, kind, pos, size} for the sidecar."""
+def cover_masses(b, roads):
+	"""The cover masses, the tree groups and the band's cliffs. Returns the list of {id, kind, pos, size} for the sidecar."""
 	out = []
-	groups = {"nw": [(i, x, z, rx, rz, rot) for i, x, z, rx, rz, rot in MASSES_NW],
-		"sw": [(i, x, -z, rx, rz, -rot) for i, x, z, rx, rz, rot in MASSES_NW],
-		"se": [(i, -x, -z, rx, rz, rot) for i, x, z, rx, rz, rot in MASSES_NW],
-		"ne": [(i, -x, z, rx, rz, -rot) for i, x, z, rx, rz, rot in MASSES_NW]}
+	groups = {"nw": MASSES["nw"], "sw": MASSES["sw"],
+		"ne": [(i, -x, z, rx, rz, -rot) for i, x, z, rx, rz, rot in MASSES["nw"]], "se": [(i, -x, z, rx, rz, -rot) for i, x, z, rx, rz, rot in MASSES["sw"]]}
 	for quad in ("nw", "sw", "ne", "se"):
 		for k, (i, x, z, rx, rz, rot) in enumerate(groups[quad]):
 			kind = KINDS[quad][k]
@@ -211,6 +266,19 @@ def cover_masses(b):
 			pts = strictify([(gm.r1(p[0]), gm.r1(p[1])) for p in noisy_blob("r2band_" + oid, sx * bx, bz, rx, rz, 0.0, n=32, amp=0.08)])
 			b.poly(oid, "rock", pts, "high", L.island_height(oid), terrain="cliff")
 			out.append({"id": oid, "kind": "cliff", "pos": [sx * bx, bz], "size": [rx, rz], "band": True})
+	# tree groups: 4-5 lone trees (3.2-3.8 m apart), every tree >= half the corridor + 4 m from every road centre line
+	lines = [(r["pts"], r["width_m"] / 2.0 + 4.0) for r in roads.values()]
+
+	def ok(x, z):
+		return all(dist_to_pts((x, z), pts) >= need for pts, need in lines)
+
+	k = 0
+	for cx, cz in COPSES:
+		for sx in ((-1.0, 1.0) if cx > 0 else (1.0,)):
+			k += 1
+			placed = L.copse(b, "tree_grp_%d" % k, sx * cx, cz, L.rng_of("r2copse", k), 5 if k % 2 else 4, ok)
+			if placed:
+				out.append({"id": "tree_grp_%d" % k, "kind": "trees", "pos": [sx * cx, cz], "size": [len(placed), 0]})
 	return out
 
 
@@ -247,8 +315,13 @@ def road_checks(m, roads, junctions, links):
 	junction discs; the village links and flank connectors need their own width / 2. Returns (errors, info for the numbers)."""
 	errs, info = [], {"corridor": {}, "radius": {}, "junctions": {}}
 	polys = solid_all(m)
+	lane_pts = lane_points()
+	for rid, r in list(sorted(roads.items())) + list(sorted(links.items())):
+		if r["width_m"] < TWO_TIGERS - 1e-6:
+			errs.append("%s: declared width %.1f m is below two Tigers abreast with margins (%.1f m)" % (rid, r["width_m"], TWO_TIGERS))
 	for rid, r in sorted(roads.items()):
-		d, p, oid = corridor_clearance(polys, r["pts"], r["width_m"] / 2.0)
+		pts = extend_to_lane(r["pts"], lane_pts)
+		d, p, oid = corridor_clearance(polys, pts, r["width_m"] / 2.0)
 		info["corridor"][rid] = {"width_m": r["width_m"], "clear_half_m": round(min(d, 99.0), 1)}
 		if d < r["width_m"] / 2.0:
 			errs.append("road %s: %s stands %.1f m from the centre line near (%.0f, %.0f) (clear corridor %.0f m = %.1f m each side)" % (rid, oid, d, p[0], p[1], r["width_m"], r["width_m"] / 2.0))
@@ -344,14 +417,16 @@ def generate_r2(verbose=True):
 			plan["routes"].append({"id": "flank_loop_%s_%d" % (key, k + 1), "name": "Flank track loop branch", "kind": "loop", "pts": [tuple(p) for p in alt],
 				"group": "flank_loop", "clear": 3.0})
 	W["corridors"] = [d for pc in pieces.values() for d in pc["corridor"]]
-	covers = L.mouth_cover(b, W, plan)
+	roads, junctions = network()
+	lp = lane_points()
+	avoid = [(extend_to_lane(r["pts"], lp), r["width_m"] / 2.0 + 0.05) for r in roads.values() if r["kind"] in ("lane_entry", "north_south")]  # no mouth-cover rock in a lane join
+	covers = L.mouth_cover(b, W, plan, avoid)
 	L.nudge_routes(plan, v2.ClearField(b.result()["obstacles"], L.BOUNDS))  # the flank routes keep 3.6 m from the rocks the mouth cover added
 	L.stage("mouth cover")
-	roads, junctions = network()
 	look_main = road_main_look()
 	links = {}
 	with b.asym():
-		masses = cover_masses(b)
+		masses = cover_masses(b, roads)
 		W["villages"] = {tag: VL.add_village(b, tag) for tag in ("n", "s")}
 		# --- painted roads ------------------------------------------------------------------------------------------------------------------
 		for rid, r in sorted(roads.items()):
@@ -379,9 +454,10 @@ def generate_r2(verbose=True):
 					q = nearest(flank_exits, p)
 					pts = [p, ((p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0), q]
 				lid = "link_%s_%s" % (tag, e["id"])
-				links[lid] = {"pts": pts, "width_m": max(float(e["width_m"]), 10.0), "kind": "link", "side": e["side"]}
+				links[lid] = {"pts": pts, "width_m": max(float(e["width_m"]), TWO_TIGERS), "kind": "link", "side": e["side"]}
 				paint(b, "rd_" + lid, "road", pts, SECONDARY, step=6.0, ext=2.0)
 		L.woods_decals(b)
+	b.dressing = [dict(d) for tag in ("n", "s") for d in W["villages"][tag].get("dressing", [])]  # view-only decorative props of both villages (top-level `dressing` key)
 	L.stage("roads + masses + villages")
 	brk = L.mark_breakables(b)
 	m = b.result()
@@ -484,8 +560,11 @@ def generate_r2(verbose=True):
 	for rid, r in sorted(roads.items()):
 		drive.append({"id": rid, "kind": r["kind"], "points": pts_out(r["pts"], 10.0 if len(r["pts"]) > 2 else None), "width_m": r["width_m"]})
 	mid_m = sample(roads["cross_map"]["pts"], 10.0)[1:-1]
+	def from_point(pts, p):
+		"""The polyline oriented so that it starts at the end nearer to `p`."""
+		return list(pts) if math.hypot(pts[0][0] - p[0], pts[0][1] - p[1]) <= math.hypot(pts[-1][0] - p[0], pts[-1][1] - p[1]) else list(reversed(pts))
 	for rid, a, c in (("wn_to_es", "west_north_leg", "east_south_leg"), ("ws_to_en", "west_south_leg", "east_north_leg")):
-		pts = list(reversed(roads[a]["pts"])) + mid_m + list(roads[c]["pts"])
+		pts = from_point(roads[a]["pts"], (MX, 0.0))[::-1] + mid_m + from_point(roads[c]["pts"], (MX, 0.0))  # lane -> west junction -> M -> east junction -> lane
 		drive.append({"id": "cross_map_lane_to_lane_" + rid, "kind": "gate_to_gate", "points": pts_out(pts, 10.0), "width_m": CLEAR_LEG})
 	for tag, info in sorted(W["villages"].items()):
 		if info.get("drive_routes"):  # V's drive routes (id, kind, width_m, points)
