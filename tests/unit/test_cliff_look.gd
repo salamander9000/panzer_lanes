@@ -126,7 +126,7 @@ func test_every_preset_mesh_stays_inside_the_footprint() -> void:
 func test_terraces_make_horizontal_shelves_between_the_foot_and_the_top() -> void:
 	var plain: Dictionary = _world("")["map"]["cliff"]
 	var terraced: Dictionary = _world("cliffs_b")["map"]["cliff"]
-	var ob := _cliffs[8]
+	var ob := _large_island()   # an island big enough for terraces, whatever the map names them
 	assert_eq(_shelf_triangles(ob, plain), 0, "a plain wall has no mid-height flat faces")
 	assert_gt(_shelf_triangles(ob, terraced), 20, "the terraced island has shelves")
 
@@ -273,12 +273,14 @@ func test_local_cap_keeps_every_preset_top_wider_than_nothing() -> void:
 	var cfg: Dictionary = _world("cliffs_b")["map"]["cliff"]
 	for ob in _cliffs:
 		var top_pts := 0
-		var h := CliffMesh.visual_height(ob, cfg)
 		var verts: PackedVector3Array = _mesh_arrays(ob, cfg)[Mesh.ARRAY_VERTEX]
+		var h := -INF   # the top of THIS mesh (the top surface is uneven by up to ~1 m around the nominal height, and a small rock can lie wholly below it)
+		for v in verts:
+			h = maxf(h, v.y)
 		var lo := Vector2(INF, INF)
 		var hi := Vector2(-INF, -INF)
 		for v in verts:
-			if v.y > h - 0.5:
+			if v.y > h - 1.0:
 				top_pts += 1
 				lo = Vector2(minf(lo.x, v.x), minf(lo.y, v.z))
 				hi = Vector2(maxf(hi.x, v.x), maxf(hi.y, v.z))
