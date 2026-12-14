@@ -2,6 +2,10 @@
 	"id": "garage_playground",
 	"source": "estimated",
 	"note": "View data of the modular progression playground (game/garage/playground.gd, game/garage/garage_art.gd), design/specs/modular_garage.md; the sim never reads it. factions.<f>.starter + hull / turret / gun .<family>[tier 1..5] (index 0 = null: only the light family has a T0, the starter) + casemate.<family>[tier] map each slot independently to art: model = tank id (assets/models/tanks/<model>.glb), part = a mesh node of <model>_variants.glb (Hull_<v> / Turret_<v> / Gun_<id>; omitted = the base model's own), art_id = the audit tile id of the modular art proposals (design/proposals/modular_*.md; pz2.T02 etc.; a plain model id = the base render), stand_in true = a labelled placeholder (label = the UI text), name = display name (else names[art_id], names[model]). casemate entries: {proxy: true} = the wedge proxy (look: top-level casemate), else {name, art_id, hull, turret} = real art: its own hull part + a turret part (own_transform: sits at the part's own transform, not the hull's turret ring) and the chosen gun. casemate (top level): look of the proxy wedge (scales of the hull's own turret size). allied_paint: see its note.",
+	"kits": {
+		"enabled": true,
+		"note": "Cosmetic Kit_* parts of the garage (game/garage/garage_kits.gd, design/specs/modular_garage.md Kits (as built)): shown = the kits the match draws on the shown hull / turret variant of the same model, i.e. the union of model_parts of the hull steps (data/tanks) of every tank drawn with that model and variant; enabled false = no kits."
+	},
 	"names": {
 		"pz2": "Panzer II",
 		"luchs": "Luchs",

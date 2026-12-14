@@ -290,7 +290,20 @@ chosen gun on the conversion's own mount; every other casemate (Axis heavy, Alli
 
 Mounting: a turret (base or variant) sits on the chosen hull's turret ring; the gun goes on the chosen turret's mount (the gun part
 posed for that turret variant, else the base `Gun` node) with its own muzzle; the matched conversion superstructures keep their own
-transform. Kit parts are not drawn in the garage.
+transform.
+
+**Kits (as built, `GarageKits`, B382).** The cosmetic `Kit_*` parts (skirts, track links, front plates, stowage) are drawn like the match
+draws them ([ADR 0025](../decisions/0025-model-variants-parts-glb.md)), but the garage has no hull steps, so it shows the kits the match
+draws *on the shown variant of the same model*: from `data/tanks` it takes, for every tank with a model (`data/view/models.json`), the union
+of the `model_parts` of its hull steps per (model, hull variant) and (model, turret variant) (the variant a step draws = its `model.hull` /
+`model.turret`, else its configuration's, else the base one). A kit attaches to the garage's `Hull` / `Turret` with its glb transform only when
+its extras `for` and `attach` match the shown variant of the model that node comes from (a Pz IV skirt never lands on a Tiger hull; a Pz IV
+turret on a Tiger hull brings its turret skirt) and the hull / turret part has no `no_kit_parts` entry for it (the Jagdpanzer IV casemate has
+its hull skirt, no turret skirt). Kit nodes carry `garage_source` (model id), `garage_art_id` and `garage_kit`, so the Allied olive pass
+repaints them; a wedge proxy keeps the hull's kits, a model without a variants glb or kits changes nothing. `kits.enabled` in
+`data/view/garage_playground.json` switches it off. Today: pz4g base (track links, front plates, hull skirt + turret skirt), the Jagdpanzer IV
+hull skirt, pz3 hull + turret skirts, Panther / StuG III hull skirts, Luchs front plates (turret plate per turret variant), Sherman side plates (+ track links on
+the M4A2 hull).
 
 **Unified Allied olive (garage only).** For Allies, the UK models (churchill, comet, crusader, matilda2) get a duplicated body
 material with `<id>_albedo_olive.png` (HSV quantile transfer onto the Sherman olive median, markings and weathering kept,
