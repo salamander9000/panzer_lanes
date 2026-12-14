@@ -704,6 +704,25 @@ func _make_setup(p_seed: int = 0) -> MatchSetup:
 	return setup
 
 
+## One log line that says which map file and which project folder this run loaded (view only; out/play.log of tools/play.sh).
+func _map_identity_line(map_id: String) -> String:
+	var path := "res://data/maps/%s.json" % map_id
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var hc := HashingContext.new()
+	hc.start(HashingContext.HASH_SHA256)
+	hc.update(bytes)
+	var sha := hc.finish().hex_encode().substr(0, 12)
+	var parsed: Variant = JSON.parse_string(bytes.get_string_from_utf8())
+	var n_obs := 0
+	var n_brk := 0
+	if parsed is Dictionary:
+		for o: Variant in (parsed as Dictionary).get("obstacles", []):
+			n_obs += 1
+			if o is Dictionary and (o as Dictionary).get("breakable") is Dictionary:
+				n_brk += 1
+	return "map: id=%s file_sha256=%s obstacles=%d breakable=%d project=%s" % [map_id, sha, n_obs, n_brk, ProjectSettings.globalize_path("res://")]
+
+
 func _start_match() -> void:
 	_teardown_match()
 	if _skirmish and Opponent.is_none(_opponent):
@@ -725,6 +744,7 @@ func _start_match() -> void:
 	if perf_probe != null and perf_probe.has_method("match_started"):
 		perf_probe.match_started(_match)   # perf tool: --endless (skirmish kill target out of reach) before the --ff steps
 	_apply_placement()
+	print(_map_identity_line(setup.map_id))
 	print("duel: %s seed %d (%s vs %s, start %s%s)" % ["skirmish" if _skirmish else ("match mode" if _match_mode else "match"), seed_value, settings.player.tank_id,
 		"none" if _match.state.tanks.size() < 2 else settings.bot.tank_id, _match.state.start_name,
 		", %d tanks" % _match.state.tanks.size() if _match.state.tanks.size() > 2 else ""])
