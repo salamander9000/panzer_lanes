@@ -2,7 +2,7 @@ extends GutTest
 ## The destructible scenery data of lanes_03 (ADR 0064, design/specs/destructible_scenery.md "Map data"; generator: tools/maps/lanes_03.py +
 ## lanes_03_villages.py) read straight from data/maps/lanes_03.json: every lone tree is a breakable tree, forests stay solid, a breakable wall is one
 ## span of at least 6.2 m, a breakable house keeps its remnant inside the footprint and a straight drive strip of at least 6.2 m across it, and the two
-## villages exist (4-7 buildings, entrances, ruins) and differ. The other maps carry no `breakable` key.
+## villages exist (8-16 buildings, streets, fences, hedges) and differ. The other maps carry no `breakable` key.
 
 const PASS_GAP_M := 6.2
 const EPS := 0.06
@@ -126,12 +126,13 @@ func _village_ids(tag: String) -> Array[String]:
 	return out
 
 
-func test_two_villages_with_4_to_7_buildings_walls_and_ruins() -> void:
+func test_two_villages_with_buildings_fences_and_different_layouts() -> void:
 	var centres := {}
 	for tag in ["n", "s"]:
 		var buildings := 0
 		var walls := 0
-		var ruins := 0
+		var fences := 0
+		var hedges := 0
 		var sum := Vector2.ZERO
 		for o: Dictionary in _obstacles():
 			if not str(o["id"]).begins_with("vil_%s_" % tag):
@@ -142,13 +143,21 @@ func test_two_villages_with_4_to_7_buildings_walls_and_ruins() -> void:
 				sum += Vector2(float(o["center"][0]), float(o["center"][1]))
 			elif look == "wall":
 				walls += 1
-			elif look == "ruin":
-				ruins += 1
-				assert_false(o.has("breakable"), "%s: a ruin is indestructible" % o["id"])
-		assert_between(buildings, 4, 7, "village %s has 4-7 buildings" % tag)
-		assert_gte(walls, 4, "village %s has yard wall spans" % tag)
-		assert_between(ruins, 1, 3, "village %s has 1-3 ruins" % tag)
+			elif look == "fence":
+				fences += 1
+				assert_eq(str(o["height"]), "low", "%s: a fence run is low" % o["id"])
+				assert_eq(str(o.get("breakable", {}).get("kind", "")), "fence", "%s: a fence yields on contact" % o["id"])
+			elif look == "hedge":
+				hedges += 1
+				assert_false(o.has("breakable"), "%s: a hedge stays solid" % o["id"])
+			assert_ne(look, "ruin", "%s: no ruin boxes dressed up as churches or chapels (David 2026-12-14)" % o["id"])
+		assert_between(buildings, 8, 16, "village %s has 8-16 buildings (houses, barns, sheds)" % tag)
+		assert_gte(fences, 3, "village %s has fence runs" % tag)
 		centres[tag] = sum / float(maxi(1, buildings))
+		if tag == "n":
+			assert_gte(walls, 4, "the street village has yard wall spans")
+		else:
+			assert_gte(hedges, 2, "the bocage hamlet has hedge runs")
 	assert_lt((centres["n"] as Vector2).y, -100.0, "the north village stands between the north lane and the north flank track")
 	assert_gt((centres["s"] as Vector2).y, 100.0, "the south village stands on the other side")
 	assert_lt(absf((centres["n"] as Vector2).x), 80.0, "the villages stand in the middle of the map")
@@ -170,6 +179,64 @@ func test_two_villages_with_4_to_7_buildings_walls_and_ruins() -> void:
 				mirrored += 1
 	assert_lt(mirrored, north.size() / 2, "the two villages are laid out differently (%d of %d north pieces have a mirror twin)" % [mirrored, north.size()])
 	assert_gt(south.size(), 0)
+
+
+## Round 2 (2026-12-14): the village has surfaced streets (`street` decals) running from the lane side to the flank side as continuous overlapping
+## segments, footpaths (`path`) to the doors, yards; every breakable house has its door (the box heading + 180 deg, kit contract: the facade is local +Z)
+## toward a street or a yard.
+func test_villages_have_continuous_streets_paths_and_doors_to_the_street() -> void:
+	var ground: Array = _db.map("lanes_03")["ground"]
+	for tag in ["n", "s"]:
+		var street: Array[Vector2] = []
+		var paths := 0
+		var yards: Array[Vector2] = []
+		for g: Dictionary in ground:
+			if not str(g["id"]).begins_with("vil_%s_" % tag):
+				continue
+			var c := Vector2(float(g["center"][0]), float(g["center"][1]))
+			match str(g["look"]):
+				"street":
+					street.append(c)
+				"path":
+					paths += 1
+				"yard":
+					yards.append(c)
+		assert_gt(street.size(), 30, "village %s: surfaced streets (many overlapping segments)" % tag)
+		assert_gte(paths, 5, "village %s: footpaths to the doors" % tag)
+		var zs := street.map(func(v: Vector2) -> float: return v.y)
+		assert_gte(float(zs.max()) - float(zs.min()), 55.0, "village %s: the streets run from the lane side to the flank side" % tag)
+		# continuity: every street segment has a neighbour within 5 m (the sampling step is 3 m, boxes overlap 1.2 m)
+		var lonely := 0
+		for i in street.size():
+			var near := false
+			for j in street.size():
+				if i != j and street[i].distance_to(street[j]) < 5.0:
+					near = true
+					break
+			if not near:
+				lonely += 1
+		assert_lte(lonely, 1, "village %s: no isolated street pieces" % tag)
+		# doors: toward a street or yard centre rather than away from it
+		var houses := 0
+		var facing := 0
+		for o: Dictionary in _obstacles():
+			if not str(o["id"]).begins_with("vil_%s_" % tag) or str(o.get("breakable", {}).get("kind", "")) != "house":
+				continue
+			houses += 1
+			var h := deg_to_rad(float(o.get("heading_deg", 0.0)) + 180.0)
+			var door := Vector2(sin(h), -cos(h))
+			var c := Vector2(float(o["center"][0]), float(o["center"][1]))
+			var d := float(o["size"][1]) / 2.0 + 3.0
+			var front := c + door * d
+			var back := c - door * d
+			var df := INF
+			var db := INF
+			for p: Vector2 in street + yards:
+				df = minf(df, front.distance_to(p))
+				db = minf(db, back.distance_to(p))
+			if df < db:
+				facing += 1
+		assert_gte(float(facing) / float(maxi(1, houses)), 0.85, "village %s: doors face the street or the yard (%d of %d)" % [tag, facing, houses])
 
 
 func test_other_maps_have_no_breakable_scenery() -> void:
@@ -212,12 +279,14 @@ func _gap(a: PackedVector2Array, b: PackedVector2Array) -> float:
 
 
 ## Playtest round 2: inside a village a gap between two solid pieces is either closed (< 1 m: a wall abuts its house) or at least 7 m (a hull passes);
-## lone trees break on contact and are left out. Generator: lanes_03_villages.gap_violations.
+## lone trees and fences yield to a hull and are left out. Generator: lanes_03_villages.gap_violations.
 func test_village_gaps_are_closed_or_at_least_7_m() -> void:
 	var items: Array[Dictionary] = []
 	for o: Dictionary in _obstacles():
 		if str(o.get("look", "")) == "tree" and str(o["kind"]) == "box":
 			continue
+		if str(o.get("breakable", {}).get("kind", "")) == "fence":
+			continue   # fences yield to a hull
 		items.append(o)
 	var checked := 0
 	for a in items:
