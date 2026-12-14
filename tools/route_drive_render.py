@@ -66,7 +66,7 @@ def main():
 		if c["route"] not in labelled and c["path"]:
 			labelled.add(c["route"])
 			x, y = px(c["path"][0])
-			d.text((x + 4, y - 14), c["route"], fill=(20, 20, 20, 255), font=bold)
+			d.text((x + 4, y - 14), c["route"] + (" [single-track]" if c.get("single_track") else ""), fill=(20, 20, 20, 255), font=bold)
 		for k in c["collisions"]:
 			x, y = px(k["pos"])
 			d.line([(x - 5, y - 5), (x + 5, y + 5)], fill=RED + (255,), width=3)
@@ -78,8 +78,11 @@ def main():
 			x, y = px(c["traces"][0][-1])   # failed without a mark (no path, out of time): its last point
 			d.ellipse([x - 5, y - 5, x + 5, y + 5], outline=RED + (255,), width=2)
 	sm = res["summary"]
-	d.text((pad, h - 34), "%s  |  %d cases, %d pass, %d fail  |  green = pass, red = fail, X = collision, ring = stall  |  hulls %s / %s%s" % (
-		res["map"], sm["cases"], sm["passed"], sm["failed"], res["hulls"]["wide"], res["hulls"]["long"], "  |  endpoints only (planned)" if res["endpoints_only"] else ""),
+	ex = sm.get("extra", {"cases": 0})
+	if ex["cases"]:
+		d.text((pad, h - 18), "extras outside the baseline set: %d/%d pass, %d fail" % (ex["passed"], ex["cases"], ex["failed"]), fill=(20, 20, 20, 255), font=small)
+	d.text((pad, h - 34), "%s  |  %d/%d pass, %d fail (%d on designed single-track lanes)  |  green = pass, red = fail, X = collision, ring = stall  |  hulls %s / %s%s" % (
+		res["map"], sm["passed"], sm.get("baseline_total", sm["cases"]), sm["failed"], sm.get("failed_single_track", 0), res["hulls"]["wide"], res["hulls"]["long"], "  |  endpoints only (planned)" if res["endpoints_only"] else ""),
 		fill=(20, 20, 20, 255), font=small)
 	img.save(args.out)
 	print("wrote", args.out)

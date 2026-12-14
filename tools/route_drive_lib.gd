@@ -453,17 +453,46 @@ static func _pts_out(pts: PackedVector2Array) -> Array:
 
 
 ## Runs [param routes] on [param map_id] of [param db]; the result `{map, hulls, cases: [..], summary: {...}}` is plain JSON data.
-static func run_all(db: DataDB, map_id: String, routes: Array, endpoints_only: bool = false, cases: Array = [], hulls: Dictionary = {}) -> Dictionary:
+## **Nothing is excluded:** every case runs on every route; a route with `"pass": false` (a designed single-track lane) is run in full, including the opposing pass, its cases
+## carry `single_track: true`, are listed in their own section and count as failures when they fail (the summary says how many of the failures are on such lanes).
+## [param baseline]: `"route|case"` keys of an earlier run (the original case set): the summary counts that set first (`cases` = its size, baseline cases that were not
+## run now are listed in `baseline_missing` and are **not** passes), cases outside it are `extra` and summed separately (`summary.extra`).
+static func run_all(db: DataDB, map_id: String, routes: Array, endpoints_only: bool = false, cases: Array = [], hulls: Dictionary = {}, baseline: Array = []) -> Dictionary:
 	var h := hulls if not hulls.is_empty() else pick_hulls(db)
 	var all: Array = []
 	var cache: Dictionary = {}   # the blocked grids of the planner, per clearance (one map, one run)
+	var single: Dictionary = {}
 	for route: Dictionary in routes:
+		single[String(route["id"])] = route.get("pass", true) == false
 		all.append_array(run_route(db, map_id, route, h, endpoints_only, cases, cache))
-	var passed := 0
+	var base: Dictionary = {}
+	for key: String in baseline:
+		base[key] = true
+	var seen: Dictionary = {}
+	var main := {"cases": 0, "passed": 0, "failed": 0, "failed_single_track": 0}
+	var extra := {"cases": 0, "passed": 0, "failed": 0, "failed_single_track": 0}
 	for c: Dictionary in all:
+		var key := "%s|%s" % [c["route"], c["case"]]
+		seen[key] = true
+		c["single_track"] = bool(single.get(String(c["route"]), false))
+		c["extra"] = not baseline.is_empty() and not base.has(key)
+		var tally: Dictionary = extra if c["extra"] else main
+		tally["cases"] += 1
 		if bool(c["ok"]):
-			passed += 1
-	return {"map": map_id, "hulls": h, "endpoints_only": endpoints_only, "cases": all, "summary": {"cases": all.size(), "passed": passed, "failed": all.size() - passed}}
+			tally["passed"] += 1
+		else:
+			tally["failed"] += 1
+			if c["single_track"]:
+				tally["failed_single_track"] += 1
+	var missing: Array = []
+	for key: String in baseline:
+		if not seen.has(key):
+			missing.append(key)
+	var summary := main.duplicate()
+	summary["baseline_total"] = baseline.size() if not baseline.is_empty() else int(main["cases"])
+	summary["baseline_missing"] = missing
+	summary["extra"] = extra
+	return {"map": map_id, "hulls": h, "endpoints_only": endpoints_only, "cases": all, "summary": summary}
 
 
 ## The routes of a routes file's parsed JSON: a list, or an object with `drive_routes`.
@@ -478,8 +507,31 @@ static func format_table(res: Dictionary) -> String:
 	var lines: PackedStringArray = []
 	var hulls: Dictionary = res["hulls"]
 	lines.append("route drive: map %s, widest hull %s, longest %s%s" % [res["map"], hulls["wide"], hulls["long"], " (endpoints only: planned paths)" if res["endpoints_only"] else ""])
-	lines.append("%-30s %-6s %-12s %-5s %7s %7s %7s %6s  %s" % ["route", "case", "tank", "pass", "time_s", "limit_s", "minv", "gap_m", "failures"])
-	for c: Dictionary in res["cases"]:
+	var sections := [["", false, false], ["== single-track lanes (designed, `pass: false`): run in full, failures count ==", true, false],
+			["== extra routes / cases (not in the baseline set) ==", false, true], ["== extra single-track lanes ==", true, true]]
+	for sec: Array in sections:
+		var members: Array = res["cases"].filter(func(x: Dictionary) -> bool: return bool(x.get("single_track", false)) == bool(sec[1]) and bool(x.get("extra", false)) == bool(sec[2]))
+		if members.is_empty():
+			continue
+		if String(sec[0]) != "":
+			lines.append("")
+			lines.append(String(sec[0]))
+		lines.append("%-30s %-6s %-12s %-5s %7s %7s %7s %6s  %s" % ["route", "case", "tank", "pass", "time_s", "limit_s", "minv", "gap_m", "failures"])
+		_table_rows(lines, members)
+	var s: Dictionary = res["summary"]
+	lines.append("")
+	lines.append("gap_m = free width of the path at its tightest spot (twice the distance to the nearest solid obstacle, water or low obstacle; breakable trees / fences not counted); the hull is 2.8-3.7 m wide")
+	lines.append("summary: %d/%d pass, %d fail (of which %d on designed single-track lanes)" % [s["passed"], s["baseline_total"], s["failed"], s["failed_single_track"]])
+	if not (s["baseline_missing"] as Array).is_empty():
+		lines.append("baseline cases NOT run now (renamed / removed routes; not counted as passes): %d: %s" % [(s["baseline_missing"] as Array).size(), ", ".join(PackedStringArray(s["baseline_missing"])).left(300)])
+	var ex: Dictionary = s["extra"]
+	if int(ex["cases"]) > 0:
+		lines.append("extras (outside the baseline set): %d/%d pass, %d fail (of which %d on designed single-track lanes)" % [ex["passed"], ex["cases"], ex["failed"], ex["failed_single_track"]])
+	return "\n".join(lines)
+
+
+static func _table_rows(lines: PackedStringArray, members: Array) -> void:
+	for c: Dictionary in members:
 		var minv := 0.0
 		if not (c["min_speed"] as Array).is_empty():
 			minv = 1.0e9
@@ -498,10 +550,6 @@ static func format_table(res: Dictionary) -> String:
 			lines.append("      stall: tank %d at (%.1f, %.1f) from t=%.1f s for %.1f s%s" % [int(st["tank"]), float(at[0]), float(at[1]), float(st["t_s"]), float(st["dur_s"]), " (hulls touching)" if st["pair"] else ""])
 		if not (c["broken"] as Array).is_empty():
 			lines.append("      broke by contact: %s" % ", ".join(PackedStringArray(c["broken"])))
-	var s: Dictionary = res["summary"]
-	lines.append("gap_m = free width of the path at its tightest spot (twice the distance to the nearest solid obstacle, water or low obstacle; breakable trees / fences not counted); the hull is 2.8-3.7 m wide")
-	lines.append("summary: %d cases, %d passed, %d failed" % [s["cases"], s["passed"], s["failed"]])
-	return "\n".join(lines)
 
 
 # --- planning ------------------------------------------------------------------------------------------------------------------------

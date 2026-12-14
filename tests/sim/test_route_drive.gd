@@ -136,6 +136,44 @@ func test_offsets_and_paths_follow_the_right_of_the_direction_of_travel() -> voi
 	assert_almost_eq(RouteDriveLib.length_of(path), 10.0, 0.001)
 
 
+func test_a_single_track_route_is_never_skipped_and_its_failures_count() -> void:
+	var db := _db(6.5)
+	var single := _route("track", [[0, -90], [0, 90]], 6.5)
+	single["pass"] = false
+	var res := RouteDriveLib.run_all(db, "m_test", [single, _route("two_way", [[0, -90], [0, 90]], 6.5)], false, ["fwd", "pass"])
+	assert_eq(res["cases"].size(), 4, "every case ran on every route")
+	var tpass: Dictionary = {}
+	for c: Dictionary in res["cases"]:
+		assert_false(c.get("skipped", false))
+		if c["route"] == "track" and c["case"] == "pass":
+			tpass = c
+	assert_true(tpass["single_track"])
+	assert_false(tpass["ok"], "two hulls cannot pass in 6.5 m, designed single-track or not")
+	assert_gt((tpass["collisions"] as Array).size() + (tpass["stalls"] as Array).size(), 0)
+	assert_eq(res["summary"]["cases"], 4)
+	assert_eq(res["summary"]["failed"], 2, "both routes' passes fail")
+	assert_eq(res["summary"]["failed_single_track"], 1, "one of them on the designed single-track lane")
+	var text := RouteDriveLib.format_table(res)
+	assert_true(text.contains("== single-track lanes (designed"), text)
+	assert_true(text.contains("summary: 2/4 pass, 2 fail (of which 1 on designed single-track lanes)"), text)
+
+
+func test_the_baseline_set_is_counted_first_extras_separately_and_missing_cases_are_no_passes() -> void:
+	var db := _db(14.0)
+	var base := ["a|fwd", "a|rev", "gone|fwd"]
+	var res := RouteDriveLib.run_all(db, "m_test", [_route("a", [[0, -90], [0, 90]], 14.0), _route("b", [[0, -80], [0, 80]], 14.0)], false, ["fwd", "rev"], {}, base)
+	var s: Dictionary = res["summary"]
+	assert_eq(s["cases"], 2, "a|fwd and a|rev")
+	assert_eq(s["passed"], 2)
+	assert_eq(s["baseline_total"], 3, "the denominator is the whole baseline: the missing one is not a pass")
+	assert_eq(s["baseline_missing"], ["gone|fwd"])
+	assert_eq(s["extra"]["cases"], 2, "b|fwd and b|rev")
+	var text := RouteDriveLib.format_table(res)
+	assert_true(text.contains("summary: 2/3 pass, 0 fail"), text)
+	assert_true(text.contains("baseline cases NOT run now"), text)
+	assert_true(text.contains("extras (outside the baseline set): 2/2 pass"), text)
+
+
 func test_the_results_are_deterministic() -> void:
 	var db := _db(6.5)
 	var a := JSON.stringify(RouteDriveLib.run_all(db, "m_test", [_route("pinch", [[0, -90], [0, 90]], 6.5)], false, ["fwd", "pass"]))
@@ -148,4 +186,4 @@ func test_the_table_lists_failures_with_their_positions() -> void:
 	var text := RouteDriveLib.format_table(RouteDriveLib.run_all(db, "m_test", [_route()], false, ["fwd"]))
 	assert_true(text.contains("FAIL"))
 	assert_true(text.contains("collision: tank 0 with block at ("), text)
-	assert_true(text.contains("summary: 1 cases, 0 passed, 1 failed"))
+	assert_true(text.contains("summary: 0/1 pass, 1 fail (of which 0 on designed single-track lanes)"), text)

@@ -4,7 +4,9 @@ extends SceneTree
 ## Options (after `--`): `--data DIR` (res://data; any data dir, e.g. a scratch copy under out/ holding the OLD map) `--map ID` `--routes FILE` (a JSON list of
 ## `{id, kind, points: [[x, z], ...], width_m}` or an object with `drive_routes`) `--endpoints-only` (plan a path between the first and last point per hull)
 ## `--only id,id` (routes) `--cases fwd,rev,back,long,off+,off-,pass` `--out PREFIX` (writes PREFIX.json and PREFIX.txt; default out/route_drive/<map>) `--wide ID --long ID`
-## (override the hull picks). Exit code 1 when a case fails (the table says which), 2 on a usage / data problem.
+## (override the hull picks) `--baseline RESULT.json` (the original case set of an earlier run: counted first as "X/N pass", extras and baseline cases that were not run now
+## listed separately; a missing baseline case is never a pass). A route with `"pass": false` is a designed single-track lane: run in full, listed in its own section, its
+## failures counted. Exit code 1 when a case fails (the table says which), 2 on a usage / data problem.
 
 const Lib := preload("res://tools/route_drive_lib.gd")
 
@@ -19,6 +21,7 @@ func _init() -> void:
 	var cases: Array = []
 	var out := ""
 	var hulls: Dictionary = {}
+	var baseline_file := ""
 	var i := 0
 	while i < args.size():
 		var a := args[i]
@@ -43,6 +46,9 @@ func _init() -> void:
 			"--out":
 				i += 1
 				out = args[i]
+			"--baseline":
+				i += 1
+				baseline_file = args[i]
 			"--wide":
 				i += 1
 				hulls["wide"] = args[i]
@@ -83,7 +89,13 @@ func _init() -> void:
 		for k: String in picked:
 			if not hulls.has(k):
 				hulls[k] = picked[k]
-	var res := Lib.run_all(db, map_id, routes, endpoints, cases, hulls)
+	var baseline: Array = []
+	if baseline_file != "":   # the "route|case" keys of an earlier result: the original case set, counted first
+		var prev: Variant = JSON.parse_string(FileAccess.get_file_as_string(_res_path(baseline_file)))
+		if prev is Dictionary:
+			for c: Dictionary in (prev as Dictionary).get("cases", []):
+				baseline.append("%s|%s" % [c["route"], c["case"]])
+	var res := Lib.run_all(db, map_id, routes, endpoints, cases, hulls, baseline)
 	res["data"] = data
 	res["map_file"] = ProjectSettings.globalize_path("%s/maps/%s.json" % [data, map_id])
 	res["routes_file"] = routes_file
