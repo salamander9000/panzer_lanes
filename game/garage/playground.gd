@@ -41,6 +41,8 @@ const LEFT_W: float = 510.0
 const RIGHT_W: float = 540.0
 const EDGE: int = 18
 const FONT: int = 20
+## Family buttons that fit on the slot's title row; a slot with more wraps them into rows of this many under the title.
+const INLINE_FAMILIES: int = 3
 
 const COL_TEXT: Color = Color(0.95, 0.95, 0.92)
 const COL_DIM: Color = Color(0.66, 0.68, 0.70)
@@ -74,7 +76,9 @@ var _left_panel: PanelContainer
 var _right_panel: PanelContainer
 
 # UI widgets
-var _slot_ui: Dictionary = {}              # slot -> {family_buttons, tier_buttons, info, note, family_label}
+var _slot_ui: Dictionary = {}              # slot -> {family_buttons, tier_buttons, info, desc, cost, note}
+## The option the mouse rests on `{slot, family, tier}` (empty: none); the slot's cost line then describes it instead of the pending part.
+var _hover: Dictionary = {}
 var _casemate_button: Button
 var _mode_buttons: Dictionary = {}         # mode -> Button
 var _faction_buttons: Dictionary = {}      # faction -> Button
@@ -226,6 +230,31 @@ func tier_button(slot: String, tier: int) -> Button:
 ## The visible line under [param slot] with the part's CP and model (and the stand-in note).
 func slot_info(slot: String) -> String:
 	return (_slot_ui[slot]["info"] as Label).text
+
+
+## The identity text of the pending family of [param slot] ("Rapid bursts, low damage per hit"); from the data's `desc`.
+func slot_desc(slot: String) -> String:
+	return (_slot_ui[slot]["desc"] as Label).text
+
+
+## The visible cost line under [param slot]: what the pending part (or the hovered option, see [method hover_option]) costs in gold, its CP
+## change and whether it is affordable and fits the capacity.
+func slot_cost(slot: String) -> String:
+	return (_slot_ui[slot]["cost"] as Label).text
+
+
+## Pretends the mouse rests on the option (slot, family, tier): the slot's cost line describes it (what the buttons do on mouse over).
+func hover_option(slot: String, family: String, tier: int) -> void:
+	_hover = {"slot": slot, "family": family, "tier": tier}
+	_refresh_cost(slot)
+
+
+## The mouse left the options: the cost lines describe the pending parts again.
+func clear_hover() -> void:
+	var slot := str(_hover.get("slot", ""))
+	_hover = {}
+	if slot != "":
+		_refresh_cost(slot)
 
 
 ## The visible reason / note line under [param slot] (validation reasons, blocked options).
@@ -591,11 +620,22 @@ func _build_slot(col: VBoxContainer, slot: String) -> void:
 	head.add_child(title)
 	var fams := _pg.families(slot)
 	if fams.size() > 1:
+		# up to three families share the title row; more (the five gun families) wrap into rows of three under the title
+		var holder: Container = head
+		if fams.size() > INLINE_FAMILIES:
+			var grid := GridContainer.new()
+			grid.columns = INLINE_FAMILIES
+			grid.add_theme_constant_override("h_separation", 6)
+			grid.add_theme_constant_override("v_separation", 4)
+			col.add_child(grid)
+			holder = grid
 		for f in fams:
 			var b := _plain_button(f.capitalize())
 			b.custom_minimum_size = Vector2(0.0, 40.0)
 			b.pressed.connect(_on_family.bind(slot, f))
-			head.add_child(b)
+			b.mouse_entered.connect(_on_hover.bind(slot, f, -1))
+			b.mouse_exited.connect(clear_hover)
+			holder.add_child(b)
 			(ui["family_buttons"] as Dictionary)[f] = b
 	else:
 		var only := _label("%s (one family)" % str(fams[0]).capitalize(), 18, COL_DIM)
@@ -605,22 +645,32 @@ func _build_slot(col: VBoxContainer, slot: String) -> void:
 	col.add_child(tiers)
 	for t in _pg.tier_count():
 		var b := _plain_button("T%d" % t)
-		b.custom_minimum_size = Vector2(0.0, 56.0)
+		b.custom_minimum_size = Vector2(0.0, 50.0)
 		b.add_theme_font_size_override("font_size", 16)
 		b.pressed.connect(_on_tier.bind(slot, t))
+		b.mouse_entered.connect(_on_hover.bind(slot, "", t))
+		b.mouse_exited.connect(clear_hover)
 		tiers.add_child(b)
 		(ui["tier_buttons"] as Array).append(b)
 
 
 func _info_labels(col: VBoxContainer, slot: String) -> void:
 	var ui: Dictionary = _slot_ui[slot]
-	var info := _label("", 16, COL_DIM)
+	var info := _label("", 15, COL_DIM)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(info)
 	ui["info"] = info
+	var desc := _label("", 16, COL_TEXT)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(desc)
+	ui["desc"] = desc
+	var cost := _label("", 15, COL_GOLD)
+	cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(cost)
+	ui["cost"] = cost
 	var note := _label("", 17, COL_BAD)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size = Vector2(0.0, 24.0)
+	note.visible = false
 	col.add_child(note)
 	ui["note"] = note
 
@@ -858,6 +908,11 @@ func _on_tier(slot: String, tier: int) -> void:
 	select_option(slot, family, tier)
 
 
+## Mouse over a family button ([param tier] -1: the pending tier) or a tier button ([param family] "": the pending family).
+func _on_hover(slot: String, family: String, tier: int) -> void:
+	hover_option(slot, family, tier)
+
+
 func _on_save_pressed() -> void:
 	save_build(_name_edit.text)
 	_name_edit.text = ""
@@ -911,7 +966,7 @@ func _slot_reasons(slot: String, reasons: Array[Dictionary]) -> Array[String]:
 			continue
 		var involved: Array = r["slots"]
 		if slot == str(r["slot"]) or involved.has(slot) or (slot == "turret" and involved.has("casemate")):
-			out.append(str(r["text"]))
+			out.append(_reason_text(r, slot))
 	return out
 
 
@@ -924,6 +979,7 @@ func _refresh_slot(slot: String, pend: Dictionary, eq: Dictionary, reasons: Arra
 	var demo := _pg.mode() == ModularPlayground.MODE_DEMO
 	# family buttons
 	var notes: Array[String] = []
+	var blocked_by: Dictionary = {}   # reason text -> names of the blocked families (one note per text)
 	for f: String in (ui["family_buttons"] as Dictionary):
 		var b := (ui["family_buttons"] as Dictionary)[f] as Button
 		var st := _pg.option_status(slot, f, tier)
@@ -939,10 +995,13 @@ func _refresh_slot(slot: String, pend: Dictionary, eq: Dictionary, reasons: Arra
 			fill = Color(0.10, 0.10, 0.11)
 			font = Color(0.45, 0.46, 0.48)
 			border = Color(0.2, 0.2, 0.22)
-			notes.append("%s: %s" % [f.capitalize(), _block_text(slot, st)])
+			var why := _block_text(slot, st)
+			if not blocked_by.has(why):
+				blocked_by[why] = []
+			(blocked_by[why] as Array).append(f.capitalize())
 		_style_button(b, fill, border, font, 3 if is_eq else 2)
 		b.disabled = blocked or locked
-		b.tooltip_text = _block_text(slot, st) if blocked else ("equipped family" if is_eq else "")
+		b.tooltip_text = ("Blocked: " + _block_text(slot, st) if blocked else _option_line(slot, f, tier, pend, eq)) + "\n" + _pg.family_desc(slot, f)
 	# tier buttons
 	for t in _pg.tier_count():
 		var b := tier_button(slot, t)
@@ -996,7 +1055,7 @@ func _refresh_slot(slot: String, pend: Dictionary, eq: Dictionary, reasons: Arra
 			tip += "\nBuy cost: %d gold (cumulative from your highest owned tier)" % buy
 		elif is_eq:
 			tip += "\nEquipped"
-		b.tooltip_text = tip
+		b.tooltip_text = tip + "\n" + _option_line(slot, fam, t, pend, eq)
 	# info line
 	var info := _slot_info(slot, pend, eq)
 	(ui["info"] as Label).text = info
@@ -1004,25 +1063,118 @@ func _refresh_slot(slot: String, pend: Dictionary, eq: Dictionary, reasons: Arra
 	var rs := _slot_reasons(slot, reasons)
 	var note := ui["note"] as Label
 	if locked:
-		note.text = "Casemate replaces the turret (your turret choice is kept)."
-		note.add_theme_color_override("font_color", COL_WARN)
+		var lines: Array[String] = ["Casemate replaces the turret (your turret choice is kept)."]
+		lines.append_array(rs)
+		var off := _pg.casemate_option_status(false)
+		if bool(off["blocked"]):
+			lines.append("Casemate cannot be turned off: " + _block_text("casemate", off))
+		note.text = " · ".join(lines)
+		note.add_theme_color_override("font_color", COL_BAD if not rs.is_empty() else COL_WARN)
 	elif not rs.is_empty():
 		note.text = " · ".join(rs)
 		note.add_theme_color_override("font_color", COL_BAD)
-	elif slot == "turret" and not bool(pend["casemate"]) and bool(_pg.casemate_option_status(true)["blocked"]):
-		note.text = "Casemate: " + _block_text("casemate", _pg.casemate_option_status(true))
-		note.add_theme_color_override("font_color", COL_WARN)
 	else:
+		for why: String in blocked_by:   # "Light, Medium: Howitzer needs ... (hint)": which families, one line per reason
+			notes.append("%s: %s" % [", ".join(blocked_by[why] as Array), why])
+		if slot == "turret" and bool(_pg.casemate_option_status(true)["blocked"]):
+			notes.append("Casemate: " + _block_text("casemate", _pg.casemate_option_status(true)))
 		note.text = " · ".join(notes)
 		note.add_theme_color_override("font_color", COL_WARN)
+	note.visible = not note.text.is_empty()
+	_refresh_cost(slot)
 
 
-## The first hard reason of an option status that concerns [param slot], as text.
+## The first hard reason of an option status that concerns [param slot], as text, with the hint what to change first.
 func _block_text(slot: String, status: Dictionary) -> String:
 	for r: Dictionary in status["reasons"]:
 		if bool(r["hard"]) and ((r["slots"] as Array).has(slot) or str(r["slot"]) == slot):
-			return str(r["text"])
+			return _reason_text(r, slot)
 	return "not available"
+
+
+## The text of a reason followed by its fix hint in brackets. [param slot] is the slot the viewer would change: the data's `fix_gun` for the
+## gun, `fix_mount` for the turret / casemate. The build check and the Apply note pass the reason's own slot (`r.slot`, "gun" for an
+## incompatibility), so they show the fix of the part the reason names; reasons without hints (capacity, gold, casemate hull) show none.
+static func _reason_text(r: Dictionary, slot: String) -> String:
+	var hint := str(r.get("fix_gun" if slot == "gun" else "fix_mount", ""))
+	return "%s (%s)" % [str(r["text"]), hint] if hint != "" else str(r["text"])
+
+
+## The cost line of the option (slot, family, tier) judged as "the pending build with this part swapped in": equipped / gold (owned, free,
+## affordable or not), CP of the part and its change against the equipped part, whether the whole build still fits the capacity, and a block with its reason.
+func _option_line(slot: String, family: String, tier: int, pend: Dictionary, eq: Dictionary, with_name: bool = true) -> String:
+	var st := _pg.option_status(slot, family, tier)
+	var parts: Array[String] = []
+	if with_name:
+		parts.append("%s T%d" % [_pg.family_name(slot, family), tier])
+	var demo := _pg.mode() == ModularPlayground.MODE_DEMO
+	var buy := int(st["buy_cost"])
+	if _part_is(eq, slot, family, tier):
+		parts.append("equipped")
+	elif not demo:
+		parts.append("free (sandbox)")
+	elif bool(st["owned"]):
+		parts.append("owned, free to equip")
+	elif buy <= _pg.gold():
+		parts.append("buy %d gold, affordable (%d left)" % [buy, _pg.gold() - buy])
+	else:
+		parts.append("buy %d gold: NOT ENOUGH (have %d)" % [buy, _pg.gold()])
+	var old := _pg.part_info(slot, str((eq[slot] as Dictionary)["family"]), int((eq[slot] as Dictionary)["tier"]))
+	if slot == "hull":
+		parts.append("provides %d CP (%+d)" % [int(st["capacity"]), int(st["capacity"]) - int(old.get("capacity", 0))])
+	else:
+		parts.append("%d CP (%+d)" % [int(st["cp"]), int(st["cp"]) - int(old.get("cp", 0))])
+	var cand := pend.duplicate(true)
+	cand[slot] = ModularPlayground.make_part(family, tier)
+	var stats := _pg.stats(cand)
+	if int(stats["cp_used"]) > int(stats["cp_capacity"]):
+		parts.append("build %d/%d CP: OVER capacity" % [int(stats["cp_used"]), int(stats["cp_capacity"])])
+	else:
+		parts.append("build %d/%d CP fits" % [int(stats["cp_used"]), int(stats["cp_capacity"])])
+	if bool(st["blocked"]) and not _part_is(pend, slot, family, tier):
+		parts.append("BLOCKED: " + _block_text(slot, st))
+	return " · ".join(parts)
+
+
+## The desc and cost lines of [param slot]: of the hovered option when the mouse rests on one of this slot, else of the pending part.
+func _refresh_cost(slot: String) -> void:
+	if not _ready_done or not _slot_ui.has(slot):
+		return
+	var ui: Dictionary = _slot_ui[slot]
+	var pend := _pg.pending()
+	var eq := _pg.equipped()
+	var desc := ui["desc"] as Label
+	var cost := ui["cost"] as Label
+	if slot == "turret" and bool(pend["casemate"]):
+		var hull: Dictionary = pend["hull"]
+		desc.text = "Replaces the turret; its family and tier follow the hull."
+		var cm_cp := int(_pg.casemate_info(str(hull["family"]), int(hull["tier"])).get("cp", 0))
+		var old_cp := 0   # the equipped mount: its casemate or its turret
+		if bool(eq["casemate"]):
+			old_cp = int(_pg.casemate_info(str((eq["hull"] as Dictionary)["family"]), int((eq["hull"] as Dictionary)["tier"])).get("cp", 0))
+		else:
+			old_cp = int(_pg.part_info("turret", str((eq["turret"] as Dictionary)["family"]), int((eq["turret"] as Dictionary)["tier"])).get("cp", 0))
+		var st := _pg.stats(pend)
+		var over := int(st["cp_used"]) > int(st["cp_capacity"])
+		cost.text = "Casemate %s T%d · no gold · %d CP (%+d) · build %d/%d CP%s" % [str(hull["family"]), int(hull["tier"]), cm_cp, cm_cp - old_cp,
+			int(st["cp_used"]), int(st["cp_capacity"]), ": OVER capacity" if over else " fits"]
+		var cm_status := _pg.casemate_option_status(true)
+		if bool(cm_status["blocked"]):
+			cost.text += " · BLOCKED: " + _block_text("casemate", cm_status)
+		cost.add_theme_color_override("font_color", COL_BAD if over or bool(cm_status["blocked"]) else COL_GOLD)
+		return
+	var fam := str((pend[slot] as Dictionary)["family"])
+	var tier := int((pend[slot] as Dictionary)["tier"])
+	if not _hover.is_empty() and str(_hover["slot"]) == slot:
+		if str(_hover["family"]) != "":
+			fam = str(_hover["family"])
+		if int(_hover["tier"]) >= 0:
+			tier = int(_hover["tier"])
+	var hovering := not _hover.is_empty() and str(_hover["slot"]) == slot
+	desc.text = _pg.family_desc(slot, fam)
+	cost.text = _option_line(slot, fam, tier, pend, eq, hovering and not _part_is(pend, slot, fam, tier))
+	var bad := cost.text.contains("NOT ENOUGH") or cost.text.contains("OVER capacity") or cost.text.contains("BLOCKED")
+	cost.add_theme_color_override("font_color", COL_BAD if bad else COL_GOLD)
 
 
 func _slot_info(slot: String, pend: Dictionary, eq: Dictionary) -> String:
@@ -1054,10 +1206,13 @@ func _slot_info(slot: String, pend: Dictionary, eq: Dictionary) -> String:
 func _refresh_casemate(pend: Dictionary) -> void:
 	var on := bool(pend["casemate"])
 	_casemate_button.set_pressed_no_signal(on)
-	var st := _pg.casemate_option_status(true)
-	var blocked := bool(st["blocked"]) and not on
+	var st := _pg.casemate_option_status(not on)   # what the click would do
+	var blocked := bool(st["blocked"])
 	_casemate_button.disabled = blocked
-	if blocked:
+	if blocked and on:
+		_style_button(_casemate_button, Color(0.30, 0.22, 0.06), COL_BAD, Color(0.75, 0.70, 0.60), 3)
+		_casemate_button.tooltip_text = "Casemate cannot be turned off: " + _block_text("casemate", st)
+	elif blocked:
 		_style_button(_casemate_button, Color(0.10, 0.10, 0.11), Color(0.2, 0.2, 0.22), Color(0.45, 0.46, 0.48), 2)
 		_casemate_button.tooltip_text = "Casemate: " + _block_text("casemate", st)
 	elif on:
@@ -1111,7 +1266,7 @@ static func _fmt(key: String, v: Variant) -> String:
 func _refresh_check(pend: Dictionary, eq: Dictionary, reasons: Array[Dictionary]) -> void:
 	var lines: Array[String] = []
 	for r in reasons:
-		lines.append("- " + str(r["text"]))
+		lines.append("- " + _reason_text(r, str(r["slot"])))
 	if reasons.is_empty():
 		_check_label.text = "OK: the pending build is valid" + (" (no changes)" if pend == eq else "")
 		_check_label.add_theme_color_override("font_color", COL_GOOD)
@@ -1147,7 +1302,7 @@ func _refresh_apply(pend: Dictionary, eq: Dictionary, reasons: Array[Dictionary]
 	if not reasons.is_empty():
 		var rs: Array[String] = []
 		for r in reasons:
-			rs.append(str(r["text"]))
+			rs.append(_reason_text(r, str(r["slot"])))
 		note = "Cannot apply: " + "; ".join(rs)
 	elif same:
 		text = "Apply (no changes)"

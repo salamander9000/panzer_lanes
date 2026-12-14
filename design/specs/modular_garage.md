@@ -116,15 +116,16 @@ build), `--pg-apply`, `--pg-spin=off`, `--pg-yaw=<deg>`.
 
 ### Rules as built
 
-- **Slots**: hull, turret, gun (families light / medium / heavy), engine, radio (one family `standard` each; engine and gun / radio
+- **Slots**: hull, turret, gun (families light / medium / heavy, plus autocannon / howitzer: see the follow-up), engine, radio (one family `standard` each; engine and gun / radio
   are provisional placeholders). Tiers T0-T5 per family. T0 of every family is the free starter, owned from the start.
 - **Capacity (CP)**: the hull provides CP, rising with tier, more for heavier families; turret, gun, engine and radio cost CP.
   Over capacity is a reason on the pending build, not a block, so a swap at capacity can edit several slots and apply them at once.
 - **Stats**: protection = 0.65 x hull + 0.35 x turret (or casemate) (`rules.protection_weights`); HP = hull + turret / casemate
   (additive); mobility = hull mobility (falls with tier, steepest for heavy) + engine bonus; vision and turn from the turret /
   casemate; firepower from the gun, utility from the radio.
-- **Light turret forbids a heavy gun** (`rules.incompatible`): the heavy gun family is greyed out with the reason while a light
-  turret is pending, and the light turret is greyed out while a heavy gun is pending; nothing is replaced or bought automatically.
+- **Compatibility** (`rules.incompatible`, a deny-list of mount / gun pairs; follow-up below): e.g. a light turret cannot carry a
+  heavy gun. A blocked family is greyed out with the reason while the other part is pending, in both directions; nothing is replaced
+  or bought automatically.
 - **Casemate**: an integrated casemate is a toggle on the turret slot, only on medium / heavy hulls; its family and tier follow the
   hull automatically; it costs no gold and fewer CP than the matching turret (never 0). Owned turrets stay owned; while the casemate
   is on, an unowned pending turret is not bought (on apply the equipped turret entry falls back to the highest owned tier of that
@@ -168,9 +169,81 @@ of their own family and tier; `*` = stand-in, labelled "(stand-in)" in the slot 
 without its turret plus a flat-coloured sloped wedge sized from the hull's turret footprint with the gun out of its front, labelled
 "Casemate: proxy, no casemate model" (look values in `data/view/garage_playground.json` > `casemate`).
 
+### Gun families (follow-up, 2026-12-14)
+
+Task `garage-families`. David liked Phase A and wanted more gun options: **howitzers** and **autocannons**; each turret gets its own use.
+Garage preview only: no match, shop, bot, combat or `DataDB` change. Both are fictional arcade families, independent of the other
+three, T0-T5 each, with the same per-tier keys (`price`, `cp`, `firepower`; first guesses, `estimated`, no calibres / mm / rates of
+fire anywhere in data or UI). T0 of each is a free owned starter; ownership, cumulative tier pricing, free lower-tier re-equip and
+"nothing is ever sold" apply to each family on its own.
+
+| Gun family | `desc` (data, shown in the UI) | cp / price (first guess) |
+|------------|---------------------------------|---------------------------|
+| light | Quick, light shots | as before |
+| medium | All-rounder | as before |
+| heavy | Hard hits, slow reload | as before |
+| autocannon | Rapid bursts, low damage per hit | cp 3..10 (between the light and the medium gun), price like the medium gun |
+| howitzer | Slow arcing shells with splash | cp 7..20 (about the heavy gun's +1), price a little above the heavy gun |
+
+Every hull / turret / gun / engine / radio family also has a `desc` (turrets: light "Fast traverse; only mount for autocannons", medium
+"Flexible: carries light, medium or heavy guns, less CP than heavy", heavy "Toughest; carries heavy guns and howitzers"). The single
+`firepower` stat cannot express rate of fire or splash, so those live in the `desc` only.
+
+**Compatibility (experimental, data-driven: `rules.incompatible`)**: which gun a mount carries. The mount is the turret family, or
+`casemate` when the casemate is on (then the kept turret family does not decide).
+
+| Mount \ gun | light | medium | heavy | autocannon | howitzer |
+|-------------|-------|--------|-------|------------|----------|
+| light turret | yes | yes | no | **yes** | no |
+| medium turret | yes | yes | yes | no | no |
+| heavy turret | yes | yes | yes | no | **yes** |
+| casemate (medium / heavy hull) | yes | yes | yes | no | **yes** |
+
+So the autocannon is the light turret's exclusive gun; the howitzer wants a heavy turret or a casemate; the medium turret's reason to
+exist is heavy-gun access for less CP than the heavy turret (its CP is below the heavy turret's at every tier, data unchanged).
+Each denied pair has its own reason text and two hints in the data (`fix_gun`: what to change on the gun side, e.g. "Pick a light turret
+first"; `fix_mount`: "Switch the gun first"). `ModularPlayground.gun_allowed(mount, gun)` / `mount_kind(build)` expose the table.
+
+**UI behaviour**: blocked choices are greyed out with a visible reason and a hint **before** anything is bought, in both directions, and
+nothing is ever replaced, re-equipped or bought automatically:
+
+- gun families blocked by the pending mount (light turret: heavy, howitzer; medium: autocannon, howitzer; heavy: autocannon; casemate on: autocannon);
+- turret families blocked by the pending gun (autocannon: medium, heavy; howitzer: light, medium; heavy gun: light), and the casemate
+  toggle blocked on with an autocannon pending, or blocked **off** with a howitzer pending when the kept turret is not heavy
+  ("Casemate cannot be turned off: ... Switch the gun first");
+- there is always a path between two valid builds by single clicks, via an intermediate gun if needed (tested by a reachability
+  search over turret x gun x casemate); a build that cannot be reached by clicks (a recalled save, a hull change under a casemate:
+  the light hull button is blocked while the casemate is on, as before) shows its reasons in the slot notes, the build check and the
+  Apply note and cannot be applied; recall buys nothing.
+- every slot has a **desc line** and a **cost line** under it for the pending part: equipped / free (sandbox) / owned / gold to buy and
+  whether it is affordable (gold left) or NOT ENOUGH, its CP and the change against the equipped part, and whether the whole build
+  then fits the capacity (`build 12/14 CP fits` / `OVER capacity`), plus `BLOCKED: reason` for a blocked option. While the mouse
+  rests on a family or tier button the cost line describes that option instead (and so does its tooltip); `slot_desc`, `slot_cost`,
+  `hover_option`, `clear_hover` are the scene's API for it. Apply stays atomic: disabled with the reasons when invalid, unaffordable or
+  over capacity.
+- **Layout**: the gun slot has five family choices: three on the title row for hull and turret, but the gun's five wrap into two rows
+  of three (Light Medium Heavy / Autocannon Howitzer) under the "GUN" title, 18 px labels, no clipping at 1920x1080 and 3440x1440. At
+  1080p the left panel now scrolls to reach engine / radio (3440x1440 shows everything).
+
+Stand-in models (new rows of the table above; all `stand_in`, labelled "(stand-in)"; the gun mesh of a base model is mounted on the
+chosen turret, no new models):
+
+| Faction | Family | T0-T2 | T3-T5 |
+|---------|--------|-------|-------|
+| Axis | autocannon | pz2* | luchs* |
+| Axis | howitzer | wespe* | wespe* |
+| Allies | autocannon | stuart* | stuart* |
+| Allies | howitzer | m7_priest* | m7_priest* |
+
+Tests: `tests/sim/test_modular_playground.gd` (mount x gun table in both blocking directions, reasons / hints, casemate + howitzer,
+casemate off blocked, hull change under a casemate, click reachability, independent ownership and cost, no accidental purchase, saves
+with the new families, data checks and validator rejections) and `tests/unit/test_modular_playground_scene.gd` (five buttons inside
+the panel in two rows, descs, blocked buttons and their reasons, cost lines, recall of an incompatible build, stand-ins per faction).
+
 ### Limitations and open points
 
 - Tiers T4-T5 and most T0 / T1 slots are stand-ins; the model only changes when the stand-in model changes.
 - The casemate proxy is crude (tall on Allied hulls). Engine and radio have no visual part.
-- Gun, engine and radio are provisional placeholders (no family design); no combat meaning of any stat.
+- Gun, engine and radio are provisional placeholders (no family design); no combat meaning of any stat. The compatibility table of the
+  gun families is experimental (David's request 2026-12-14); the autocannon / howitzer numbers are first guesses.
 - Open for the architect / David: whether the casemate's turret fallback on apply (above) is the wanted rule.

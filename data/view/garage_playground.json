@@ -1,7 +1,7 @@
 {
 	"id": "garage_playground",
 	"source": "estimated",
-	"note": "View data of the modular progression playground (game/garage/playground.gd), design/specs/modular_garage.md; the sim never reads it. Maps each hull / turret / gun family and tier to an existing base model (assets/models/tanks/<id>.glb) as a visual stand-in; entries with stand_in true are not that tier's own model and the UI says so. casemate: look of the proxy wedge (scales of the hull's own turret size).",
+	"note": "View data of the modular progression playground (game/garage/playground.gd), design/specs/modular_garage.md; the sim never reads it. Maps each hull / turret / gun family (gun families autocannon and howitzer: gun only) and tier to an existing base model (assets/models/tanks/<id>.glb) as a visual stand-in; entries with stand_in true are not that tier's own model and the UI says so. casemate: look of the proxy wedge (scales of the hull's own turret size).",
 	"names": {
 		"pz2": "Panzer II",
 		"luchs": "Luchs",
@@ -16,7 +16,9 @@
 		"comet": "Comet",
 		"matilda2": "Matilda II",
 		"churchill": "Churchill",
-		"pershing": "Pershing"
+		"pershing": "Pershing",
+		"wespe": "Wespe",
+		"m7_priest": "M7 Priest"
 	},
 	"factions": {
 		"axis": {
@@ -33,6 +35,14 @@
 				"heavy": [
 					{"model": "tiger1", "stand_in": true}, {"model": "tiger1", "stand_in": true}, {"model": "tiger1", "stand_in": true},
 					{"model": "tiger1"}, {"model": "tiger1", "stand_in": true}, {"model": "tiger1", "stand_in": true}
+				],
+				"autocannon": [
+					{"model": "pz2", "stand_in": true}, {"model": "pz2", "stand_in": true}, {"model": "pz2", "stand_in": true},
+					{"model": "luchs", "stand_in": true}, {"model": "luchs", "stand_in": true}, {"model": "luchs", "stand_in": true}
+				],
+				"howitzer": [
+					{"model": "wespe", "stand_in": true}, {"model": "wespe", "stand_in": true}, {"model": "wespe", "stand_in": true},
+					{"model": "wespe", "stand_in": true}, {"model": "wespe", "stand_in": true}, {"model": "wespe", "stand_in": true}
 				]
 			}
 		},
@@ -50,6 +60,14 @@
 				"heavy": [
 					{"model": "matilda2", "stand_in": true}, {"model": "matilda2"}, {"model": "churchill"},
 					{"model": "pershing"}, {"model": "pershing", "stand_in": true}, {"model": "pershing", "stand_in": true}
+				],
+				"autocannon": [
+					{"model": "stuart", "stand_in": true}, {"model": "stuart", "stand_in": true}, {"model": "stuart", "stand_in": true},
+					{"model": "stuart", "stand_in": true}, {"model": "stuart", "stand_in": true}, {"model": "stuart", "stand_in": true}
+				],
+				"howitzer": [
+					{"model": "m7_priest", "stand_in": true}, {"model": "m7_priest", "stand_in": true}, {"model": "m7_priest", "stand_in": true},
+					{"model": "m7_priest", "stand_in": true}, {"model": "m7_priest", "stand_in": true}, {"model": "m7_priest", "stand_in": true}
 				]
 			}
 		}

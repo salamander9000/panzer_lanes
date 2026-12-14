@@ -151,7 +151,7 @@ Tank models are made with each content item (ADR 0017); this phase is the world 
 ## Later / ideas
 
 Modular progression experiment ([ADR 0064](decisions/0064-modular-progression-playground.md), [spec](specs/modular_progression.md)):
-**Phase A garage done 2026-12-13** (standalone playground, [as built](specs/modular_garage.md#phase-a-modular-progression-playground-as-built), David plays: A61);
+**Phase A garage done 2026-12-13** (standalone playground, [as built](specs/modular_garage.md#phase-a-modular-progression-playground-as-built), David plays: A61); **gun families follow-up 2026-12-14** (autocannon on the light turret only, howitzer on heavy turret / casemate only, medium turret carries all three conventional guns; experimental, A62);
 phases B-F wait on his play check.
 
 More maps (Italy, east, Normandy), track hits, more call-ins, artillery SPGs, depot shops, ranked bots. Inbox:

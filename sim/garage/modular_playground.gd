@@ -8,6 +8,11 @@ extends RefCounted
 ## [codeblock]
 ## {"hull": {"family": "medium", "tier": 0}, "turret": {...}, "gun": {...}, "engine": {...}, "radio": {...}, "casemate": false}
 ## [/codeblock]
+## **Mount and guns.** The gun families are light / medium / heavy plus the fictional `autocannon` and `howitzer`. Which gun a turret (or the
+## casemate) may carry is the deny-list `rules.incompatible` (`{mount, gun, text, fix_gun, fix_mount}`; `mount` is a turret family or
+## `casemate`). The mount of a build is its turret family, or `casemate` when the casemate is on: the turret entry then does not decide
+## ([method mount_kind], [method gun_allowed]). Experimental table, see the spec.
+##
 ## With `casemate` true the casemate stands in for the turret: its family and tier are always the hull's (so it needs a hull family
 ## listed in the data's `casemate.allowed_hulls`), it costs nothing to buy, and the `turret` entry is ignored (but kept, so
 ## switching the casemate off brings the owned turret back). Helpers: [method make_part], [method starter_build].
@@ -26,7 +31,7 @@ extends RefCounted
 ## (a bigger hull and a bigger gun) although each step alone would be over capacity.
 ##
 ## **Reason codes** of [method validate] (`{code, slot, text, hard, slots}`): `unknown_part` (slot has no such family / tier),
-## `casemate_hull` (casemate on a hull that cannot carry one), `incompatible` (a turret / gun pair the data forbids),
+## `casemate_hull` (casemate on a hull that cannot carry one), `incompatible` (a mount / gun pair the data forbids; the reason also carries the optional hints `fix_gun` / `fix_mount`),
 ## `over_capacity` (CP used above the hull's capacity), `no_gold` (the purchases cost more than the gold). `hard` is true for the
 ## first three (a combination that can never work); `slots` lists the slots involved.
 ## Pure and deterministic: no nodes, no clock, no RNG.
@@ -110,6 +115,28 @@ func family_name(slot: String, family: String) -> String:
 		return ""
 	var fam: Variant = fams[family]
 	return str((fam as Dictionary).get("name", family)) if fam is Dictionary else family
+
+
+## The short identity text (`desc`) of a family ("Quick, light shots"), "" when it has none.
+func family_desc(slot: String, family: String) -> String:
+	var fams: Dictionary = _slot_families(slot)
+	if not fams.has(family):
+		return ""
+	var fam: Variant = fams[family]
+	return str((fam as Dictionary).get("desc", "")) if fam is Dictionary else ""
+
+
+## What a build mounts the gun on: the casemate (`casemate`) when its casemate is on, else its turret family ("" when the turret is missing).
+static func mount_kind(build: Dictionary) -> String:
+	if bool(build.get("casemate", false)):
+		return "casemate"
+	var t: Variant = build.get("turret")
+	return str((t as Dictionary).get("family", "")) if t is Dictionary else ""
+
+
+## True when the data lets [param mount] (a turret family, or `casemate`) carry the gun family [param gun_family].
+func gun_allowed(mount: String, gun_family: String) -> bool:
+	return _incompatibility(mount, gun_family).is_empty()
 
 
 ## A copy of the data row of a part (`price`, `capacity`, `cp`, ... of that slot), empty when unknown.
@@ -264,16 +291,20 @@ func rule_reasons(build: Dictionary) -> Array[Dictionary]:
 	if broken:
 		return reasons
 	var hull_family := str(build["hull"]["family"])
-	if casemate and not casemate_hulls().has(hull_family):
+	var cm_bad := casemate and not casemate_hulls().has(hull_family)
+	if cm_bad:
 		reasons.append(_reason("casemate_hull", "casemate", "Casemate needs a %s hull" % " or ".join(casemate_hulls()), true, ["hull", "casemate"]))
+	# the casemate is the mount when it is on (the turret family does not decide); a turret mount also involves the casemate toggle
+	# (turning it on would change the mount)
+	var inc := _incompatibility(mount_kind(build), str(build["gun"]["family"]))
+	if not inc.is_empty():
+		var involved: Array = ["gun", "casemate"] if casemate else ["turret", "gun", "casemate"]
+		var rs := _reason("incompatible", "gun", str(inc.get("text", "Incompatible parts")), true, involved)
+		rs["fix_gun"] = str(inc.get("fix_gun", ""))
+		rs["fix_mount"] = str(inc.get("fix_mount", ""))
+		reasons.append(rs)
+	if cm_bad:
 		return reasons   # no casemate numbers exist for this hull, so no capacity check
-	var mount_family := hull_family if casemate else str(build["turret"]["family"])
-	var gun_family := str(build["gun"]["family"])
-	var rule_list: Array = _rules().get("incompatible", [])
-	for r: Dictionary in rule_list:
-		if str(r.get("turret", "")) == mount_family and str(r.get("gun", "")) == gun_family:
-			var involved: Array = ["hull", "gun", "casemate"] if casemate else ["turret", "gun"]
-			reasons.append(_reason("incompatible", "gun", str(r.get("text", "Incompatible parts")), true, involved))
 	var s := stats(build)
 	if int(s["cp_used"]) > int(s["cp_capacity"]):
 		reasons.append(_reason("over_capacity", "hull", "Over capacity: %d / %d CP" % [int(s["cp_used"]), int(s["cp_capacity"])], false, ["hull"]))
@@ -560,11 +591,23 @@ static func validate_data(d: Dictionary) -> PackedStringArray:
 	if not (inc is Array):
 		errs.append("%s: rules.incompatible must be an array" % rel)
 	else:
+		var seen_pairs: Dictionary = {}
 		for i in (inc as Array).size():
 			var r: Variant = inc[i]
-			if not (r is Dictionary) or not (r.get("turret") is String) or not (r.get("gun") is String) or not (r.get("text") is String) \
-					or not (slots["turret"] as Dictionary).has(r["turret"]) or not (slots["gun"] as Dictionary).has(r["gun"]) or str(r["text"]) == "":
-				errs.append("%s: rules.incompatible[%d] needs a known turret family, gun family and text" % [rel, i])
+			if not (r is Dictionary) or not (r.get("mount") is String) or not (r.get("gun") is String) or not (r.get("text") is String) \
+					or not ((slots["turret"] as Dictionary).has(r["mount"]) or r["mount"] == "casemate") \
+					or not (slots["gun"] as Dictionary).has(r["gun"]) or str(r["text"]) == "":
+				errs.append("%s: rules.incompatible[%d] needs a mount (turret family or 'casemate'), a known gun family and text" % [rel, i])
+				continue
+			var pair := "%s/%s" % [r["mount"], r["gun"]]
+			if seen_pairs.has(pair):
+				errs.append("%s: rules.incompatible[%d] repeats the pair mount %s / gun %s (first at [%d])" % [rel, i, r["mount"], r["gun"], int(seen_pairs[pair])])
+			seen_pairs[pair] = i
+			for hk in ["fix_gun", "fix_mount"]:
+				if r.has(hk) and not (r[hk] is String):
+					errs.append("%s: rules.incompatible[%d].%s must be a string" % [rel, i, hk])
+		if errs.is_empty():
+			errs.append_array(_check_mount_coverage(slots, inc))
 	var budget: Variant = rules.get("demo_budget")
 	if not _is_whole(budget) or int(budget) < 0:
 		errs.append("%s: rules.demo_budget must be a whole number >= 0" % rel)
@@ -589,12 +632,44 @@ static func validate_data(d: Dictionary) -> PackedStringArray:
 	return errs
 
 
+## Every gun family must fit at least one mount (turret family or `casemate`) and every turret family and the casemate must carry at least one gun family,
+## else the family could never be used.
+static func _check_mount_coverage(slots: Dictionary, inc: Array) -> PackedStringArray:
+	var errs := PackedStringArray()
+	var rel := "garage/playground.json"
+	var mounts: Array = (slots["turret"] as Dictionary).keys()
+	mounts.append("casemate")
+	for g: String in slots["gun"]:
+		var any := false
+		for m: String in mounts:
+			var denied := false
+			for r: Dictionary in inc:
+				if r["mount"] == m and r["gun"] == g:
+					denied = true
+			any = any or not denied
+		if not any:
+			errs.append("%s: gun family '%s' fits no turret family and not the casemate (rules.incompatible)" % [rel, g])
+	for m: String in mounts:
+		var any := false
+		for g: String in slots["gun"]:
+			var denied := false
+			for r: Dictionary in inc:
+				if r["mount"] == m and r["gun"] == g:
+					denied = true
+			any = any or not denied
+		if not any:
+			errs.append("%s: mount '%s' carries no gun family (rules.incompatible)" % [rel, m])
+	return errs
+
+
 ## Checks one family block `{name?, tiers: [row x n]}`: every row has all [param keys] as whole numbers >= 0; `price` (when listed) is 0 at tier 0.
 static func _check_family(fam: Variant, where: String, keys: Array, n: int, has_price: bool) -> PackedStringArray:
 	var errs := PackedStringArray()
 	if not (fam is Dictionary) or not ((fam as Dictionary).get("tiers") is Array):
 		errs.append("%s: needs a 'tiers' array" % where)
 		return errs
+	if (fam as Dictionary).has("desc") and (not ((fam as Dictionary)["desc"] is String) or str((fam as Dictionary)["desc"]) == ""):
+		errs.append("%s: 'desc' must be a non-empty string" % where)
 	var rows: Array = fam["tiers"]
 	if rows.size() != n:
 		errs.append("%s: tiers has %d rows, need %d" % [where, rows.size(), n])
@@ -642,6 +717,16 @@ static func _intify(v: Variant) -> Variant:
 	if _is_whole(v) and v is float:
 		return int(v)
 	return v
+
+
+## The `rules.incompatible` entry forbidding [param gun_family] on [param mount], empty when allowed.
+func _incompatibility(mount: String, gun_family: String) -> Dictionary:
+	var list: Variant = _rules().get("incompatible")
+	if list is Array:
+		for r: Variant in list:
+			if r is Dictionary and str(r.get("mount", "")) == mount and str(r.get("gun", "")) == gun_family:
+				return r
+	return {}
 
 
 func _rules() -> Dictionary:

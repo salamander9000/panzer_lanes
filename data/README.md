@@ -271,13 +271,13 @@ Read by `ModularPlayground.load_data` (not by `DataDB`; `tools/validate_data.sh`
 | Key | Meaning |
 |---|---|
 | `tiers` | `[0..5]` (6 tiers, tier 0 is the free starter of every family) |
-| `slots.<slot>.<family>` | slots `hull` / `turret` / `gun` (families `light`, `medium`, `heavy`), `engine` / `radio` (family `standard`); `name`, `tiers` = one row per tier |
+| `slots.<slot>.<family>` | slots `hull` / `turret` (families `light`, `medium`, `heavy`), `gun` (`light`, `medium`, `heavy` and the fictional arcade families `autocannon`, `howitzer`: independent, T0-T5 each, no real-world calibres or rates), `engine` / `radio` (family `standard`); `name`, `desc` (optional non-empty string: the short play-style identity text the UI shows, no figures), `note` (optional), `tiers` = one row per tier |
 | hull rows | `price`, `capacity` (CP provided, rises with tier and family weight), `mobility` (falls with tier, heavy the most), `hp`, `protection` |
 | turret rows | `price`, `cp`, `hp`, `protection`, `vision`, `turn` |
 | gun rows | `price`, `cp`, `firepower` |
 | engine / radio rows | `price`, `cp`, `mobility` (bonus) / `utility` |
 | `casemate` | `allowed_hulls` (hull families that can carry one) and `families.<hull family>.tiers` rows `cp` (above 0, below the matching turret's), `hp`, `protection`, `vision`, `turn`; no price (it is never bought); family and tier always follow the hull |
-| `rules` | `protection_weights` `{hull, turret}` (sum 1; the turret share is the casemate's when it is on), `incompatible` = `[{turret, gun, text}]`, `demo_budget` gold, `starter_build` (tier 0 of everything, must fit its hull) |
+| `rules` | `protection_weights` `{hull, turret}` (sum 1; the turret share is the casemate's when it is on), `incompatible` = deny-list `[{mount, gun, text, fix_gun?, fix_mount?}]` (`mount` = a turret family or `casemate`; with the casemate on the mount is `casemate` and the turret family does not decide; `text` is the reason shown, `fix_gun` the hint on a blocked gun button / the build check (what to change first), `fix_mount` the hint on a blocked turret button or casemate toggle; the validator needs every gun family to fit some mount and every mount to carry some gun), `demo_budget` gold, `starter_build` (tier 0 of everything, must fit its hull) |
 
 ### `maps/<id>.json`
 

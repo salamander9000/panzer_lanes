@@ -201,7 +201,10 @@ func test_view_data_never_uses_pz4h_or_variants_and_every_model_has_parts() -> v
 	var models: Dictionary = {}
 	for fid: String in v["factions"]:
 		var fams: Dictionary = v["factions"][fid]["families"]
-		assert_eq(fams.keys().size(), 3, fid)
+		assert_eq(fams.keys().size(), 5, fid)
+		for gun_only in ["autocannon", "howitzer"]:
+			for e: Dictionary in fams[gun_only]:
+				assert_true(bool(e.get("stand_in", false)), "%s %s is a stand-in" % [fid, gun_only])
 		for family: String in fams:
 			var rows: Array = fams[family]
 			assert_eq(rows.size(), 6, "%s %s has six tiers" % [fid, family])
@@ -278,3 +281,251 @@ func test_camera_framing_covers_the_whole_model_with_its_gun() -> void:
 	var muzzle := model.find_child("Muzzle", true, false) as Node3D
 	var local := model.transform * model.to_local(muzzle.global_position)
 	assert_lte(Vector2(local.x, local.z).length(), s.fit_radius() + 0.01, "the muzzle is inside the fitted radius")
+
+
+# --- gun families (follow-up 2026-12-14) -----------------------------------------------------------------------------------------
+
+func test_the_gun_row_shows_five_family_buttons_with_descs() -> void:
+	var s := _scene()
+	for f in ["light", "medium", "heavy", "autocannon", "howitzer"]:
+		var b := s.family_button("gun", f)
+		assert_not_null(b, f)
+		assert_eq(b.text, f.capitalize())
+		assert_true(b.tooltip_text.contains(s.playground().family_desc("gun", f)), "%s tooltip has its desc" % f)
+	assert_eq(s.slot_desc("gun"), "All-rounder", "the pending family's desc is visible")
+	s.select_option("gun", "autocannon", 0)
+	assert_eq(s.slot_desc("gun"), "Rapid bursts, low damage per hit")
+	assert_eq(s.slot_desc("turret"), "Flexible: carries light, medium or heavy guns, less CP than heavy")
+	s.select_option("gun", "howitzer", 0)
+	assert_eq(s.slot_desc("gun"), "Slow arcing shells with splash")
+	assert_eq(s.slot_desc("hull"), "Balanced; can carry a casemate")
+
+
+func test_the_gun_buttons_wrap_inside_the_left_panel() -> void:
+	var s := _scene()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var panel := s.get_node("Ui/Root").find_child("LeftPanel", true, false) as Control
+	var rect := panel.get_global_rect()
+	for f in ["light", "medium", "heavy", "autocannon", "howitzer"]:
+		var b := s.family_button("gun", f)
+		assert_true(rect.encloses(b.get_global_rect()), "%s button lies inside the left panel (%s in %s)" % [f, b.get_global_rect(), rect])
+		assert_gte(b.size.x, 80.0, "%s button is wide enough to read" % f)
+	var rows: Dictionary = {}
+	for f in ["light", "medium", "heavy", "autocannon", "howitzer"]:
+		rows[snappedf(s.family_button("gun", f).get_global_rect().position.y, 1.0)] = true
+	assert_eq(rows.size(), 2, "five buttons wrap into two rows")
+
+
+func test_blocked_gun_and_turret_buttons_explain_themselves_before_any_purchase() -> void:
+	var s := _scene()
+	s.set_mode("demo")
+	var gold := s.playground().gold()
+	# light turret pending: heavy and howitzer blocked with a reason and a hint, autocannon open
+	s.select_option("turret", "light", 0)
+	for f in ["heavy", "howitzer"]:
+		assert_true(s.family_button("gun", f).disabled, f)
+		assert_true(s.family_button("gun", f).tooltip_text.contains("Blocked"), s.family_button("gun", f).tooltip_text)
+	assert_false(s.family_button("gun", "autocannon").disabled)
+	assert_true(s.slot_note("gun").contains("Howitzer needs a heavy turret or a casemate"), s.slot_note("gun"))
+	assert_true(s.slot_note("gun").contains("Pick a heavy turret first"), s.slot_note("gun"))
+	# medium turret: autocannon and howitzer blocked
+	s.select_option("turret", "medium", 0)
+	assert_true(s.family_button("gun", "autocannon").disabled)
+	assert_true(s.family_button("gun", "howitzer").disabled)
+	assert_false(s.family_button("gun", "heavy").disabled)
+	assert_true(s.slot_note("gun").contains("Autocannon needs a light turret"), s.slot_note("gun"))
+	# heavy turret: only the autocannon blocked
+	s.select_option("turret", "heavy", 0)
+	assert_true(s.family_button("gun", "autocannon").disabled)
+	assert_false(s.family_button("gun", "howitzer").disabled)
+	# casemate on (medium hull): autocannon blocked with a reason, howitzer open
+	s.select_option("turret", "medium", 0)
+	s.set_casemate(true)
+	assert_true(s.family_button("gun", "autocannon").disabled)
+	assert_false(s.family_button("gun", "howitzer").disabled)
+	assert_true(s.family_button("gun", "autocannon").tooltip_text.contains("casemate"), s.family_button("gun", "autocannon").tooltip_text)
+	assert_eq(s.playground().gold(), gold, "looking at blocked options costs nothing")
+
+
+func test_a_pending_gun_blocks_the_turret_and_casemate_buttons_with_reasons() -> void:
+	var s := _scene()
+	s.set_mode("demo")
+	s.select_option("turret", "light", 0)
+	s.select_option("gun", "autocannon", 0)
+	assert_true(s.family_button("turret", "medium").disabled)
+	assert_true(s.family_button("turret", "heavy").disabled)
+	assert_false(s.family_button("turret", "light").disabled)
+	assert_true(s.casemate_button().disabled, "casemate cannot carry an autocannon")
+	assert_true(s.casemate_button().tooltip_text.contains("Switch the gun first"), s.casemate_button().tooltip_text)
+	assert_true(s.slot_note("turret").contains("Switch the gun first"), s.slot_note("turret"))
+	assert_eq(s.playground().pending()["turret"]["family"], "light", "nothing was swapped for the player")
+	# the way out is single clicks through an intermediate gun: medium gun, heavy turret, howitzer
+	s.select_option("gun", "medium", 0)
+	assert_false(s.family_button("turret", "heavy").disabled)
+	s.select_option("turret", "heavy", 0)
+	s.select_option("gun", "howitzer", 0)
+	# howitzer pending: light and medium turrets blocked, heavy open
+	assert_true(s.family_button("turret", "light").disabled)
+	assert_true(s.family_button("turret", "medium").disabled)
+	assert_false(s.family_button("turret", "heavy").disabled)
+	assert_false(s.casemate_button().disabled, "a casemate may carry a howitzer")
+	# heavy gun pending: the light turret is blocked (the old rule)
+	s.select_option("gun", "heavy", 0)
+	assert_true(s.family_button("turret", "light").disabled)
+	assert_false(s.family_button("turret", "medium").disabled)
+
+
+func test_the_casemate_cannot_be_turned_off_while_it_would_leave_a_howitzer_on_a_light_or_medium_turret() -> void:
+	var s := _scene()
+	s.select_option("hull", "heavy", 0)
+	s.select_option("turret", "medium", 0)
+	s.select_option("gun", "howitzer", 0)
+	s.set_casemate(true)
+	assert_true(s.casemate_button().button_pressed)
+	assert_true(s.casemate_button().disabled, "off is blocked: the kept medium turret cannot carry it")
+	assert_true(s.casemate_button().tooltip_text.contains("Howitzer needs a heavy turret or a casemate"), s.casemate_button().tooltip_text)
+	assert_true(s.slot_note("turret").contains("cannot be turned off"), s.slot_note("turret"))
+	assert_true(s.playground().pending()["casemate"], "still on")
+	s.select_option("gun", "heavy", 0)
+	assert_false(s.casemate_button().disabled)
+	s.set_casemate(false)
+	assert_false(s.playground().pending()["casemate"])
+
+
+func test_every_option_says_gold_cp_and_capacity_before_apply() -> void:
+	var s := _scene()
+	s.set_mode("demo")
+	s.select_option("turret", "light", 0)
+	s.select_option("gun", "autocannon", 0)
+	s.select_option("gun", "autocannon", 3)
+	var cost := s.slot_cost("gun")
+	assert_true(cost.contains("buy 590 gold"), cost)
+	assert_true(cost.contains("affordable"), cost)
+	assert_true(cost.contains("7 CP"), cost)
+	assert_true(cost.contains("(+3)"), cost)   # 7 CP against the equipped medium gun T0 (4 CP)
+	assert_true(cost.contains("fits"), cost)
+	# not affordable
+	s.select_option("gun", "howitzer", 5)
+	assert_true(s.slot_cost("gun").contains("buy 2420 gold"), s.slot_cost("gun"))
+	s.select_option("hull", "heavy", 5)
+	assert_true(s.slot_cost("gun").contains("NOT ENOUGH") or s.slot_cost("gun").contains("affordable"), s.slot_cost("gun"))
+	# over capacity is named
+	s.revert()
+	s.select_option("gun", "medium", 5)
+	assert_true(s.slot_cost("gun").contains("OVER capacity"), s.slot_cost("gun"))
+	# hovering an option describes that option, leaving restores the pending one
+	s.revert()
+	s.hover_option("gun", "howitzer", 2)
+	assert_true(s.slot_cost("gun").contains("Howitzer T2"), s.slot_cost("gun"))
+	assert_true(s.slot_cost("gun").contains("BLOCKED") or s.slot_cost("gun").contains("buy "), s.slot_cost("gun"))
+	assert_eq(s.slot_desc("gun"), "Slow arcing shells with splash")
+	s.clear_hover()
+	assert_true(s.slot_cost("gun").begins_with("equipped"), s.slot_cost("gun"))
+	# sandbox says free
+	s.set_mode("sandbox")
+	s.select_option("gun", "howitzer", 4)
+	assert_true(s.slot_cost("gun").contains("free (sandbox)"), s.slot_cost("gun"))
+
+
+func test_an_unaffordable_new_gun_build_cannot_be_applied_and_buys_nothing() -> void:
+	var s := _scene()
+	s.set_mode("demo")
+	s.select_option("hull", "heavy", 3)
+	s.select_option("turret", "heavy", 0)
+	s.select_option("gun", "howitzer", 5)   # 1700 + 2420 > 3000
+	assert_true(s.apply_button().disabled)
+	assert_true(s.apply_note().contains("gold"), s.apply_note())
+	var gold := s.playground().gold()
+	var res := s.apply()
+	assert_false(res["ok"])
+	assert_eq(s.playground().gold(), gold)
+	assert_eq(s.playground().owned_max_tier("gun", "howitzer"), 0)
+	assert_eq(s.playground().equipped(), s.playground().starter_build())
+
+
+func test_a_recalled_incompatible_build_shows_reasons_and_cannot_be_applied() -> void:
+	var s := _scene()
+	s.set_mode("demo")
+	s.select_option("turret", "medium", 0)
+	s.select_option("gun", "autocannon", 0)
+	s.save_build("Bad")
+	s.revert()
+	s.recall(0)
+	assert_true(s.apply_button().disabled)
+	assert_true(s.apply_note().contains("Autocannon needs a light turret"), s.apply_note())
+	assert_true(s.check_text().contains("Pick a light turret first"), s.check_text())
+	var gold := s.playground().gold()
+	assert_false(s.apply()["ok"])
+	assert_eq(s.playground().gold(), gold)
+	assert_eq(s.playground().equipped(), s.playground().starter_build())
+	# the fix is one click away and nothing paid happened on the way
+	s.select_option("turret", "light", 0)
+	assert_false(s.apply_button().disabled, s.apply_note())
+	s.revert()
+	assert_eq(s.playground().pending(), s.playground().starter_build())
+
+
+func test_new_family_models_are_stand_ins_per_faction_and_the_faction_toggle_keeps_the_build() -> void:
+	var s := _scene()
+	s.select_option("turret", "light", 0)
+	s.select_option("gun", "autocannon", 1)
+	assert_eq(s.model_ids()["gun"], "pz2")
+	assert_true(s.slot_info("gun").contains("(stand-in)"), s.slot_info("gun"))
+	assert_true(s.caption_text().contains("Panzer II model (stand-in)"), s.caption_text())
+	var before := s.playground().pending()
+	s.set_faction("allies")
+	assert_eq(s.playground().pending(), before, "the faction changes models only")
+	assert_eq(s.model_ids()["gun"], "stuart")
+	s.select_option("turret", "heavy", 0)
+	s.select_option("gun", "howitzer", 0)
+	assert_eq(s.model_ids()["gun"], "m7_priest")
+	assert_not_null(s.tank_model().find_child("Muzzle", true, false))
+	s.set_faction("axis")
+	assert_eq(s.model_ids()["gun"], "wespe")
+	assert_true(s.slot_info("gun").contains("Wespe model (stand-in)"), s.slot_info("gun"))
+
+
+func test_the_casemate_cost_line_has_the_cp_change_and_the_fit_like_the_other_slots() -> void:
+	var s := _scene()   # sandbox, medium hull T0 (14 CP), medium turret equipped (4 CP)
+	s.set_casemate(true)
+	var line := s.slot_cost("turret")
+	assert_true(line.contains("no gold"), line)
+	assert_true(line.contains("3 CP (-1)"), line)   # medium casemate T0 3 CP against the equipped medium turret 4 CP
+	assert_true(line.contains("build 10/14 CP fits"), line)
+	# over capacity is named: a big gun on the small hull
+	s.select_option("gun", "heavy", 5)   # 19 CP
+	line = s.slot_cost("turret")
+	assert_true(line.contains("OVER capacity"), line)
+	assert_true(line.contains("build 25/14 CP"), line)
+	# a light hull cannot carry it: the line says BLOCKED with the reason
+	s.select_option("hull", "light", 0)
+	assert_true(s.slot_cost("turret").contains("BLOCKED"), s.slot_cost("turret"))
+
+
+func test_blocked_notes_name_the_blocked_families_once_per_reason() -> void:
+	var s := _scene()
+	s.select_option("turret", "light", 0)
+	s.select_option("gun", "autocannon", 0)
+	# turret row: medium and heavy share one reason, one line that names both
+	assert_true(s.slot_note("turret").contains("Medium, Heavy: Autocannon needs a light turret (Switch the gun first)"), s.slot_note("turret"))
+	assert_eq(s.slot_note("turret").count("Autocannon needs a light turret (Switch the gun first)"), 1)
+	assert_eq(s.slot_note("turret").count("Medium, Heavy:"), 1, "de-duplicated")
+	s.select_option("gun", "medium", 0)
+	s.select_option("turret", "medium", 0)
+	assert_true(s.slot_note("gun").contains("Autocannon: Autocannon needs a light turret (Pick a light turret first)"), s.slot_note("gun"))
+	assert_true(s.slot_note("gun").contains("Howitzer: Howitzer needs a heavy turret or a casemate"), s.slot_note("gun"))
+
+
+func test_build_check_and_apply_note_use_the_hint_of_the_reasons_own_slot() -> void:
+	var s := _scene()
+	s.select_option("turret", "medium", 0)
+	s.select_option("gun", "autocannon", 0)
+	assert_true(s.check_text().contains("Autocannon needs a light turret (Pick a light turret first)"), s.check_text())
+	assert_true(s.apply_note().contains("Pick a light turret first"), s.apply_note())
+	assert_false(s.check_text().contains("Switch the gun first"), "the mount-side hint is not the build's fix")
+	# a reason without hints stays plain
+	s.revert()
+	s.select_option("hull", "light", 0)
+	assert_true(s.check_text().contains("Over capacity"), s.check_text())
+	assert_false(s.check_text().contains("("), s.check_text())

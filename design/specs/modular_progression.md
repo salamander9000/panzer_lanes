@@ -45,6 +45,15 @@ protection display, three broad weapon size choices and one engine and radio
 line. The light turret excludes the heavy choice. Model stand-ins can repeat
 across tiers. These are experiments, not final balance or roster decisions.
 
+**Gun families follow-up (David, 2026-12-14), experimental.** Two more
+fictional arcade families, each tiered T0-T5 and owned on its own: the
+**autocannon** (rapid bursts) and the **howitzer** (slow shells with splash).
+Each turret gets its own use: the light turret is the only mount for the
+autocannon; the medium turret carries all three conventional guns, heavy
+included, for less capacity than the heavy turret; the heavy turret or a
+casemate is the only mount for the howitzer. Garage preview only: no combat
+meaning yet. As built: [gun families](modular_garage.md#phase-a-modular-progression-playground-as-built).
+
 ## What to try
 
 - With a budget, buy an upgrade, choose a lower tier, then restore it. Check

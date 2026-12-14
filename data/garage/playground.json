@@ -2,12 +2,13 @@
   "id": "playground",
   "source": "estimated",
   "estimated": ["slots", "casemate", "rules"],
-  "note": "Modular progression playground (Phase A): abstract arcade loadout numbers, first guesses, no combat meaning yet. Schema: data/README.md 'garage/playground.json'.",
+  "note": "Modular progression playground (Phase A): abstract arcade loadout numbers, first guesses, no combat meaning yet. Gun families autocannon and howitzer are fictional arcade families (no real-world figures); the compatibility table is experimental (rules.incompatible). Schema: data/README.md 'garage/playground.json'.",
   "tiers": [0, 1, 2, 3, 4, 5],
   "slots": {
     "hull": {
       "light": {
         "name": "Light hull",
+        "desc": "Fast and nimble, least capacity",
         "tiers": [
           {"price": 0, "capacity": 10, "mobility": 90, "hp": 80, "protection": 10},
           {"price": 150, "capacity": 12, "mobility": 88, "hp": 95, "protection": 12},
@@ -19,6 +20,7 @@
       },
       "medium": {
         "name": "Medium hull",
+        "desc": "Balanced; can carry a casemate",
         "tiers": [
           {"price": 0, "capacity": 14, "mobility": 70, "hp": 120, "protection": 14},
           {"price": 200, "capacity": 17, "mobility": 66, "hp": 140, "protection": 17},
@@ -30,6 +32,7 @@
       },
       "heavy": {
         "name": "Heavy hull",
+        "desc": "Slow and tough, most capacity; can carry a casemate",
         "tiers": [
           {"price": 0, "capacity": 18, "mobility": 50, "hp": 170, "protection": 20},
           {"price": 300, "capacity": 22, "mobility": 43, "hp": 200, "protection": 24},
@@ -43,6 +46,7 @@
     "turret": {
       "light": {
         "name": "Light turret",
+        "desc": "Fast traverse; only mount for autocannons",
         "tiers": [
           {"price": 0, "cp": 2, "hp": 10, "protection": 8, "vision": 50, "turn": 90},
           {"price": 80, "cp": 3, "hp": 14, "protection": 10, "vision": 54, "turn": 95},
@@ -54,6 +58,7 @@
       },
       "medium": {
         "name": "Medium turret",
+        "desc": "Flexible: carries light, medium or heavy guns, less CP than heavy",
         "tiers": [
           {"price": 0, "cp": 4, "hp": 20, "protection": 12, "vision": 45, "turn": 70},
           {"price": 100, "cp": 5, "hp": 26, "protection": 15, "vision": 48, "turn": 74},
@@ -65,6 +70,7 @@
       },
       "heavy": {
         "name": "Heavy turret",
+        "desc": "Toughest; carries heavy guns and howitzers",
         "tiers": [
           {"price": 0, "cp": 6, "hp": 30, "protection": 18, "vision": 40, "turn": 50},
           {"price": 150, "cp": 8, "hp": 38, "protection": 22, "vision": 42, "turn": 52},
@@ -78,6 +84,7 @@
     "gun": {
       "light": {
         "name": "Light gun",
+        "desc": "Quick, light shots",
         "tiers": [
           {"price": 0, "cp": 2, "firepower": 10},
           {"price": 80, "cp": 3, "firepower": 12},
@@ -89,6 +96,7 @@
       },
       "medium": {
         "name": "Medium gun",
+        "desc": "All-rounder",
         "tiers": [
           {"price": 0, "cp": 4, "firepower": 16},
           {"price": 100, "cp": 5, "firepower": 20},
@@ -100,6 +108,7 @@
       },
       "heavy": {
         "name": "Heavy gun",
+        "desc": "Hard hits, slow reload",
         "note": "Provisional demo placeholder.",
         "tiers": [
           {"price": 0, "cp": 6, "firepower": 24},
@@ -109,11 +118,38 @@
           {"price": 620, "cp": 16, "firepower": 48},
           {"price": 850, "cp": 19, "firepower": 54}
         ]
+      },
+      "autocannon": {
+        "name": "Autocannon",
+        "desc": "Rapid bursts, low damage per hit",
+        "note": "Provisional demo placeholder: one abstract firepower number, no rate of fire.",
+        "tiers": [
+          {"price": 0, "cp": 3, "firepower": 12},
+          {"price": 90, "cp": 4, "firepower": 15},
+          {"price": 190, "cp": 5, "firepower": 18},
+          {"price": 310, "cp": 7, "firepower": 21},
+          {"price": 450, "cp": 8, "firepower": 24},
+          {"price": 620, "cp": 10, "firepower": 27}
+        ]
+      },
+      "howitzer": {
+        "name": "Howitzer",
+        "desc": "Slow arcing shells with splash",
+        "note": "Provisional demo placeholder: one abstract firepower number, no splash model.",
+        "tiers": [
+          {"price": 0, "cp": 7, "firepower": 20},
+          {"price": 160, "cp": 9, "firepower": 26},
+          {"price": 300, "cp": 11, "firepower": 32},
+          {"price": 450, "cp": 14, "firepower": 38},
+          {"price": 640, "cp": 17, "firepower": 44},
+          {"price": 870, "cp": 20, "firepower": 50}
+        ]
       }
     },
     "engine": {
       "standard": {
         "name": "Engine",
+        "desc": "More speed, costs capacity",
         "tiers": [
           {"price": 0, "cp": 2, "mobility": 0},
           {"price": 100, "cp": 3, "mobility": 5},
@@ -127,6 +163,7 @@
     "radio": {
       "standard": {
         "name": "Radio",
+        "desc": "Utility bonus, small capacity cost",
         "tiers": [
           {"price": 0, "cp": 1, "utility": 0},
           {"price": 50, "cp": 2, "utility": 2},
@@ -168,7 +205,18 @@
   "rules": {
     "protection_weights": {"hull": 0.65, "turret": 0.35},
     "incompatible": [
-      {"turret": "light", "gun": "heavy", "text": "Light turret cannot carry a heavy gun"}
+      {"mount": "light", "gun": "heavy", "text": "Light turret cannot carry a heavy gun",
+        "fix_gun": "Pick a medium or heavy turret first", "fix_mount": "Switch the gun first"},
+      {"mount": "light", "gun": "howitzer", "text": "Howitzer needs a heavy turret or a casemate",
+        "fix_gun": "Pick a heavy turret first, or turn the casemate on", "fix_mount": "Switch the gun first"},
+      {"mount": "medium", "gun": "autocannon", "text": "Autocannon needs a light turret",
+        "fix_gun": "Pick a light turret first", "fix_mount": "Switch the gun first"},
+      {"mount": "medium", "gun": "howitzer", "text": "Howitzer needs a heavy turret or a casemate",
+        "fix_gun": "Pick a heavy turret first, or turn the casemate on", "fix_mount": "Switch the gun first"},
+      {"mount": "heavy", "gun": "autocannon", "text": "Autocannon needs a light turret",
+        "fix_gun": "Pick a light turret first", "fix_mount": "Switch the gun first"},
+      {"mount": "casemate", "gun": "autocannon", "text": "Autocannon needs a light turret, a casemate cannot carry it",
+        "fix_gun": "Turn the casemate off and pick a light turret first", "fix_mount": "Switch the gun first"}
     ],
     "demo_budget": 3000,
     "starter_build": {
