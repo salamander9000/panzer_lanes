@@ -216,3 +216,157 @@ func test_broken_for_reads_xn_xp_strings_lists_and_the_naming_guess() -> void:
 	listed.id = "l"
 	listed.broken_ids = ["x_xn", "x_xp"]
 	assert_eq(VillageKit.broken_for({}, listed, 3.0, {"x_xn": 1, "x_xp": 1}), "x_xp", "a glb that lists its broken glbs")
+
+
+# --- view-only dressing of the map file (wells, carts, ...) ------------------------------------------------------------
+
+func _props() -> Dictionary:
+	var props: Dictionary = {}
+	for id: String in _world["map"]["kit"]["props"]:
+		props[id] = KitProp.load_prop(_world["map"]["kit"]["dir"], id)
+	return props
+
+
+func test_overrides_carry_the_dressing_list() -> void:
+	var d := [{"id": "well_1", "prop": "vk_well", "center": [1, 2], "heading_deg": 30}]
+	assert_eq(KitPlan.overrides({"obstacles": [], "dressing": d})["@dressing"], d)
+	assert_false(KitPlan.overrides({"obstacles": []}).has("@dressing"))
+	assert_false(KitPlan.overrides({"obstacles": [], "dressing": []}).has("@dressing"))
+
+
+func test_a_dressing_prop_that_is_not_delivered_falls_back_to_a_similar_existing_piece() -> void:
+	var kit: Dictionary = _world["map"]["kit"]
+	var list := [
+		{"id": "well_n", "prop": "vk_well", "center": [10.0, -20.0], "heading_deg": 90},
+		{"id": "cart_n", "prop": "vk_cart_farm", "center": [14.0, -20.0], "heading_deg": 0},
+		{"id": "odd_n", "prop": "vk_something_new", "center": [18.0, -20.0], "heading_deg": 0},
+	]
+	var items := KitPlan.dressing_items(list, kit, _props())
+	assert_eq(items.size(), 3, "every entry is drawn, none dropped")
+	assert_eq(items[0].prop, "rock_outcrop_s", "a well: a small stone block")
+	assert_eq(items[1].prop, "cart_wreck")
+	assert_eq(items[2].prop, kit["dressing"]["default"], "an unknown id: the default piece")
+	for it in items:
+		assert_eq(it.role, "dressing")
+	assert_almost_eq(items[0].xf.origin.x, 10.0, 1e-5)
+	assert_almost_eq(items[0].xf.origin.z, -20.0, 1e-5)
+	assert_almost_eq(items[0].xf.basis.get_scale().x, 0.6, 1e-4, "the fallback's own scale")
+
+
+func test_a_delivered_plus_z_dressing_prop_is_turned_by_its_heading_and_fitted_to_its_size() -> void:
+	var props := _props()
+	var fake := _fake_prop()
+	fake.id = "vk_well"
+	fake.footprint = Vector2(1.8, 1.8)
+	fake.height = 2.6
+	props["vk_well"] = fake
+	var items := KitPlan.dressing_items([{"id": "w", "prop": "vk_well", "center": [5.0, 5.0], "heading_deg": 90, "size": [1.8, 1.8]}], _world["map"]["kit"], props)
+	assert_eq(items.size(), 1)
+	assert_eq(items[0].prop, "vk_well", "the delivered glb itself")
+	var facade := (items[0].xf.basis * Vector3(0, 0, 1)).normalized()
+	assert_almost_eq(facade.x, -1.0, 1e-5, "heading 90: the facade faces west")
+
+
+func test_dressing_is_drawn_by_the_kit_and_never_blocks() -> void:
+	var map := _map([38.0])
+	var wv: WorldView = autofree(WorldView.new())
+	wv.build(map, _world, {"@dressing": [{"id": "well_n", "prop": "vk_well", "center": [0.0, 30.0], "heading_deg": 0}]})
+	var found := false
+	for it in wv.map_view.kit.items:
+		if it.source == "well_n":
+			found = true
+	assert_true(found, "the well is in the kit's items (drawn)")
+	assert_eq(map.obstacles.size(), 2, "and the map has no obstacle for it")
+
+
+func test_a_fence_is_drawn_lighter_and_thicker_than_its_box() -> void:
+	var kit: Dictionary = _world["map"]["kit"]
+	var cfg: Dictionary = kit["props"]["fence_wood_low"]
+	assert_gt(float(cfg["min_thickness_m"]), 0.3)
+	var d := {"bounds": {"min": [-50, -50], "max": [50, 50]}, "obstacles": [{"id": "f1", "look": "fence", "kind": "box", "center": [0, 0], "size": [8, 0.2], "heading_deg": 90,
+		"height": "low", "height_m": 1.1}], "starts": {}}
+	var map := MapDef.from_dict("fence_t", d, SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")))
+	var props := _props()
+	var items := KitPlan.plan(map, _world["map"], props, {})
+	var fence_items: Array[KitPlan.Item] = []
+	for it in items:
+		if it.source == "f1":
+			fence_items.append(it)
+	assert_gt(fence_items.size(), 0)
+	var thick: float = fence_items[0].xf.basis.z.length() * props["fence_wood_low"].footprint.y
+	assert_almost_eq(thick, float(cfg["min_thickness_m"]), 1e-3, "a 0.2 m fence is drawn at least min_thickness_m thick")
+	var wv: WorldView = autofree(WorldView.new())
+	wv.build(map, _world, {})
+	var node := wv.map_view.kit.find_children("Kit_fence_wood_low*", "MultiMeshInstance3D", false, false)
+	assert_gt(node.size(), 0)
+	var src: BaseMaterial3D = (props["fence_wood_low"].part("Body")["mesh"] as Mesh).surface_get_material(0)
+	var used := (node[0] as MultiMeshInstance3D).material_override as BaseMaterial3D
+	assert_gt(used.albedo_color.r, src.albedo_color.r, "lighter than the shared glb material")
+
+
+# --- fence depth, low walls, fallback orientation ---------------------------------------------------------------------
+
+func test_a_fence_is_never_drawn_thicker_than_the_cap_whatever_its_box() -> void:
+	var cfg: Dictionary = _world["map"]["kit"]["props"]["fence_wood_low"]
+	var props := _props()
+	for depth in [0.1, 0.2, 0.45, 1.0, 1.6]:
+		var d := {"bounds": {"min": [-50, -50], "max": [50, 50]}, "obstacles": [{"id": "f1", "look": "fence", "kind": "box", "center": [3, 4], "size": [8, depth],
+			"heading_deg": 90, "height": "low", "height_m": 1.1}], "starts": {}}
+		var map := MapDef.from_dict("fence_t", d, SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")))
+		for it in KitPlan.plan(map, _world["map"], props, {}):
+			if it.source != "f1":
+				continue
+			var thick: float = it.xf.basis.z.length() * props["fence_wood_low"].footprint.y
+			assert_lte(thick, float(cfg["max_thickness_m"]) + 1e-4, "box depth %s" % depth)
+			assert_gte(thick, float(cfg["min_thickness_m"]) - 1e-4, "box depth %s" % depth)
+			assert_almost_eq(it.xf.origin.z, 4.0 + (it.xf.origin.z - 4.0), 1e-4)
+			assert_almost_eq(it.xf.origin.x, 3.0, 1e-3, "centred in its box across the run (x)")
+
+
+func test_a_low_wall_never_gets_a_fence_prop() -> void:
+	var rule: Dictionary = _world["map"]["kit"]["looks"]["wall"]
+	var props := _props()
+	var d := {"bounds": {"min": [-50, -50], "max": [50, 50]}, "obstacles": [], "starts": {}}
+	var map := MapDef.from_dict("w_t", d, SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")))
+	for i in 300:
+		var ob := ObstacleDef.new()
+		ob.id = "wall_%d" % i
+		ob.look = "wall"
+		ob.high = false
+		ob.poly = ConvexPoly.from_points(PackedVector2Array([Vector2(0, 0), Vector2(8, 0), Vector2(8, 1), Vector2(0, 1)]))
+		assert_ne(KitPlan.pick_prop(ob, rule, props), "fence_wood_low", ob.id)
+	assert_eq(map.obstacles.size(), 0)
+	for look in _world["map"]["kit"]["looks"]:   # no look but `fence` names a fence prop
+		if look != "fence":
+			assert_false(str(_world["map"]["kit"]["looks"][look]).contains("fence_wood_low"), look)
+
+
+func test_a_missing_kit_prop_falls_back_to_an_old_glb_with_the_door_on_plus_z_by_the_heading() -> void:
+	var kit: Dictionary = _world["map"]["kit"]
+	var props := _props()
+	var expect := {0.0: Vector3(0, 0, 1), 90.0: Vector3(-1, 0, 0), 180.0: Vector3(0, 0, -1), 270.0: Vector3(1, 0, 0)}
+	for h: float in expect:
+		var d := {"bounds": {"min": [-70, -40], "max": [70, 40]}, "obstacles": [{"id": "h1", "look": "house", "prop": "vk_house_stone_cottage", "kind": "box",
+			"center": [34, 0], "size": [12, 8], "heading_deg": h, "height": "high", "height_m": 6.0}], "starts": {}}
+		var map := MapDef.from_dict("fb", d, SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")))
+		var items := KitPlan.plan(map, _world["map"], props, KitPlan.overrides(d))
+		var it: KitPlan.Item = null
+		for x in items:
+			if x.source == "h1":
+				it = x
+		assert_not_null(it)
+		var facade := (it.xf.basis * Vector3(0, 0, 1)).normalized()
+		var door := -facade if (kit["door_minus_z"] as Array).has(it.prop) else facade   # house_c's door is on -Z: the plan turned it round
+		assert_almost_eq(door.x, (expect[h] as Vector3).x, 1e-4, "%s heading %s" % [it.prop, h])
+		assert_almost_eq(door.z, (expect[h] as Vector3).z, 1e-4, "%s heading %s" % [it.prop, h])
+
+
+func test_an_obstacle_without_a_prop_keeps_the_old_placement() -> void:
+	var props := _props()
+	var d := {"bounds": {"min": [-70, -40], "max": [70, 40]}, "obstacles": [{"id": "h1", "look": "house", "kind": "box", "center": [34, 0], "size": [12, 8],
+		"heading_deg": 90, "height": "high", "height_m": 6.0}], "starts": {}}
+	var map := MapDef.from_dict("fb", d, SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")))
+	var with_frames := KitPlan.plan(map, _world["map"], props, KitPlan.overrides(d))
+	var without := KitPlan.plan(map, _world["map"], props, {})
+	for i in with_frames.size():
+		assert_eq(with_frames[i].xf, without[i].xf, "no `prop` key: `fit_box` as before, the frame is ignored")

@@ -71,6 +71,7 @@ uniform vec4 road_c = vec4(0.55, 0.5, 3.0, 0.5);        // centre strip width (m
 uniform vec4 road_d = vec4(0.45, 0.0, 6.0, 0.0);        // rut darkening, dust variation of the road, its scale (m), wide-road edge wear
 uniform vec4 road_e = vec4(1000.0, 2000.0, 1.0, 0.0);   // ruts fade from camera distance near to far (m) down to this share, rut width variation (fraction)
 uniform vec4 street_cfg = vec4(0.0, 0.3, 0.35, 0.2);      // village streets (picture C kind ~0.39): enabled, share of the border distortion / of the noise break-up / of the height blend that stays (1 = like a road), kerb darkening
+uniform vec4 road_edge = vec4(1.0, 7.0, 0.0, 1.0);        // road borders (not streets): border distortion multiplier, scale (m) and amplitude (m) of a finer wobble, noise break-up multiplier: a road edge is not ruler-straight
 uniform vec4 road_f = vec4(0.0, 11.0, 0.15, 0.0);       // rut gauge variation (m), its scale (m), the least rut strength where the noise breaks them up
 uniform vec3 rut_tint = vec3(0.62, 0.55, 0.47);         // rut colour multiplier (linear)
 uniform vec3 centre_tint = vec3(0.86, 1.0, 0.7);        // the worn centre strip's grass tuft tint (linear)
@@ -154,17 +155,21 @@ void fragment() {
 
 	vec2 uv0 = (p - splat_rect.xy) / splat_rect.zw;
 	float street = 0.0;   // a village street (kind byte ~100 of picture C): a crisp-ish edge, no ruts, a kerb
-	if (road_a.x > 0.5 && street_cfg.x > 0.5) {
+	float roadk = 0.0;    // near a lane / road decal that is not a street: a more irregular border (verge noise, grass creeping in)
+	if (road_a.x > 0.5) {
 		vec4 tc0 = texture(splat_c, uv0);
-		street = step(0.02, tc0.r) * step(0.3, tc0.a) * (1.0 - step(0.9, tc0.a));
+		float has_road = step(0.02, tc0.r);
+		street = has_road * step(0.3, tc0.a) * (1.0 - step(0.9, tc0.a)) * step(0.5, street_cfg.x);
+		roadk = has_road * (1.0 - street);
 	}
-	vec2 uv = (p + off * mix(1.0, street_cfg.y, street) - splat_rect.xy) / splat_rect.zw;
+	vec2 wob = vec2(texture(macro_tex, p / road_edge.y + vec2(0.13, 0.41)).r - 0.5, texture(macro_tex, p / road_edge.y + vec2(0.62, 0.27)).r - 0.5) * (macro_gain * 2.0 * road_edge.z);
+	vec2 uv = (p + off * mix(mix(1.0, street_cfg.y, street), road_edge.x, roadk) + wob * roadk - splat_rect.xy) / splat_rect.zw;
 	bool inside = uv0.x >= 0.0 && uv0.y >= 0.0 && uv0.x <= 1.0 && uv0.y <= 1.0;
 	vec4 wa = texture(splat_a, uv);
 	vec4 wb = texture(splat_b, uv);
 	float depth_w = wb.a;
 	wb.a = 0.0;
-	vec4 k = vec4(4.0 * edge_breakup * nb * mix(1.0, street_cfg.z, street));
+	vec4 k = vec4(4.0 * edge_breakup * nb * mix(mix(1.0, street_cfg.z, street), road_edge.w, roadk));
 	wa = clamp(wa + wa * (vec4(1.0) - wa) * k, 0.0, 1.0);   // noise only moves the soft part of a border, never the pure areas
 	wb = clamp(wb + wb * (vec4(1.0) - wb) * k, 0.0, 1.0);
 	if (mask_warp.x > 0.0) {   // the area masks (not the roads) get a noisy, sharper ramp: ragged patches instead of straight painted edges

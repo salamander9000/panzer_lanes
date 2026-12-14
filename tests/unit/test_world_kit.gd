@@ -157,7 +157,9 @@ func test_blocking_props_never_leave_their_obstacle() -> void:
 					var reach := (_props[it.prop] as KitProp).canopy_radius_m * it.xf.basis.get_scale().x * 1.45 + TOL
 					assert_lte(Vector2(c.x, c.z).distance_to(ob.poly.centroid), reach, "%s %s radius" % [id, it.source])
 				else:
-					assert_lte(_out(ob.poly, Vector2(c.x, c.z)), TOL, "%s %s (%s) inside its box" % [id, it.source, it.prop])
+					# a fence yields to a hull (no collider of its own weight) and is drawn at least `min_thickness_m` thick so it reads at the play camera: it may overhang its thin box
+					var slack := maxf(float(_cfg["kit"]["props"][it.prop].get("min_thickness_m", 0.0)) - minf(ob.poly.points[0].distance_to(ob.poly.points[1]), ob.poly.points[1].distance_to(ob.poly.points[2])), 0.0) * 0.5
+					assert_lte(_out(ob.poly, Vector2(c.x, c.z)), TOL + slack, "%s %s (%s) inside its box" % [id, it.source, it.prop])
 				assert_lte(c.y, ob.height_m + TOL, "%s %s (%s) below height_m" % [id, it.source, it.prop])
 				assert_gte(c.y, -TOL, "%s %s above the ground" % [id, it.source])
 			checked += 1

@@ -38,16 +38,19 @@ static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides:
 			continue
 		var rule: Dictionary = looks.get(ob.look, {})
 		var prop_id := String(overrides.get(ob.id, ""))
+		var forced_missing := false
 		if prop_id != "" and not props.has(prop_id):
 			prop_id = ""   # the forced kit glb is not there (not delivered yet): today's props by the look rule
+			forced_missing = true
 		if prop_id == "" and not rule.is_empty():
 			prop_id = pick_prop(ob, rule, props)
 		if prop_id == "" or not props.has(prop_id):
 			continue
 		if (props[prop_id] as KitProp).fit == "tile":
-			out.append_array(tile_items(ob, props[prop_id], centre))
+			var pcfg: Dictionary = (kit["props"] as Dictionary).get(prop_id, {})
+			out.append_array(tile_items(ob, props[prop_id], centre, float(pcfg.get("min_thickness_m", 0.0)), float(pcfg.get("max_thickness_m", 0.0))))
 			continue
-		var it := place_obstacle(ob, props[prop_id], centre, kit, (frames.get(ob.id, []) as Array))
+		var it := place_obstacle(ob, props[prop_id], centre, kit, (frames.get(ob.id, []) as Array), forced_missing)
 		if it != null:
 			out.append(it)
 	if looks.has("forest"):
@@ -63,6 +66,7 @@ static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides:
 				out.append_array(cliff_dressing(ob, kit, map_cfg["cliff"], props))
 	if bool((kit["clutter"] as Dictionary)["enabled"]):
 		out.append_array(clutter(map, kit, props))
+	out.append_array(dressing_items(overrides.get("@dressing", []), kit, props))
 	return out
 
 
@@ -81,6 +85,8 @@ static func overrides(map_dict: Dictionary) -> Dictionary:
 			frames[o["id"]] = [float(o.get("heading_deg", 0.0)), float(sz[0]), float(sz[1])]
 	if not frames.is_empty():
 		out["@frames"] = frames
+	if map_dict.get("dressing") is Array and not (map_dict["dressing"] as Array).is_empty():
+		out["@dressing"] = map_dict["dressing"]   # view-only props of the map file ([method dressing_items])
 	return out
 
 
@@ -116,7 +122,8 @@ static func pick_prop(ob: ObstacleDef, rule: Dictionary, props: Dictionary) -> S
 		"wall":
 			if ob.high:
 				return String(rule["high"])
-			return String(rule["low_alt"]) if MapMath.hash01(ob.id + "_fence") < float(rule["alt_share"]) else String(rule["low"])
+			# a low wall stays a wall: a fence prop is only ever drawn for the look `fence` (an optional `low_alt` + `alt_share` of an old rule is still honoured)
+			return String(rule["low_alt"]) if rule.has("low_alt") and MapMath.hash01(ob.id + "_fence") < float(rule.get("alt_share", 0.0)) else String(rule["low"])
 		"tree":
 			var list: Array = rule["props"]
 			return String(list[int(MapMath.hash01(ob.id + "_tree") * float(list.size())) % list.size()])
@@ -132,8 +139,10 @@ static func box_extents(poly: ConvexPoly) -> Vector2:
 
 # --- fitting -------------------------------------------------------------------------------------------------------
 
-## The prop [param prop] on obstacle [param ob] by its fit rule; null when the obstacle is not a 4-point box (it stays a prism).
-static func place_obstacle(ob: ObstacleDef, prop: KitProp, centre: Vector2, kit: Dictionary, frame: Array = []) -> Item:
+## The prop [param prop] on obstacle [param ob] by its fit rule; null when the obstacle is not a 4-point box (it stays a prism). [param frame] = `[heading_deg, width, depth]`
+## of the map file box; with it a `+Z` prop is oriented by the heading, and so is an old glb when [param door_front] (it stands in for a kit prop that is not delivered
+## yet: its door goes on +Z like the kit's, `kit.door_minus_z` lists the glbs whose door is on -Z).
+static func place_obstacle(ob: ObstacleDef, prop: KitProp, centre: Vector2, kit: Dictionary, frame: Array = [], door_front: bool = false) -> Item:
 	var it := Item.new()
 	it.prop = prop.id
 	it.source = ob.id
@@ -142,8 +151,10 @@ static func place_obstacle(ob: ObstacleDef, prop: KitProp, centre: Vector2, kit:
 			if ob.poly.points.size() != 4:
 				return null
 			it.role = "stretch"
-			if prop.front_axis == "+Z" and frame.size() == 3:   # the village kit: facade on local +Z, the map's own heading orients it (see [method heading_xf])
+			if (prop.front_axis == "+Z" or door_front) and frame.size() == 3:   # the village kit: facade on local +Z, the map's own heading orients it (see [method heading_xf])
 				it.xf = heading_xf(ob.poly.centroid, float(frame[0]), float(frame[1]), float(frame[2]), prop, ob.height_m)
+				if door_front and (kit.get("door_minus_z", []) as Array).has(prop.id):   # an old glb standing in for a kit prop (door_front): its door is on -Z, turn it round
+					it.xf.basis = it.xf.basis * Basis(Vector3.UP, PI)
 				return it
 			var fit := fit_box(ob.poly, prop.footprint, centre, float(kit["orient_slack"]))
 			it.xf = stretch_xf(fit["centre"], fit["xdir"], fit["front"], float(fit["ext_x"]) / prop.footprint.x,
@@ -164,8 +175,45 @@ static func heading_xf(centre: Vector2, heading_deg: float, width: float, depth:
 	return stretch_xf(centre, SimMath.right(h), SimMath.dir(h), width / prop.footprint.x, height / prop.height, depth / prop.footprint.y)
 
 
+## The view-only `dressing` of the map file (`[{id, prop, center: [x, z], heading_deg, size?: [w, d]}]`: wells, carts, troughs, woodpiles, a washing line): never a collider, no
+## obstacle. The prop is the kit glb `prop` when it is loaded (the village kit); otherwise `kit.dressing.fallback.<prop>` = `{prop, scale}` (an existing piece of a similar
+## role: a well becomes a small stone block), else `kit.dressing.default`. A prop with `front_axis` `+Z` is turned by the heading (and fitted to `size` when given), any other
+## one is rotated by the heading and scaled uniformly (`fit_frac`: its footprint fills `size`).
+static func dressing_items(list: Array, kit: Dictionary, props: Dictionary) -> Array[Item]:
+	var out: Array[Item] = []
+	var cfg: Dictionary = kit.get("dressing", {})
+	for e: Variant in list:
+		if not (e is Dictionary) or not (e as Dictionary).has("center"):
+			continue
+		var d: Dictionary = e
+		var prop_id := String(d.get("prop", ""))
+		var k := 1.0
+		if not props.has(prop_id):
+			var fb: Dictionary = (cfg.get("fallback", {}) as Dictionary).get(prop_id, {"prop": cfg.get("default", ""), "scale": 1.0})
+			prop_id = String(fb.get("prop", ""))
+			k = float(fb.get("scale", 1.0))
+		if prop_id == "" or not props.has(prop_id):
+			continue
+		var prop: KitProp = props[prop_id]
+		var c: Array = d["center"]
+		var centre := Vector2(float(c[0]), float(c[1]))
+		var heading := float(d.get("heading_deg", 0.0))
+		var it := Item.new()
+		it.prop = prop_id
+		it.source = String(d.get("id", "dressing"))
+		it.role = "dressing"
+		it.radius = 0.5 * prop.footprint.length() * k
+		if prop.front_axis == "+Z":
+			var sz: Array = d.get("size", [prop.footprint.x, prop.footprint.y])
+			it.xf = heading_xf(centre, heading, float(sz[0]), float(sz[1]), prop, prop.height * float(sz[0]) / prop.footprint.x)
+		else:
+			it.xf = Transform3D(Basis(Vector3.UP, -deg_to_rad(heading)).scaled(Vector3(k, k, k)), Vector3(centre.x, 0.0, centre.y))
+		out.append(it)
+	return out
+
+
 ## `[Item]` of the segments of a tile prop on [param ob]: whole segments along the long side, each scaled to fit exactly.
-static func tile_items(ob: ObstacleDef, prop: KitProp, centre: Vector2) -> Array[Item]:
+static func tile_items(ob: ObstacleDef, prop: KitProp, centre: Vector2, min_thickness_m: float = 0.0, max_thickness_m: float = 0.0) -> Array[Item]:
 	var out: Array[Item] = []
 	if ob.poly.points.size() != 4:
 		return out
@@ -174,7 +222,9 @@ static func tile_items(ob: ObstacleDef, prop: KitProp, centre: Vector2) -> Array
 	var v := c[2] - c[1]
 	var along: Vector2 = u.normalized() if u.length() >= v.length() else v.normalized()
 	var length := maxf(u.length(), v.length())
-	var thick := minf(u.length(), v.length())
+	var thick := maxf(minf(u.length(), v.length()), min_thickness_m)   # a thin fence is drawn at least this thick (`kit.props.<id>.min_thickness_m`): readable at the play camera
+	if max_thickness_m > 0.0:
+		thick = minf(thick, max_thickness_m)   # and never thicker than `max_thickness_m` whatever the box depth (no plank-like posts); the run stays centred in its box
 	var front := Vector2(along.y, -along.x)   # model -Z for X = along
 	if front.dot(centre - ob.poly.centroid) < 0.0:
 		along = -along

@@ -115,7 +115,8 @@
       },
       "macro": {"texture": "res://assets/textures/world/ground/macro_noise.png", "scale_m": 260.0, "gain": 3.5, "strength": 0.18, "detail_scale_m": 47.0, "detail_strength": 0.08, "mid_scale_m": 13.0, "mid_strength": 0.08},
       "road": {"enabled": true, "rut_pos_m": 1.15, "rut_width_m": 0.5, "rut_darken": 0.62, "rut_depth_m": 0.05, "rut_tint": [0.66, 0.58, 0.5], "wander_m": 0.3, "wander_scale_m": 14.0, "break": 0.6, "outer_pos_m": 3.0, "outer_strength": 0.25, "centre_width_m": 0.55, "centre_strength": 0.3, "centre_tint": [0.8, 1.0, 0.6], "dust": 0.08, "dust_scale_m": 6.0, "fade_near_m": 150.0, "fade_far_m": 330.0, "fade_min": 0.3, "width_var": 0.3, "gauge_var_m": 0.3, "gauge_scale_m": 11.0, "break_floor": 0.0,
-        "street": {"edge_share": 0.3, "noise_share": 0.35, "kerb_dark": 0.22}},
+        "street": {"edge_share": 0.3, "noise_share": 0.35, "kerb_dark": 0.22},
+        "edge": {"distort_mult": 2.4, "scale_m": 7.0, "amp_m": 0.7, "breakup_mult": 1.6}},
       "antitile": {"strength": 1.0, "scale_m": 31.0, "ratio": 0.78, "layers": {"grass": 1, "field": 1, "dirt": 1, "mud": 0, "road": 1, "forest": 1, "village": 1, "rock": 0}},
       "hblend": {"strength": 1.0, "gain": 8.0, "noise": 3.0, "noise_scale_m": 1.6, "layer_gain": {"grass": 1.0, "field": 1.0, "dirt": 1.0, "mud": 1.0, "road": 1.0, "forest": 1.0, "village": 1.0, "rock": 1.0}},
       "meadow": {"strength": 0.8, "scale_m": 40.0, "strength2": 0.5, "scale2_m": 9.0, "dry_tint": [1.1, 1.0, 0.8], "lush_tint": [0.92, 1.05, 0.96]},
@@ -238,7 +239,7 @@
         "observation": {"fair": true, "shadows": true, "range_m": 0},
         "wall_stone_low": {"fair": false, "shadows": true, "range_m": 480},
         "wall_stone_high": {"fair": true, "shadows": true, "range_m": 0},
-        "fence_wood_low": {"fair": false, "shadows": true, "range_m": 480},
+        "fence_wood_low": {"fair": false, "shadows": true, "range_m": 480, "tint": [1.9, 1.7, 1.4], "min_thickness_m": 0.4, "max_thickness_m": 0.45},
         "hedge_bocage": {"fair": false, "shadows": true, "range_m": 480},
         "bridge_rail_stone": {"fair": false, "shadows": true, "range_m": 0},
         "bridge_deck_stone": {"fair": false, "shadows": false, "range_m": 0},
@@ -258,7 +259,7 @@
         "house": {"rule": "house", "variants": ["house_a", "house_b", "house_c"], "ruin": "house_ruin", "ruin_share": 0.15, "slack": 0.18},
         "ruin": {"rule": "stretch", "prop": "house_ruin"},
         "barn": {"rule": "barn", "prop": "barn", "narrow": "barn_shed", "narrow_aspect": 2.5},
-        "wall": {"rule": "wall", "low": "wall_stone_low", "low_alt": "fence_wood_low", "alt_share": 0.3, "high": "wall_stone_high"},
+        "wall": {"rule": "wall", "low": "wall_stone_low", "low_alt": "wall_stone_low", "alt_share": 0.0, "high": "wall_stone_high"},
         "fence": {"rule": "tile", "prop": "fence_wood_low"},
         "hedge": {"rule": "tile", "prop": "hedge_bocage"},
         "bridge_rail": {"rule": "tile", "prop": "bridge_rail_stone"},
@@ -277,6 +278,16 @@
           {"mode": "foot", "props": ["rock_outcrop_s", "rock_outcrop_s", "rock_outcrop_s", "rock_outcrop_m"],
            "per_100m": 5.0, "scale_min": 1.1, "scale_max": 1.8, "squash": 0.8, "sink_frac": 0.4, "spacing_m": 1.0, "reach_frac": 0.15}
         ]},
+      "door_minus_z": ["house_c"],
+      "dressing": {
+        "default": "crate_stack",
+        "fallback": {
+          "vk_well": {"prop": "rock_outcrop_s", "scale": 0.6}, "vk_trough": {"prop": "rock_outcrop_s", "scale": 0.4},
+          "vk_gateposts_stone": {"prop": "rock_outcrop_s", "scale": 0.35}, "vk_gate_wood": {"prop": "fence_wood_low", "scale": 1.0},
+          "vk_woodpile": {"prop": "hay_bales", "scale": 0.9}, "vk_cart_farm": {"prop": "cart_wreck", "scale": 1.0},
+          "vk_laundry_line": {"prop": "telegraph_pole", "scale": 0.6}
+        }
+      },
       "clutter": {
         "enabled": true,
         "pole": "telegraph_pole", "pole_spacing_m": 70.0, "pole_offset_m": 3.5, "pole_chance": 0.7,

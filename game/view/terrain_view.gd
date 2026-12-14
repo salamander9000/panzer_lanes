@@ -163,6 +163,9 @@ static func _set_road(m: ShaderMaterial, cfg: Dictionary, has_track: bool) -> vo
 	var st: Dictionary = r.get("street", {})   # village streets: crisp-ish edge, no ruts, a kerb (off without the key)
 	m.set_shader_parameter("street_cfg", Vector4(1.0 if (not st.is_empty() and has_track) else 0.0, float(st.get("edge_share", 0.3)),
 		float(st.get("noise_share", 0.35)), float(st.get("kerb_dark", 0.2))))
+	var re: Dictionary = r.get("edge", {})   # irregular road borders (off without the key)
+	m.set_shader_parameter("road_edge", Vector4(float(re.get("distort_mult", 1.0)), maxf(float(re.get("scale_m", 7.0)), 0.1), float(re.get("amp_m", 0.0)),
+		float(re.get("breakup_mult", 1.0))))
 	m.set_shader_parameter("rut_tint", _v3(r["rut_tint"]))
 	m.set_shader_parameter("centre_tint", _v3(r["centre_tint"]))
 

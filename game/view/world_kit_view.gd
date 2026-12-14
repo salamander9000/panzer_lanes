@@ -21,6 +21,7 @@ var instance_count: int = 0
 var breakable_items: Dictionary = {}
 
 var _fair_mats: Dictionary = {}   # source material -> its fade twin
+var _tint_mats: Dictionary = {}   # "source id|tint" -> the tinted copy of a glb material (`kit.props.<id>.tint`)
 var _props: Dictionary = {}       # prop id -> KitProp
 var _kit_cfg: Dictionary = {}     # `map.kit`
 var _slots: Dictionary = {}       # breakable obstacle id -> Array of [MultiMesh, instance index] (what [method hide_obstacle] zeroes)
@@ -141,7 +142,7 @@ func spawn_prop(prop_id: String, xf: Transform3D, parent: Node3D, part_post: Dic
 		var mi := MeshInstance3D.new()
 		mi.mesh = part["mesh"]
 		mi.transform = (part_post.get(part["name"], Transform3D.IDENTITY) as Transform3D) * xf * (part["xform"] as Transform3D)
-		mi.material_override = _material(bool(cfg["fair"]), (part["mesh"] as Mesh).surface_get_material(0))
+		mi.material_override = _material(bool(cfg["fair"]), (part["mesh"] as Mesh).surface_get_material(0), cfg.get("tint", []))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(cfg["shadows"]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi)
 		out.append(mi)
@@ -158,7 +159,7 @@ func _add_multimesh(key: String, prop: KitProp, part: Dictionary, cfg: Dictionar
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "Kit_" + key.replace("|", "_").replace("-", "m")
 	mmi.multimesh = mm
-	mmi.material_override = _material(bool(cfg["fair"]), (part["mesh"] as Mesh).surface_get_material(0))
+	mmi.material_override = _material(bool(cfg["fair"]), (part["mesh"] as Mesh).surface_get_material(0), cfg.get("tint", []))
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(cfg["shadows"]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.visibility_range_end = float(cfg["range_m"])
 	add_child(mmi)
@@ -168,7 +169,15 @@ func _add_multimesh(key: String, prop: KitProp, part: Dictionary, cfg: Dictionar
 
 
 ## The glb's [param src] material, or its shared fade twin when [param fair].
-func _material(fair: bool, src: Material) -> Material:
+## [param tint] (`kit.props.<id>.tint`, an rgb multiplier, may exceed 1) gives a low prop a lighter / different colour than the shared glb material (a copy per source and tint).
+func _material(fair: bool, src: Material, tint: Array = []) -> Material:
+	if not tint.is_empty() and src is BaseMaterial3D and not fair:
+		var key := "%d|%s" % [src.get_instance_id(), str(tint)]
+		if not _tint_mats.has(key):
+			var m := (src as BaseMaterial3D).duplicate() as BaseMaterial3D
+			m.albedo_color = Color(float(tint[0]), float(tint[1]), float(tint[2]), 1.0) * m.albedo_color
+			_tint_mats[key] = m
+		return _tint_mats[key]
 	if not fair or not (src is BaseMaterial3D):
 		return src
 	if not _fair_mats.has(src):

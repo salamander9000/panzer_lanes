@@ -209,6 +209,12 @@ func _new_world() -> Dictionary:
 	m["terrain"]["splat"]["track"]["decal_looks"] = ["road"]
 	(m["terrain"]["splat"]["track"] as Dictionary).erase("kinds")
 	(m["terrain"]["road"] as Dictionary).erase("street")
+	(m["terrain"]["road"] as Dictionary).erase("edge")
+	(m["kit"] as Dictionary).erase("dressing")   # view-only map dressing fallbacks (fence tint / thickness below too)
+	(m["kit"] as Dictionary).erase("door_minus_z")
+	m["kit"]["looks"]["wall"] = old_map["kit"]["looks"]["wall"]   # low walls no longer pick a fence (alt_share 0, low_alt = low: the validator still wants both keys)
+	for key in ["tint", "min_thickness_m", "max_thickness_m"]:
+		(m["kit"]["props"]["fence_wood_low"] as Dictionary).erase(key)
 	(m["kit"]["looks"] as Dictionary).erase("fence")
 	(m["looks"] as Dictionary).erase("fence")
 	m["kit"]["clutter"] = old_map["kit"]["clutter"]
