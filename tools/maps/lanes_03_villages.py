@@ -74,14 +74,20 @@ SIZE_VAR = (0.96, 1.0, 1.04, 1.08)  # deterministic size variety (the kit allows
 
 
 def _kit_props():
+	"""Kit ids the validator accepts for an obstacle `prop`: world.json map.kit.props plus data/view/village_kit_ids.json (the village kit r2 contract ids)."""
+	out = set()
 	try:
-		w = json.loads((ROOT / "data" / "view" / "world.json").read_text())
-		return set(w["map"]["kit"]["props"].keys())
+		out |= set(json.loads((ROOT / "data" / "view" / "world.json").read_text())["map"]["kit"]["props"].keys())
 	except Exception:
-		return set()
+		pass
+	try:
+		out |= set(json.loads((ROOT / "data" / "view" / "village_kit_ids.json").read_text())["props"])
+	except Exception:
+		pass
+	return out
 
 
-KIT_PROPS = _kit_props()  # the `prop` key is only written for kit ids the world kit already knows (the validator rejects unknown ones)
+KIT_PROPS = _kit_props()  # the `prop` key is written for every role whose kit id the validator accepts
 
 # --------------------------------------------------------------------------------------------------------------
 # lane and pocket (north-pocket frame)
