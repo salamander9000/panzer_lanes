@@ -141,14 +141,14 @@ def pieces_spec(lane_z):
 		"loops": [{"at": (-262, -199), "kind": "rock", "u0": 10.0}, {"at": (0, -198), "kind": "forest", "u0": 0.0}],
 		"pockets": [{"at": (-304, -84), "side": -1, "kind": "wall"}, {"at": (-262, -198), "side": +1, "kind": "rocks"},
 			{"at": (-124, -204), "side": +1, "kind": "wreck"}, {"at": (-24, -200), "side": +1, "kind": "trees"}],
-		"exits": [{"at": (-64, -200)}],
+		"exits": [{"at": (-36.5, -199.5), "snap": False}],  # round 2: the exit stands where the village entry F1 is (lanes_03_villages.entries), not at a tooth
 	}
 	east = {
 		"route": zigzag(e_anchor, ZZ_AMP, ZZ_PITCH, calm_e, rr),
 		"loops": [{"at": (0, -198), "kind": "forest", "u0": 0.0, "island": False}, {"at": (262, -199), "kind": "rock", "u0": 10.0}],
 		"pockets": [{"at": (30, -199), "side": +1, "kind": "wall"}, {"at": (214, -204), "side": +1, "kind": "rocks"},
 			{"at": (304, -84), "side": -1, "kind": "wreck"}, {"at": (296, -178), "side": -1, "kind": "trees"}],
-		"exits": [{"at": (64, -200)}],
+		"exits": [{"at": (31.5, -199.5), "snap": False}],  # round 2: village entry F2
 	}
 	return {"w": west, "e": east}
 
@@ -160,7 +160,7 @@ def rot_pt(p):
 def rotate_spec(spec):
 	out = {"route": [rot_pt(p) for p in spec["route"]], "loops": [{"at": rot_pt(l["at"]), "kind": l["kind"], "u0": l.get("u0", 0.0), "island": l.get("island", True)} for l in spec["loops"]],
 		"pockets": [{"at": rot_pt(p["at"]), "side": p["side"], "kind": p["kind"]} for p in spec["pockets"]],
-		"exits": [{"at": rot_pt(e["at"])} for e in spec["exits"]]}
+		"exits": [{"at": rot_pt(e["at"]), "snap": e.get("snap", True)} for e in spec["exits"]]}
 	return out
 
 
@@ -191,7 +191,7 @@ def make_piece(key, spec, seed, seed_key=None):
 	exits = []
 	for ex in spec["exits"]:
 		s, i = nearest_arc(R, ss, ex["at"])
-		exits.append({"s": s, "i": i, "at": R[i]})
+		exits.append({"s": s, "i": i, "at": R[i], "snap": ex.get("snap", True)})
 	# wall teeth: the walls alternately reach in to 1 m from the route, 26 m apart, so that the passage (>= 14 m to the opposite wall)
 	# weaves from side to side: no straight line of sight longer than about two teeth
 	butts = []
@@ -235,7 +235,7 @@ def make_piece(key, spec, seed, seed_key=None):
 		if st is not None and abs(st["s"] - pk["s"]) < 40.0:
 			pk["s"], pk["i"], pk["side"], pk["at"] = st["s"], st["i"], -st["side"], R[st["i"]]
 	for ex in exits:
-		st = station(ex, -1)
+		st = station(ex, -1) if ex.get("snap", True) else None
 		if st is not None and abs(st["s"] - ex["s"]) < 40.0:
 			ex["s"], ex["i"], ex["at"] = st["s"], st["i"], R[st["i"]]
 	ph = [rr.uniform(0, 6.28) for _ in range(4)]

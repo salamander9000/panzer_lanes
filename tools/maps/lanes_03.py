@@ -72,8 +72,8 @@ ISL_ASPECT = 1.4  # a web cliff island is at most this much longer than wide (no
 ISL_ROUND, ISL_INSET_RING, ISL_ROUND_RING = 14.0, 2.0, 9.0  # corner radius of a cliff island (the lane-side ring: lighter, it forms the openings)
 WEB_MIN_AREA = 520.0  # a rounded web cell smaller than this is dropped (ring cells: WEB_MIN_AREA_RING)
 WEB_MIN_AREA_RING = 280.0
-GATE_CELLS = {c for cells in VL.GATE_CELLS.values() for c in cells}  # the four exit plazas that open into a village
-KEEP_DISCS = VL.keep_discs()  # the two villages: nothing else (cells, forest blobs, filler ruins, scattered trees) comes inside
+GATE_CELLS = {c for cells in getattr(VL, "GATE_CELLS", {}).values() for c in cells}  # the four exit plazas that open into a village
+KEEP_DISCS = VL.keep_discs() if hasattr(VL, "keep_discs") else []  # the two villages: nothing else (cells, forest blobs, filler ruins, scattered trees) comes inside
 TREE_CLEAR = 0.8  # a lone tree stands >= this far from every other obstacle (island-villages: trees break on contact, so no gap rule for them)
 SIGHT_INNER = 160.0  # island streets / the centre crossing: longest straight line (m); flank tracks keep SIGHT_MAX
 CLEARING_KINDS = ("ruin", "farm", "wreck", "cover")
@@ -458,7 +458,7 @@ def open_web(info, meta, lane_n):
 	return dropped
 
 
-def build():
+def build(mid_ruin=True):
 	lane_n = LANE_A + [(-x, z) for x, z in reversed(LANE_A)]
 	lane_s = zflip(lane_n)
 	cfg = Cfg(HQX, lane_n, DEPOT_X)
@@ -482,7 +482,8 @@ def build():
 			px, pz = off(lane, x, s_ * 27.0)
 			b.box("ruin_depot_w_%s_%s" % (tag, k), "ruin", px, pz, 10, 8, tangent_heading(lane, x), "high", 4.0)
 			pocket.append((px, pz))
-	b.box("ruin_mid", "ruin", 0, 0, 14, 10, 0, "high", 4.0, mirror=False)
+	if mid_ruin:
+		b.box("ruin_mid", "ruin", 0, 0, 14, 10, 0, "high", 4.0, mirror=False)
 	b.ground("mud_hq_w", "mud", cfg.hqx, 0, 34, 30, 0)
 	b.ground("village_hq_w", "village", cfg.hqx - 2, 1, 22, 20, 12)
 	b.ground("village_heal_w", "village", cfg.heal[0], cfg.heal[1], 24, 24, -8)
@@ -993,8 +994,9 @@ def item_ok(b, polys_i):
 	return True
 
 
-def assemble():
-	b, cfg, lane_n, lane_s, front, pieces, corners, sites, meta, polys, blockers = build()
+def assemble(cells=True, villages=True, min_wall_area=12.0):
+	"""The skeleton, the flank tracks and (cells=True) the old island web; round 2 (lanes_03_r2.py) builds with cells=False, villages=False."""
+	b, cfg, lane_n, lane_s, front, pieces, corners, sites, meta, polys, blockers = build(mid_ruin=cells)
 	info = classify(sites, meta, polys, lane_n)
 	W = {"front": front, "pieces": pieces, "corners": corners, "info": info, "meta": meta, "lane_n": lane_n, "lane_s": lane_s, "cfg": cfg}
 	clearings, notes = [], []
@@ -1003,7 +1005,7 @@ def assemble():
 	lanes_both = [lane_n, lane_s]
 	with b.asym():
 		# --- cells -----------------------------------------------------------------------------------------------------------------------
-		for sid in sorted(info):
+		for sid in sorted(info if cells else []):
 			inf = info[sid]
 			t = inf.get("type")
 			if t in (None, "drop"):
@@ -1075,7 +1077,7 @@ def assemble():
 							q = strictify(q) if q else q
 							if len(q) < 3:
 								break
-					if len(q) < 3 or v2.area(q) < 12.0:
+					if len(q) < 3 or v2.area(q) < (min_wall_area if min(dist_to_pts(v2.centroid(q), ln) for ln in lanes_both) < 30.0 else 12.0):  # slivers beside a lane (the clipped mouth triangles) are dropped
 						continue
 					chains.setdefault("forest_flank_%s_%s" % (key[0], side), []).append((key, q))
 		for gid in sorted(chains):
@@ -1150,7 +1152,8 @@ def assemble():
 		for key in sorted(corners):
 			if corners[key]:
 				add_forest_group(b, "forest_corner_%s" % key, corners[key])
-		W["villages"] = {tag: VL.add_village(b, tag) for tag in ("n", "s")}
+		if villages:
+			W["villages"] = {tag: VL.add_village(b, tag) for tag in ("n", "s")}
 	W["track_info"] = track_info
 	return b, W, clearings
 
@@ -1824,7 +1827,7 @@ def v2_numbers(b, m, plan, cfg, grid, entries, mgaps, open_res, cov, clearings, 
 	v["tree_gap_violations"] = len(problems_gap)
 	v["sight_lines_m"] = {k: x["len_m"] for k, x in W_sights.items()}
 	v["sight_flank_max_m"] = max(x["len_m"] for x in W_sights.values() if x["kind"] in ("flank", "loop"))
-	v["sight_streets_max_m"] = max(x["len_m"] for x in W_sights.values() if x["kind"] in ("inner", "crossing"))
+	v["sight_streets_max_m"] = max((x["len_m"] for x in W_sights.values() if x["kind"] in ("inner", "crossing")), default=0.0)
 	v["flank_track_m"] = round(plen([r for r in plan["routes"] if r["id"] == "flank_n"][0]["pts"]))
 	v["flank_loops"] = sum(1 for t in W_info if t["feature"] == "loop") // 2
 	v["flank_pockets"] = sum(1 for t in W_info if t["feature"] == "pocket") // 2
@@ -2706,5 +2709,6 @@ class Hosted:
 
 def build_live():
 	"""Returns (builder, extra corridors) for gen_maps.py."""
-	b, m, plan, side, num, errs = generate(verbose=False)
+	import lanes_03_r2  # round 2 (2026-12-14): the road network replaces the island web; `generate()` above is the round-1 generator (kept for reference)
+	b, m, plan, side, num, errs = lanes_03_r2.generate_r2(verbose=False)
 	return Hosted(b, plan, side, num, errs), []

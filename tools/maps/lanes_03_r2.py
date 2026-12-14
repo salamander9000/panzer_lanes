@@ -1,0 +1,565 @@
+#!/usr/bin/env python3
+"""lanes_03 round 2 (task island-villages, David 2026-12-14: "village looks terrible, no real roads, middle still cramped, no passing through it").
+
+Own work, Python 3 stdlib only. The generator of the live lanes_03 (`lanes_03.build_live()` calls `generate_r2()`); the skeleton (lanes, HQs, bunkers,
+depots, heal points, front pillboxes with their gates, depot-pocket ruins, approach houses), the flank tracks with their loops, pockets, exits and the closed
+HQ corners are `lanes_03.assemble(cells=False, villages=False)`; this file adds what replaces the island web:
+
+  - one broad cross-map road M along z = 0 from the west junction to the east junction (clear corridor 32 m, painted `road_main` 16 m), forking at both ends
+    into two lane legs (swept fillets, radius 45 m) that meet the lanes next to the HQ stems; the front band's centre island is gone, so M passes between the
+    two inner front pillboxes (43 m from each: the gate-coverage discs of the inner pillboxes are 48 m = about their 50 m gun range);
+  - three straight north-south crossings (x = -72, 0, +72) from the north lane to the south lane, clear corridor 28 m, junction pads on M;
+  - a few big rounded cover masses (forest blocks and cliffs) BETWEEN the corridors, never in them; the front band keeps its two outer cliffs per half;
+  - the two village pockets (lanes_03_villages.py) with `road` links to the lane and openings in the flank-track wall;
+  - `drive_routes` in the plan sidecar: the centre lines the sim harness drives.
+Everything else of round 1 (island cells, outcrops, hulks, clearings, lone-tree scatter, fill, sight / open-circle rules) is gone for lanes_03.
+"""
+
+import json
+import math
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gen_maps as gm  # noqa: E402
+import lanes_03 as L  # noqa: E402
+VL = L.VL  # the village module (lanes_03_villages.py: pocket / entries / add_village / checks)
+import lanes_v2_lib as v2  # noqa: E402
+from lanes_rework_lib import (Grid, noisy_blob, strictify, sample, zflip, pmirror, z_at, extra_checks, finish_plan, plan_json, obstacle_polys)  # noqa: E402
+
+REPO = Path(__file__).resolve().parents[2]
+
+# --- the road network (all point-symmetric; z-flip pairs are the north / south copies) -------------------------------------------------------------
+MX = 215.0  # the cross-map road M runs from (-MX, 0) to (MX, 0)
+CLEAR_MAIN, CLEAR_X, CLEAR_LEG = 32.0, 28.0, 28.0  # clear corridor widths (m): nothing solid within half of it of the centre line
+PAINT = 16.0  # painted width of road_main inside the corridor
+SECONDARY = 9.0  # painted width of `road` links (village approach, flank connectors)
+MIN_RADIUS = 40.0
+LEG_RADIUS = 45.0
+XC = (-72.0, 0.0, 72.0)  # the north-south crossings
+LEG_NW = [(-MX, 0.0), (-240.0, -2.0), (-262.0, -26.0), (-276.3, -68.0)]  # west north leg: M's west junction -> the north lane next to the HQ stem
+JUNCTION_R = 17.5  # a junction keeps a disc of 35 m diameter free of obstacles
+GATE_R = {"inner": 48.0, "lane": 40.0}  # gate-coverage disc round a front pillbox (m): the inner pillboxes cover M at 43 m (gun range 50 m)
+GATES = {"w": {"center": (-105.0, -26.0), "width_m": 106.0}, "e": {"center": (105.0, -26.0), "width_m": 106.0}}  # inner gate = the opening between the band's two cliffs
+BAND = {"n_b1": (103.0, -82.0, 12.5, 28.0), "s_b1": (103.0, 82.0, 12.5, 28.0)}  # band cliffs: |x|, z, rx, rz (the centre island of the band is gone)
+
+# cover masses of the north-west quadrant: (id, x, z, rx, rz, rot); the other quadrants copy the positions (z-flip, point mirror) with their own kinds / seeds
+MASSES_NW = [("a", -38.0, -47.0, 15.0, 18.0, 5.0), ("b", -160.0, -72.0, 28.0, 22.0, 12.0), ("c", -222.0, -64.0, 15.0, 21.0, 80.0)]
+KINDS = {"nw": ("forest", "cliff", "forest"), "sw": ("cliff", "forest", "cliff"), "ne": ("cliff", "cliff", "forest"), "se": ("forest", "forest", "cliff")}
+
+
+def _known(look):
+	try:
+		return look in (REPO / "sim" / "data" / "data_db.gd").read_text() and os.environ.get("PL_ROAD_LOOKS") != "legacy"
+	except OSError:
+		return False
+
+
+def road_main_look():
+	"""`road_main` when the sim validator knows it (sim/data/data_db.gd), else the existing `road` look (the decals are the same boxes)."""
+	return "road_main" if _known("road_main") else "road"
+
+
+# --------------------------------------------------------------------------------------------------------------
+# geometry helpers
+# --------------------------------------------------------------------------------------------------------------
+def dense(pts, step):
+	"""The polyline resampled every `step` m (the corners are kept)."""
+	out = [pts[0]]
+	for a, c in zip(pts, pts[1:]):
+		ln = math.hypot(c[0] - a[0], c[1] - a[1])
+		k = max(1, int(ln / step))
+		for j in range(1, k + 1):
+			out.append((a[0] + (c[0] - a[0]) * j / k, a[1] + (c[1] - a[1]) * j / k))
+	return out
+
+
+def fillet(pts, radius, step=3.0):
+	"""A polyline with every interior corner replaced by a circular arc of `radius` (tangent length R tan(theta / 2), limited to what the two segments
+	allow), sampled every ~`step` m. Returns the dense polyline."""
+	n = len(pts)
+	seg = [(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) for i in range(n - 1)]
+	ln = [math.hypot(*s) for s in seg]
+	tl = [0.0] * n
+	for i in range(1, n - 1):
+		a1, a2 = math.atan2(seg[i - 1][1], seg[i - 1][0]), math.atan2(seg[i][1], seg[i][0])
+		th = abs((a2 - a1 + math.pi) % (2 * math.pi) - math.pi)
+		tl[i] = radius * math.tan(th / 2.0) if th > 1e-6 else 0.0
+	for i in range(1, n - 1):  # a segment between two corners gives each at most half of it
+		room_in = ln[i - 1] * (0.5 if i > 1 else 1.0)
+		room_out = ln[i] * (0.5 if i < n - 2 else 1.0)
+		tl[i] = min(tl[i], room_in, room_out)
+	out = [pts[0]]
+	for i in range(1, n - 1):
+		d_in = (seg[i - 1][0] / ln[i - 1], seg[i - 1][1] / ln[i - 1])
+		d_out = (seg[i][0] / ln[i], seg[i][1] / ln[i])
+		t = tl[i]
+		p0 = (pts[i][0] - d_in[0] * t, pts[i][1] - d_in[1] * t)
+		p1 = (pts[i][0] + d_out[0] * t, pts[i][1] + d_out[1] * t)
+		out.append(p0)
+		if t > 1e-6:
+			cross = d_in[0] * d_out[1] - d_in[1] * d_out[0]
+			th = math.atan2(cross, d_in[0] * d_out[0] + d_in[1] * d_out[1])
+			r_eff = t / math.tan(abs(th) / 2.0)
+			sgn = 1.0 if cross > 0 else -1.0
+			cx, cz = p0[0] - d_in[1] * sgn * r_eff, p0[1] + d_in[0] * sgn * r_eff
+			a0 = math.atan2(p0[1] - cz, p0[0] - cx)
+			k = max(2, int(abs(th) * r_eff / step))
+			for j in range(1, k):
+				a = a0 + sgn * abs(th) * j / k
+				out.append((cx + r_eff * math.cos(a), cz + r_eff * math.sin(a)))
+		out.append(p1)
+	out.append(pts[-1])
+	return dense(out, step)
+
+
+def min_radius(pts, base=12.0):
+	"""Smallest circumradius (m) of three points `base` m apart along the polyline (a straight line gives 1e9)."""
+	smp = sample(pts, base)
+	best = 1e9
+	for i in range(1, len(smp) - 1):
+		a, b, c = smp[i - 1], smp[i], smp[i + 1]
+		cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+		if abs(cross) < 1e-9:
+			continue
+		la, lb, lc = math.hypot(b[0] - a[0], b[1] - a[1]), math.hypot(c[0] - b[0], c[1] - b[1]), math.hypot(c[0] - a[0], c[1] - a[1])
+		best = min(best, la * lb * lc / (2.0 * abs(cross)))
+	return best
+
+
+LANE_EDGE = 7.0  # roads end this far from a lane centre line (the lane strip is 12 m wide; the painted road overlaps its edge)
+
+
+def trim_from_lane(pts, lane_pts, d=LANE_EDGE):
+	"""The polyline without the stretch nearer than `d` m to the lane polyline at its END (the end touches the lane)."""
+	out = list(pts)
+	while len(out) > 2 and min(math.hypot(out[-1][0] - q[0], out[-1][1] - q[1]) for q in lane_pts) < d:
+		out.pop()
+	a, c = out[-2], out[-1]
+	ln = math.hypot(c[0] - a[0], c[1] - a[1])
+	k = int(ln)
+	for j in range(k):
+		t = 1.0 - j / max(1.0, ln)
+		p = (a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t)
+		if min(math.hypot(p[0] - q[0], p[1] - q[1]) for q in lane_pts) >= d:
+			return out[:-1] + [p]
+	return out
+
+
+def network():
+	"""The road network: ({id: {"kind", "pts", "width_m" (clear corridor), "paint_m", "class"}}, junction points)."""
+	lane_n0 = L.LANE_A + [(-x, z) for x, z in reversed(L.LANE_A)]
+	lane_pts = sample(lane_n0, 1.0)
+	leg = trim_from_lane(fillet(LEG_NW, LEG_RADIUS), lane_pts)
+	legs = {"west_north_leg": leg, "west_south_leg": zflip(leg), "east_south_leg": pmirror(leg), "east_north_leg": pmirror(zflip(leg))}
+	lane_n = L.LANE_A + [(-x, z) for x, z in reversed(L.LANE_A)]
+	roads = {"cross_map": {"kind": "gate_to_gate", "pts": [(-MX, 0.0), (MX, 0.0)], "width_m": CLEAR_MAIN, "paint_m": PAINT, "class": "main"}}
+	for name, pts in legs.items():
+		roads[name] = {"kind": "lane_entry", "pts": pts, "width_m": CLEAR_LEG, "paint_m": PAINT, "class": "main"}
+	for x in XC:
+		zn = z_at(lane_n, x)
+		roads["crossing_%s" % ("w" if x < 0 else "e" if x > 0 else "c")] = {"kind": "north_south", "pts": [(x, zn + LANE_EDGE), (x, -zn - LANE_EDGE)], "width_m": CLEAR_X, "paint_m": PAINT, "class": "main"}
+	junctions = [(x, 0.0) for x in XC] + [(-MX, 0.0), (MX, 0.0)]
+	return roads, junctions
+
+
+# --------------------------------------------------------------------------------------------------------------
+# ground decals and cover
+# --------------------------------------------------------------------------------------------------------------
+def paint(b, prefix, look, pts, width, step=8.0, ext=3.0):
+	"""A continuous painted road: boxes along the polyline every `step` m, each `ext` m longer than its stretch at both ends (overlap: no gaps at curves)."""
+	smp = dense(pts, step)
+	n = 0
+	for i in range(len(smp) - 1):
+		a, c = smp[i], smp[i + 1]
+		if math.hypot(c[0] - a[0], c[1] - a[1]) < 0.5:
+			continue
+		n += 1
+		L.ground_between(b, "%s_%03d" % (prefix, n), look, a, c, width, ext)
+	return n
+
+
+def pad(b, pid, look, x, z, size=26.0):
+	"""A junction pad: a square and the same square turned 45 degrees (an octagon of the road's look)."""
+	b.ground(pid + "_a", look, x, z, size, size, 0.0, mirror=False)
+	b.ground(pid + "_b", look, x, z, size, size, 45.0, mirror=False)
+
+
+def cover_masses(b):
+	"""The cover masses and the band's cliffs. Returns the list of {id, kind, pos, size} for the sidecar."""
+	out = []
+	groups = {"nw": [(i, x, z, rx, rz, rot) for i, x, z, rx, rz, rot in MASSES_NW],
+		"sw": [(i, x, -z, rx, rz, -rot) for i, x, z, rx, rz, rot in MASSES_NW],
+		"se": [(i, -x, -z, rx, rz, rot) for i, x, z, rx, rz, rot in MASSES_NW],
+		"ne": [(i, -x, z, rx, rz, -rot) for i, x, z, rx, rz, rot in MASSES_NW]}
+	for quad in ("nw", "sw", "ne", "se"):
+		for k, (i, x, z, rx, rz, rot) in enumerate(groups[quad]):
+			kind = KINDS[quad][k]
+			sid = "%s_%s" % (quad, i)
+			pts = strictify([(gm.r1(p[0]), gm.r1(p[1])) for p in noisy_blob("r2mass_" + sid, x, z, rx, rz, rot, n=36, amp=0.10)])
+			if kind == "cliff":
+				oid = "isl_%s_%s" % (quad, i)
+				b.poly(oid, "rock", pts, "high", L.island_height(oid), terrain="cliff")
+			else:
+				oid = "forest_%s_%s" % (quad, i)
+				L.add_forest_group(b, oid, [pts])
+			out.append({"id": oid, "kind": kind, "pos": [x, z], "size": [rx, rz]})
+	for half, sx in (("w", -1.0), ("e", 1.0)):
+		for tag, (bx, bz, rx, rz) in BAND.items():
+			oid = "isl_%s_%s" % (half, tag)
+			pts = strictify([(gm.r1(p[0]), gm.r1(p[1])) for p in noisy_blob("r2band_" + oid, sx * bx, bz, rx, rz, 0.0, n=32, amp=0.08)])
+			b.poly(oid, "rock", pts, "high", L.island_height(oid), terrain="cliff")
+			out.append({"id": oid, "kind": "cliff", "pos": [sx * bx, bz], "size": [rx, rz], "band": True})
+	return out
+
+
+# --------------------------------------------------------------------------------------------------------------
+# checks
+# --------------------------------------------------------------------------------------------------------------
+def solid_all(m):
+	"""(id, polygon, bbox) of every obstacle: low ones (hulks, fences) and breakable ones (trees, walls, houses) count as solid."""
+	out = []
+	for o in m["obstacles"]:
+		if o.get("terrain") == "water":
+			continue
+		po = gm.poly_of(o)
+		out.append((o["id"], po, gm.bbox(po)))
+	return out
+
+
+def corridor_clearance(polys, pts, half, step=1.0):
+	"""(smallest distance m from the centre line to any obstacle, where, id)."""
+	best = (1e9, None, None)
+	reach = half + 6.0
+	for p in sample(pts, step):
+		for oid, po, (x0, z0, x1, z1) in polys:
+			if p[0] < x0 - reach or p[0] > x1 + reach or p[1] < z0 - reach or p[1] > z1 + reach:
+				continue
+			d = gm.pt_poly_dist(p, po)
+			if d < best[0]:
+				best = (d, p, oid)
+	return best
+
+
+def road_checks(m, roads, junctions, links):
+	"""Corridor clearance of every road (nothing solid within width / 2 of the centre line, low and breakable pieces count), minimum curve radius,
+	junction discs; the village links and flank connectors need their own width / 2. Returns (errors, info for the numbers)."""
+	errs, info = [], {"corridor": {}, "radius": {}, "junctions": {}}
+	polys = solid_all(m)
+	for rid, r in sorted(roads.items()):
+		d, p, oid = corridor_clearance(polys, r["pts"], r["width_m"] / 2.0)
+		info["corridor"][rid] = {"width_m": r["width_m"], "clear_half_m": round(min(d, 99.0), 1)}
+		if d < r["width_m"] / 2.0:
+			errs.append("road %s: %s stands %.1f m from the centre line near (%.0f, %.0f) (clear corridor %.0f m = %.1f m each side)" % (rid, oid, d, p[0], p[1], r["width_m"], r["width_m"] / 2.0))
+		rad = min_radius(r["pts"])
+		info["radius"][rid] = round(min(rad, 9999.0), 1)
+		if rad < MIN_RADIUS - 2.0:
+			errs.append("road %s: curve radius %.1f m (>= %.0f m)" % (rid, rad, MIN_RADIUS))
+	boxes = [(bb, po) for _, po, bb in polys]
+	for x, z in junctions:
+		c = v2.exact_clear((x, z), boxes, L.BOUNDS)
+		info["junctions"]["%d,%d" % (x, z)] = round(min(c, 99.0), 1)
+		if c < JUNCTION_R:
+			errs.append("junction (%.0f, %.0f): free disc only %.1f m (>= %.1f m, a 35 m turning area)" % (x, z, c, JUNCTION_R))
+	for rid, r in sorted(links.items()):
+		d, p, oid = corridor_clearance(polys, r["pts"], r["width_m"] / 2.0)
+		info["corridor"][rid] = {"width_m": r["width_m"], "clear_half_m": round(min(d, 99.0), 1)}
+		if d < r["width_m"] / 2.0:
+			errs.append("link %s: %s stands %.1f m from the centre line near (%.0f, %.0f) (needs %.1f m)" % (rid, oid, d, p[0], p[1], r["width_m"] / 2.0))
+	return errs, info
+
+
+def gate_coverage_r2(grid, W, m, entries, plan):
+	"""As lanes_03.gate_coverage, but the discs are GATE_R: 48 m round an inner front pillbox (M passes 43 m from it), 40 m round a lane pillbox."""
+	out = {"errors": [], "teams": {}, "bypass_routes": []}
+	corridor = v2.mark_discs(grid, W["corridors"], bytearray(grid.nx * grid.nz))
+	centre_src = [(0.0, z_at(W["lane_n"], 0.0)), (0.0, -z_at(W["lane_n"], 0.0)), (0.0, 0.0)]
+	centre_src = [p for p in centre_src if not grid.blocked[grid.idx_of(p)]] or [(0.0, 20.0)]
+	for team, tag in ((0, "w"), (1, "e")):
+		pills = [e for e in entries if e["team"] == team]
+		discs = bytearray(grid.nx * grid.nz)
+		for e in pills:
+			dc = v2.disc_cells(grid, [tuple(e["pos"])], GATE_R[e["kind"]])
+			discs = bytearray(max(a, c) for a, c in zip(discs, dc))
+		deps = [o for o in m["objectives"] if o["kind"] == "depot" and o["team"] == team]
+		res = {}
+		for label, extra in (("flank_open", discs), ("flank_blocked", bytearray(max(a, c) for a, c in zip(discs, corridor)))):
+			seen = v2.flood(grid, centre_src, extra)
+			res[label] = [{"depot": d["id"], "reachable": bool(seen[grid.idx_of(d["pos"])]) and not extra[grid.idx_of(d["pos"])]} for d in deps]
+		out["teams"][tag] = res
+		for r in res["flank_blocked"]:
+			if r["reachable"]:
+				out["errors"].append("gate coverage: %s is reachable from the centre with the front pillboxes' discs (48 m inner, 40 m lane) and the flank corridor blocked" % r["depot"])
+		if not any(r["reachable"] for r in res["flank_open"]):
+			out["teams"][tag]["note"] = "the flank track does not reach the depots either"
+	for r in plan["routes"]:
+		for tag, sgn in (("w", -1.0), ("e", 1.0)):
+			team = 0 if tag == "w" else 1
+			pills = [(tuple(e["pos"]), GATE_R[e["kind"]]) for e in entries if e["team"] == team]
+			pts = sample(r["pts"], 2.0)
+			deep = [p for p in pts if sgn * p[0] > L.BAND_X + 25.0]
+			mid = [p for p in pts if sgn * p[0] < L.BAND_X - 40.0]
+			if deep and mid and not any(math.hypot(p[0] - q[0], p[1] - q[1]) <= rr for p in pts for q, rr in pills):
+				out["bypass_routes"].append({"route": r["id"], "kind": r["kind"], "team": team})
+	for r in out["bypass_routes"]:
+		if r["kind"] not in ("flank", "loop"):
+			out["errors"].append("gate coverage: route %s gets into team %d's side without passing a front pillbox's disc" % (r["route"], r["team"]))
+	return out
+
+
+# --------------------------------------------------------------------------------------------------------------
+# generate
+# --------------------------------------------------------------------------------------------------------------
+def village_entry_points(tag, info):
+	"""Entries of a village: [{id, side, point, width_m}] from V's `entries(tag)` when it exists, else the placeholder (the entrances of the current layout)."""
+	if hasattr(VL, "entries"):
+		return [dict(e) for e in VL.entries(tag)]
+	out = []
+	for k, p in enumerate(info["entrances"]["lane"]):
+		out.append({"id": "L%d" % (k + 1), "side": "lane", "point": list(p), "width_m": 14.0})
+	for k, p in enumerate(([(-36.5, -168.0), (31.5, -168.0)] if tag == "n" else [(36.5, 168.0), (-31.5, 168.0)])):  # the flank openings of lanes_v2_track (exits at x -36.5 / 31.5)
+		out.append({"id": "F%d" % (k + 1), "side": "flank", "point": list(p), "width_m": 10.0})
+	return out
+
+
+def nearest(pts, p):
+	return min(pts, key=lambda t: (t[0] - p[0]) ** 2 + (t[1] - p[1]) ** 2)
+
+
+def generate_r2(verbose=True):
+	"""Returns (builder, map dict, plan dict, sidecar dict, numbers dict, errors)."""
+	L.stage("start")
+	b, W, _clearings = L.assemble(cells=False, villages=False, min_wall_area=60.0)
+	L.stage("skeleton + flank tracks")
+	cfg, lane_n, lane_s, pieces = W["cfg"], W["lane_n"], W["lane_s"], W["pieces"]
+	# --- plan routes: the flank tracks and their loops (the road network is added below) -------------------------------------------------------
+	flank_n = [tuple(p) for p in pieces["n_w"]["main"]] + [tuple(p) for p in pieces["n_e"]["main"][1:]]
+	flank_s = [tuple(p) for p in pieces["s_e"]["main"]] + [tuple(p) for p in pieces["s_w"]["main"][1:]]
+	plan = {"routes": [], "crossings": [], "openings": [], "notes": []}
+	plan["routes"].append({"id": "flank_n", "name": "Flank track (sneak leg)", "kind": "flank", "pts": flank_n, "group": "flank", "clear": 3.0})
+	plan["routes"].append({"id": "flank_s", "name": "Flank track (sneak leg)", "kind": "flank", "pts": flank_s, "group": "flank", "clear": 3.0})
+	for key in sorted(pieces):
+		for k, alt in enumerate(pieces[key]["alts"]):
+			plan["routes"].append({"id": "flank_loop_%s_%d" % (key, k + 1), "name": "Flank track loop branch", "kind": "loop", "pts": [tuple(p) for p in alt],
+				"group": "flank_loop", "clear": 3.0})
+	W["corridors"] = [d for pc in pieces.values() for d in pc["corridor"]]
+	covers = L.mouth_cover(b, W, plan)
+	L.nudge_routes(plan, v2.ClearField(b.result()["obstacles"], L.BOUNDS))  # the flank routes keep 3.6 m from the rocks the mouth cover added
+	L.stage("mouth cover")
+	roads, junctions = network()
+	look_main = road_main_look()
+	links = {}
+	with b.asym():
+		masses = cover_masses(b)
+		W["villages"] = {tag: VL.add_village(b, tag) for tag in ("n", "s")}
+		# --- painted roads ------------------------------------------------------------------------------------------------------------------
+		for rid, r in sorted(roads.items()):
+			paint(b, "rm_" + rid, look_main, r["pts"], r["paint_m"])
+		for k, (x, z) in enumerate(junctions):
+			pad(b, "rm_pad_%d" % (k + 1), look_main, x, z)
+		# secondary roads: village lane links, village flank connectors (an opening in the flank wall: the exit of the track piece)
+		flank_exits = [tuple(t["pos"]) for t in W["track_info"] if t["feature"] == "exit"]
+		for tag, info in sorted(W["villages"].items()):
+			for e in village_entry_points(tag, info):
+				p = tuple(e["point"])
+				if e["side"] == "lane":
+					lane = lane_n if p[1] < 0 else lane_s
+					lpts = sample(lane, 1.0)
+					dv = (math.sin(math.radians(e["dir_deg"])), -math.cos(math.radians(e["dir_deg"]))) if "dir_deg" in e else None
+					q = nearest(lpts, p)
+					if dv:  # along the entry's own direction until the lane edge, else the nearest lane point
+						for k in range(1, 90):
+							t = (p[0] + dv[0] * k, p[1] + dv[1] * k)
+							if min(math.hypot(t[0] - c[0], t[1] - c[1]) for c in lpts) <= LANE_EDGE:
+								q = t
+								break
+					pts = [p, q]
+				else:
+					q = nearest(flank_exits, p)
+					pts = [p, ((p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0), q]
+				lid = "link_%s_%s" % (tag, e["id"])
+				links[lid] = {"pts": pts, "width_m": max(float(e["width_m"]), 10.0), "kind": "link", "side": e["side"]}
+				paint(b, "rd_" + lid, "road", pts, SECONDARY, step=6.0, ext=2.0)
+		L.woods_decals(b)
+	L.stage("roads + masses + villages")
+	brk = L.mark_breakables(b)
+	m = b.result()
+	for gid, g in sorted(b.forests.items()):
+		g["trees"] = v2.fill_trees(g["polys"], L.rng_of("vtrees", gid))
+	# plan routes of the roads (enemy-reachable points, the gate bypass check) and the openings (the mouths on the lanes, for the fairness count)
+	for rid, r in sorted(roads.items()):
+		plan["routes"].append({"id": "road_" + rid, "name": rid.replace("_", " "), "kind": "inner", "pts": [tuple(p) for p in r["pts"]], "group": "road", "clear": 4.0})
+	for rid, r in sorted(links.items()):
+		plan["routes"].append({"id": "road_" + rid, "name": rid, "kind": "inner", "pts": [tuple(p) for p in r["pts"]], "group": "road_link", "clear": 3.0})
+	mouths = (("west_north_leg", "w", "n", True), ("west_south_leg", "w", "s", True), ("east_north_leg", "e", "n", True), ("east_south_leg", "e", "s", True),
+		("crossing_w", "w", "n", False), ("crossing_w", "w", "s", False), ("crossing_e", "e", "n", False), ("crossing_e", "e", "s", False))
+	for rid, half, lane, leg in mouths:
+		pts = [tuple(p) for p in roads[rid]["pts"]]
+		lane_end_first = (pts[0][1] < 0) == (lane == "n")  # which end of the polyline lies on this lane
+		path = pts if lane_end_first else list(reversed(pts))
+		plan["openings"].append({"id": "o_%s_%s_%s" % (half, lane, rid), "lane": lane, "half": half, "pos": path[0], "path": sample(path, 5.0)[:8], "clear": 4.0})
+	finish_plan(plan)
+	L.stage("plan")
+	polys = obstacle_polys(m)
+	grid = Grid(m)
+	gates = {h: {"center": g["center"], "width_m": g["width_m"], "dir": (1.0, 0.0)} for h, g in GATES.items()}
+	entries = L.front_entries(b, m, W, gates)
+	errs = list(gm.run_checks(b))
+	errs = [e for e in errs if not (e.startswith("overlap: ") and L._same_forest(b, e))]
+	mv = L.numbers_view(m)
+	errs += extra_checks(mv, plan, [])
+	errs += L.front_checks(m, entries, polys)
+	L.stage("run + plan + front checks")
+	seen = v2.flood(grid, [tuple(next(o for o in m["objectives"] if o["id"] == "spawn_w")["pos"])])
+	for o in m["objectives"]:
+		if o["kind"] in ("depot", "spawn", "repair", "hq") and not seen[grid.idx_of(o["pos"])] and not grid.blocked[grid.idx_of(o["pos"])]:
+			errs.append("objective %s is not reachable from the west spawn on the drive grid" % o["id"])
+	cov = gate_coverage_r2(grid, W, m, entries, plan)
+	errs += cov["errors"]
+	# --- the road checks (corridor clearance, curve radius, junction discs, flank openings) ---------------------------------------------------
+	e_rd, road_info = road_checks(m, roads, junctions, links)
+	errs += e_rd
+	boxes = [(bb, po) for _, po, bb in solid_all(m)]
+	for lid, r in sorted(links.items()):
+		if r["side"] == "flank":
+			mid = r["pts"][1]
+			c = v2.exact_clear(mid, boxes, L.BOUNDS)
+			if c < (r["width_m"] + 4.0) / 2.0:
+				errs.append("village link %s: only %.1f m free at the flank-wall opening (needs width + 4 m = %.0f m)" % (lid, 2 * c, r["width_m"] + 4.0))
+	# the pockets stay free of everything that is not the village's own (islands, forest, rocks, trees, tank traps, flank wall pieces)
+	if hasattr(VL, "pocket"):
+		for tag in ("n", "s"):
+			pk = [tuple(q) for q in VL.pocket(tag)["poly"]]
+			for o in m["obstacles"]:
+				if o["id"].startswith("vil_%s_" % tag) or o.get("terrain") == "water":
+					continue
+				po = gm.poly_of(o)
+				if any(VL.inside(pk, q, 0.0) for q in po) or any(gm.pt_poly_dist(q, po) < 0.5 and VL.inside(pk, q, 0.0) for q in pk):
+					errs.append("pocket %s: %s stands inside the village pocket" % (tag, o["id"]))
+	L.stage("road checks")
+	e_sc, cnt_sc = L.scenery_checks(m)
+	mb = L.broken_state(m)
+	if hasattr(VL, "checks"):  # V's module owns the village checks (strips, hull sweeps, gap rule, streets)
+		errs += [e for e in e_sc if "vil_" not in e]
+		errs += list(VL.checks(m))
+		num_vl = {}
+	else:
+		errs += e_sc
+		e_vl, num_vl = L.village_checks(m, mb, W)
+		errs += e_vl
+	L.stage("scenery + village checks")
+	# --- numbers ----------------------------------------------------------------------------------------------------------------------------
+	W["sights"] = {}
+	field = v2.ClearField(m["obstacles"], L.BOUNDS)
+	for r in plan["routes"]:
+		if r["kind"] in ("flank", "loop"):
+			Lr, pa, pb = L.route_sight(field, r["pts"], W)
+			W["sights"][r["id"]] = {"len_m": round(Lr, 1), "from": [gm.r1(pa[0]), gm.r1(pa[1])], "to": [gm.r1(pb[0]), gm.r1(pb[1])], "kind": r["kind"]}
+	open_res = L.largest_open(b, [r["pts"] for r in plan["routes"]])
+	W["exits"] = [{"clearing": "exit", "track": t["key"], "pos": t["pos"], "purpose": "village gate"} for t in W["track_info"] if t["feature"] == "exit"]
+	num = L.v2_numbers(b, m, plan, cfg, grid, entries, [], open_res, cov, [], [], W["sights"], W["track_info"])
+	errs += num["fairness_errors"]
+	if min(num["west"]["nearest_enemy_m"], num["east"]["nearest_enemy_m"]) < L.HEAL_MIN_ENEMY_M:
+		errs.append("an enemy-reachable point is closer than %.0f m to a heal point" % L.HEAL_MIN_ENEMY_M)
+	grid_b = Grid(mb)
+	cov_b = gate_coverage_r2(grid_b, W, mb, entries, plan)
+	errs += ["broken state: " + e for e in cov_b["errors"]]
+	seen_b = v2.flood(grid_b, [tuple(next(o for o in mb["objectives"] if o["id"] == "spawn_w")["pos"])])
+	for o in mb["objectives"]:
+		if o["kind"] in ("depot", "spawn", "repair", "hq") and not seen_b[grid_b.idx_of(o["pos"])] and not grid_b.blocked[grid_b.idx_of(o["pos"])]:
+			errs.append("broken state: objective %s is not reachable from the west spawn on the drive grid" % o["id"])
+	num_b = L.v2_numbers(b, mb, plan, cfg, grid_b, entries, [], open_res, cov_b, [], [], W["sights"], W["track_info"])
+	errs += ["broken state: " + e for e in num_b["fairness_errors"]]
+	num["v2"]["breakable"] = dict(cnt_sc, farm_houses_solid=brk["farm_houses_solid"], broken_state_fairness=num_b["fairness"], broken_state_gate_coverage=cov_b["teams"])
+	num["v2"]["villages"] = num_vl
+	num["v2"]["roads"] = road_info
+	num["v2"]["cover_masses"] = len(masses)
+	L.stage("numbers + broken state")
+	# --- drive routes for the sim harness ----------------------------------------------------------------------------------------------------
+	def pts_out(pts, step=None):
+		q = sample(pts, step) if step else list(pts)
+		return [[gm.r1(x), gm.r1(z)] for x, z in q]
+	drive = []
+	for rid, r in sorted(roads.items()):
+		drive.append({"id": rid, "kind": r["kind"], "points": pts_out(r["pts"], 10.0 if len(r["pts"]) > 2 else None), "width_m": r["width_m"]})
+	mid_m = sample(roads["cross_map"]["pts"], 10.0)[1:-1]
+	for rid, a, c in (("wn_to_es", "west_north_leg", "east_south_leg"), ("ws_to_en", "west_south_leg", "east_north_leg")):
+		pts = list(reversed(roads[a]["pts"])) + mid_m + list(roads[c]["pts"])
+		drive.append({"id": "cross_map_lane_to_lane_" + rid, "kind": "gate_to_gate", "points": pts_out(pts, 10.0), "width_m": CLEAR_LEG})
+	for tag, info in sorted(W["villages"].items()):
+		if info.get("drive_routes"):  # V's drive routes (id, kind, width_m, points)
+			for r in info["drive_routes"]:
+				drive.append({"id": "village_%s_%s" % (tag, r["id"]), "kind": "village", "points": pts_out([tuple(q) for q in r["points"]]), "width_m": r["width_m"]})
+		else:
+			for lname, line in sorted(info["lines"].items()):
+				drive.append({"id": "village_%s_%s" % (tag, lname), "kind": "village", "points": pts_out(line), "width_m": 10.0})
+		for lid, r in sorted(links.items()):
+			if lid.startswith("link_%s_" % tag):
+				drive.append({"id": "village_%s" % lid, "kind": "lane_entry" if r["side"] == "lane" else "village", "points": pts_out(r["pts"]), "width_m": r["width_m"]})
+	side = sidecar_r2(b, plan, W, masses, entries, gates, cov, roads, links, drive, junctions)
+	return b, m, plan, side, num, errs
+
+
+def sidecar_r2(b, plan, W, masses, entries, gates, cov, roads, links, drive, junctions):
+	out = json.loads(json.dumps(plan_json(plan)))
+	out["forest_blocks"] = [{"id": gid, "parts": g["parts"], "trees": [[p[0], p[1]] for p in g["trees"]], "look_proposed": "forest"} for gid, g in sorted(b.forests.items())]
+	out["front_line"] = entries
+	out["clearings"] = []
+	out["gate_coverage"] = {"teams": cov["teams"], "bypass_routes": cov["bypass_routes"]}
+	out["gates"] = {h: {"center": [g["center"][0], g["center"][1]], "width_m": g["width_m"]} for h, g in gates.items()}
+	pcs = W["pieces"]
+	out["flank_track"] = {"features": W["track_info"], "exits": W["exits"], "sight_lines": W["sights"],
+		"stations": {k: [[gm.r1(pc["R"][i][0]), gm.r1(pc["R"][i][1]), gm.r1(pc["h_in"][i] + pc["h_out"][i])] for i in range(0, len(pc["R"]), 2)] for k, pc in pcs.items()},
+		"corridor": {k: [[gm.r1(x), gm.r1(z), gm.r1(r)] for x, z, r in pc["corridor"]] for k, pc in pcs.items()}}
+	out["corner_blocks"] = {k: [gid for gid in sorted(b.forests) if gid == "forest_corner_" + k] for k in sorted(pcs)}
+	out["roads"] = {rid: {"class": r["class"], "kind": r["kind"], "points": [[gm.r1(x), gm.r1(z)] for x, z in sample(r["pts"], 6.0)], "clear_width_m": r["width_m"], "paint_m": r["paint_m"]}
+		for rid, r in sorted(roads.items())}
+	out["road_links"] = {rid: {"points": [[gm.r1(x), gm.r1(z)] for x, z in r["pts"]], "width_m": r["width_m"], "side": r["side"]} for rid, r in sorted(links.items())}
+	out["junctions"] = [[x, z, JUNCTION_R] for x, z in junctions]
+	out["cover_masses"] = masses
+	out["drive_routes"] = drive
+	m_ = b.result()
+	by_id = {o["id"]: o for o in m_["obstacles"]}
+	vill = {}
+	for tag, info in W["villages"].items():
+		entry = {"name": info["name"], "yards": info["yards"], "ruins": info["ruins"], "trees": info["trees"], "entrances": info["entrances"], "routes": info["routes"], "walls": [], "houses": []}
+		for wid in info["walls"]:
+			o = by_id[wid]
+			entry["walls"].append({"id": wid, "center": o["center"], "size": o["size"], "heading_deg": o["heading_deg"]})
+		for hid in info["houses"]:
+			o = by_id[hid]
+			entry["houses"].append({"id": hid, "look": o["look"], "center": o["center"], "size": o["size"], "heading_deg": o["heading_deg"], "remnant": o["breakable"]["remnant"]})
+		vill[tag] = entry
+	out["villages"] = vill
+	out["notes"] = []
+	out["box_notes"] = [
+		"Round 2 (David 2026-12-14): one broad cross-map road along z = 0 (clear corridor 32 m), three straight north-south crossings (x -72, 0, 72; 28 m), big junction pads, a few big rounded cover masses between the corridors, two village pockets; no island web, outcrops, hulks, clearings or scattered lone trees any more.",
+		"The inner front pillboxes cover the cross-map road (43 m away, gun range 50 m): their gate-coverage discs are 48 m; the lane pillboxes keep 40 m. The band's centre island is gone."]
+	return out
+
+
+def main():
+	import argparse
+	ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+	ap.add_argument("--out", default=str(REPO / "out" / "lanes_03"))
+	ap.add_argument("--force", action="store_true")
+	a = ap.parse_args()
+	b, m, plan, side, num, errs = generate_r2()
+	print(L.format_numbers(L.ID, num))
+	if errs:
+		print("CHECK FAILED (%d problems):" % len(errs))
+		for e in errs[:80]:
+			print("   - " + e)
+		if not a.force:
+			sys.exit(1)
+	out = Path(a.out)
+	out.mkdir(parents=True, exist_ok=True)
+	(out / (L.ID + ".json")).write_text(gm.serialise(m), encoding="utf-8")
+	(out / (L.ID + ".plan.json")).write_text(json.dumps(side, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+	(out / ("numbers_" + L.ID + ".json")).write_text(json.dumps(num, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+	print("wrote", out)
+
+
+if __name__ == "__main__":
+	main()

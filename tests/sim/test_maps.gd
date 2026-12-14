@@ -263,12 +263,13 @@ func _lane_at_x(pts: PackedVector2Array, x: float) -> Vector2:
 
 # --- lanes_03 (island chain, ADR 0055 amendment 2026-12-03) ------------------------------------------------------
 
-## Plan routes of the streets through the island web (tools/maps/gen_maps.py plan sidecar `street_*`, simplified to 1.5 m): lane -> street -> lane,
-## west half through the openings 2 (`street_w_2`) and 3 (`street_w_3`), east half the same (`street_e_2`, `street_e_3`). Streets are about 24 m wide since island-villages (regenerated 2026-12-13).
-const L3_GAP_W2: Array[Vector2] = [Vector2(-174.3, -144.3), Vector2(-172.1, -90), Vector2(-178, -86.1), Vector2(-177.2, -67.9), Vector2(-171.1, -64.4), Vector2(-178.5, -57.5), Vector2(-178.5, -39.5), Vector2(-202.5, -12.5), Vector2(-202.5, -0.5), Vector2(-178.5, 23.5), Vector2(-175.5, 32.5), Vector2(-178.5, 59.5), Vector2(-171.1, 64.4), Vector2(-177.2, 67.9), Vector2(-178, 86.1), Vector2(-172.1, 90), Vector2(-174.3, 144.3)]
-const L3_GAP_W3: Array[Vector2] = [Vector2(-128.3, -132.5), Vector2(-122.8, -60.7), Vector2(-148.5, -36.5), Vector2(-175.5, -42.5), Vector2(-202.5, -12.5), Vector2(-202.5, -0.5), Vector2(-169.5, 35.5), Vector2(-148.5, 38.5), Vector2(-127.5, 59.5), Vector2(-122.8, 60.7), Vector2(-128.3, 132.5)]
-const L3_GAP_E2: Array[Vector2] = [Vector2(147.8, -138.7), Vector2(183.8, -91.9), Vector2(199.5, -78.5), Vector2(199.5, -60.5), Vector2(208.5, -51.5), Vector2(208.5, -45.5), Vector2(232.5, -21.5), Vector2(232.5, 17.5), Vector2(229.5, 20.5), Vector2(229.5, 29.5), Vector2(199.5, 59.5), Vector2(196.5, 80.5), Vector2(176.6, 101.3), Vector2(180.2, 104.4), Vector2(170.6, 116.9), Vector2(162.2, 120), Vector2(147.8, 138.7)]
-const L3_GAP_E3: Array[Vector2] = [Vector2(127.2, -132.3), Vector2(126.1, -65.3), Vector2(136.5, -51.5), Vector2(133.5, -18.5), Vector2(145.5, -6.5), Vector2(145.5, 8.5), Vector2(133.5, 20.5), Vector2(133.5, 53.5), Vector2(126.1, 65.3), Vector2(127.2, 132.3)]
+## Drive routes of the round-2 road network (plan sidecar `drive_routes`, centre lines; tools/maps/lanes_03_r2.py): the cross-map road z = 0 with the lane legs
+## (lane -> lane), the three north-south crossings. The clear corridor is 28-32 m wide; a Tiger passes them with every margin.
+const ROAD_WN_ES: Array[Vector2] = [Vector2(-271.2, -53), Vector2(-270.2, -50), Vector2(-269.1, -47), Vector2(-268.1, -44), Vector2(-267.1, -41), Vector2(-266.1, -37.9), Vector2(-265, -34.9), Vector2(-263.9, -32), Vector2(-262.6, -29.2), Vector2(-261.2, -26.5), Vector2(-259.5, -23.9), Vector2(-257.6, -21.4), Vector2(-255.6, -19), Vector2(-253.3, -16.5), Vector2(-251, -14), Vector2(-248.8, -11.8), Vector2(-246.5, -9.8), Vector2(-244, -7.9), Vector2(-241.4, -6.2), Vector2(-238.6, -4.8), Vector2(-235.8, -3.5), Vector2(-232.9, -2.5), Vector2(-229.9, -1.7), Vector2(-226.9, -1.1), Vector2(-223.8, -0.7), Vector2(-219.4, -0.4), Vector2(-215, 0), Vector2(-205, 0), Vector2(-195, 0), Vector2(-185, 0), Vector2(-175, 0), Vector2(-165, 0), Vector2(-155, 0), Vector2(-145, 0), Vector2(-135, 0), Vector2(-125, 0), Vector2(-115, 0), Vector2(-105, 0), Vector2(-95, 0), Vector2(-85, 0), Vector2(-75, 0), Vector2(-65, 0), Vector2(-55, 0), Vector2(-45, 0), Vector2(-35, 0), Vector2(-25, 0), Vector2(-15, 0), Vector2(-5, 0), Vector2(5, 0), Vector2(15, 0), Vector2(25, 0), Vector2(35, 0), Vector2(45, 0), Vector2(55, 0), Vector2(65, 0), Vector2(75, 0), Vector2(85, 0), Vector2(95, 0), Vector2(105, 0), Vector2(115, 0), Vector2(125, 0), Vector2(135, 0), Vector2(145, 0), Vector2(155, 0), Vector2(165, 0), Vector2(175, 0), Vector2(185, 0), Vector2(195, 0), Vector2(205, 0), Vector2(212.4, 5.9), Vector2(219.7, 11.8), Vector2(227.1, 17.7), Vector2(234.4, 23.5), Vector2(241.8, 29.4), Vector2(249.1, 35.3), Vector2(256.5, 41.2), Vector2(263.8, 47.1), Vector2(271.2, 53), Vector2(270.2, 50), Vector2(269.1, 47), Vector2(268.1, 44), Vector2(267.1, 41), Vector2(266.1, 37.9), Vector2(265, 34.9), Vector2(263.9, 32), Vector2(262.6, 29.2), Vector2(261.2, 26.5), Vector2(259.5, 23.9), Vector2(257.6, 21.4), Vector2(255.6, 19), Vector2(253.3, 16.5), Vector2(251, 14), Vector2(248.8, 11.8), Vector2(246.5, 9.8), Vector2(244, 7.9), Vector2(241.4, 6.2), Vector2(238.6, 4.8), Vector2(235.8, 3.5), Vector2(232.9, 2.5), Vector2(229.9, 1.7), Vector2(226.9, 1.1), Vector2(223.8, 0.7), Vector2(219.4, 0.4), Vector2(215, 0)]
+const ROAD_WS_EN: Array[Vector2] = [Vector2(-271.2, 53), Vector2(-270.2, 50), Vector2(-269.1, 47), Vector2(-268.1, 44), Vector2(-267.1, 41), Vector2(-266.1, 37.9), Vector2(-265, 34.9), Vector2(-263.9, 32), Vector2(-262.6, 29.2), Vector2(-261.2, 26.5), Vector2(-259.5, 23.9), Vector2(-257.6, 21.4), Vector2(-255.6, 19), Vector2(-253.3, 16.5), Vector2(-251, 14), Vector2(-248.8, 11.8), Vector2(-246.5, 9.8), Vector2(-244, 7.9), Vector2(-241.4, 6.2), Vector2(-238.6, 4.8), Vector2(-235.8, 3.5), Vector2(-232.9, 2.5), Vector2(-229.9, 1.7), Vector2(-226.9, 1.1), Vector2(-223.8, 0.7), Vector2(-219.4, 0.4), Vector2(-215, 0), Vector2(-205, 0), Vector2(-195, 0), Vector2(-185, 0), Vector2(-175, 0), Vector2(-165, 0), Vector2(-155, 0), Vector2(-145, 0), Vector2(-135, 0), Vector2(-125, 0), Vector2(-115, 0), Vector2(-105, 0), Vector2(-95, 0), Vector2(-85, 0), Vector2(-75, 0), Vector2(-65, 0), Vector2(-55, 0), Vector2(-45, 0), Vector2(-35, 0), Vector2(-25, 0), Vector2(-15, 0), Vector2(-5, 0), Vector2(5, 0), Vector2(15, 0), Vector2(25, 0), Vector2(35, 0), Vector2(45, 0), Vector2(55, 0), Vector2(65, 0), Vector2(75, 0), Vector2(85, 0), Vector2(95, 0), Vector2(105, 0), Vector2(115, 0), Vector2(125, 0), Vector2(135, 0), Vector2(145, 0), Vector2(155, 0), Vector2(165, 0), Vector2(175, 0), Vector2(185, 0), Vector2(195, 0), Vector2(205, 0), Vector2(212.4, -5.9), Vector2(219.7, -11.8), Vector2(227.1, -17.7), Vector2(234.4, -23.5), Vector2(241.8, -29.4), Vector2(249.1, -35.3), Vector2(256.5, -41.2), Vector2(263.8, -47.1), Vector2(271.2, -53), Vector2(270.2, -50), Vector2(269.1, -47), Vector2(268.1, -44), Vector2(267.1, -41), Vector2(266.1, -37.9), Vector2(265, -34.9), Vector2(263.9, -32), Vector2(262.6, -29.2), Vector2(261.2, -26.5), Vector2(259.5, -23.9), Vector2(257.6, -21.4), Vector2(255.6, -19), Vector2(253.3, -16.5), Vector2(251, -14), Vector2(248.8, -11.8), Vector2(246.5, -9.8), Vector2(244, -7.9), Vector2(241.4, -6.2), Vector2(238.6, -4.8), Vector2(235.8, -3.5), Vector2(232.9, -2.5), Vector2(229.9, -1.7), Vector2(226.9, -1.1), Vector2(223.8, -0.7), Vector2(219.4, -0.4), Vector2(215, 0)]
+const ROAD_X_W: Array[Vector2] = [Vector2(-72, -98.6), Vector2(-72, 98.6)]
+const ROAD_X_C: Array[Vector2] = [Vector2(0, -73), Vector2(0, 73)]
+const ROAD_X_E: Array[Vector2] = [Vector2(72, -98.6), Vector2(72, 98.6)]
 ## Islands are 10-12 m cliffs, never closer to each other than this (the generator's rule: streets >= 14 m; m).
 const L3_MIN_GAP_M := 14.0
 
@@ -330,10 +331,13 @@ func test_lanes_03_has_one_depot_per_lane_per_half_and_only_wreck_placeholders_a
 	var low := 0
 	for o: Dictionary in _db.map("lanes_03")["obstacles"]:
 		if str(o.get("terrain", "obstacle")) != "water" and str(o["height"]) != "high":
+			if str(o["id"]).begins_with("vil_"):  # the villages' fences and hedges are low (round 2)
+				assert_true(str(o["look"]) in ["fence", "hedge"], "%s: a low village piece is a fence or hedge" % o["id"])
+				continue
 			low += 1
-			assert_eq(str(o["look"]), "tank_traps", "%s: the only low obstacles are the wreck placeholders in the clearings (deliberate low cover, shells fly over them)" % o["id"])
+			assert_eq(str(o["look"]), "tank_traps", "%s: the only other low obstacles are the wreck placeholders of the flank-track pockets (deliberate low cover, shells fly over them)" % o["id"])
 			assert_true(str(o["id"]).begins_with("hulk_"), "%s: a wreck placeholder is a hulk_ piece" % o["id"])
-	assert_gt(low, 0, "the clearings hold wreck placeholders")
+	assert_gt(low, 0, "the flank-track pockets hold wreck placeholders")
 
 
 func test_lanes_03_heal_points_are_team_owned_repair_objectives_50_m_behind_the_hq() -> void:
@@ -461,11 +465,11 @@ func test_lanes_03_skeleton_is_point_symmetric_and_the_inner_area_is_not() -> vo
 
 func test_lanes_03_islands_are_a_web_with_gaps_of_at_least_14_m() -> void:
 	var isl := _l3_islands()
-	assert_gte(isl.size(), 12, "an island web: at least 12 islands (island-villages thinned the web: the front band + the rounded cliff islands; the rest are forest blocks)")
+	assert_gte(isl.size(), 8, "a few big cliff masses: the front band cliffs and the rounded cover cliffs between the road corridors (round 2: the web is gone)")
 	var area := 0.0
 	for poly in isl:
 		area += _poly_area(poly)
-	assert_gte(area, 12000.0, "the islands cover the inner area, got %.0f m2" % area)
+	assert_gte(area, 6000.0, "the cliff masses are big, got %.0f m2" % area)
 	var smallest := INF
 	for i in isl.size():
 		for j in range(i + 1, isl.size()):
@@ -505,51 +509,24 @@ func test_lanes_03_drive_lane_south_reverse() -> void:
 	_drive_lane("lanes_03", "lane_south", true)
 
 
-func test_lanes_03_drive_through_the_west_gap_between_islands_1_and_2() -> void:
-	_drive_route("lanes_03", L3_GAP_W2, "gap_w2", 8.0)
+func test_lanes_03_drive_the_cross_map_road_lane_to_lane() -> void:
+	_drive_route("lanes_03", ROAD_WN_ES, "road_wn_es", 8.0)
+	_drive_route("lanes_03", ROAD_WS_EN, "road_ws_en", 8.0)
 
 
-func test_lanes_03_drive_through_the_west_gap_between_islands_2_and_3() -> void:
-	_drive_route("lanes_03", L3_GAP_W3, "gap_w3", 8.0)
-
-
-func test_lanes_03_drive_through_the_east_gap_between_islands_1_and_2() -> void:
-	_drive_route("lanes_03", L3_GAP_E2, "gap_e2", 8.0)
-
-
-func test_lanes_03_drive_through_the_east_gap_between_islands_2_and_3() -> void:
-	_drive_route("lanes_03", L3_GAP_E3, "gap_e3", 8.0)
-
-
-## Centre lines of the two villages (tools/maps/lanes_03_villages.py `lines`, world coordinates): the main street and the two straight lane -> flank through lines.
-const VIL_N_MAIN_STREET: Array[Vector2] = [Vector2(-66, -170), Vector2(-62, -150), Vector2(-54, -134), Vector2(-28, -132), Vector2(-8, -131), Vector2(18, -132), Vector2(42, -134), Vector2(50, -150), Vector2(55, -170)]
-const VIL_N_THROUGH_1: Array[Vector2] = [Vector2(-19, -98), Vector2(-19, -165)]
-const VIL_N_THROUGH_2: Array[Vector2] = [Vector2(14.5, -98), Vector2(14.5, -165)]
-const VIL_S_MAIN_STREET: Array[Vector2] = [Vector2(66, 170), Vector2(64, 146), Vector2(62, 130), Vector2(54, 123), Vector2(30, 124), Vector2(6, 130), Vector2(-14, 124), Vector2(-30, 120), Vector2(-52, 124), Vector2(-54, 140), Vector2(-54, 170)]
-const VIL_S_THROUGH_1: Array[Vector2] = [Vector2(32, 98), Vector2(32, 165)]
-const VIL_S_THROUGH_2: Array[Vector2] = [Vector2(-23.5, 98), Vector2(-23.5, 165)]
-
-
-func test_lanes_03_village_north_main_street_and_through_lines_drive() -> void:
-	_drive_route("lanes_03", VIL_N_MAIN_STREET, "vil_n_main", 6.0)
-	_drive_route("lanes_03", VIL_N_THROUGH_1, "vil_n_through_1", 6.0)
-	_drive_route("lanes_03", VIL_N_THROUGH_2, "vil_n_through_2", 6.0)
-
-
-func test_lanes_03_village_south_main_street_and_through_lines_drive() -> void:
-	_drive_route("lanes_03", VIL_S_MAIN_STREET, "vil_s_main", 6.0)
-	_drive_route("lanes_03", VIL_S_THROUGH_1, "vil_s_through_1", 6.0)
-	_drive_route("lanes_03", VIL_S_THROUGH_2, "vil_s_through_2", 6.0)
-
+func test_lanes_03_drive_the_three_north_south_crossings() -> void:
+	_drive_route("lanes_03", ROAD_X_W, "road_x_w", 8.0)
+	_drive_route("lanes_03", ROAD_X_C, "road_x_c", 8.0)
+	_drive_route("lanes_03", ROAD_X_E, "road_x_e", 8.0)
 
 
 func test_lanes_03_cliffs_stop_a_tank_that_drives_into_an_island() -> void:
-	# the island isl_w_n_5 (x -49 .. -10, z -55 .. -21): driving straight into it from the south (x -30) stops at its edge (z -22.6)
+	# the cliff isl_nw_b (x -189 .. -130, z -93 .. -51): driving straight into it from the south (x -160) stops at its edge (z -50.9)
 	var m := _match("lanes_03", "hq", 0)
-	SimTestUtil.place(m, 0, Vector2(-30.0, -8.0), 0.0)
+	SimTestUtil.place(m, 0, Vector2(-160.0, -25.0), 0.0)
 	for i in 450:
-		m.step({0: TankCommand.make(1.0, 0.0, Vector2(-30.0, -60.0))})
-	assert_gt(m.state.tanks[0].pos.y, -22.5, "an island is a wall: the tank stops south of it, got z %.1f" % m.state.tanks[0].pos.y)
+		m.step({0: TankCommand.make(1.0, 0.0, Vector2(-160.0, -90.0))})
+	assert_gt(m.state.tanks[0].pos.y, -50.8, "an island is a wall: the tank stops south of it, got z %.1f" % m.state.tanks[0].pos.y)
 
 
 # --- hidden flanks ---------------------------------------------------------------------------------------------
