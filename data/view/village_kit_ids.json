@@ -1,0 +1,10 @@
+{
+  "id": "village_kit_ids",
+  "source": "estimated",
+  "note": "The prop ids of the village kit r2 contract (village-kit task, the art contract /data/art/work/panzer_lanes/village_r2/kit_contract.md) that a map obstacle's `prop` may name before the glbs are delivered: the validator accepts them next to `world.json map.kit.props` and the props of the optional manifest `view/village_kit.json`. The view falls back to the look rule for an id whose glb is missing (game/view/village_kit.gd). Add an id here when the contract gains one.",
+  "props": [
+    "vk_house_stone_cottage", "vk_house_plaster_farm", "vk_house_halftimber", "vk_inn_landmark",
+    "vk_barn_stone", "vk_barn_timber", "vk_barn_halftimber", "vk_lean_to", "vk_outbuilding",
+    "vk_wall_stone_high", "vk_wall_brick_high", "vk_wall_stone_low", "vk_fence_rail", "vk_fence_paling"
+  ]
+}

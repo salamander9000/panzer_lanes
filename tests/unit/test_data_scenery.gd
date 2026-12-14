@@ -252,3 +252,42 @@ func test_scenery_rules_are_checked() -> void:
 	r = _valid_rules()
 	r.erase("source")
 	_expect(_load([], r), "source: missing required key")
+
+
+# --- obstacle `prop` ids of the village kit ----------------------------------------------------------------------
+
+## Loads a copy of the live data (it has the world kit) with obstacle 0 of lanes_01 forced to `prop` [param prop]; [param manifest] (a village kit manifest) is written
+## to view/village_kit.json when not null, the contract id list is removed when [param drop_ids].
+func _load_with_prop(prop: String, manifest: Variant = null, drop_ids: bool = false) -> PackedStringArray:
+	var dir := SimTestUtil.tmp_path("pl_test_prop_%d" % _tmp_dirs.size())
+	_remove_recursive(dir)
+	_copy_recursive("res://data", dir)
+	_tmp_dirs.append(dir)
+	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/maps/lanes_01.json"))
+	map["obstacles"][0]["prop"] = prop
+	_write(dir + "/maps/lanes_01.json", map)
+	if manifest != null:
+		_write(dir + "/view/village_kit.json", manifest)
+	if drop_ids:
+		DirAccess.remove_absolute(dir + "/view/village_kit_ids.json")
+	return DataDB.new().load_dir(dir)
+
+
+func test_every_contract_kit_id_is_accepted_without_a_manifest() -> void:
+	var ids: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/view/village_kit_ids.json"))
+	assert_eq((ids["props"] as Array).size(), 14)
+	for id: String in ids["props"]:
+		assert_eq(_load_with_prop(id), PackedStringArray(), id)
+
+
+func test_an_unknown_prop_is_still_rejected_and_the_known_world_kit_prop_is_fine() -> void:
+	_expect(_load_with_prop("vk_not_in_the_contract"), "unknown world-kit prop 'vk_not_in_the_contract'")
+	assert_eq(_load_with_prop("house_a"), PackedStringArray(), "a world.json kit prop")
+	_expect(_load_with_prop("vk_house_halftimber", null, true), "unknown world-kit prop 'vk_house_halftimber'")
+
+
+func test_the_manifests_props_are_accepted_and_its_shape_is_checked() -> void:
+	assert_eq(_load_with_prop("vk_extra_prop", {"props": {"vk_extra_prop": {"height_m": 3.0}}}), PackedStringArray(), "a manifest prop (no id / source needed)")
+	_expect(_load_with_prop("vk_extra_prop"), "unknown world-kit prop 'vk_extra_prop'")
+	_expect(_load_with_prop("house_a", {"props": {"vk_x": 5}}), "props.vk_x: expected an object")
+	_expect(_load_with_prop("house_a", {"props": [1]}), "props: expected an object")

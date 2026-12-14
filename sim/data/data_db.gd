@@ -2047,8 +2047,14 @@ func _load_view(root: String) -> void:
 		if d.is_empty():
 			continue
 		var name := file.get_basename()
+		if name == "village_kit":   # the village kit's manifest (written with the glbs, read tolerantly by game/view/village_kit.gd): only its shape is checked
+			_check_village_manifest(d, rel)
+			_view[name] = _freeze(d)
+			continue
 		_check_header(d, rel, name)
 		match name:
+			"village_kit_ids":
+				_check_obj(d, {"props": "strs"}, rel, "")
 			"duel":
 				_check_obj(d, _VIEW_DUEL_SCHEMA, rel, "")
 			"camera":
@@ -2657,14 +2663,36 @@ func _check_kit_prop_overrides() -> void:
 	var kit: Variant = (world.get("map") as Dictionary).get("kit") if world is Dictionary and world.get("map") is Dictionary else null
 	if not (kit is Dictionary) or not ((kit as Dictionary).get("props") is Dictionary):
 		return
+	var known: Dictionary = (kit["props"] as Dictionary).duplicate()   # the kit props, the village kit contract ids and the manifest's props (not delivered yet = the view falls back)
+	var contract: Variant = _view.get("village_kit_ids")
+	if contract is Dictionary and (contract as Dictionary).get("props") is Array:
+		for id: Variant in contract["props"]:
+			known[id] = true
+	var manifest: Variant = _view.get("village_kit")
+	if manifest is Dictionary and (manifest as Dictionary).get("props") is Dictionary:
+		for id: Variant in manifest["props"]:
+			known[id] = true
 	for map_id: String in _maps:
 		var obstacles: Variant = _maps[map_id].get("obstacles")
 		if not (obstacles is Array):
 			continue
 		for i in (obstacles as Array).size():
 			var o: Variant = obstacles[i]
-			if o is Dictionary and o.get("prop") is String and not (kit["props"] as Dictionary).has(o["prop"]):
-				_err("maps/%s.json" % map_id, "obstacles[%d].prop" % i, "unknown world-kit prop '%s' (world.json map.kit.props)" % o["prop"])
+			if o is Dictionary and o.get("prop") is String and not known.has(o["prop"]):
+				_err("maps/%s.json" % map_id, "obstacles[%d].prop" % i, "unknown world-kit prop '%s' (world.json map.kit.props, view/village_kit_ids.json, view/village_kit.json props)" % o["prop"])
+
+
+## `view/village_kit.json` (the optional village kit manifest): a JSON object; when it has `props` that is an object of prop id -> object. Everything else is the loader's business.
+func _check_village_manifest(d: Dictionary, rel: String) -> void:
+	var props: Variant = d.get("props")
+	if props == null:
+		return
+	if not (props is Dictionary):
+		_err(rel, "props", "expected an object (prop id -> entry), got %s" % _describe(props))
+		return
+	for id: String in props:
+		if not (props[id] is Dictionary):
+			_err(rel, "props." + id, "expected an object, got %s" % _describe(props[id]))
 
 
 ## One entry of `view/duel.json` `maps`: `{id, label, default_start, camera_margin_m?}` with a known map and one of its starts.
