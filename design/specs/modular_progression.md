@@ -11,6 +11,10 @@ for this match; capacity limits what can be equipped at once. There is no overal
 vehicle tier or permanent class choice. Keep the same choices, costs, stats and
 capacity when changing Axis/Allies appearance. Fictional variants are fine.
 
+**Next visual pass:** [0065](../decisions/0065-modular-visual-progression.md)
+replaces the playground's separate T0 choices with a single starter per side.
+See the [hull proposal](../proposals/modular_hulls.md) for the T1–T5 branches.
+
 | Slot | Role |
 |---|---|
 | Hull | Light, medium or heavy. Supplies capacity, base HP, protection and mobility. Higher tiers increase capacity and reduce mobility, most noticeably for heavies. |
