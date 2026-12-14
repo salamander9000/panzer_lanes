@@ -4,7 +4,7 @@
   460
  ],
  "lane_total_m": 904,
- "trees": 81,
+ "trees": 80,
  "islands": 10,
  "heal_is_hq_ring": false,
  "spawn_to_depot": {
@@ -550,7 +550,7 @@
     108
    ]
   ],
-  "trees_lone": 81,
+  "trees_lone": 80,
   "lone_trees_pruned": 0,
   "forest_blocks": 16,
   "forest_parts": 294,
@@ -654,7 +654,7 @@
   "flank_pockets": 7,
   "flank_exits": 2,
   "breakable": {
-   "trees": 81,
+   "trees": 80,
    "walls": 8,
    "houses": 15,
    "barns": 4,
