@@ -131,6 +131,10 @@ def render(tag, m, R, dropped, problems, out, scale):
 	for g in m["ground"]:
 		if g["id"].startswith("vil_") or g["look"] not in GROUND_COL:
 			continue
+		if "center" not in g:
+			if g.get("points"):
+				cv.poly([T(p) for p in g["points"]], fill=GROUND_COL[g["look"]])
+			continue
 		cv.poly([T(p) for p in gm.poly_of(dict(g, kind="box"))], fill=GROUND_COL[g["look"]])
 	for g in sorted(R["grounds"], key=lambda g_: ["field", "garden", "yard", "path", "street"].index(g_["look"])):
 		cv.poly([T(p) for p in gm.box_poly(g["c"], g["size"], g["h"])], fill=GROUND_COL[g["look"]])
