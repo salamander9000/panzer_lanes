@@ -54,7 +54,13 @@ func test_every_combination_has_the_right_parts_on_both_factions() -> void:
 						continue
 					assert_eq(hull.mesh, _source_mesh(str(ids["hull"]), "Hull"), "hull mesh " + label)
 					assert_eq(turret.mesh, _source_mesh(str(ids["turret"]), "Turret"), "turret mesh " + label)
-					assert_eq(gun.mesh, _source_mesh(str(ids["gun"]), "Gun"), "gun mesh " + label)
+					# the gun's own mesh, except when its mantlet is wider than the turret (B383): then a narrowed copy with the same surfaces (GarageFit)
+					var gun_src := _source_mesh(str(ids["gun"]), "Gun")
+					if float((tank.get_meta("garage_fit") as Dictionary)["mantlet_k"]) < 1.0:
+						assert_ne(gun.mesh, gun_src, "narrowed gun mesh " + label)
+						assert_eq(gun.mesh.get_surface_count(), gun_src.get_surface_count(), "gun surfaces " + label)
+					else:
+						assert_eq(gun.mesh, gun_src, "gun mesh " + label)
 					assert_eq(hull.get_meta("garage_source"), ids["hull"])
 					assert_eq(turret.get_meta("garage_source"), ids["turret"])
 					assert_eq(gun.get_meta("garage_source"), ids["gun"])

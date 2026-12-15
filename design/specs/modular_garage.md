@@ -32,7 +32,8 @@ Only the base `assets/models/tanks/<id>.glb` scenes are used (never `_variants.g
 
 The hull model's own turret and the turret model's own gun are removed, so there is always exactly one of each. Every one of the
 27 combinations per faction is allowed, independently and live; no restriction, no auto-replacement, no warning. A Pz II turret
-on a Tiger hull is tiny (the joke). Nothing is checked for fit: guns can clip into turrets or hulls.
+on a Tiger hull is tiny (the joke). Since 2026-12-15 parts are fitted by mesh contact so nothing floats
+([Visual joins](#visual-joins-garagefit-2026-12-15)); guns can still clip into turrets or hulls.
 
 ## Options
 
@@ -81,8 +82,9 @@ roles; reset; no-op selections; shared labels and equal role / tier across the f
 ## Limitations
 
 - Not wired into the main menu; launched by path only.
-- The turret keeps the pivot of the hull model, so a tall turret on a low hull (or the reverse) can float or sink slightly.
-- No collision / fit checks, no camouflage / variant parts (`_variants.glb`), no team plate, no motion or firing.
+- The turret keeps the pivot of the hull model, so a tall turret on a low hull (or the reverse) can sink slightly (floating is
+  fixed since 2026-12-15, [Visual joins](#visual-joins-garagefit-2026-12-15)).
+- No collision checks, no camouflage / variant parts (`_variants.glb`), no team plate, no motion or firing.
 
 ## Phase A: modular progression playground (as built)
 
@@ -294,6 +296,32 @@ transform. Kit parts are not drawn in the garage.
 material with `<id>_albedo_olive.png` (HSV quantile transfer onto the Sherman olive median, markings and weathering kept,
 tracks untouched; stuart, m24, pershing and m7_priest already measure as the same olive, no file); the shared match materials are
 never modified (tested). The Allied wedge proxy uses the olive (`allied_paint.proxy_color`).
+
+### Visual joins (GarageFit, 2026-12-15)
+
+Task `garage-seams` ([ADR 0066](../decisions/0066-garage-visual-joins.md), bug B383). Mixed parts are mounted at another model's
+pivot, so a gun's mantlet often floated 5-16 cm in front of the turret (up to ~60 cm for the Panther gun). After mounting, every
+`GarageBuilder` build (`build`, `build_parts`, `build_casemate`, `build_casemate_parts`) runs `GarageFit.fit_tank`
+(`game/garage/garage_fit.gd`, view only), on the actual triangles, in this order:
+
+1. **Turret / superstructure / wedge on the hull**: if its seat (bottom 15 cm) does not touch the hull, it drops along -Y by the
+   smallest ray gap, ending 1 cm inside the deck. Never raised; a deliberately sunk ring stays.
+2. **Mantlet (B383)**: if the gun's mantlet wings overhang the turret's width (measured just behind the turret face at the wings'
+   height, works on open turrets), only the wings are narrowed on a duplicated mesh: x' = sign(x)(r + (|x| - r)k) beyond the barrel
+   radius r, k floored at 0.5. Barrel, length, calibre and muzzle are unchanged; no part is scaled uniformly, so size contrasts stay.
+3. **Gun on turret / casemate**: if its seat (the mantlet wings, else the rear 0.9 m of the barrel) does not touch, it slides back
+   along its own +Z by the smallest ray gap, ending 1 cm inside (cap 0.8 m); a gun already sunk stays (recorded as `gun_buried`
+   beyond 1 m, e.g. the Priest / Wespe howitzers and the Sherman 90 mm, whose rear reaches far behind their pivot). Mantlet
+   measures are taken in the gun's own frame; a mount turned more than 60 deg skips narrowing (`mantlet_rotated`).
+
+The root meta `garage_fit` records the drop, slide, mantlet k, burial and fallbacks (`mantlet_no_slice`, `gun_buried`, ...);
+results and narrowed meshes are memoised per mesh / mount key (a repeat swap costs ~7 ms); `GarageFit.enabled`
+switches it off (before/after renders). Shared imported meshes and materials are never modified (the Allied olive keeps working on a
+narrowed gun). Tests: `tests/unit/test_garage_seams.gd` enumerates everything in the view data (`garage_seam_combos.gd`), so future
+T0-T5 entries are covered: every turret on every hull, every compatible turret x gun (`rules.incompatible`), every casemate and
+wedge x allowed gun, the 54 free-mix builds; contact = seat gap and whole-mesh triangle distance <= 2 cm, muzzle >= 5 cm
+in front, no capped move. Evidence and the 509-row report:
+`tools/garage_side_views.sh` (`--csv-only` headless, ~1.5 min) -> `review/garage_seams/`. Known leftovers: B386.
 
 ### Limitations and open points
 

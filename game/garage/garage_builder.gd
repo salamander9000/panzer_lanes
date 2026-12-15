@@ -5,10 +5,14 @@ extends RefCounted
 ## scenes (nodes `Hull` > `Turret` > `Gun` > `Muzzle`, `TrackL`, `TrackR`, `WheelsL`, `WheelsR`; contract:
 ## design/specs/art_style.md). Pure view code: no rules, no data numbers.
 ##
-## Mounting (all at the parts' real scale, nothing is resized):
+## Mounting (all at the parts' real scale; no part is resized, the one exception is a mantlet that overhangs a small turret, below):
 ## - the **turret** is put at the *hull* model's own `Turret` node transform (local to its `Hull`);
 ## - the **gun** (with its `Muzzle`) is put at the *turret* model's own `Gun` node transform (local to its `Turret`).
 ## A tiny Pz II turret on a Tiger hull therefore sits on the Tiger's ring and looks tiny.
+## Then [GarageFit] closes the seams the pivots leave (each mesh reaches a different distance from its own pivot): a turret that floats over the hull is
+## lowered onto it, a gun whose mantlet does not touch the turret slides back until it does, and mantlet wings that overhang the turret's sides are
+## narrowed on a duplicated gun mesh (bug B383). It never raises, never enlarges and never scales a part; what it did is the root meta `garage_fit`
+## (`{enabled, drop, slide, mantlet_k, mantlet_floored, fallbacks, capped}`).
 
 const MODEL_DIR: String = "res://assets/models/tanks/"
 
@@ -81,6 +85,7 @@ static func build(hull_id: String, turret_id: String, gun_id: String) -> Node3D:
 	_tag(hull, hull_id)
 	_tag(turret, turret_id)
 	_tag(gun, gun_id)
+	root.set_meta("garage_fit", GarageFit.fit_tank(hull, turret, gun))
 	return root
 
 
@@ -132,6 +137,7 @@ static func build_casemate(hull_id: String, gun_id: String, look: Dictionary = {
 	_tag(hull, hull_id)
 	box.set_meta("garage_source", hull_id)
 	_tag(gun, gun_id)
+	root.set_meta("garage_fit", GarageFit.fit_tank(hull, box, gun))
 	return root
 
 
@@ -142,7 +148,8 @@ static func build_casemate(hull_id: String, gun_id: String, look: Dictionary = {
 ## the variants glb, for a matched casemate hull + superstructure pair), the gun at the gun mount of the turret: the transform of the gun
 ## part posed for the turret variant (extras `turret`), else the base turret's `Gun` node. The hull spec may name a variant hull part
 ## (its mesh replaces the hull's; tracks stay). Nodes carry the metas `garage_source` (model id) and `garage_art_id`; the root has
-## `hull_id`, `turret_id`, `gun_id` (model ids). Null when a model / part is missing.
+## `hull_id`, `turret_id`, `gun_id` (model ids) and `garage_fit` ([GarageFit]: the turret / superstructure seated on the hull, the gun on it, a mantlet
+## wider than the turret narrowed). Null when a model / part is missing.
 static func build_parts(hull_spec: Dictionary, turret_spec: Dictionary, gun_spec: Dictionary) -> Node3D:
 	var junk: Array[Node] = []
 	var root := _instance(str(hull_spec.get("model", "")))
@@ -179,12 +186,13 @@ static func build_parts(hull_spec: Dictionary, turret_spec: Dictionary, gun_spec
 	_tag_spec(hull, hull_spec)
 	_tag_spec(turret_node, turret_spec)
 	_tag_spec(gun, gun_spec)
+	root.set_meta("garage_fit", GarageFit.fit_tank(hull, turret_node, gun))
 	return root
 
 
 ## Like [method build_casemate] with spec dictionaries (see [method build_parts]; [param hull_spec] may name a variant hull part, [param gun_spec]
 ## a variant gun). [param look] may also carry `flat_color` (an HTML colour string): the wedge's flat colour instead of the hull turret's
-## average (the unified Allied olive).
+## average (the unified Allied olive). The wedge is seated on the hull and the gun on the wedge ([GarageFit], root meta `garage_fit`).
 static func build_casemate_parts(hull_spec: Dictionary, gun_spec: Dictionary, look: Dictionary = {}) -> Node3D:
 	var junk: Array[Node] = []
 	var root := _instance(str(hull_spec.get("model", "")))
@@ -230,6 +238,7 @@ static func build_casemate_parts(hull_spec: Dictionary, gun_spec: Dictionary, lo
 	box.set_meta("garage_source", str(hull_spec["model"]))
 	box.set_meta("garage_art_id", str(hull_spec.get("art_id", hull_spec["model"])))
 	_tag_spec(gun, gun_spec)
+	root.set_meta("garage_fit", GarageFit.fit_tank(hull, box, gun))
 	return root
 
 
@@ -358,7 +367,9 @@ static func _wedge_mesh(size: Vector3, slope_m: float) -> ArrayMesh:
 		for i: int in [0, 1, 2, 0, 2, 3]:
 			st.add_vertex(v[i])
 	st.generate_normals()
-	return st.commit()
+	var mesh := st.commit()
+	mesh.set_meta("garage_fit_key", "wedge:%.4f:%.4f:%.4f:%.4f" % [size.x, size.y, size.z, sl])   # the same wedge seats the same way ([GarageFit] memo)
+	return mesh
 
 
 ## A plain [StandardMaterial3D] in the average colour of [param src]'s albedo atlas (the tanks' baked-texture shader, `albedo_map`; a primitive has no
