@@ -234,14 +234,9 @@ static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_sk
 	if state != null:
 		var seg_min := Vector2(minf(a2.x, b2.x), minf(a2.y, b2.y))
 		var seg_max := Vector2(maxf(a2.x, b2.x), maxf(a2.y, b2.y))
-		var highs := state.map.high_obstacles()   # low obstacles block movement only (ADR 0032): only the high ones, in map order
-		var high_bounds := state.map.high_bounds()
-		for i in highs.size():
-			var o := i * 4   # the box test first: most obstacles are nowhere near the segment
-			if high_bounds[o + 2] < seg_min.x or high_bounds[o] > seg_max.x or high_bounds[o + 3] < seg_min.y or high_bounds[o + 1] > seg_max.y:
-				continue
-			var ob := highs[i]
-			var p := ob.poly
+		# low obstacles block movement only (ADR 0032): only the standing high ones whose sight box (the canopy of a tree) meets the segment's box, in map order
+		for ob in state.map.sight_blockers_near(seg_min, seg_max):
+			var p := ob.sight()
 			if ignore_obstacle != "" and ob.id == ignore_obstacle:
 				continue
 			if my_team >= 0:

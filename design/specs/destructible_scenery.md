@@ -349,3 +349,49 @@ Files: `game/view/scenery_view.gd` (animations), `scenery_anim.gd` (timeline + c
   from `econ.slot_item` in match mode.
 - **Review tool.** `tools/scenery_anim_look.gd` (frame strips, `--movie=<case>` frames for ffmpeg): `tree_ram, tree_shell, tree_small, fence, wall_stone, wall_brick, house, barn, mass,
   line`; output in `review/island_town_crushing_2026-12-15/anim/`.
+
+### As built round 3: sim (2026-12-15, coder A)
+
+Files: `sim/world/obstacle_index.gd` (new, `ObstacleIndex`), `crush_class.gd` (new, `CrushClass`), `scenery.gd` (crush rule, events), `scenery_rules.gd`, `collision.gd`, `map_def.gd`,
+`obstacle_def.gd`, `vision.gd`, `vision_shape.gd`, `sim/combat/shells.gd`, `sim/ai/bot_nav.gd`, `duel_bot.gd`, `sim/tank/stat_mods.gd`, `tank_def.gd`, `sim/core/match_state.gd`,
+`sim/data/data_db.gd`; data `rules/scenery.json` (`crush`), `items.json` (`dozer_blade`, caps), `tanks/*/*.json` (`mobility.weight_t`); tests `tests/sim/test_crush.gd`,
+`test_crush_perf.gd`, `test_crush_pins.gd`, `tests/unit/test_crush_data.gd`, round-3 section of `test_data_scenery.gd`. Schemas: [data/README](../../data/README.md#rulessceneryjson-and-obstacle-breakable-destructible-scenery).
+
+- **Spatial index** (`MapDef.obstacle_index()`, built on the first query from the standing obstacles, kept in step with every break; 8 m cells, cells hold order keys in map order). Two
+  layers: the **collision layer** by `ObstacleDef.poly` (the 0.5 / 0.9 m trunk of a tree) and the **sight layer** by `ObstacleDef.sight()` (the canopy square of a tree, else `poly`) for
+  the `high` ones. Queries return each obstacle once **in map order** (so the collision pushes and the first-hit tie of a shell are those of a scan of the list):
+  `MapDef.obstacles_near(lo, hi)`, `sight_blockers_near(lo, hi)`, `sight_polys_near(lo, hi)`, `sight_polys_along(a, b)`. Used by: tank collision (`Collision._near_obstacles`), wave
+  vehicles (`unit_hull_clear`, `_units_touch_trees`), shells (`Shells.sweep`), vision (`Vision._lines_clear`, `_blocked_line`, `_blocked_skip`, `sight_polys_in`),
+  `VisionShape._shape_at` / `lit_blockers`, the bots' flat-shot test. The order keys are the index's own (`ObstacleIndex.order_of`), so a second `MapDef` that holds some of the same
+  `ObstacleDef`s (the HUD's cut-down preview map) never disturbs the first. The old `contact_trees()` / `contact_tree_grid()` are gone.
+- **Tree breaks.** A tree with a crush class is **flagged, not removed**: `MapDef.break_tree(tree)` sets `ObstacleDef.broken`, drops it from both index layers and appends it to
+  `MapDef.tree_break_log` (the counter is its size); `map.obstacles`, its indices and `map.version` do not change and no obstacle cache is rebuilt (the legacy `high_*` lists skip a broken
+  tree when asked). A viewer follows with `for k in range(seen, map.tree_break_log.size())`. Everything that iterates `map.obstacles` must skip `ob.broken`. Walls, fences, houses and a
+  tree **without** a class break as in round 2 (removed from the list, `version` + `break_log`; the index follows in place; a house's remnants take its keys).
+- **Crush rule** (`Scenery.resolve_ram`, called by `Collision._tank_vs_obstacles` for an obstacle with a momentum class, only when the contact key is neither in `previous` nor in `now`:
+  the first tick of a contact). `v_n` = `Scenery.approach_speed` = the signed speed along the heading projected on the push normal (reversing counts). `M = weight_t x v_n x (1 + crush)`.
+  Solid (pushed, `speed x speed_keep_mult`, a `collision` event as any obstacle) when `v_n < min_impact_mps` or `weight_t < min_weight_t` or `M < chip_momentum`; `chip <= M < break`: hit points
+  `-= hp x hp_mult x M / break_momentum` (`scenery_damaged`, then solid; when that reaches 0 the obstacle breaks like a ram at the end of the phase); `M >= break`: the hull is not pushed,
+  `speed x keep` (`keep` lerps `keep_min -> keep_max` over `break .. 2 x break`, then `1 - (1 - keep) x (1 - crush_keep)`), the obstacle is noted and broken at the end of the collision phase
+  (cause `ram`). Classes with `break_momentum` 0 (`tree_small`, `fence`) are `contact_break`: any overlap breaks them (cause `contact`), `speed x keep` once; no minimum speed or weight.
+  A tree without a class: round 2 (no speed loss, `speed_keep` 1). `ObstacleDef.pending` marks an obstacle noted this tick: it pushes nobody any more (two hulls in one tick: one event). Tanks
+  never lose hit points. A tank without `weight_t` (0) is solid to every momentum class.
+- **Events.** `scenery_broken` gains `crush` ("" without a class), `impact_mps` (rams and contacts of a tank, else 0), `speed_keep` (the factor applied, else 1); `scenery_damaged
+  {id, kind, crush, cause "shell" | "ram", by, by_unit?, hp_frac, point, dir_deg, impact_mps}` is sent for every damage that did not break (a shell on a wall or house too); `collision`
+  (tank vs obstacle) gains `impact_mps` (the approach speed before the slowdown). `hp_mult` scales the kind's `hp` for rams and shells alike.
+- **Wave vehicles:** `ObstacleDef.unit_break` (every tree and fence whatever its class; a wall never) is let into by `unit_hull_clear` and broken on contact (cause `contact`, `by` -1).
+- **Hash:** `MatchState.scenery_touched` (ids whose hit points or broken flag ever changed) is all the state hash looks at, sorted by id; an intact map hashes like one without scenery (the
+  round-2 hash of lanes_03 changed with it, no other map). `Scenery.setup` still fills `scenery_hp` for every breakable (6000 entries, once per match).
+- **Bots** (`BotNav.new(map, profile, def, cruise_frac)`; `DuelBot` passes its tank and `rules/scenery.json crush.bot_cruise_frac`, 0.6, estimated): an obstacle is **passable** (no entry, no
+  cover, no detour corner) when it yields to any hull or when `weight_t >= min_weight_t` and `weight_t x (cruise_frac x max_fwd) x (1 + crush) >= break_momentum`; everything else is a
+  solid entry (a large lone tree for a light bot, so it steers round). Trees with a `group` that `map.tree_groups` outlines are **never entries**: the outline (convex pieces, concave ones
+  are split by `Geometry2D.decompose_polygon_in_convex`) is the steering obstacle while the group is solid for that tank and has a standing tree; the last broken tree removes it (`refresh()`
+  counts the group down from `tree_break_log`; `refresh()` returns true only on a `version` change). `DuelBot._high` (cover, drive lines) leaves out every breakable tree. Bots never ram on
+  purpose; wave movement is unchanged.
+- **Numbers** (all in data, estimated): see `rules/scenery.json crush`; `dozer_blade` 350 gold, `crush` +0.5, `crush_keep` +0.5, `speed` -4 %, caps `crush` 1.0 / `crush_keep` 0.8 (absolute);
+  `mobility.weight_t` = the historical weight on all 21 tanks (a hull step may set its own).
+- **Perf** (headless, 3v3 `normal` bots, loaded 4-core machine, so only ratios mean something): `lanes_03` with 6039 tree obstacles (coder C's converted map) costs the same per tick as the
+  round-2 map with forest polygons (4.6 vs 4.6 ms/tick quiet, 11.6 vs 12.4 under load 8); the synthetic 5250-tree `lanes_01` (`test_crush_perf.gd`) costs +10 % (2.21 -> 2.44 ms/tick); a Tiger
+  through a 2400-tree lattice (3 m spacing) breaks 26 trees and drives 82 m in 20 s at 0.18 ms/tick.
+- **Not done / open:** bots at cruise cannot tell a forest they could crush from one that stalls them (a Tiger in a 3 m lattice averages ~4 m/s, keep 0.35-0.75 per tree); the
+  numbers are first guesses. `BotNav` entries for lone large trees are linear lists (hundreds are fine; the converted lanes_03 groups its forests, so only lone trees count).
