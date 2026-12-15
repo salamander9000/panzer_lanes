@@ -232,6 +232,64 @@ def smooth(pts, step=3.0):
 	return out
 
 
+def fillet(pts, radius=16.0, step=2.0):
+	"""The polyline `pts` with every interior vertex replaced by a circular arc (tangent to both legs) of `radius`; where two vertices share a short leg their tangent
+	lengths are scaled down to fit 90 % of it; resampled every `step` m. Real hulls cut corners (pure pursuit) and two Tigers meeting need room, so a drive route has
+	no sharp vertex."""
+	pts = [tuple(q) for q in pts]
+	n = len(pts)
+	legs = []
+	for i in range(n - 1):
+		d = (pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1])
+		l = math.hypot(*d)
+		legs.append((l, (d[0] / max(l, 1e-9), d[1] / max(l, 1e-9))))
+	phi = [0.0] * n
+	t = [0.0] * n
+	for i in range(1, n - 1):
+		cosp = max(-1.0, min(1.0, legs[i - 1][1][0] * legs[i][1][0] + legs[i - 1][1][1] * legs[i][1][1]))
+		phi[i] = math.acos(cosp)
+		t[i] = radius * math.tan(phi[i] / 2.0) if phi[i] > math.radians(1.5) else 0.0
+	for _ in range(3):  # share short legs
+		for i in range(n - 1):
+			tot = t[i] + t[i + 1]
+			if tot > 0.9 * legs[i][0] and tot > 1e-9:
+				k = 0.9 * legs[i][0] / tot
+				t[i] *= k
+				t[i + 1] *= k
+	out = [pts[0]]
+	for i in range(1, n - 1):
+		b_ = pts[i]
+		if t[i] < 1e-6:
+			out.append(b_)
+			continue
+		u1, u2 = legs[i - 1][1], legs[i][1]
+		r_eff = t[i] / math.tan(phi[i] / 2.0)
+		p0 = (b_[0] - u1[0] * t[i], b_[1] - u1[1] * t[i])
+		p1 = (b_[0] + u2[0] * t[i], b_[1] + u2[1] * t[i])
+		cross_ = u1[0] * u2[1] - u1[1] * u2[0]
+		nrm = (-u1[1], u1[0]) if cross_ > 0 else (u1[1], -u1[0])
+		cen = (p0[0] + nrm[0] * r_eff, p0[1] + nrm[1] * r_eff)
+		a0 = math.atan2(p0[1] - cen[1], p0[0] - cen[0])
+		a1 = math.atan2(p1[1] - cen[1], p1[0] - cen[0])
+		da = (a1 - a0 + math.pi) % (2 * math.pi) - math.pi
+		m = max(2, int(abs(da) * r_eff / step))
+		for k in range(m + 1):
+			ang = a0 + da * k / m
+			out.append((cen[0] + r_eff * math.cos(ang), cen[1] + r_eff * math.sin(ang)))
+	out.append(pts[-1])
+	res = [out[0]]
+	for q in out[1:]:
+		while True:
+			d = math.hypot(q[0] - res[-1][0], q[1] - res[-1][1])
+			if d < step:
+				break
+			f = step / d
+			res.append((res[-1][0] + (q[0] - res[-1][0]) * f, res[-1][1] + (q[1] - res[-1][1]) * f))
+	if math.hypot(out[-1][0] - res[-1][0], out[-1][1] - res[-1][1]) > 0.3:
+		res.append(out[-1])
+	return res
+
+
 def poly_len(pts):
 	return sum(math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) for i in range(len(pts) - 1))
 
@@ -337,6 +395,8 @@ def strip_of(o):
 # --------------------------------------------------------------------------------------------------------------
 # the plan: a list of pieces / streets / decals in the north frame, built by small helpers
 # --------------------------------------------------------------------------------------------------------------
+ROUTE_R = 30.0  # fillet radius of the drive routes at every vertex (m)
+BEND_CLEAR = 14.5  # clear width required where a (filleted) drive route bends (two Tigers meeting; real drives pass with >= 15 m), straight: the street's own
 STREET_REQ = {"main": 14.0, "through": 13.0, "side": 9.0, "court": 7.0}  # clear width between solid things (main street: two big hulls pass)
 STREET_W = {"main": 8.0, "through": 7.5, "side": 6.5, "court": 5.0}  # painted width of the surfaced street decal
 
@@ -441,6 +501,11 @@ class Plan:
 			self.runs.append(dict(id="%s_%d" % (prefix, k + 1), role=role, kind=kind, c=c, size=(round(ln, 1), r.get("t", WALL_T)), h=norm_deg(direction - 90.0), height_m=r["h"]))
 			s_ += ln + 0.2
 		return n
+
+	def corner_near(self, pid, target):
+		"""The corner of building `pid` nearest to `target` (frame coordinates)."""
+		pc = next(x for x in self.pieces if x["id"] == pid)
+		return min(gm.box_poly(pc["c"], pc["size"][:2], heading_of(pc)), key=lambda q: math.hypot(q[0] - target[0], q[1] - target[1]))
 
 	def corner(self, pid, k):
 		"""Corner k (0..3) of building `pid` (frame coordinates)."""
@@ -626,8 +691,8 @@ def layout_north():
 	p = Plan("Street village")
 	M = [(-72.5, -124.5), (-62.0, -127.0), (-48.0, -128.3), (-30.0, -128.8), (-10.0, -128.6), (10.0, -128.6), (30.0, -128.8), (48.0, -128.0), (60.0, -126.0), (70.5, -124.5)]
 	RS = [(-3.0, -95.0), (-3.5, -110.0), (-3.0, -122.0), (-3.0, -128.6)]
-	F1 = [(-64.0, -127.4), (-67.0, -140.0), (-68.5, -155.0), (-65.5, -165.0), (-60.0, -171.5)]
-	F2 = [(66.0, -125.8), (68.0, -140.0), (68.0, -155.0), (66.0, -166.0), (64.0, -172.0)]
+	F1 = [(-64.0, -127.4), (-70.0, -152.0), (-61.0, -171.5)]
+	F2 = [(66.0, -125.8), (67.0, -150.0), (64.0, -172.0)]
 	p.street("main", M, "main", 9.0)
 	p.street("rue_sud", RS, "through", 7.5)
 	p.street("f1", F1, "through", 7.5)
@@ -639,36 +704,37 @@ def layout_north():
 	p.entry("L3", "lane", (70.5, -124.5), 145.0, 14.0)
 	p.entry("F1", "flank", (-60.0, -171.5), 0.0, 10.0)
 	p.entry("F2", "flank", (64.0, -172.0), 0.0, 10.0)
-	p.route("main_flank_w", RS + M[3:5] + [(-10.0, -128.6)][:0] + list(reversed(M[:4]))[1:] + F1[0:], 14.0)
-	p.route("main_flank_e", RS + M[5:7] + M[7:9] + F2[0:], 14.0)
-	p.route("lane_w_flank", [M[0], M[1], F1[0]] + F1[1:], 14.0)
-	p.route("lane_e_flank", [M[-1], M[-2], F2[0]] + F2[1:], 14.0)
-	p.route("main_lane_lane", M, 14.0)
+	p.route("main_flank_w", [(-3.0, -95.0), (-3.0, -128.6), (-30.0, -128.8), (-64.0, -127.6)] + F1[1:], 14.0)
+	p.route("main_flank_e", [(-3.0, -95.0), (-3.0, -128.6), (10.0, -128.6), (30.0, -128.8), (48.0, -128.0), (66.0, -125.9)] + F2[1:], 14.0)
+	p.route("lane_w_flank", [M[0], (-64.0, -127.6)] + F1[1:], 14.0)
+	p.route("lane_e_flank", [M[-1], (66.0, -125.9)] + F2[1:], 14.0)
+	p.route("main_lane_lane", [M[0], M[3], M[6], M[-1]], 14.0)
 	# --- the square: inn at the head, a house either side with its door to the square, the well at the edge ---
 	p.piece("inn", "inn", (0.0, -154.0), 180.0, rem=1)
 	p.piece("sq_w", "cottage", (-21.2, -143.0), 90.0)
 	p.piece("sq_e", "farmhouse", (22.5, -143.5), 270.0)
 	p.prop("vk_well", (-11.0, -150.0))
 	# --- terraces north of the main street (doors south), west and east of the square; south of it, west and east of the rue_sud ---
-	p.row("tn_w", "main", 27.5, -1, 8.5, ["cottage", "timber"])
-	p.row("tn_e", "main", 119.7, -1, 8.5, ["timber", "cottage"])
-	p.row("ts_w", "main", 47.0, 1, 8.5, ["cottage", "cottage"])
-	p.row("ts_e", "main", 99.0, 1, 8.5, ["timber", "cottage", "timber"])
+	p.row("tn_w", "main", 30.0, -1, 8.5, ["timber"])
+	p.row("tn_e", "main", 116.0, -1, 8.5, ["timber"])
+	p.row("ts_w", "main", 39.7, 1, 8.5, ["cottage", "cottage"])
+	p.row("ts_e", "main", 99.0, 1, 8.5, ["timber", "cottage"])
 	# --- farm buildings behind the terraces (barn on the back of each plot, a lean-to against it) ---
-	p.piece("tn_w_barn", "barn_timber", (-51.5, -159.0), 180.0)
+	p.piece("tn_w_barn", "barn_timber", (-50.0, -157.5), 180.0)
 	p.piece("tn_e_barn", "barn", (50.0, -159.2), 180.0)
 	p.piece("tn_e_shed", "lean_to", (37.6, -160.0), 180.0)
 	# --- the back plots: straight fences from house corner to barn corner, closed on the sides ---
 	pf = "fence_paling"
-	p.link("fence", "fb_w1", (-57.9, -143.8), (-58.5, -154.7), pf)
-	p.link("fence", "fb_w2", (-44.5, -154.7), (-34.2, -154.7), pf)
-	p.link("fence", "fb_w3", (-34.2, -154.7), (-34.5, -145.5), pf)
-	p.link("fence", "fb_e1", (36.4, -145.5), (36.4, -154.4), pf)
-	p.link("fence", "fb_e2", (36.4, -154.4), (42.0, -154.4), pf)
-	p.link("fence", "fb_e3", (58.0, -154.4), (59.8, -154.4), pf)
-	p.link("fence", "fb_e4", (59.8, -154.4), (59.8, -143.1), pf)
-	p.link("wall", "wall_lw", (-34.1, -137.2), (-25.4, -137.3), end_gap=0.5)
-	p.link("wall", "wall_le", (27.3, -136.8), (35.6, -137.4), end_gap=0.5)
+	nb = p.corner_near("tn_w_barn", (-64.0, -150.0))
+	hw = p.corner_near("tn_w_1", (-64.0, -148.0))
+	be = p.corner_near("tn_w_barn", (-30.0, -150.0))
+	he = p.corner_near("tn_w_1", (-30.0, -148.0))
+	nb2 = p.corner_near("tn_e_barn", (30.0, -150.0))
+	hw2 = p.corner_near("tn_e_1", (30.0, -148.0))
+	be2 = p.corner_near("tn_e_barn", (70.0, -150.0))
+	he2 = p.corner_near("tn_e_1", (70.0, -148.0))
+	p.link("fence", "fl_w", p.corner_near("tn_w_1", (-25.0, -137.0)), p.corner_near("sq_w", (-40.0, -137.0)), pf, end_gap=0.6)
+	p.link("fence", "fl_e", p.corner_near("sq_e", (40.0, -137.0)), p.corner_near("tn_e_1", (25.0, -137.0)), pf, end_gap=0.6)
 	p.orchard((-31.0, -163.0, -13.0, -153.0), 8.0, 1)
 	p.orchard((13.0, -163.0, 30.0, -153.0), 8.0, 2)
 	p.prop("vk_woodpile", Plan.grid((-58.0, -154.0, -34.0, -146.0)), 90.0)
@@ -691,27 +757,29 @@ def layout_south():
 	the north-west branch to the flank track; a track from the bend runs east with a branch to the flank track. Farm courts (house + barn + shed round a yard, hedge + gate to the lane),
 	cottages front the lane, hedged orchards and fields, a well on a green at the fork with the largest farmhouse facing it."""
 	p = Plan("Bocage hamlet")
-	MAIN = [(22.0, -95.0), (21.0, -106.0), (16.0, -116.0), (8.0, -125.0), (-4.0, -132.0), (-16.0, -137.0), (-28.0, -140.5), (-36.0, -143.0)]
+	J = (22.0, -122.0)
+	MAIN = [(10.0, -95.0), (16.0, -108.0), J, (12.0, -130.0), (0.0, -134.0), (-12.0, -138.0), (-24.0, -141.0), (-36.0, -143.0)]
 	WB = [(-36.0, -143.0), (-48.0, -138.5), (-60.0, -131.5), (-72.5, -125.0)]
 	NB = [(-36.0, -143.0), (-44.0, -148.5), (-49.0, -158.0), (-50.5, -165.0), (-52.0, -170.5)]
-	ET = [(16.0, -116.0), (28.0, -113.5), (44.0, -114.5), (58.0, -118.5), (70.5, -124.5)]
-	FB = [(44.0, -114.5), (46.0, -128.0), (44.0, -143.0), (42.0, -158.0), (40.0, -171.5)]
+	ET = [J, (56.0, -121.0), (70.5, -124.5)]
+	FB = [J, (32.0, -154.0), (38.0, -171.5)]
 	p.street("main", MAIN, "through", 7.0)
 	p.street("wb", WB, "through", 7.0)
 	p.street("nb", NB, "through", 7.0)
 	p.street("et", ET, "through", 7.0)
 	p.street("fb", FB, "through", 7.0)
 	p.centre = (-36.0, -143.0)
-	p.entry("L1", "lane", (22.0, -95.0), 180.0, 10.0)
+	p.entry("L1", "lane", (10.0, -95.0), 180.0, 10.0)
 	p.entry("L2", "lane", (-72.5, -125.0), 215.0, 10.0)
 	p.entry("L3", "lane", (70.5, -124.5), 145.0, 10.0)
 	p.entry("F1", "flank", (-52.0, -170.5), 0.0, 10.0)
-	p.entry("F2", "flank", (40.0, -171.5), 0.0, 10.0)
+	p.entry("F2", "flank", (38.0, -171.5), 0.0, 10.0)
 	p.route("lane_nw", MAIN + NB[1:], 13.0)
 	p.route("lane_w", MAIN + WB[1:], 13.0)
-	p.route("lane_ne", MAIN[:3] + ET[1:3] + FB[1:], 13.0)
+	p.route("lane_ne", MAIN[:3] + FB[1:], 13.0)
 	p.route("track_e", MAIN[:3] + ET[1:], 13.0)
 	p.route("w_nw", list(reversed(WB)) + NB[1:], 13.0)
+	p.route("l3_f2", list(reversed(ET)) + FB[1:], 13.0)
 	p.piece("fork_farm", "farmhouse", (-20.0, -154.0), 180.0)
 	p.prop("vk_well", (-31.0, -148.5))
 	p.decal("green", "garden", (-30.0, -147.0), (20.0, 14.0), 0.0)
@@ -728,19 +796,17 @@ def layout_south():
 	p.run("hedge", "hedge_f2_w", (51.8, -163.0), 180.0, [16.8, ("gap", 11.0)])
 	p.link("hedge", "hedge_f2_s", (53.2, -132.4), (59.8, -132.6), end_gap=0.2)
 	# --- cottages front the lane on its north side, a hedged orchard behind the bend, plot hedge beside the fork farm ---
-	p.row("s_cot", "main", 50.0, 1, 8.5, ["cottage"])
 	p.piece("f2_shed", "outbuilding", (68.5, -160.0), 180.0)
 	p.rect_hedge("hedge_fw", -77.5, -158.0, -62.0, -143.0, gates={"e": [(4.0, 8.0)]})
 	p.decal("field_w", "field", (-70.0, -150.5), (17.0, 16.0), 0.0)
-	p.decal("orchard_floor", "garden", (25.0, -147.0), (17.0, 24.0), 0.0)
+	p.decal("orchard_floor", "garden", (13.0, -150.0), (17.0, 16.0), 0.0)
 	p.prop("vk_cart_farm", [(-25.0, -118.0), (-20.0, -117.5), (-28.0, -117.0)], 20.0)
 	p.prop("vk_woodpile", [(-10.0, -112.0), (-12.0, -110.0), (-30.0, -108.0)], 0.0)
 	p.prop("vk_trough", [(-28.0, -114.0), (-12.0, -116.0)], 0.0)
 	p.prop("vk_laundry_line", [(56.0, -149.0), (55.5, -146.0), (57.0, -153.0)], 90.0)
 	p.prop("vk_woodpile", [(70.5, -152.0), (70.0, -154.0)], 0.0)
-	p.rect_hedge("hedge_o", 17.0, -158.8, 33.5, -134.0, gates={"s": [(5.5, 8.0)]})
-	p.orchard((20.0, -155.0, 31.0, -137.0), 8.0, 7)
-	p.route("l3_f2", list(reversed(ET[2:])) + FB[1:], 13.0)
+	p.rect_hedge("hedge_o", 3.0, -158.8, 19.0, -142.0, gates={"s": [(4.0, 8.0)]})
+	p.orchard((7.0, -155.0, 19.0, -145.0), 8.0, 7)
 	return p
 
 
@@ -960,7 +1026,7 @@ def realise(tag):
 	trees = [dict(id="vil_%s_tree_%d" % (tag, i + 1), c=_wpt(tag, t)) for i, t in enumerate(frame_trees)]
 	ent = [dict(id=e["id"], side=e["side"], point=list(_wpt(tag, e["point"])), dir_deg=gm.r1((e["dir"] + (180.0 if LAYOUTS[tag] else 0.0)) % 360.0), width_m=e["width"]) for e in plan.entries]
 	streets = [dict(id=s["id"], kind=s["kind"], width_m=s["width"], clear_m=STREET_REQ[s["kind"]], points=[list(_wpt(tag, q)) for q in s["line"]]) for s in plan.streets]
-	routes = [dict(id=r["id"], kind="village", **{"pass": r["pass_"]}, width_m=r["width"], points=[list(_wpt(tag, q)) for q in smooth(r["pts"], 2.0)]) for r in plan.routes]
+	routes = [dict(id=r["id"], kind="village", **{"pass": r["pass_"]}, width_m=r["width"], points=[list(_wpt(tag, q)) for q in fillet(r["pts"], ROUTE_R, 2.0)]) for r in plan.routes]
 	dressing = [dict(id="vil_%s_dr_%d" % (tag, k + 1), prop=pr, center=list(_wpt(tag, c)), heading_deg=gm.r1(th(tag, h)), size=list(KIT[pr]["footprint_m"]) if pr in KIT else None) for k, (pr, c, h) in enumerate(_resolve_dressing(plan, {o["id"]: o for o in obs}, tag))]
 	info.update(trees_spec=trees, entries=ent, streets=streets, drive_routes=routes, dressing=dressing)
 	return dict(obstacles=obs, grounds=gr, info=info)
@@ -1180,6 +1246,16 @@ def checks(m, tags=("n", "s")):
 			wh, wd = sweep_line(polys_all, [tuple(p) for p in r["points"]])
 			if wh[0] < SWEEP_CLEAR:
 				errs.append("village %s: route %s passes %.2f m from %s near (%.0f, %.0f) with the largest hull (>= %.1f m)" % (tag, r["id"], wh[0], wh[2], wh[1][0], wh[1][1], SWEEP_CLEAR))
+		# bends of the filleted drive routes: more clear width where two Tigers meet in a curve
+		for r in info["drive_routes"]:
+			pts = [tuple(p_) for p_ in r["points"]]
+			cl = street_clearance(polys_all, pts, 2.0)
+			for i in range(len(cl)):
+				a_, b_, c_ = pts[max(0, i - 4)], pts[i], pts[min(len(pts) - 1, i + 4)]
+				h1, h2 = math.atan2(b_[0] - a_[0], b_[1] - a_[1]), math.atan2(c_[0] - b_[0], c_[1] - b_[1])
+				if abs((h2 - h1 + math.pi) % (2 * math.pi) - math.pi) > math.radians(12) and cl[i][1] < BEND_CLEAR - 1e-6:
+					errs.append("village %s: route %s bends with only %.1f m clear at (%.0f, %.0f) next to %s (>= %.0f m)" % (tag, r["id"], cl[i][1], b_[0], b_[1], cl[i][2], BEND_CLEAR))
+					break
 		# every entry is the end of a route and the routes reach all of them
 		ends = {}
 		for r in info["drive_routes"]:
