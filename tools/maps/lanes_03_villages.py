@@ -74,15 +74,24 @@ SIZE_VAR = (0.96, 1.0, 1.04, 1.08)  # deterministic size variety (the kit allows
 
 
 def _load_manifest():
-	"""data/view/village_kit.json (the village kit r2 manifest) -> {kit id: asset}; empty when the file is missing (the numbers above are then the contract values)."""
-	try:
-		m = json.loads((Path(__file__).resolve().parents[2] / "data" / "view" / "village_kit.json").read_text())
-		return {a["id"]: a for a in m["assets"]}
-	except Exception:
-		return {}
+	"""data/view/village_kit.json (the village kit r2 manifest) -> {kit id: asset}. The manifest is the source of truth (sizes, remnant boxes): a missing or broken file raises."""
+	path = Path(__file__).resolve().parents[2] / "data" / "view" / "village_kit.json"
+	m = json.loads(path.read_text())  # FileNotFoundError / JSONDecodeError propagate
+	assets = {a["id"]: a for a in m["assets"]}  # KeyError when the manifest has no `assets` list / an asset has no `id`
+	for a in assets.values():
+		if "footprint_m" not in a or "height_m" not in a:
+			raise ValueError("village_kit.json: asset %s has no footprint_m / height_m" % a["id"])
+	return assets
+
+
+def _thin_tile_max():
+	"""`map.kit.village_kit_defaults.thin_tile_max_thickness_m` of data/view/world.json: the deepest a fence box may be (a thin tile prop stretched deeper reads as planks)."""
+	w = json.loads((Path(__file__).resolve().parents[2] / "data" / "view" / "world.json").read_text())
+	return float(w["map"]["kit"]["village_kit_defaults"]["thin_tile_max_thickness_m"])
 
 
 KIT = _load_manifest()
+THIN_TILE_MAX = _thin_tile_max()
 
 
 def _apply_manifest():
@@ -99,7 +108,7 @@ def _apply_manifest():
 		if r["look"] in ("wall", "fence") and a.get("segment_m"):
 			r["segment_m"] = float(a["segment_m"])
 		if r["look"] == "fence":
-			r["t"] = min(r.get("t", 0.3), 0.45)
+			r["t"] = min(r.get("t", 0.3), THIN_TILE_MAX)
 
 
 _apply_manifest()
@@ -107,15 +116,8 @@ _apply_manifest()
 
 def _kit_props():
 	"""Kit ids the validator accepts for an obstacle `prop`: world.json map.kit.props plus data/view/village_kit_ids.json (the village kit r2 contract ids)."""
-	out = set()
-	try:
-		out |= set(json.loads((ROOT / "data" / "view" / "world.json").read_text())["map"]["kit"]["props"].keys())
-	except Exception:
-		pass
-	try:
-		out |= set(json.loads((ROOT / "data" / "view" / "village_kit_ids.json").read_text())["props"])
-	except Exception:
-		pass
+	out = set(json.loads((ROOT / "data" / "view" / "world.json").read_text())["map"]["kit"]["props"].keys())
+	out |= set(json.loads((ROOT / "data" / "view" / "village_kit_ids.json").read_text())["props"])
 	return out
 
 
@@ -701,6 +703,10 @@ class Plan:
 		"""A pair of gateposts (decoration) closing a wall end: `c` = centre on the wall's end line, `h` = compass-90 heading of the wall."""
 		self.posts.append(("vk_gateposts_stone", c, h))
 
+	def fixed(self, prop, c, h=0.0):
+		"""A decorative prop at exactly `c` (no candidate search; `checks` still verifies it is off streets, routes, strips and obstacles)."""
+		self.posts.append((prop, c, h))
+
 	def prop(self, prop, c, h=0.0):
 		"""A decorative kit prop (no collider). `c` = a centre or a list of candidate centres (the first free one is used)."""
 		self.dressing.append((prop, c, h))
@@ -765,7 +771,9 @@ def layout_north():
 	p.piece("inn", "inn", (0.0, -154.0), 180.0, rem=1)
 	p.piece("sq_w", "cottage", (-21.2, -143.0), 90.0)
 	p.piece("sq_e", "farmhouse", (21.5, -143.5), 270.0)
-	p.prop("vk_well", (-11.0, -150.0))
+	p.fixed("vk_well", (-11.5, -134.6))  # the well at the west edge of the square, off the drive line
+	p.fixed("vk_cart_farm", (12.5, -137.0), 12.0)
+	p.fixed("vk_trough", (-8.5, -137.0), 0.0)
 	# --- terraces north of the main street (doors south), west and east of the square; south of it, west and east of the rue_sud ---
 	p.row("tn_w", "main", 30.0, -1, 8.5, ["timber"])
 	p.row("tn_e", "main", 116.0, -1, 8.5, ["timber"])
@@ -781,89 +789,91 @@ def layout_north():
 	# --- farm buildings behind the terraces (barn on the back of each plot, a lean-to against it) ---
 	p.piece("tn_w_barn", "barn_timber", (-51.2, -157.5), 180.0)
 	p.piece("tn_e_barn", "barn_timber", (51.5, -159.2), 180.0)
-	# --- the back plots: straight fences from house corner to barn corner, closed on the sides ---
+	# --- the back plots: closed by house backs, barn fronts, the plot wall (east / west side) and straight fences; a cart gate between the plot wall and the barn ---
 	pf = "fence_paling"
-	nb = p.corner_near("tn_w_barn", (-64.0, -150.0))
-	hw = p.corner_near("tn_w_1", (-64.0, -148.0))
-	be = p.corner_near("tn_w_barn", (-30.0, -150.0))
-	he = p.corner_near("tn_w_1", (-30.0, -148.0))
-	nb2 = p.corner_near("tn_e_barn", (30.0, -150.0))
-	hw2 = p.corner_near("tn_e_1", (30.0, -148.0))
-	be2 = p.corner_near("tn_e_barn", (70.0, -150.0))
-	he2 = p.corner_near("tn_e_1", (70.0, -148.0))
+	p.link("fence", "fp_w1", (-58.2, -153.0), (-58.2, -144.6), pf, end_gap=0.2)  # barn SW corner -> south
+	p.link("fence", "fp_w2", (-58.2, -144.6), (-49.7, -144.6), pf, end_gap=0.2)  # -> the house's west face
+	p.post((-40.4, -153.6), 90.0)  # gateposts of the plot's cart gate (between the plot wall's post and the barn)
+	p.link("fence", "fp_e1", (58.7, -154.0), (58.7, -144.6), pf, end_gap=0.2)
+	p.link("fence", "fp_e2", (58.7, -144.6), (50.3, -144.6), pf, end_gap=0.2)
+	p.post((40.8, -155.0), 90.0)
 	p.link("fence", "fl_w", p.corner_near("tn_w_1", (-25.0, -137.0)), p.corner_near("sq_w", (-40.0, -137.0)), pf, end_gap=0.6)
 	p.link("fence", "fl_e", p.corner_near("sq_e", (40.0, -137.0)), p.corner_near("tn_e_1", (25.0, -137.0)), pf, end_gap=0.6)
 	p.orchard((-31.0, -163.0, -13.0, -153.0), 8.0, 1)
 	p.orchard((13.0, -163.0, 30.0, -153.0), 8.0, 2)
-	p.prop("vk_woodpile", Plan.grid((-58.0, -154.0, -34.0, -146.0)), 90.0)
-	p.prop("vk_laundry_line", Plan.grid((-58.0, -153.0, -34.0, -146.0), 3.0), 0.0)
-	p.prop("vk_cart_farm", Plan.grid((36.0, -154.0, 60.0, -146.0), 2.5), 15.0)
-	p.prop("vk_trough", Plan.grid((36.0, -154.0, 60.0, -146.0), 2.0), 0.0)
-	p.prop("vk_trough", Plan.grid((-16.0, -152.0, -9.0, -144.0), 1.5), 0.0)
-	p.prop("vk_woodpile", Plan.grid((36.0, -154.0, 60.0, -146.0), 2.5), 0.0)
-	p.prop("vk_laundry_line", Plan.grid((-38.0, -111.0, -12.0, -102.0), 3.0), 0.0)
-	p.prop("vk_woodpile", Plan.grid((6.0, -111.0, 42.0, -102.0), 2.5), 0.0)
-	p.prop("vk_cart_farm", Plan.grid((-38.0, -111.0, -12.0, -102.0), 3.0), 10.0)
-	p.prop("vk_laundry_line", Plan.grid((6.0, -111.0, 42.0, -102.0), 3.0), 0.0)
-	p.decal("plot_w", "garden", (-46.2, -150.0), (25.0, 10.0), 0.0)
-	p.decal("plot_e", "garden", (48.0, -150.0), (24.0, 10.0), 0.0)
+	p.decal("plot_w", "garden", (-47.3, -149.0), (21.5, 8.2), 0.0)
+	p.decal("plot_e", "garden", (47.7, -149.0), (21.6, 8.2), 0.0)
+	p.prop("vk_woodpile", Plan.grid((-56.0, -152.5, -38.0, -146.0), 1.5), 90.0)
+	p.prop("vk_laundry_line", Plan.grid((-56.0, -152.0, -38.0, -146.0), 2.0), 0.0)
+	p.prop("vk_cart_farm", Plan.grid((38.0, -153.0, 57.0, -146.0), 1.5), 15.0)
+	p.prop("vk_trough", Plan.grid((38.0, -153.0, 57.0, -146.0), 1.5), 0.0)
+	p.prop("vk_woodpile", Plan.grid((38.0, -153.0, 57.0, -146.0), 1.5), 0.0)
 	return p
 
 
 def layout_south():
-	"""Bocage hamlet: one bending sunken lane (hedges close along both sides, gaps for gates) from the lane side to a fork in the west; the west branch goes on to the lane,
-	the north-west branch to the flank track; a track from the bend runs east with a branch to the flank track. Farm courts (house + barn + shed round a yard, hedge + gate to the lane),
-	cottages front the lane, hedged orchards and fields, a well on a green at the fork with the largest farmhouse facing it."""
+	"""Bocage hamlet (composition 06): ONE bending sunken lane with two forks, no crossroads. From the lane entry L1 it bends to a first fork J (north-east branch straight on to the flank
+	track F2, north-west branch on), and the north-west branch forks again at K (west branch to the lane entry L2, north branch to the flank track F1). Houses stand 8-9 m from the
+	street centre line with their doors to it; farm courts (house + barn + shed round a yard) are closed by hedges, walls and gates; the largest farmhouse faces a small green at K with
+	the well on its edge; a hedged orchard plot and a hedged field with an orchard."""
 	p = Plan("Bocage hamlet")
-	J = (22.0, -122.0)
-	MAIN = [(10.0, -95.0), (16.0, -108.0), J, (12.0, -130.0), (0.0, -134.0), (-12.0, -138.0), (-24.0, -141.0), (-36.0, -143.0)]
-	WB = [(-36.0, -143.0), (-48.0, -138.5), (-60.0, -131.5), (-72.5, -125.0)]
-	NB = [(-36.0, -143.0), (-44.0, -148.5), (-49.0, -158.0), (-50.5, -165.0), (-52.0, -170.5)]
-	ET = [J, (56.0, -121.0), (70.5, -124.5)]
-	FB = [J, (32.0, -154.0), (38.0, -171.5)]
+	J = (24.0, -126.0)
+	K = (-36.0, -143.0)
+	MAIN = [(10.0, -95.0), (14.0, -106.0), (20.0, -116.0), J]
+	NW = [J, (0.0, -138.5), (-14.0, -141.0), (-26.0, -142.5), K]
+	WB = [K, (-48.0, -138.5), (-60.0, -131.5), (-72.5, -125.0)]
+	NB = [K, (-44.0, -148.5), (-49.0, -158.0), (-50.5, -165.0), (-52.0, -170.5)]
+	FB = [J, (30.5, -150.0), (38.0, -171.5)]
 	p.street("main", MAIN, "through", 7.0)
+	p.street("nw", NW, "through", 7.0)
 	p.street("wb", WB, "through", 7.0)
 	p.street("nb", NB, "through", 7.0)
-	p.street("et", ET, "through", 7.0)
 	p.street("fb", FB, "through", 7.0)
-	p.centre = (-36.0, -143.0)
+	p.centre = K
 	p.entry("L1", "lane", (10.0, -95.0), 180.0, 10.0)
 	p.entry("L2", "lane", (-72.5, -125.0), 215.0, 10.0)
-	p.entry("L3", "lane", (70.5, -124.5), 145.0, 10.0)
 	p.entry("F1", "flank", (-52.0, -170.5), 0.0, 10.0)
 	p.entry("F2", "flank", (38.0, -171.5), 0.0, 10.0)
-	p.route("lane_nw", MAIN + NB[1:], 13.0)
-	p.route("lane_w", MAIN + WB[1:], 13.0)
-	p.route("lane_ne", MAIN[:3] + FB[1:], 13.0)
-	p.route("track_e", MAIN[:3] + ET[1:], 13.0)
+	p.route("lane_nw", MAIN + NW[1:] + NB[1:], 13.0)
+	p.route("lane_w", MAIN + NW[1:] + WB[1:], 13.0)
+	p.route("lane_ne", MAIN + FB[1:], 13.0)
 	p.route("w_nw", list(reversed(WB)) + NB[1:], 13.0)
-	p.route("l3_f2", list(reversed(ET)) + FB[1:], 13.0)
+	p.route("l2_f2", list(reversed(WB)) + list(reversed(NW))[1:] + FB[1:], 13.0)
+	# --- the fork K: a small green with the well ON its edge, the largest farmhouse (plaster farm, tile roof) facing it ---
 	p.piece("fork_farm", "farmhouse", (-20.0, -154.0), 180.0)
-	p.prop("vk_well", (-31.0, -148.5))
-	p.decal("green", "garden", (-30.0, -147.0), (20.0, 14.0), 0.0)
-	# --- Farm 1 (south of the bend): barn on the south, house on the east, lean-to on the west; hedge to the lane with a gate ---
-	p.piece("f1_barn", "barn_ht", (-22.5, -108.5), 0.0)
-	p.piece("f1_house", "farmhouse", (-2.0, -112.8), 270.0)
-	p.piece("f1_shed", "lean_to", (-32.2, -116.0), 90.0)
-	p.decal("f1_court", "yard", (-20.0, -118.0), (30.0, 16.0), 0.0)
-	p.run("wall", "wall_f1", (-33.9, -120.8), 90.0, [6.5, ("gap", 12.6), 7.9])
-	# --- Farm 2 (east of the north-east branch): house on the north, barn on the east, lean-to on the south, hedge + gate to the road ---
-	p.piece("f2_house", "timber", (59.2, -160.0), 180.0)
-	p.piece("f2_barn", "barn_timber", (65.0, -139.5), 270.0)
-	p.decal("f2_court", "yard", (58.0, -146.0), (16.0, 28.0), 0.0)
-	p.run("wall", "wall_f2", (52.4, -162.7), 180.0, [6.5, 8.0, ("gap", 10.6), 6.6])
-	# --- cottages front the lane on its north side, a hedged orchard behind the bend, plot hedge beside the fork farm ---
-	p.piece("f2_shed", "outbuilding", (68.5, -160.0), 180.0)
+	p.fixed("vk_well", (-33.8, -149.5))
+	p.decal("green", "garden", (-27.0, -149.5), (16.0, 9.0), 0.0)
+	# --- Farm 1 (south of the north-west lane): the house fronts the lane, the barn closes the yard in the south, a lean-to beside it ---
+	p.piece("f1_house", "timber", (-24.0, -129.0), 0.0)
+	p.piece("f1_barn", "barn_ht", (-20.0, -112.0), 0.0)
+	p.piece("f1_shed", "lean_to", (-30.0, -113.0), 90.0)
+	p.decal("f1_court", "yard", (-21.0, -119.0), (20.0, 14.0), 0.0)
+	# --- Farm 2 (east of the north-east branch): the house fronts the branch, the barn on the east side of the yard ---
+	p.piece("f2_house", "farmhouse", (44.0, -148.0), 270.0)
+	p.piece("f2_barn", "barn_timber", (62.0, -145.5), 270.0)
+	p.decal("f2_court", "yard", (53.5, -147.0), (11.0, 12.0), 0.0)
+	# --- court closures: hedges end on house corners / barn faces; gates (gateposts) at the entries ---
+	p.wall_fit("wall_f1e", (-17.2, -124.8), (-17.2, -116.3), 0.3)
+	p.fixed("vk_gateposts_stone", (-31.0, -119.5), 0.0)  # the cart gate between the house and the lean-to (10 m opening)
+	p.wall_fit("wall_f2n", (48.2, -152.8), (57.1, -152.8), 0.5)
+	p.run("hedge", "hc2_s", (48.4, -141.2), 90.0, [1.5, ("gap", 6.9)])
+	# --- hedged orchard plot, hedged field with an orchard, a cottage fronting the lane ---
+	p.run("wall", "wall_on", (-3.9, -159.0), 90.0, [8.0, 6.9, 8.0])
+	p.link("hedge", "ho_w", (-4.0, -158.0), (-4.0, -149.4), end_gap=0.1)
+	p.link("hedge", "ho_e", (19.7, -158.0), (19.7, -149.4), end_gap=0.1)
+	p.run("hedge", "ho_s", (-3.9, -148.0), 90.0, [5.5, ("gap", 8.0), 9.4])
+	p.decal("orchard_floor", "garden", (7.8, -153.5), (23.0, 10.5), 0.0)
+	p.orchard((0.0, -156.0, 17.0, -150.5), 6.0, 7)
 	p.rect_hedge("hedge_fw", -77.5, -158.0, -62.0, -143.0, gates={"e": [(4.0, 8.0)]})
-	p.decal("field_w", "field", (-70.0, -150.5), (17.0, 16.0), 0.0)
-	p.decal("orchard_floor", "garden", (13.0, -150.0), (17.0, 16.0), 0.0)
-	p.prop("vk_cart_farm", [(-25.0, -118.0), (-20.0, -117.5), (-28.0, -117.0)], 20.0)
-	p.prop("vk_woodpile", [(-10.0, -112.0), (-12.0, -110.0), (-30.0, -108.0)], 0.0)
-	p.prop("vk_trough", [(-28.0, -114.0), (-12.0, -116.0)], 0.0)
-	p.prop("vk_laundry_line", [(56.0, -149.0), (55.5, -146.0), (57.0, -153.0)], 90.0)
-	p.prop("vk_woodpile", [(70.5, -152.0), (70.0, -154.0)], 0.0)
-	p.rect_hedge("hedge_o", 3.0, -158.8, 19.0, -142.0, gates={"s": [(4.0, 8.0)]})
-	p.orchard((7.0, -155.0, 19.0, -145.0), 8.0, 7)
+	p.decal("field_w", "field", (-69.8, -150.5), (14.0, 14.0), 0.0)
+	p.orchard((-75.0, -155.5, -64.5, -146.0), 7.5, 8)
+	p.row("s_cot", "main", 24.0, 1, 8.5, ["cottage"])
+	p.prop("vk_cart_farm", Plan.grid((-29.0, -123.5, -14.5, -115.0), 1.5), 20.0)
+	p.prop("vk_trough", Plan.grid((-29.0, -123.5, -14.5, -115.0), 1.5), 0.0)
+	p.prop("vk_woodpile", Plan.grid((-29.0, -123.5, -14.5, -115.0), 1.5), 0.0)
+	p.prop("vk_cart_farm", Plan.grid((49.5, -151.0, 57.5, -142.5), 1.5), 90.0)
+	p.prop("vk_woodpile", Plan.grid((49.5, -151.0, 57.5, -142.5), 1.5), 90.0)
+	p.prop("vk_trough", Plan.grid((49.5, -151.0, 57.5, -142.5), 1.5), 0.0)
 	return p
 
 
@@ -1080,6 +1090,12 @@ def realise(tag):
 			gr.append(dict(id="vil_%s_g%02d_%s" % (tag, k, s["id"]), look="street", c=_wpt(tag, ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)),
 				size=(s["width"], sl + 1.2), h=gm.r1(th(tag, compass(b[0] - a[0], b[1] - a[1])))))
 	frame_trees = list(plan.trees) + _orchard_trees(plan, {o["id"]: o for o in obs}, tag)
+	for e in plan.entries:  # surfaced street carried 5 m past each entry (out of the pocket) so the lane road / the flank track join it without a gap
+		o = dirv(e["dir"])
+		k += 1
+		wd = 9.0 if e["width"] >= 14.0 else 7.5
+		cc = (e["point"][0] + o[0] * 2.0, e["point"][1] + o[1] * 2.0)
+		gr.append(dict(id="vil_%s_g%02d_entry_%s" % (tag, k, e["id"]), look="street", c=_wpt(tag, cc), size=(wd, 6.5), h=gm.r1(th(tag, compass(o[0], o[1])))))
 	trees = [dict(id="vil_%s_tree_%d" % (tag, i + 1), c=_wpt(tag, t)) for i, t in enumerate(frame_trees)]
 	ent = [dict(id=e["id"], side=e["side"], point=list(_wpt(tag, e["point"])), dir_deg=gm.r1((e["dir"] + (180.0 if LAYOUTS[tag] else 0.0)) % 360.0), width_m=e["width"]) for e in plan.entries]
 	streets = [dict(id=s["id"], kind=s["kind"], width_m=s["width"], clear_m=STREET_REQ[s["kind"]], points=[list(_wpt(tag, q)) for q in s["line"]]) for s in plan.streets]
@@ -1340,6 +1356,18 @@ def checks(m, tags=("n", "s")):
 		gv = gap_violations(m, [o["id"] for o in mine])
 		for a_, b_, d_ in gv[:12]:
 			errs.append("village %s gap rule: %s / %s are %.1f m apart (closed < 1 m or >= 7 m)" % (tag, a_, b_, d_))
+		# facades: the door (box heading + 180 deg, kit contract) of every breakable house / barn faces the nearest street or the nearest yard / garden / path
+		refs = [tuple(q) for st in info["streets"] for q in st["points"]] + [tuple(g["c"]) for g in R["grounds"] if g["look"] in ("street", "yard", "garden", "path") and "entry" not in g["id"]]
+		for o in mine:
+			if o.get("breakable", {}).get("kind") != "house":
+				continue
+			dv = dirv(o.get("heading_deg", 0.0) + 180.0)
+			c = o["center"]
+			def faces(pts_):
+				q = min(pts_, key=lambda r_: math.hypot(r_[0] - c[0], r_[1] - c[1]))
+				return dv[0] * (q[0] - c[0]) + dv[1] * (q[1] - c[1]) > 0.0
+			if not (faces([tuple(q_) for st in info["streets"] for q_ in st["points"]]) or faces([tuple(g["c"]) for g in R["grounds"] if g["look"] in ("yard", "garden", "path") and "entry" not in g["id"]] or refs)):
+				errs.append("village %s: the facade of %s faces away from the nearest street / yard (door %.0f deg)" % (tag, o["id"], (o.get("heading_deg", 0.0) + 180.0) % 360.0))
 		# nothing overlaps (the generator's own check would fail the build)
 		others = [(o2["id"], gm.poly_of(o2)) for o2 in m["obstacles"] if o2.get("terrain") != "water"]
 		for o in mine:

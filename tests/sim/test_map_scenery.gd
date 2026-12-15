@@ -198,7 +198,13 @@ func test_two_villages_with_buildings_fences_and_different_layouts() -> void:
 ## toward a street or a yard.
 func test_villages_have_continuous_streets_paths_and_doors_to_the_street() -> void:
 	var ground: Array = _db.map("lanes_03")["ground"]
+	var dressing: Array = _db.map("lanes_03").get("dressing", [])
 	for tag in ["n", "s"]:
+		var wells := 0
+		for d: Dictionary in dressing:
+			if str(d["id"]).begins_with("vil_%s_" % tag) and str(d["prop"]) == "vk_well":
+				wells += 1
+		assert_gte(wells, 1, "village %s has its well in the map's dressing (view-only kit prop)" % tag)
 		var street: Array[Vector2] = []
 		var paths := 0
 		var yards: Array[Vector2] = []

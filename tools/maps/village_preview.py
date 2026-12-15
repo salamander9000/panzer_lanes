@@ -3,7 +3,7 @@
 
     python3 tools/maps/village_preview.py n [--out /tmp/opencode/vil/n.png] [--scale 8] [--context data/maps/lanes_03.json] [--no-context] [--no-checks]
 
-Renders village `n` / `s` alone in the NORTH-pocket frame (the south one is point-mirrored back): pocket outline, the lane, the map's other obstacles
+Renders village `n` / `s` alone in the WORLD frame (z labels are world z; the south village has the lane at the top): pocket outline, the lane, the map's other obstacles
 around it (from the context map; those inside the pocket are dropped, M clears them), ground decals, pieces by role with door ticks, remnant boxes,
 drive strips and their free ends, streets with the clearance of the corridor (green = enough, red = too tight), entries, drive routes. Then runs the
 village checks (`lanes_03_villages.checks`) on that small map and prints the problems; exit 1 when there are some.
@@ -115,10 +115,10 @@ class Canvas:
 
 
 def render(tag, m, R, dropped, problems, out, scale):
-	T = (lambda p: (-p[0], -p[1])) if VL.LAYOUTS[tag] else (lambda p: (p[0], p[1]))
+	T = lambda p: (p[0], p[1])  # world frame (the south village is drawn as it stands in the world: lane at the top, flank track at the bottom)
 	info = R["info"]
 	pk = [T(p) for p in VL.pocket(tag)["poly"]]
-	win = (-118, -196, 112, -84)
+	win = (-118, -196, 112, -84) if tag == "n" else (-112, 84, 118, 196)
 	cv = Canvas(win, scale, margin_r=int(scale * 0))
 	d = cv.d
 	# context + lane
@@ -214,7 +214,7 @@ def render(tag, m, R, dropped, problems, out, scale):
 	# axis ticks
 	for x in range(-100, 111, 20):
 		cv.text((x, win[3] - 3), str(x), 7, (90, 90, 90))
-	for z in range(-190, -85, 10):
+	for z in range(int(win[1]) + 6, int(win[3]), 10):
 		cv.text((win[0] + 4, z), str(z), 7, (90, 90, 90))
 	im = cv.im.resize((cv.im.width // SS, cv.im.height // SS), Image.LANCZOS).convert("RGB")
 	Path(out).parent.mkdir(parents=True, exist_ok=True)
