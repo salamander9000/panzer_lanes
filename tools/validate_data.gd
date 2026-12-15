@@ -13,6 +13,13 @@ func _init() -> void:
 	if errors.is_empty() and db.has_view("crew_voice"):   # files of the banks are NOT checked: the local-only ones may be absent
 		var mix: Dictionary = (db.view("audio") as Dictionary).get("mix", {}) if db.has_view("audio") else {}
 		errors.append_array(CrewVoiceBanks.validate(db.view("crew_voice"), mix))
+	var pg_path := dir + "/garage/playground.json"   # the modular playground (optional, own loader: ModularPlayground)
+	if FileAccess.file_exists(pg_path):
+		var pg_data := ModularPlayground.load_data(pg_path)
+		if pg_data.is_empty():
+			errors.append("garage/playground.json: cannot be read as a JSON object")
+		else:
+			errors.append_array(ModularPlayground.validate_data(pg_data))
 	var looks := LookPresets.validate_dir(dir + "/view/look_presets", db.view("world"))   # view-only look presets (data/README.md); unknown paths only warn
 	errors.append_array(looks["errors"])
 	for w in looks["warnings"]:

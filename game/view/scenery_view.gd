@@ -1,6 +1,6 @@
 class_name SceneryView
 extends Node3D
-## The broken-state dressing of the destructible scenery (design/specs/destructible_scenery.md, ADR 0064). The intact obstacle is drawn like any other
+## The broken-state dressing of the destructible scenery (design/specs/destructible_scenery.md, ADR 0068). The intact obstacle is drawn like any other
 ## (kit MultiMesh instances, greybox tree, prism); when the sim reports `scenery_broken` the [MapView] hides those drawn parts and this node stands the
 ## broken look there, built from the existing assets only: a tree becomes a stump (a short cut cylinder) and the same tree glb lying along the way the hit
 ## came, a wall span a row of low stones (`rock_outcrop_s`, squashed flat, jittered along the span), a house or barn the `house_ruin` glb fitted to

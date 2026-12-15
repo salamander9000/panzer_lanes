@@ -22,7 +22,7 @@ var village_skipped: int = 0
 var multimesh_count: int = 0
 var instance_count: int = 0
 
-## Destructible scenery (ADR 0064): obstacle id -> the [KitPlan.Item]s drawn for it, only for the obstacles with a `breakable_kind`.
+## Destructible scenery (ADR 0068): obstacle id -> the [KitPlan.Item]s drawn for it, only for the obstacles with a `breakable_kind`.
 var breakable_items: Dictionary = {}
 
 var _fair_mats: Dictionary = {}   # source material -> its fade twin

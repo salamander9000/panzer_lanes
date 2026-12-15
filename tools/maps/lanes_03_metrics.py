@@ -35,7 +35,7 @@ CELL = 1.0
 
 
 def apply_breaks(m):
-	"""The map with every breakable obstacle broken (ADR 0064 / destructible_scenery.md): trees and walls gone, a house replaced by its
+	"""The map with every breakable obstacle broken (ADR 0068 / destructible_scenery.md): trees and walls gone, a house replaced by its
 	remnant boxes (look ruin). Returns a new dict; the obstacles are copied."""
 	out = dict(m)
 	obs = []

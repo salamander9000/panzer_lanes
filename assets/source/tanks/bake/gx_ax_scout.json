@@ -1,0 +1,49 @@
+{
+	"_doc": "gx_ax_scout (garage-only Axis light T3 'fast scout', designed by the game). The T3 neighbours' recipe (panther / tiger1): default albedo = the spec's dunkelgelb + ger_late_patches / ger_late_turret; camo option = the pz4g spray3; German chip colour. Welded plates throughout (the luchs turret copy): no cast grain. Roof 1.78 m: default weather heights. Builder: build_luchs.py with specs/gx_ax_scout.json (+ the variants glb: Turret_scout / Gun_kwk38_l55_20 = the base parts, the usual pair of files).",
+	"id": "gx_ax_scout",
+	"camo_option": {
+		"kind": "spray3",
+		"colours": {
+			"base": "dunkelgelb",
+			"a": "olivgruen",
+			"b": "rotbraun"
+		},
+		"a": {
+			"scale": 1.5,
+			"threshold": [
+				0.875,
+				0.885
+			],
+			"warp": 0.5,
+			"seed": 11
+		},
+		"b": {
+			"scale": 1.3,
+			"threshold": [
+				0.92,
+				0.928
+			],
+			"warp": 0.5,
+			"seed": 23
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"edge_wear": {
+		"chip_colour": [
+			74,
+			52,
+			40
+		]
+	},
+	"builder": {
+		"script": "build_luchs.py",
+		"spec": "specs/gx_ax_scout.json",
+		"variants": "specs/gx_ax_scout_variants.json"
+	}
+}

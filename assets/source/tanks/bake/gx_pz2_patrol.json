@@ -1,0 +1,78 @@
+{
+	"_doc": "gx_pz2_patrol + variants (garage-only Panzer II Patrol hull, designed by the game; Gun_gx_ac_ax1 / Gun_gx_ac_ax3 designed autocannon parts). As bake/pz2.json (the starter it develops): default albedo = the spec's dunkelgelb + ger_late_patches; camo option = the pz4g spray3; small-hull weather heights (deck 1.37). Builder: build_pz2.py with specs/gx_pz2_patrol.json (+ _variants).",
+	"id": "gx_pz2_patrol",
+	"camo_option": {
+		"kind": "spray3",
+		"colours": {
+			"base": "dunkelgelb",
+			"a": "olivgruen",
+			"b": "rotbraun"
+		},
+		"a": {
+			"scale": 1.5,
+			"threshold": [
+				0.875,
+				0.885
+			],
+			"warp": 0.5,
+			"seed": 11
+		},
+		"b": {
+			"scale": 1.3,
+			"threshold": [
+				0.92,
+				0.928
+			],
+			"warp": 0.5,
+			"seed": 23
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"edge_wear": {
+		"chip_colour": [
+			74,
+			52,
+			40
+		]
+	},
+	"weather": {
+		"_doc": "small hull (deck 1.37 m, TEXTURE_GUIDE 4.4): mud / splash / dust-cut heights scaled down from the Pz IV defaults",
+		"mud_z": [
+			0.4,
+			1.0
+		],
+		"splash_z": 1.3,
+		"top_cut_z": [
+			1.5,
+			2.05,
+			0.45
+		]
+	},
+	"film": {
+		"z": [
+			0.4,
+			1.3
+		]
+	},
+	"builder": {
+		"script": "build_pz2.py",
+		"spec": "specs/gx_pz2_patrol.json",
+		"variants": "specs/gx_pz2_patrol_variants.json"
+	},
+	"paint": {
+		"_doc": "british_green is not used by this tank except the air-identification cloth on the hood: re-toned to the marking off-white (the bake deletes 'white' swatch faces inside a marking's region as decal geometry)",
+		"tones": {
+			"british_green": [
+				206,
+				202,
+				188
+			]
+		}
+	}
+}

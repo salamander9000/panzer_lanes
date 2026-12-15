@@ -1,0 +1,62 @@
+{
+	"_doc": "gx_m4_75_cm (garage-only casemate look on the medium T2 hull, designed by the game): the m4_75 bake look unchanged (plain olive drab default, US 1944 black-over-OD camo option, thin worn-olive welded edges). Cast grain on the cast hull above 1.05 m (as m4_75) and on the cast gun housing at the superstructure front (front 0.65 m of the Turret node: the housing and the front plate).",
+	"id": "gx_m4_75_cm",
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [
+				16,
+				16,
+				15
+			]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [
+				0.49,
+				0.497
+			],
+			"warp": 0.35,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Turret"
+			],
+			"front_m": 0.65
+		},
+		{
+			"nodes": [
+				"Hull"
+			],
+			"z_min": 1.05
+		}
+	],
+	"edge_wear": {
+		"_doc": "round 3: welded M10 / M4A2 edges: thin (<= 1.5 cm), broken, worn olive instead of cream",
+		"edge_width": [
+			0.004,
+			0.015
+		],
+		"worn_toward": [
+			125,
+			118,
+			90
+		],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	},
+	"builder": {
+		"script": "build_m4_75.py",
+		"spec": "specs/gx_m4_75_cm.json"
+	}
+}

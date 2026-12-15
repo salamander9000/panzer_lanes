@@ -198,7 +198,7 @@ func _new_world() -> Dictionary:
 	(m["tree"] as Dictionary).erase("fixed")
 	(m["terrain"]["splat"] as Dictionary).erase("obstacle_decals")
 	(m["objective"] as Dictionary).erase("lock")
-	m.erase("scenery")   # ADR 0064: the broken-state dressing of the destructible scenery (not a cliffs / ground look)
+	m.erase("scenery")   # ADR 0068: the broken-state dressing of the destructible scenery (not a cliffs / ground look)
 	# island-villages round 2 (road hierarchy, fence look, clutter off the roads): not part of the cliffs / ground looks either, put back to the old values
 	var old_map := _old_world()["map"] as Dictionary
 	var decals := m["terrain"]["splat"]["decals"] as Dictionary

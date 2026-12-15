@@ -31,6 +31,7 @@ line with an `upgrade` and an `option`, a round unlock list); tests mutate copie
 | `rules/scenery.json` | durability of destructible scenery (hit points, HE multiplier, tank contact; [schema](#rulessceneryjson-and-obstacle-breakable-destructible-scenery)) |
 | `economy.json`, `items.json` | match economy: gold, shop, team caps, inventory items ([schema](#economyjson-and-itemsjson-match-economy), ADR 0036) |
 | `modules.json`, `call_ins.json`, `waves.json` | Phase 2-3 |
+| `garage/playground.json` | the modular progression playground (abstract loadout numbers; own loader [`ModularPlayground`](../sim/garage/modular_playground.gd), not read by `DataDB`; [schema](#garageplaygroundjson-modular-playground)) |
 
 ## Rules
 
@@ -263,6 +264,21 @@ folder are optional. Roster = **families per tier** ([ADR 0026](../design/decisi
 
 No family id twice in a roster. **Nation fits the side**: germany -> `germany`; allies -> `usa` or `uk` only (ADR 0026: no
 USSR roster for now), checked by `nation` for planned families and by the tank's `nation` for built ones.
+
+### `garage/playground.json` (modular playground)
+
+Read by `ModularPlayground.load_data` (not by `DataDB`; `tools/validate_data.sh` checks it with `ModularPlayground.validate_data` when the file exists). Abstract arcade numbers, all `estimated`; frozen test copy: `tests/fixtures/garage/playground.json`.
+
+| Key | Meaning |
+|---|---|
+| `tiers` | `[0..5]` (6 tiers; tier 0 is the one shared starter of a slot and exists only in the slot's `rules.starter_family`, [ADR 0065](../design/decisions/0065-modular-visual-progression.md)) |
+| `slots.<slot>.<family>` | slots `hull` / `turret` (families `light`, `medium`, `heavy`), `gun` (`light`, `medium`, `heavy` and the fictional arcade families `autocannon`, `howitzer`: independent, T0-T5 each, no real-world calibres or rates), `engine` / `radio` (family `standard`); `name`, `desc` (optional non-empty string: the short play-style identity text the UI shows, no figures), `note` (optional), `tiers` = one row per tier; the T0 row is `null` in every family that is not the slot's starter family (it branches at T1) |
+| hull rows | `price`, `capacity` (CP provided, rises with tier and family weight), `mobility` (falls with tier, heavy the most), `hp`, `protection` |
+| turret rows | `price`, `cp`, `hp`, `protection`, `vision`, `turn` |
+| gun rows | `price`, `cp`, `firepower` |
+| engine / radio rows | `price`, `cp`, `mobility` (bonus) / `utility` |
+| `casemate` | `allowed_hulls` (hull families that can carry one) and `families.<hull family>.tiers` rows `cp` (above 0, below the matching turret's), `hp`, `protection`, `vision`, `turn`; no price (it is never bought); family and tier always follow the hull; T0 `null` (no casemate on the starter hull) |
+| `rules` | `protection_weights` `{hull, turret}` (sum 1; the turret share is the casemate's when it is on), `incompatible` = deny-list `[{mount, gun, text, fix_gun?, fix_mount?}]` (`mount` = a turret family or `casemate`; with the casemate on the mount is `casemate` and the turret family does not decide; `text` is the reason shown, `fix_gun` the hint on a blocked gun button / the build check (what to change first), `fix_mount` the hint on a blocked turret button or casemate toggle; the validator needs every gun family to fit some mount and every mount to carry some gun), `demo_budget` gold, `starter_family` `{hull, turret, gun}` (the family whose T0 is the shared starter, here `light`; engine / radio use their single family; the validator needs a full T0 row there and `null` T0 in every other family), `starter_build` (the starter family at tier 0 in every slot, casemate off, must fit its hull) |
 
 ### `maps/<id>.json`
 

@@ -4,7 +4,7 @@
 - David (2026-12-13 play feedback): the centre's cliffs and rocks are hard to drive through; above and below the lanes
   there is a lot of empty space; add some kind of village; destructible environment (hide behind buildings, but walls
   can be breached and houses destroyed, so cover changes); lone trees still have a huge box that cannot be destroyed.
-- Decision record: [ADR 0064](../decisions/0064-destructible-scenery-villages-lanes03.md).
+- Decision record: [ADR 0068](../decisions/0068-destructible-scenery-villages-lanes03.md).
 
 ## Contract (shared by sim, generator and view)
 
@@ -147,7 +147,7 @@ index, `on_scenery_broken`), `fx_view.gd` (dust), `game/duel/duel.gd` (event glu
   (~1.1 vs 1.0 ms/tick without breakables).
 - Playtest (sim-stepped on Xvfb): tree contact breaks at 14 m/s with no speed loss and no collider left; a wall span breaks after 5 Stuart hits and is
   drivable; a house after 12 hits, the remnant blocks tank and shell, the freed footprint is drivable. The village street snag and the closed north row
-  it found are fixed (round 2). Bots never break scenery on purpose (B377).
+  it found are fixed (round 2). Bots never break scenery on purpose (B392).
 
 ## Round 2 (2026-12-14 / 15, after David rejected round 1)
 

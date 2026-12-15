@@ -1,7 +1,7 @@
 # Village kit r2 (Normandy village props, task `village-kit-r2`)
 
 Own, original village assets for the lanes_03 villages, replacing the generic houses of the first prototype
-(David 2026-12-14). Decision: ADR 0066 (`design/decisions/0066-village-kit-r2-broken-state-convention.md`).
+(David 2026-12-14). Decision: ADR 0069 (`design/decisions/0069-village-kit-r2-broken-state-convention.md`).
 Not wired into the game yet: a layout / view team uses the manifest below. Review renders for David:
 `/data/panzer_lanes/review/island_villages_2026-12-14/kit/` (git-ignored).
 

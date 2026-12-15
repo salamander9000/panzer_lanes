@@ -1,5 +1,5 @@
 extends GutTest
-## The destructible scenery data of lanes_03 (ADR 0064, design/specs/destructible_scenery.md "Map data"; generator: tools/maps/lanes_03.py +
+## The destructible scenery data of lanes_03 (ADR 0068, design/specs/destructible_scenery.md "Map data"; generator: tools/maps/lanes_03.py +
 ## lanes_03_villages.py) read straight from data/maps/lanes_03.json: every lone tree is a breakable tree, forests stay solid, a breakable wall is one
 ## span of at least 6.2 m, a breakable house keeps its remnant inside the footprint and a straight drive strip of at least 6.2 m across it, and the two
 ## villages exist (8-16 buildings, streets, fences, hedges) and differ. The other maps carry no `breakable` key.
@@ -263,7 +263,7 @@ func test_other_maps_have_no_breakable_scenery() -> void:
 		if id == "lanes_03":
 			continue
 		for o: Dictionary in _db.map(id)["obstacles"]:
-			assert_false(o.has("breakable"), "%s / %s: only lanes_03 uses breakable (ADR 0064)" % [id, o["id"]])
+			assert_false(o.has("breakable"), "%s / %s: only lanes_03 uses breakable (ADR 0068)" % [id, o["id"]])
 
 
 func _poly_of(o: Dictionary) -> PackedVector2Array:

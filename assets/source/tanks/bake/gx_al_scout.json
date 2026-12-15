@@ -1,0 +1,90 @@
+{
+	"_doc": "GARAGE ONLY gx_al_scout (designed fast scout hull; turret and gun copied from the m24): the m24 look (bake/m24.json: US olive drab, welded edge wear, cast grain on the m24 turret front and gun shield, camo option). Canvas tarp rolls in 'british_green' toned as a light faded canvas (round 2: the raised rear rack reads from above). Deck 1.62 m: mud band as pz3 / stug3 (TEXTURE_GUIDE 4.4).",
+	"id": "gx_al_scout",
+	"builder": {
+		"script": "build_m24.py",
+		"spec": "specs/gx_al_scout.json",
+		"variants": "specs/gx_al_scout_variants.json"
+	},
+	"paint": {
+		"tones": {
+			"british_green": [
+				140,
+				132,
+				96
+			]
+		}
+	},
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [
+				16,
+				16,
+				15
+			]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [
+				0.49,
+				0.497
+			],
+			"warp": 0.35,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Gun"
+			]
+		},
+		{
+			"nodes": [
+				"Turret"
+			],
+			"front_m": 0.45
+		}
+	],
+	"edge_wear": {
+		"_doc": "round 3: welded M10 / M4A2 edges: thin (<= 1.5 cm), broken, worn olive instead of cream",
+		"edge_width": [
+			0.004,
+			0.015
+		],
+		"worn_toward": [
+			125,
+			118,
+			90
+		],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	},
+	"weather": {
+		"_doc": "deck 1.62 m: as pz3 / stug3 (TEXTURE_GUIDE 4.4)",
+		"mud_z": [
+			0.4,
+			1.1
+		],
+		"splash_z": 1.4,
+		"top_cut_z": [
+			1.55,
+			2.1,
+			0.45
+		]
+	},
+	"film": {
+		"z": [
+			0.4,
+			1.4
+		]
+	}
+}

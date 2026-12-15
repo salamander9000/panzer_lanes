@@ -1839,7 +1839,7 @@ def v2_numbers(b, m, plan, cfg, grid, entries, mgaps, open_res, cov, clearings, 
 
 
 # --------------------------------------------------------------------------------------------------------------
-# destructible scenery (ADR 0064, design/specs/destructible_scenery.md): the `breakable` keys and their checks
+# destructible scenery (ADR 0068, design/specs/destructible_scenery.md): the `breakable` keys and their checks
 # --------------------------------------------------------------------------------------------------------------
 def is_farm_house(o):
 	"""A house / barn of a farm clearing (not a village one, not the depot approach house `house_w_n_a`)."""

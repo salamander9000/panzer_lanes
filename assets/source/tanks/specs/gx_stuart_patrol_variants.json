@@ -1,0 +1,1142 @@
+{
+ "_doc": "gx_stuart_patrol_variants.glb (ADR 0025 convention, garage only): base copies (Hull_gx_patrol, Turret_gx_patrol, Gun_m6_37) plus the two designed Allied autocannon guns of the modular garage, Gun_gx_ac_al2 (T2) and Gun_gx_ac_al3 (T3), in the gun frame of stuart_variants Gun_m2hb_twin (T1). Fictional game weapons: no real calibres or designations.",
+ "hulls": {
+  "gx_patrol": "base"
+ },
+ "turrets": {
+  "gx_patrol": "base"
+ },
+ "gun_turret": {
+  "m6_37": "gx_patrol",
+  "gx_ac_al2": "gx_patrol",
+  "gx_ac_al3": "gx_patrol"
+ },
+ "kits": {},
+ "guns": {
+  "m6_37": "base",
+  "gx_ac_al2": {
+   "_doc": "DESIGNED (garage-only, ADR 0017): T2 of the Allied autocannon garage family: one fictional mid-calibre autocannon (no real weapon), ribbed cooling jacket, top box magazine, a horizontal drum mount on a flat rotor plate (the T1 twin MGs sit in a cast shield). Gun frame as stuart_variants Gun_m2hb_twin: origin on the stuart trunnion (y 0.80, z 1.966), barrel along +y. Read: one thick ribbed line with a light muzzle blob and a block on top, ~0.4 m longer than the twin MGs.",
+   "segs": 12,
+   "trunnion_y": 0.8,
+   "designed": true,
+   "profile": null,
+   "tip_y": 2.56,
+   "parts": [
+    {
+     "name": "rotor_plate",
+     "type": "convex",
+     "bevel": 0.01,
+     "points": [
+      [
+       -0.45,
+       0.74,
+       1.805
+      ],
+      [
+       -0.4324,
+       0.74,
+       1.7626
+      ],
+      [
+       -0.39,
+       0.74,
+       1.745
+      ],
+      [
+       -0.45,
+       0.74,
+       2.13
+      ],
+      [
+       -0.4324,
+       0.74,
+       2.1724
+      ],
+      [
+       -0.39,
+       0.74,
+       2.19
+      ],
+      [
+       0.29,
+       0.74,
+       1.805
+      ],
+      [
+       0.2724,
+       0.74,
+       1.7626
+      ],
+      [
+       0.23,
+       0.74,
+       1.745
+      ],
+      [
+       0.29,
+       0.74,
+       2.13
+      ],
+      [
+       0.2724,
+       0.74,
+       2.1724
+      ],
+      [
+       0.23,
+       0.74,
+       2.19
+      ],
+      [
+       -0.45,
+       0.9,
+       1.805
+      ],
+      [
+       -0.4324,
+       0.9,
+       1.7626
+      ],
+      [
+       -0.39,
+       0.9,
+       1.745
+      ],
+      [
+       -0.45,
+       0.9,
+       2.13
+      ],
+      [
+       -0.4324,
+       0.9,
+       2.1724
+      ],
+      [
+       -0.39,
+       0.9,
+       2.19
+      ],
+      [
+       0.29,
+       0.9,
+       1.805
+      ],
+      [
+       0.2724,
+       0.9,
+       1.7626
+      ],
+      [
+       0.23,
+       0.9,
+       1.745
+      ],
+      [
+       0.29,
+       0.9,
+       2.13
+      ],
+      [
+       0.2724,
+       0.9,
+       2.1724
+      ],
+      [
+       0.23,
+       0.9,
+       2.19
+      ],
+      [
+       -0.42,
+       0.95,
+       1.825
+      ],
+      [
+       -0.4054,
+       0.95,
+       1.7896
+      ],
+      [
+       -0.37,
+       0.95,
+       1.775
+      ],
+      [
+       -0.42,
+       0.95,
+       2.11
+      ],
+      [
+       -0.4054,
+       0.95,
+       2.1454
+      ],
+      [
+       -0.37,
+       0.95,
+       2.16
+      ],
+      [
+       0.26,
+       0.95,
+       1.825
+      ],
+      [
+       0.2454,
+       0.95,
+       1.7896
+      ],
+      [
+       0.21,
+       0.95,
+       1.775
+      ],
+      [
+       0.26,
+       0.95,
+       2.11
+      ],
+      [
+       0.2454,
+       0.95,
+       2.1454
+      ],
+      [
+       0.21,
+       0.95,
+       2.16
+      ]
+     ],
+     "_doc": "rotor shield block closing the turret opening (x -0.45 .. +0.29, 0.445 m high, 0.21 m deep: from 6 cm behind to 15 cm ahead of the trunnion); round 2: 17.5 cm wider on the left and deeper so it covers the crusader's offset gun opening (x -0.43 .. +0.25, 12 cm ahead of its trunnion) (GarageFit seats it on flatter faces)"
+    },
+    {
+     "name": "drum",
+     "type": "cyl",
+     "p0": [
+      -0.2,
+      0.97,
+      1.966
+     ],
+     "p1": [
+      0.2,
+      0.97,
+      1.966
+     ],
+     "r": 0.14,
+     "segs": 16,
+     "bevel": 0.01,
+     "_doc": "horizontal drum mount on the shield face"
+    },
+    {
+     "name": "drum_cap",
+     "type": "cyl",
+     "p0": [
+      0.2,
+      0.97,
+      1.966
+     ],
+     "p1": [
+      0.225,
+      0.97,
+      1.966
+     ],
+     "r": 0.1,
+     "segs": 12,
+     "paint": "olive_drab_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "drum_cap",
+     "type": "cyl",
+     "p0": [
+      -0.2,
+      0.97,
+      1.966
+     ],
+     "p1": [
+      -0.225,
+      0.97,
+      1.966
+     ],
+     "r": 0.1,
+     "segs": 12,
+     "paint": "olive_drab_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "recoil_housing",
+     "type": "cyl",
+     "p0": [
+      0,
+      1.05,
+      1.966
+     ],
+     "p1": [
+      0,
+      1.28,
+      1.966
+     ],
+     "r": 0.085,
+     "segs": 12
+    },
+    {
+     "name": "recoil_collar",
+     "type": "cyl",
+     "p0": [
+      0,
+      1.24,
+      1.966
+     ],
+     "p1": [
+      0,
+      1.31,
+      1.966
+     ],
+     "r": 0.096,
+     "segs": 12,
+     "paint": "olive_drab_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "recoil_spring",
+     "type": "cyl",
+     "p0": [
+      0,
+      1.06,
+      1.861
+     ],
+     "p1": [
+      0,
+      1.24,
+      1.861
+     ],
+     "r": 0.036,
+     "segs": 8,
+     "edge_wear": false
+    },
+    {
+     "name": "ac_jacket",
+     "type": "cyl",
+     "p0": [
+      0,
+      1.31,
+      1.966
+     ],
+     "p1": [
+      0,
+      2.2,
+      1.966
+     ],
+     "r": 0.068,
+     "segs": 12,
+     "paint": "steel_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "ac_jacket_rib",
+     "type": "cyl",
+     "p0": [
+      0,
+      1.36,
+      1.966
+     ],
+     "p1": [
+      0,
+      1.39,
+      1.966
+     ],
+     "r": 0.082,
+     "segs": 12,
+     "paint": "steel_dark",
+     "edge_wear": false,
+     "repeat": {
+      "count": 8,
+      "step": [
+       0,
+       0.11,
+       0
+      ]
+     }
+    },
+    {
+     "name": "barrel",
+     "type": "cyl",
+     "p0": [
+      0,
+      2.2,
+      1.966
+     ],
+     "p1": [
+      0,
+      2.43,
+      1.966
+     ],
+     "r": 0.048,
+     "segs": 10,
+     "paint": "steel_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "muzzle_device",
+     "type": "cyl",
+     "p0": [
+      0,
+      2.43,
+      1.966
+     ],
+     "p1": [
+      0,
+      2.56,
+      1.966
+     ],
+     "r": 0.072,
+     "segs": 10,
+     "paint": "track_steel",
+     "r1": 0.082,
+     "edge_wear": false,
+     "_doc": "flash hider one value step lighter than the tube (end blob at the game camera)"
+    },
+    {
+     "name": "magazine",
+     "type": "obox",
+     "c": [
+      -0.03,
+      0.95,
+      2.29
+     ],
+     "size": [
+      0.13,
+      0.24,
+      0.2
+     ],
+     "rot": [
+      -6,
+      0,
+      0
+     ],
+     "bevel": 0.01,
+     "_doc": "box magazine standing on the mount"
+    },
+    {
+     "name": "magazine_ribs",
+     "type": "obox",
+     "c": [
+      -0.03,
+      0.95,
+      2.29
+     ],
+     "size": [
+      0.142,
+      0.03,
+      0.17
+     ],
+     "rot": [
+      -6,
+      0,
+      0
+     ],
+     "paint": "olive_drab_dark",
+     "edge_wear": false,
+     "repeat": {
+      "count": 2,
+      "step": [
+       0,
+       0.1,
+       0
+      ]
+     }
+    },
+    {
+     "name": "feed_throat",
+     "type": "obox",
+     "c": [
+      -0.03,
+      0.95,
+      2.19
+     ],
+     "size": [
+      0.09,
+      0.14,
+      0.04
+     ],
+     "paint": "steel_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "sight_box",
+     "type": "obox",
+     "c": [
+      -0.24,
+      0.87,
+      2.235
+     ],
+     "size": [
+      0.08,
+      0.15,
+      0.09
+     ],
+     "paint": "olive_drab_dark",
+     "bevel": 0.008,
+     "edge_wear": false
+    }
+   ]
+  },
+  "gx_ac_al3": {
+   "_doc": "DESIGNED (garage-only, ADR 0017): T3 (top) of the Allied autocannon garage family: a fictional twin heavy autocannon mount (no real weapon): two ribbed jacketed barrels 0.36 m apart with double-baffle muzzle brakes, side ammunition boxes with feed chutes, a barrel brace. Same gun frame as Gun_m2hb_twin (stuart trunnion). Read: two thick lines with end blobs and box flanks.",
+   "segs": 12,
+   "trunnion_y": 0.8,
+   "designed": true,
+   "profile": null,
+   "tip_y": 2.66,
+   "parts": [
+    {
+     "name": "mount_body",
+     "type": "convex",
+     "bevel": 0.012,
+     "points": [
+      [
+       -0.34,
+       0.74,
+       1.82
+      ],
+      [
+       -0.3195,
+       0.74,
+       1.7705
+      ],
+      [
+       -0.27,
+       0.74,
+       1.75
+      ],
+      [
+       -0.34,
+       0.74,
+       2.12
+      ],
+      [
+       -0.3195,
+       0.74,
+       2.1695
+      ],
+      [
+       -0.27,
+       0.74,
+       2.19
+      ],
+      [
+       0.34,
+       0.74,
+       1.82
+      ],
+      [
+       0.3195,
+       0.74,
+       1.7705
+      ],
+      [
+       0.27,
+       0.74,
+       1.75
+      ],
+      [
+       0.34,
+       0.74,
+       2.12
+      ],
+      [
+       0.3195,
+       0.74,
+       2.1695
+      ],
+      [
+       0.27,
+       0.74,
+       2.19
+      ],
+      [
+       -0.34,
+       0.92,
+       1.83
+      ],
+      [
+       -0.3195,
+       0.92,
+       1.7805
+      ],
+      [
+       -0.27,
+       0.92,
+       1.76
+      ],
+      [
+       -0.34,
+       0.92,
+       2.11
+      ],
+      [
+       -0.3195,
+       0.92,
+       2.1595
+      ],
+      [
+       -0.27,
+       0.92,
+       2.18
+      ],
+      [
+       0.34,
+       0.92,
+       1.83
+      ],
+      [
+       0.3195,
+       0.92,
+       1.7805
+      ],
+      [
+       0.27,
+       0.92,
+       1.76
+      ],
+      [
+       0.34,
+       0.92,
+       2.11
+      ],
+      [
+       0.3195,
+       0.92,
+       2.1595
+      ],
+      [
+       0.27,
+       0.92,
+       2.18
+      ],
+      [
+       -0.3,
+       1.0,
+       1.86
+      ],
+      [
+       -0.2824,
+       1.0,
+       1.8176
+      ],
+      [
+       -0.24,
+       1.0,
+       1.8
+      ],
+      [
+       -0.3,
+       1.0,
+       2.08
+      ],
+      [
+       -0.2824,
+       1.0,
+       2.1224
+      ],
+      [
+       -0.24,
+       1.0,
+       2.14
+      ],
+      [
+       0.3,
+       1.0,
+       1.86
+      ],
+      [
+       0.2824,
+       1.0,
+       1.8176
+      ],
+      [
+       0.24,
+       1.0,
+       1.8
+      ],
+      [
+       0.3,
+       1.0,
+       2.08
+      ],
+      [
+       0.2824,
+       1.0,
+       2.1224
+      ],
+      [
+       0.24,
+       1.0,
+       2.14
+      ]
+     ],
+     "_doc": "wide cast twin mount (rounded-rectangle sections), +-0.34 m: fits the stuart face inside the cheek plates"
+    },
+    {
+     "name": "mount_boss",
+     "type": "obox",
+     "c": [
+      0,
+      1.0,
+      2.16
+     ],
+     "size": [
+      0.2,
+      0.08,
+      0.06
+     ],
+     "paint": "olive_drab_dark",
+     "bevel": 0.008,
+     "edge_wear": false
+    },
+    {
+     "name": "sight_box",
+     "type": "obox",
+     "c": [
+      -0.2,
+      0.86,
+      2.24
+     ],
+     "size": [
+      0.1,
+      0.18,
+      0.1
+     ],
+     "paint": "olive_drab_dark",
+     "bevel": 0.008,
+     "edge_wear": false
+    },
+    {
+     "name": "recoil_housing",
+     "type": "cyl",
+     "p0": [
+      -0.18,
+      0.98,
+      1.966
+     ],
+     "p1": [
+      -0.18,
+      1.36,
+      1.966
+     ],
+     "r": 0.08,
+     "segs": 12
+    },
+    {
+     "name": "recoil_collar",
+     "type": "cyl",
+     "p0": [
+      -0.18,
+      1.32,
+      1.966
+     ],
+     "p1": [
+      -0.18,
+      1.39,
+      1.966
+     ],
+     "r": 0.09,
+     "segs": 12,
+     "paint": "olive_drab_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "ac_jacket",
+     "type": "cyl",
+     "p0": [
+      -0.18,
+      1.39,
+      1.966
+     ],
+     "p1": [
+      -0.18,
+      2.3,
+      1.966
+     ],
+     "r": 0.055,
+     "segs": 12,
+     "paint": "steel_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "ac_jacket_rib",
+     "type": "cyl",
+     "p0": [
+      -0.18,
+      1.44,
+      1.966
+     ],
+     "p1": [
+      -0.18,
+      1.47,
+      1.966
+     ],
+     "r": 0.068,
+     "segs": 12,
+     "paint": "steel_dark",
+     "edge_wear": false,
+     "repeat": {
+      "count": 8,
+      "step": [
+       0,
+       0.11,
+       0
+      ]
+     }
+    },
+    {
+     "name": "barrel",
+     "type": "cyl",
+     "p0": [
+      -0.18,
+      2.3,
+      1.966
+     ],
+     "p1": [
+      -0.18,
+      2.5,
+      1.966
+     ],
+     "r": 0.042,
+     "segs": 10,
+     "paint": "steel_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "muzzle_brake",
+     "type": "cyl",
+     "p0": [
+      -0.18,
+      2.5,
+      1.966
+     ],
+     "p1": [
+      -0.18,
+      2.555,
+      1.966
+     ],
+     "r": 0.07,
+     "segs": 10,
+     "paint": "track_steel",
+     "edge_wear": false
+    },
+    {
+     "name": "muzzle_brake_gap",
+     "type": "cyl",
+     "p0": [
+      -0.18,
+      2.555,
+      1.966
+     ],
+     "p1": [
+      -0.18,
+      2.605,
+      1.966
+     ],
+     "r": 0.046,
+     "segs": 10,
+     "paint": "steel_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "muzzle_brake",
+     "type": "cyl",
+     "p0": [
+      -0.18,
+      2.605,
+      1.966
+     ],
+     "p1": [
+      -0.18,
+      2.66,
+      1.966
+     ],
+     "r": 0.07,
+     "segs": 10,
+     "paint": "track_steel",
+     "edge_wear": false
+    },
+    {
+     "name": "recoil_housing",
+     "type": "cyl",
+     "p0": [
+      0.18,
+      0.98,
+      1.966
+     ],
+     "p1": [
+      0.18,
+      1.36,
+      1.966
+     ],
+     "r": 0.08,
+     "segs": 12
+    },
+    {
+     "name": "recoil_collar",
+     "type": "cyl",
+     "p0": [
+      0.18,
+      1.32,
+      1.966
+     ],
+     "p1": [
+      0.18,
+      1.39,
+      1.966
+     ],
+     "r": 0.09,
+     "segs": 12,
+     "paint": "olive_drab_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "ac_jacket",
+     "type": "cyl",
+     "p0": [
+      0.18,
+      1.39,
+      1.966
+     ],
+     "p1": [
+      0.18,
+      2.3,
+      1.966
+     ],
+     "r": 0.055,
+     "segs": 12,
+     "paint": "steel_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "ac_jacket_rib",
+     "type": "cyl",
+     "p0": [
+      0.18,
+      1.44,
+      1.966
+     ],
+     "p1": [
+      0.18,
+      1.47,
+      1.966
+     ],
+     "r": 0.068,
+     "segs": 12,
+     "paint": "steel_dark",
+     "edge_wear": false,
+     "repeat": {
+      "count": 8,
+      "step": [
+       0,
+       0.11,
+       0
+      ]
+     }
+    },
+    {
+     "name": "barrel",
+     "type": "cyl",
+     "p0": [
+      0.18,
+      2.3,
+      1.966
+     ],
+     "p1": [
+      0.18,
+      2.5,
+      1.966
+     ],
+     "r": 0.042,
+     "segs": 10,
+     "paint": "steel_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "muzzle_brake",
+     "type": "cyl",
+     "p0": [
+      0.18,
+      2.5,
+      1.966
+     ],
+     "p1": [
+      0.18,
+      2.555,
+      1.966
+     ],
+     "r": 0.07,
+     "segs": 10,
+     "paint": "track_steel",
+     "edge_wear": false
+    },
+    {
+     "name": "muzzle_brake_gap",
+     "type": "cyl",
+     "p0": [
+      0.18,
+      2.555,
+      1.966
+     ],
+     "p1": [
+      0.18,
+      2.605,
+      1.966
+     ],
+     "r": 0.046,
+     "segs": 10,
+     "paint": "steel_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "muzzle_brake",
+     "type": "cyl",
+     "p0": [
+      0.18,
+      2.605,
+      1.966
+     ],
+     "p1": [
+      0.18,
+      2.66,
+      1.966
+     ],
+     "r": 0.07,
+     "segs": 10,
+     "paint": "track_steel",
+     "edge_wear": false
+    },
+    {
+     "name": "ammo_box",
+     "type": "obox",
+     "c": [
+      -0.46,
+      1.0,
+      1.93
+     ],
+     "size": [
+      0.16,
+      0.34,
+      0.26
+     ],
+     "bevel": 0.01,
+     "_doc": "ammunition box on each flank (ahead of the stuart cheek plates: y >= 0.83)"
+    },
+    {
+     "name": "ammo_box_lid",
+     "type": "obox",
+     "c": [
+      -0.46,
+      1.0,
+      2.066
+     ],
+     "size": [
+      0.17,
+      0.35,
+      0.014
+     ],
+     "paint": "olive_drab_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "feed_chute",
+     "type": "obox",
+     "c": [
+      -0.37,
+      1.0,
+      2.03
+     ],
+     "size": [
+      0.07,
+      0.16,
+      0.06
+     ],
+     "paint": "steel_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "ammo_box",
+     "type": "obox",
+     "c": [
+      0.46,
+      1.0,
+      1.93
+     ],
+     "size": [
+      0.16,
+      0.34,
+      0.26
+     ],
+     "bevel": 0.01
+    },
+    {
+     "name": "ammo_box_lid",
+     "type": "obox",
+     "c": [
+      0.46,
+      1.0,
+      2.066
+     ],
+     "size": [
+      0.17,
+      0.35,
+      0.014
+     ],
+     "paint": "olive_drab_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "feed_chute",
+     "type": "obox",
+     "c": [
+      0.37,
+      1.0,
+      2.03
+     ],
+     "size": [
+      0.07,
+      0.16,
+      0.06
+     ],
+     "paint": "steel_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "barrel_brace",
+     "type": "obox",
+     "c": [
+      0,
+      1.78,
+      1.966
+     ],
+     "size": [
+      0.47,
+      0.06,
+      0.05
+     ],
+     "paint": "olive_drab_dark",
+     "bevel": 0.006,
+     "edge_wear": false,
+     "_doc": "brace clamping both jackets"
+    }
+   ]
+  }
+ },
+ "data_proposal": {
+  "_doc": "garage only: no data file; ring -> muzzle of the designed guns (ring y 0.03) for the Muzzle nodes",
+  "guns": {
+   "gx_ac_al2": {
+    "barrel_length_m": 2.53
+   },
+   "gx_ac_al3": {
+    "barrel_length_m": 2.63
+   }
+  }
+ }
+}

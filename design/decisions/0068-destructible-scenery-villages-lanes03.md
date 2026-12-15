@@ -1,6 +1,6 @@
-# 0064. Destructible scenery and two villages on lanes_03 (prototype)
+# 0068. Destructible scenery and two villages on lanes_03 (prototype)
 
-- Status: Proposed (prototype on branch `task/island-villages`, waiting on David's play)
+- Status: Accepted for play (merged to main 2026-12-15 for David's performance test; taste sign-off pending, A66)
 - Date: 2026-12-13
 - Decided by: David (feedback 2026-12-13: open the centre, villages in the empty space, destructible cover, trees);
   data shape, damage model, authored states and the bot rule by orchestrator

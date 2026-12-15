@@ -1,0 +1,18 @@
+{
+ "_doc": "gx_al_scout_variants.glb (ADR 0025 convention, garage only): the base parts as Hull_gx_scout, Turret_gx_scout, Gun_m3_75 (extras base), as m24_variants.glb; the family slot for later parts, and what check_textures.gd expects.",
+ "hulls": {
+  "gx_scout": "base"
+ },
+ "turrets": {
+  "gx_scout": "base"
+ },
+ "guns": {
+  "m3_75": "base"
+ },
+ "gun_turret": {
+  "m3_75": "gx_scout"
+ },
+ "data_proposal": {
+  "_doc": "garage only: no data file"
+ }
+}

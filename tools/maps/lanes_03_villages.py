@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The two villages of lanes_03 and the destructible-scenery helpers (task island-villages, round 2 2026-12-14, ADR 0064,
+"""The two villages of lanes_03 and the destructible-scenery helpers (task island-villages, round 2 2026-12-14, ADR 0068,
 design/specs/destructible_scenery.md).
 
 Own work, Python 3 stdlib only. Imported by `lanes_03.py` (which owns the map; this module never writes data/maps or the splat).
