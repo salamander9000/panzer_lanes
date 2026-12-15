@@ -9,6 +9,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 HERE = os.path.dirname(os.path.abspath(__file__))
 PARTS = ["houses", "farm", "yard"]
+SKIP_FITS = ("attach",)  # tank attachments (vt_dozer_blade): not map props, and DataDB's `fit` schema has no `attach` (a sim-side decision: allow it, then drop this filter)
+TOWN_PART = os.path.join(os.path.dirname(HERE), "town", "manifest_part.json")  # round 3: the town kit (`vt_*`, glbs in assets/models/world/town/); merged when it exists
 OUT = os.path.join(ROOT, "data", "view", "village_kit.json")
 
 NOTE = (
@@ -21,7 +23,7 @@ NOTE = (
 	"end, same footprint / height as the intact glb, drawn with the house's transform; remnant_box = the sim remnant in local nominal "
 	"coordinates (center [x, z], size [x, z], height_m; scale height with the map height_m / height_m). Breakable walls: broken.tile = "
 	"low rubble tile (<= 0.45 m) on the span's box. kit_props_entry = the entry for world.json map.kit.props; look_suggested = how "
-	"the asset could join world.json map.kit.looks. Usage: /data/art/work/panzer_lanes/village_r2/kit_contract.md and the README."
+	"the asset could join world.json map.kit.looks. Round 3: the `vt_*` town kit (parts town_*) lives in res://assets/models/world/town/ (use each asset's own `glb` / `broken` paths, not `dir`). Usage: /data/art/work/panzer_lanes/village_r2/kit_contract.md and the README."
 )
 
 
@@ -42,7 +44,22 @@ def main() -> int:
 			if "free_drive_m" in a:   # the houses part names it free_drive_m; one key for the layout team
 				a.setdefault("free_drive_width_m", a.pop("free_drive_m"))
 			assets.append(a)
-	assets.sort(key=lambda a: (PARTS.index(a["part"]) if a["part"] in PARTS else 99, a["id"]))
+	if os.path.exists(TOWN_PART):
+		with open(TOWN_PART) as f:
+			d = json.load(f)
+		for a in (d["assets"] if isinstance(d, dict) else d):
+			a = dict(a)
+			a.setdefault("part", "town")
+			if "free_drive_m" in a:
+				a.setdefault("free_drive_width_m", a.pop("free_drive_m"))
+			assets.append(a)
+	else:
+		missing.append("town")
+	skipped = [a["id"] for a in assets if a.get("fit") in SKIP_FITS]
+	assets = [a for a in assets if a.get("fit") not in SKIP_FITS]
+	if skipped:
+		print("note: left out of the map kit manifest (fit %s is not a map-kit fit; the validator's schema knows stretch / scatter / tile): %s" % ("/".join(SKIP_FITS), ", ".join(skipped)))
+	assets.sort(key=lambda a: (PARTS.index(a["part"]) if a["part"] in PARTS else 98 if str(a["part"]).startswith("town") else 99, a["id"]))
 	ids = [a["id"] for a in assets]
 	if len(ids) != len(set(ids)):
 		print("ERROR duplicate ids", file=sys.stderr)
@@ -55,7 +72,8 @@ def main() -> int:
 			bad.append("%s: glb missing %s" % (a["id"], glb))
 		br = a.get("broken") or {}
 		for k, v in br.items():
-			bp = os.path.join(ROOT, "assets", "models", "world", "village", v + ".glb")
+			bdir = os.path.dirname(os.path.join(ROOT, glb.replace("res://", ""))) if glb else os.path.join(ROOT, "assets", "models", "world", "village")  # a broken glb lies next to its intact one
+			bp = os.path.join(bdir, v + ".glb")
 			if not os.path.exists(bp):
 				bad.append("%s: broken %s missing %s" % (a["id"], k, v))
 	out = {

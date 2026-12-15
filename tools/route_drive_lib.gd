@@ -475,9 +475,11 @@ static func offset_path_var(pts: PackedVector2Array, offsets: PackedFloat32Array
 	return out
 
 
-## True for an obstacle a hull breaks by contact (a lone breakable tree or fence): no obstacle for the planner, the clearance and the narrowest-spot questions.
+## True for an obstacle every hull breaks by contact (round 3: a fence or a `tree_small`; a round-2 tree without a crush class): no obstacle for the planner, the clearance
+## and the narrowest-spot questions. A `tree_large` and the walls need weight and speed (crush rules), so for clearance in the intact state they are solid; a broken tree stays in
+## the map's list (`broken`) and is no obstacle at all.
 static func is_contact_breakable(ob: ObstacleDef) -> bool:
-	return ob.breakable_kind == &"tree" or ob.breakable_kind == &"fence"
+	return ob.contact_break and not ob.broken
 
 
 ## The solid obstacles for clearance questions: every obstacle (low ones too) except the contact-breakable ones ([method is_contact_breakable]), and the water. The one list
@@ -485,7 +487,7 @@ static func is_contact_breakable(ob: ObstacleDef) -> bool:
 static func solid_of(map: MapDef) -> Array[ObstacleDef]:
 	var solid: Array[ObstacleDef] = []
 	for ob in map.obstacles:
-		if not is_contact_breakable(ob):
+		if not is_contact_breakable(ob) and not ob.broken:
 			solid.append(ob)
 	solid.append_array(map.water)
 	return solid

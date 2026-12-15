@@ -13146,27 +13146,6 @@
    "look_proposed": "forest"
   },
   {
-   "id": "forest_nw_a_e",
-   "parts": [
-    "forest_nw_a_e"
-   ],
-   "trees": [
-    [
-     26.2,
-     -56.2
-    ],
-    [
-     33.6,
-     -51.0
-    ],
-    [
-     34.4,
-     -42.8
-    ]
-   ],
-   "look_proposed": "forest"
-  },
-  {
    "id": "forest_nw_b_e",
    "parts": [
     "forest_nw_b_e"
@@ -13609,27 +13588,6 @@
     [
      -228.0,
      -79.7
-    ]
-   ],
-   "look_proposed": "forest"
-  },
-  {
-   "id": "forest_sw_a_e",
-   "parts": [
-    "forest_sw_a_e"
-   ],
-   "trees": [
-    [
-     29.2,
-     53.7
-    ],
-    [
-     35.2,
-     55.7
-    ],
-    [
-     38.0,
-     60.6
     ]
    ],
    "look_proposed": "forest"
@@ -17413,30 +17371,6 @@
  ],
  "cover_masses": [
   {
-   "id": "isl_nw_a_w",
-   "kind": "cliff",
-   "pos": [
-    -30.0,
-    -52.0
-   ],
-   "size": [
-    6.0,
-    12.0
-   ]
-  },
-  {
-   "id": "forest_nw_a_e",
-   "kind": "forest",
-   "pos": [
-    30.0,
-    -52.0
-   ],
-   "size": [
-    6.0,
-    12.0
-   ]
-  },
-  {
    "id": "forest_nw_b_w",
    "kind": "forest",
    "pos": [
@@ -17506,30 +17440,6 @@
    "size": [
     10.0,
     26.0
-   ]
-  },
-  {
-   "id": "isl_sw_a_w",
-   "kind": "cliff",
-   "pos": [
-    -34.0,
-    58.0
-   ],
-   "size": [
-    6.0,
-    9.0
-   ]
-  },
-  {
-   "id": "forest_sw_a_e",
-   "kind": "forest",
-   "pos": [
-    34.0,
-    58.0
-   ],
-   "size": [
-    6.0,
-    9.0
    ]
   },
   {
@@ -17683,32 +17593,6 @@
    "hedge_trees": 26
   },
   {
-   "id": "field_sw_1_w",
-   "kind": "field",
-   "pos": [
-    -35.0,
-    30.0
-   ],
-   "size": [
-    26.0,
-    32.0
-   ],
-   "hedge_trees": 14
-  },
-  {
-   "id": "field_sw_1_e",
-   "kind": "field",
-   "pos": [
-    35.0,
-    30.0
-   ],
-   "size": [
-    26.0,
-    32.0
-   ],
-   "hedge_trees": 14
-  },
-  {
    "id": "field_sw_2_w",
    "kind": "field",
    "pos": [
@@ -17807,54 +17691,6 @@
    ],
    "size": [
     17,
-    0
-   ]
-  },
-  {
-   "id": "belt_nw_c_w",
-   "kind": "belt",
-   "pos": [
-    -19.0,
-    -44.0
-   ],
-   "size": [
-    7,
-    0
-   ]
-  },
-  {
-   "id": "belt_nw_c_e",
-   "kind": "belt",
-   "pos": [
-    19.0,
-    -44.0
-   ],
-   "size": [
-    7,
-    0
-   ]
-  },
-  {
-   "id": "belt_sw_c_w",
-   "kind": "belt",
-   "pos": [
-    -19.0,
-    68.0
-   ],
-   "size": [
-    9,
-    0
-   ]
-  },
-  {
-   "id": "belt_sw_c_e",
-   "kind": "belt",
-   "pos": [
-    19.0,
-    68.0
-   ],
-   "size": [
-    9,
     0
    ]
   },
@@ -24096,6 +23932,500 @@
     ]
    ],
    "width_m": 13.0
+  },
+  {
+   "id": "town_square_nw_se",
+   "kind": "town",
+   "points": [
+    [
+     -46.0,
+     -19.6
+    ],
+    [
+     -44.0,
+     -19.7
+    ],
+    [
+     -42.0,
+     -19.8
+    ],
+    [
+     -40.0,
+     -20.0
+    ],
+    [
+     -38.0,
+     -20.0
+    ],
+    [
+     -36.0,
+     -20.0
+    ],
+    [
+     -34.0,
+     -19.8
+    ],
+    [
+     -32.0,
+     -19.5
+    ],
+    [
+     -30.1,
+     -19.1
+    ],
+    [
+     -28.2,
+     -18.5
+    ],
+    [
+     -26.3,
+     -17.9
+    ],
+    [
+     -24.5,
+     -17.1
+    ],
+    [
+     -22.7,
+     -16.1
+    ],
+    [
+     -21.0,
+     -15.1
+    ],
+    [
+     -19.3,
+     -14.0
+    ],
+    [
+     -17.7,
+     -12.7
+    ],
+    [
+     -16.3,
+     -11.4
+    ],
+    [
+     -14.9,
+     -10.0
+    ],
+    [
+     -13.6,
+     -8.4
+    ],
+    [
+     -12.4,
+     -6.8
+    ],
+    [
+     -11.2,
+     -5.2
+    ],
+    [
+     -10.1,
+     -3.6
+    ],
+    [
+     -8.9,
+     -2.0
+    ],
+    [
+     -7.7,
+     -0.3
+    ],
+    [
+     -6.5,
+     1.3
+    ],
+    [
+     -5.4,
+     2.9
+    ],
+    [
+     -4.3,
+     4.6
+    ],
+    [
+     -3.2,
+     6.3
+    ],
+    [
+     -2.1,
+     7.9
+    ],
+    [
+     -1.0,
+     9.6
+    ],
+    [
+     0.2,
+     11.2
+    ],
+    [
+     1.2,
+     13.0
+    ],
+    [
+     2.1,
+     14.7
+    ],
+    [
+     3.0,
+     16.5
+    ],
+    [
+     3.8,
+     18.4
+    ],
+    [
+     4.6,
+     20.2
+    ],
+    [
+     5.3,
+     22.1
+    ],
+    [
+     5.9,
+     24.0
+    ],
+    [
+     6.4,
+     25.9
+    ],
+    [
+     6.8,
+     27.9
+    ],
+    [
+     7.0,
+     29.9
+    ],
+    [
+     7.1,
+     31.9
+    ],
+    [
+     7.2,
+     33.9
+    ],
+    [
+     7.3,
+     35.9
+    ],
+    [
+     7.3,
+     37.9
+    ],
+    [
+     7.2,
+     39.8
+    ],
+    [
+     6.9,
+     41.8
+    ],
+    [
+     6.5,
+     43.8
+    ],
+    [
+     6.1,
+     45.7
+    ],
+    [
+     5.7,
+     47.7
+    ],
+    [
+     5.3,
+     49.7
+    ],
+    [
+     4.9,
+     51.6
+    ],
+    [
+     4.5,
+     53.6
+    ],
+    [
+     4.0,
+     55.5
+    ],
+    [
+     3.4,
+     57.4
+    ],
+    [
+     2.6,
+     59.3
+    ],
+    [
+     1.9,
+     61.1
+    ],
+    [
+     1.2,
+     63.0
+    ],
+    [
+     0.4,
+     64.9
+    ],
+    [
+     0.0,
+     66.0
+    ]
+   ],
+   "width_m": 14.0
+  },
+  {
+   "id": "town_square_ne_sw",
+   "kind": "town",
+   "points": [
+    [
+     46.0,
+     -19.6
+    ],
+    [
+     44.0,
+     -19.7
+    ],
+    [
+     42.0,
+     -19.8
+    ],
+    [
+     40.0,
+     -20.0
+    ],
+    [
+     38.0,
+     -20.0
+    ],
+    [
+     36.0,
+     -20.0
+    ],
+    [
+     34.0,
+     -19.8
+    ],
+    [
+     32.0,
+     -19.5
+    ],
+    [
+     30.1,
+     -19.1
+    ],
+    [
+     28.2,
+     -18.5
+    ],
+    [
+     26.3,
+     -17.9
+    ],
+    [
+     24.5,
+     -17.1
+    ],
+    [
+     22.7,
+     -16.1
+    ],
+    [
+     21.0,
+     -15.1
+    ],
+    [
+     19.3,
+     -14.0
+    ],
+    [
+     17.7,
+     -12.7
+    ],
+    [
+     16.3,
+     -11.4
+    ],
+    [
+     14.9,
+     -10.0
+    ],
+    [
+     13.6,
+     -8.4
+    ],
+    [
+     12.4,
+     -6.8
+    ],
+    [
+     11.2,
+     -5.2
+    ],
+    [
+     10.1,
+     -3.6
+    ],
+    [
+     8.9,
+     -2.0
+    ],
+    [
+     7.7,
+     -0.3
+    ],
+    [
+     6.5,
+     1.3
+    ],
+    [
+     5.4,
+     2.9
+    ],
+    [
+     4.3,
+     4.6
+    ],
+    [
+     3.2,
+     6.3
+    ],
+    [
+     2.1,
+     7.9
+    ],
+    [
+     1.0,
+     9.6
+    ],
+    [
+     -0.2,
+     11.2
+    ],
+    [
+     -1.2,
+     13.0
+    ],
+    [
+     -2.1,
+     14.7
+    ],
+    [
+     -3.0,
+     16.5
+    ],
+    [
+     -3.8,
+     18.4
+    ],
+    [
+     -4.6,
+     20.2
+    ],
+    [
+     -5.3,
+     22.1
+    ],
+    [
+     -5.9,
+     24.0
+    ],
+    [
+     -6.4,
+     25.9
+    ],
+    [
+     -6.8,
+     27.9
+    ],
+    [
+     -7.0,
+     29.9
+    ],
+    [
+     -7.1,
+     31.9
+    ],
+    [
+     -7.2,
+     33.9
+    ],
+    [
+     -7.3,
+     35.9
+    ],
+    [
+     -7.3,
+     37.9
+    ],
+    [
+     -7.2,
+     39.8
+    ],
+    [
+     -6.9,
+     41.8
+    ],
+    [
+     -6.5,
+     43.8
+    ],
+    [
+     -6.1,
+     45.7
+    ],
+    [
+     -5.7,
+     47.7
+    ],
+    [
+     -5.3,
+     49.7
+    ],
+    [
+     -4.9,
+     51.6
+    ],
+    [
+     -4.5,
+     53.6
+    ],
+    [
+     -4.0,
+     55.5
+    ],
+    [
+     -3.4,
+     57.4
+    ],
+    [
+     -2.6,
+     59.3
+    ],
+    [
+     -1.9,
+     61.1
+    ],
+    [
+     -1.2,
+     63.0
+    ],
+    [
+     -0.4,
+     64.9
+    ],
+    [
+     0.0,
+     66.0
+    ]
+   ],
+   "width_m": 14.0
   }
  ],
  "villages": {
@@ -25429,5 +25759,438 @@
  "box_notes": [
   "Round 2 (David 2026-12-14): one broad cross-map road along z = 0 (clear corridor 32 m), three straight north-south crossings (x -72, 0, 72; 28 m), big junction pads, a few big rounded cover masses between the corridors, two village pockets; no island web, outcrops, hulks, clearings or scattered lone trees any more.",
   "The inner front pillboxes cover the cross-map road (43 m away, gun range 50 m): their gate-coverage discs are 48 m; the lane pillboxes keep 40 m. The band's centre island is gone."
- ]
+ ],
+ "town": {
+  "square": {
+   "c": [
+    0.0,
+    8.0
+   ],
+   "size": [
+    40.0,
+    40.0
+   ]
+  },
+  "buildings": {
+   "town_hall": {
+    "look": "house",
+    "prop": "vt_town_hall",
+    "center": [
+     -27.0,
+     8.0
+    ],
+    "size": [
+     18.0,
+     11.0
+    ],
+    "heading_deg": -90.0
+   },
+   "town_church": {
+    "look": "house",
+    "prop": "vt_church",
+    "center": [
+     28.0,
+     12.5
+    ],
+    "size": [
+     30.0,
+     13.0
+    ],
+    "heading_deg": 90.0
+   },
+   "town_scw_s_1": {
+    "look": "house",
+    "prop": "vt_shop_b",
+    "center": [
+     -19.4,
+     33.3
+    ],
+    "size": [
+     9.0,
+     8.0
+    ],
+    "heading_deg": -90.0
+   },
+   "town_scw_s_2": {
+    "look": "house",
+    "prop": "vt_shop_a",
+    "center": [
+     -19.4,
+     42.9
+    ],
+    "size": [
+     9.0,
+     8.0
+    ],
+    "heading_deg": -90.0
+   },
+   "town_scw_s_3": {
+    "look": "house",
+    "prop": "vt_shop_b",
+    "center": [
+     -19.4,
+     52.5
+    ],
+    "size": [
+     9.0,
+     8.0
+    ],
+    "heading_deg": -90.0
+   },
+   "town_sce_s_1": {
+    "look": "barn",
+    "prop": "vt_workshop",
+    "center": [
+     19.9,
+     36.6
+    ],
+    "size": [
+     12.0,
+     9.0
+    ],
+    "heading_deg": 90.0
+   },
+   "town_sce_s_2": {
+    "look": "house",
+    "prop": "vt_shop_a",
+    "center": [
+     19.4,
+     47.7
+    ],
+    "size": [
+     9.0,
+     8.0
+    ],
+    "heading_deg": 90.0
+   },
+   "town_sce_s_3": {
+    "look": "house",
+    "prop": "vt_shop_b",
+    "center": [
+     19.4,
+     57.3
+    ],
+    "size": [
+     9.0,
+     8.0
+    ],
+    "heading_deg": 90.0
+   },
+   "town_scw_n_1": {
+    "look": "house",
+    "prop": "vt_shop_a",
+    "center": [
+     -19.4,
+     -62.5
+    ],
+    "size": [
+     9.0,
+     8.0
+    ],
+    "heading_deg": -90.0
+   },
+   "town_scw_n_2": {
+    "look": "house",
+    "prop": "vt_shop_b",
+    "center": [
+     -19.4,
+     -52.9
+    ],
+    "size": [
+     9.0,
+     8.0
+    ],
+    "heading_deg": -90.0
+   },
+   "town_scw_n_3": {
+    "look": "house",
+    "prop": "vt_shop_a",
+    "center": [
+     -19.4,
+     -43.3
+    ],
+    "size": [
+     9.0,
+     8.0
+    ],
+    "heading_deg": -90.0
+   },
+   "town_sce_n_1": {
+    "look": "house",
+    "prop": "vt_shop_b",
+    "center": [
+     19.4,
+     -62.5
+    ],
+    "size": [
+     9.0,
+     8.0
+    ],
+    "heading_deg": 90.0
+   },
+   "town_sce_n_2": {
+    "look": "house",
+    "prop": "vt_shop_a",
+    "center": [
+     19.4,
+     -52.9
+    ],
+    "size": [
+     9.0,
+     8.0
+    ],
+    "heading_deg": 90.0
+   },
+   "town_sce_n_3": {
+    "look": "house",
+    "prop": "vt_shop_b",
+    "center": [
+     19.4,
+     -43.3
+    ],
+    "size": [
+     9.0,
+     8.0
+    ],
+    "heading_deg": 90.0
+   },
+   "town_mw_n_1": {
+    "look": "house",
+    "prop": "vk_house_stone_cottage",
+    "center": [
+     -40.0,
+     -41.6
+    ],
+    "size": [
+     11.0,
+     7.2
+    ],
+    "heading_deg": -4.0
+   },
+   "town_me_n_1": {
+    "look": "house",
+    "prop": "vk_house_halftimber",
+    "center": [
+     39.6,
+     -41.8
+    ],
+    "size": [
+     11.0,
+     7.7
+    ],
+    "heading_deg": 4.0
+   },
+   "town_mw_s_1": {
+    "look": "house",
+    "prop": "vk_house_plaster_farm",
+    "center": [
+     -39.8,
+     1.0
+    ],
+    "size": [
+     13.0,
+     8.2
+    ],
+    "heading_deg": 175.6
+   },
+   "town_me_s_1": {
+    "look": "house",
+    "prop": "vk_house_stone_cottage",
+    "center": [
+     40.7,
+     0.6
+    ],
+    "size": [
+     11.0,
+     7.2
+    ],
+    "heading_deg": -175.6
+   },
+   "town_sw_n_1": {
+    "look": "house",
+    "prop": "vk_house_halftimber",
+    "center": [
+     -44.6,
+     -63.6
+    ],
+    "size": [
+     11.9,
+     8.3
+    ],
+    "heading_deg": 82.7
+   },
+   "town_sw_s_1": {
+    "look": "house",
+    "prop": "vk_house_stone_cottage",
+    "center": [
+     -46.9,
+     27.5
+    ],
+    "size": [
+     11.9,
+     7.8
+    ],
+    "heading_deg": 96.5
+   },
+   "town_sw_s_2": {
+    "look": "house",
+    "prop": "vk_house_halftimber",
+    "center": [
+     -48.3,
+     39.5
+    ],
+    "size": [
+     11.0,
+     7.7
+    ],
+    "heading_deg": 96.6
+   },
+   "town_sw_s_3": {
+    "look": "house",
+    "prop": "vk_house_plaster_farm",
+    "center": [
+     -49.2,
+     52.5
+    ],
+    "size": [
+     14.0,
+     8.8
+    ],
+    "heading_deg": 96.2
+   },
+   "town_se_n_1": {
+    "look": "house",
+    "prop": "vk_house_stone_cottage",
+    "center": [
+     44.8,
+     -63.6
+    ],
+    "size": [
+     11.9,
+     7.8
+    ],
+    "heading_deg": -82.7
+   },
+   "town_se_s_1": {
+    "look": "house",
+    "prop": "vk_house_plaster_farm",
+    "center": [
+     47.8,
+     40.2
+    ],
+    "size": [
+     14.0,
+     8.8
+    ],
+    "heading_deg": -96.6
+   },
+   "town_se_s_2": {
+    "look": "house",
+    "prop": "vk_house_stone_cottage",
+    "center": [
+     50.1,
+     53.0
+    ],
+    "size": [
+     11.0,
+     7.2
+    ],
+    "heading_deg": -96.2
+   },
+   "town_se_s_3": {
+    "look": "house",
+    "prop": "vk_house_halftimber",
+    "center": [
+     50.7,
+     64.8
+    ],
+    "size": [
+     11.9,
+     8.3
+    ],
+    "heading_deg": -95.4
+   }
+  },
+  "houses_breakable": [
+   "town_hall",
+   "town_church",
+   "town_scw_s_1",
+   "town_scw_s_2",
+   "town_scw_s_3",
+   "town_sce_s_1",
+   "town_sce_s_2",
+   "town_sce_s_3",
+   "town_scw_n_1",
+   "town_scw_n_2",
+   "town_scw_n_3",
+   "town_sce_n_1",
+   "town_sce_n_2",
+   "town_sce_n_3",
+   "town_mw_n_1",
+   "town_me_n_1",
+   "town_mw_s_1",
+   "town_me_s_1",
+   "town_sw_n_1",
+   "town_sw_s_1",
+   "town_sw_s_2",
+   "town_sw_s_3",
+   "town_se_n_1",
+   "town_se_s_1",
+   "town_se_s_2",
+   "town_se_s_3"
+  ],
+  "solid": [],
+  "sheds": [
+   "town_yp_sw_1",
+   "town_yp_sw_2"
+  ],
+  "walls": [
+   "town_tw_se_sa_1",
+   "town_tw_sw_sa_1"
+  ],
+  "streets": {
+   "cross_map": {
+    "road": "cross_map",
+    "from_to": [
+     -62.0,
+     62.0
+    ],
+    "axis": "x",
+    "cobble_m": 20.0
+   },
+   "crossing_c": {
+    "road": "crossing_c",
+    "from_to": [
+     -64.0,
+     64.0
+    ],
+    "axis": "z",
+    "cobble_m": 20.0
+   },
+   "crossing_e": {
+    "road": "crossing_e",
+    "from_to": [
+     -64.0,
+     64.0
+    ],
+    "axis": "z",
+    "cobble_m": 17.0
+   },
+   "crossing_w": {
+    "road": "crossing_w",
+    "from_to": [
+     -64.0,
+     64.0
+    ],
+    "axis": "z",
+    "cobble_m": 17.0
+   }
+  },
+  "extent": [
+   -80.0,
+   -72.0,
+   80.0,
+   70.0
+  ]
+ }
 }

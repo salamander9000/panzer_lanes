@@ -1,7 +1,7 @@
 {
   "id": "village_kit",
   "source": "estimated",
-  "note": "Village kit r2 (task village-kit-r2, view-only manifest; no game code reads it yet). Normandy village props built by our own headless Blender builders in assets/source/world/village/<part>/ (README there), glbs in res://assets/models/world/village/. Contract (same as the world kit, assets/source/world/README.md): metres, origin = footprint centre on the ground, X = width / segment length, main facade faces +Z, every intact mesh inside footprint_m x height_m (what you see is what blocks; the sim box is the collider, glbs carry none). fit stretch: scale per axis to the obstacle box (keep within +-15 %); tile: repeat segment_m along X. Breakable houses (breakable house): broken.xn / broken.xp = the broken glb with the remnant strip at the -X / +X gable end, same footprint / height as the intact glb, drawn with the house's transform; remnant_box = the sim remnant in local nominal coordinates (center [x, z], size [x, z], height_m; scale height with the map height_m / height_m). Breakable walls: broken.tile = low rubble tile (<= 0.45 m) on the span's box. kit_props_entry = the entry for world.json map.kit.props; look_suggested = how the asset could join world.json map.kit.looks. Usage: /data/art/work/panzer_lanes/village_r2/kit_contract.md and the README.",
+  "note": "Village kit r2 (task village-kit-r2, view-only manifest; no game code reads it yet). Normandy village props built by our own headless Blender builders in assets/source/world/village/<part>/ (README there), glbs in res://assets/models/world/village/. Contract (same as the world kit, assets/source/world/README.md): metres, origin = footprint centre on the ground, X = width / segment length, main facade faces +Z, every intact mesh inside footprint_m x height_m (what you see is what blocks; the sim box is the collider, glbs carry none). fit stretch: scale per axis to the obstacle box (keep within +-15 %); tile: repeat segment_m along X. Breakable houses (breakable house): broken.xn / broken.xp = the broken glb with the remnant strip at the -X / +X gable end, same footprint / height as the intact glb, drawn with the house's transform; remnant_box = the sim remnant in local nominal coordinates (center [x, z], size [x, z], height_m; scale height with the map height_m / height_m). Breakable walls: broken.tile = low rubble tile (<= 0.45 m) on the span's box. kit_props_entry = the entry for world.json map.kit.props; look_suggested = how the asset could join world.json map.kit.looks. Round 3: the `vt_*` town kit (parts town_*) lives in res://assets/models/world/town/ (use each asset's own `glb` / `broken` paths, not `dir`). Usage: /data/art/work/panzer_lanes/village_r2/kit_contract.md and the README.",
   "dir": "res://assets/models/world/village/",
   "contract_version": 1,
   "assets": [
@@ -825,6 +825,869 @@
         "range_m": 300
       },
       "notes": "Free-standing firewood stack between stakes (sawn ends showing), loose logs on top, a chopping block with an axe and split pieces at the east end."
+    },
+    {
+      "id": "vt_bench",
+      "glb": "res://assets/models/world/town/vt_bench.glb",
+      "part": "town_props",
+      "fit": "scatter",
+      "footprint_m": [
+        1.9,
+        0.6
+      ],
+      "height_m": 0.85,
+      "blocks": "none",
+      "segment_m": null,
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 110,
+      "look_suggested": "square edges, against a facade or under trees; seat faces +Z",
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 200
+      },
+      "notes": "Public bench: green-painted slats on cast-iron side frames."
+    },
+    {
+      "id": "vt_church",
+      "glb": "res://assets/models/world/town/vt_church.glb",
+      "part": "town_church",
+      "fit": "stretch",
+      "footprint_m": [
+        30.0,
+        13.0
+      ],
+      "height_m": 28.0,
+      "blocks": "high",
+      "segment_m": null,
+      "front_axis": "+Z",
+      "breakable": "house",
+      "broken": {
+        "xn": "vt_church_broken_xn",
+        "xp": "vt_church_broken_xp"
+      },
+      "remnant_box": {
+        "xn": {
+          "center": [
+            -10.85,
+            0.0
+          ],
+          "size": [
+            8.0,
+            12.7
+          ],
+          "height_m": 20.0
+        },
+        "xp": {
+          "center": [
+            12.35,
+            0.0
+          ],
+          "size": [
+            5.0,
+            12.7
+          ],
+          "height_m": 8.0
+        }
+      },
+      "tris": 1909,
+      "tris_broken": {
+        "xn": 4266,
+        "xp": 4325
+      },
+      "free_drive_width_m": {
+        "xn": 21.7,
+        "xp": 24.7
+      },
+      "anim_nodes": {
+        "roof_spire": {
+          "anim": "roof",
+          "hinge_axis": "none",
+          "pivot": [
+            -11.35,
+            17.95,
+            -0.0
+          ],
+          "tris": 110
+        },
+        "roof_nave_back": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            1
+          ],
+          "pivot": [
+            -1.3,
+            6.8139,
+            -6.15
+          ],
+          "tris": 42
+        },
+        "roof_nave_front": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            -1
+          ],
+          "pivot": [
+            -1.3,
+            6.8139,
+            6.15
+          ],
+          "tris": 36
+        },
+        "roof_chancel_back": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            1
+          ],
+          "pivot": [
+            8.95,
+            5.92,
+            -4.8
+          ],
+          "tris": 14
+        },
+        "roof_chancel_front": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            -1
+          ],
+          "pivot": [
+            8.95,
+            5.92,
+            4.8
+          ],
+          "tris": 8
+        },
+        "roof_apse": {
+          "anim": "roof",
+          "hinge_axis": "none",
+          "pivot": [
+            12.0,
+            6.12,
+            -0.0
+          ],
+          "tris": 29
+        },
+        "beam_0": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            -5.6,
+            7.1,
+            4.95
+          ],
+          "tris": 44
+        },
+        "beam_1": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            -2.0,
+            7.1,
+            4.95
+          ],
+          "tris": 44
+        },
+        "beam_2": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            1.6,
+            7.1,
+            4.95
+          ],
+          "tris": 44
+        },
+        "beam_3": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            4.9,
+            7.1,
+            4.95
+          ],
+          "tris": 44
+        },
+        "beam_4": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            9.5,
+            6.1,
+            3.8
+          ],
+          "tris": 44
+        }
+      },
+      "hp_mult_suggested": 2.0,
+      "look_suggested": "prop forced on the one church obstacle of the town ('prop': 'vt_church'); breakable.hp_mult ~2",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Town church, the landmark of the square: buff limestone, west tower 7 x 7 m in three stages (pointed west door, lancet, clock on the square side, paired louvred belfry openings, corbelled cornice) under an octagonal slate broach spire with lead hip rolls and an iron cross (28 m); aisleless nave (ridge 13 m) under a steep dark-slate roof with five stepped buttresses and four tall lancets a side, a small gabled stone porch on the south (+Z) side; lower chancel (ridge 10.6 m) with a canted three-sided apse at +X; stone cross on the nave's east gable. Roof slopes, chancel, apse roof and spire are separate nodes; five attic trusses (beam_0..4)."
+    },
+    {
+      "id": "vt_fountain",
+      "glb": "res://assets/models/world/town/vt_fountain.glb",
+      "part": "town_props",
+      "fit": "scatter",
+      "footprint_m": [
+        3.0,
+        3.0
+      ],
+      "height_m": 2.5,
+      "blocks": "none",
+      "segment_m": null,
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 240,
+      "look_suggested": "edge of the market square (the centre stays open)",
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 300
+      },
+      "notes": "Town fountain: octagonal limestone basin on a damp step with dark water, a central shaft with a small upper bowl and a finial, four iron spouts."
+    },
+    {
+      "id": "vt_lamp",
+      "glb": "res://assets/models/world/town/vt_lamp.glb",
+      "part": "town_props",
+      "fit": "scatter",
+      "footprint_m": [
+        0.5,
+        0.5
+      ],
+      "height_m": 4.2,
+      "blocks": "none",
+      "segment_m": null,
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 134,
+      "look_suggested": "square corners and street edges",
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 300
+      },
+      "notes": "Cast-iron street lamp with a four-sided lantern."
+    },
+    {
+      "id": "vt_market_stall",
+      "glb": "res://assets/models/world/town/vt_market_stall.glb",
+      "part": "town_props",
+      "fit": "scatter",
+      "footprint_m": [
+        4.0,
+        2.5
+      ],
+      "height_m": 2.8,
+      "blocks": "none",
+      "segment_m": null,
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 394,
+      "look_suggested": "edges of the market square, counter (front, +Z) facing the square",
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 300
+      },
+      "notes": "Market stall: four posts, blue-and-cream striped canvas roof with valances, plank counter on trestles with an ochre cloth, crates of cabbages, apples and carrots, a basket, sacks and a crate under it, a stool behind."
+    },
+    {
+      "id": "vt_shop_a",
+      "glb": "res://assets/models/world/town/vt_shop_a.glb",
+      "part": "town_buildings",
+      "fit": "stretch",
+      "footprint_m": [
+        9.0,
+        8.0
+      ],
+      "height_m": 9.5,
+      "blocks": "high",
+      "segment_m": null,
+      "front_axis": "+Z",
+      "breakable": "house",
+      "broken": {
+        "xn": "vt_shop_a_broken_xn",
+        "xp": "vt_shop_a_broken_xp"
+      },
+      "remnant_box": {
+        "xn": {
+          "center": [
+            -3.25,
+            0.0
+          ],
+          "size": [
+            2.2,
+            7.7
+          ],
+          "height_m": 4.5
+        },
+        "xp": {
+          "center": [
+            3.25,
+            0.0
+          ],
+          "size": [
+            2.2,
+            7.7
+          ],
+          "height_m": 4.5
+        }
+      },
+      "tris": 1238,
+      "tris_broken": {
+        "xn": 1822,
+        "xp": 1822
+      },
+      "free_drive_width_m": {
+        "xn": 6.5,
+        "xp": 6.5
+      },
+      "anim_nodes": {
+        "roof_back": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            1
+          ],
+          "pivot": [
+            0.0,
+            6.0674,
+            -4.0
+          ],
+          "tris": 75
+        },
+        "roof_front": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            -1
+          ],
+          "pivot": [
+            0.0,
+            6.0674,
+            3.05
+          ],
+          "tris": 81
+        },
+        "beam_0": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            -2.2,
+            6.2,
+            2.35
+          ],
+          "tris": 44
+        },
+        "beam_1": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            2.2,
+            6.2,
+            2.35
+          ],
+          "tris": 44
+        }
+      },
+      "look_suggested": "town street front (terrace); alternate with vt_shop_b; party walls at +-4.5 m join neighbours",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Terraced town house with a bakery: cream lime render, blank party-wall gables with fire-wall copings and chimney stacks, painted grey-blue shopfront (two lit windows, glazed door, BOULANGERIE fascia), red-and-cream striped awning on iron arms, a gilded blade sign, three shuttered first-floor windows (window box), a slate roof with a gabled dormer front and back. Joins vt_shop_b (or itself) side by side."
+    },
+    {
+      "id": "vt_shop_b",
+      "glb": "res://assets/models/world/town/vt_shop_b.glb",
+      "part": "town_buildings",
+      "fit": "stretch",
+      "footprint_m": [
+        9.0,
+        8.0
+      ],
+      "height_m": 9.5,
+      "blocks": "high",
+      "segment_m": null,
+      "front_axis": "+Z",
+      "breakable": "house",
+      "broken": {
+        "xn": "vt_shop_b_broken_xn",
+        "xp": "vt_shop_b_broken_xp"
+      },
+      "remnant_box": {
+        "xn": {
+          "center": [
+            -3.25,
+            0.0
+          ],
+          "size": [
+            2.2,
+            7.7
+          ],
+          "height_m": 4.5
+        },
+        "xp": {
+          "center": [
+            3.25,
+            0.0
+          ],
+          "size": [
+            2.2,
+            7.7
+          ],
+          "height_m": 4.5
+        }
+      },
+      "tris": 1492,
+      "tris_broken": {
+        "xn": 1760,
+        "xp": 1760
+      },
+      "free_drive_width_m": {
+        "xn": 6.5,
+        "xp": 6.5
+      },
+      "anim_nodes": {
+        "roof_back": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            1
+          ],
+          "pivot": [
+            0.0,
+            7.5884,
+            -4.0
+          ],
+          "tris": 8
+        },
+        "roof_front": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            -1
+          ],
+          "pivot": [
+            0.0,
+            7.5884,
+            3.05
+          ],
+          "tris": 14
+        },
+        "beam_0": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            -2.2,
+            7.6,
+            2.35
+          ],
+          "tris": 44
+        },
+        "beam_1": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            2.2,
+            7.6,
+            2.35
+          ],
+          "tris": 44
+        }
+      },
+      "look_suggested": "town street front (terrace); alternate with vt_shop_a",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Terraced three-storey town house with a grocer: grey render, blank party-wall gables with fire-wall copings, dark bottle-green shopfront (two lit windows, centred glazed door, ÉPICERIE fascia in cream), two separate green-and-cream striped awnings, first-floor French windows with balconette rails, cream louvred shutters, a low-pitched brown pantile roof with a three-pot stack on the rear slope by each party wall. Joins vt_shop_a."
+    },
+    {
+      "id": "vt_town_hall",
+      "glb": "res://assets/models/world/town/vt_town_hall.glb",
+      "part": "town_buildings",
+      "fit": "stretch",
+      "footprint_m": [
+        18.0,
+        11.0
+      ],
+      "height_m": 12.0,
+      "blocks": "high",
+      "segment_m": null,
+      "front_axis": "+Z",
+      "breakable": "house",
+      "broken": {
+        "xn": "vt_town_hall_broken_xn",
+        "xp": "vt_town_hall_broken_xp"
+      },
+      "remnant_box": {
+        "xn": {
+          "center": [
+            -7.1,
+            0.0
+          ],
+          "size": [
+            3.5,
+            10.7
+          ],
+          "height_m": 5.0
+        },
+        "xp": {
+          "center": [
+            7.1,
+            0.0
+          ],
+          "size": [
+            3.5,
+            10.7
+          ],
+          "height_m": 5.0
+        }
+      },
+      "tris": 3565,
+      "tris_broken": {
+        "xn": 2623,
+        "xp": 2623
+      },
+      "free_drive_width_m": {
+        "xn": 14.2,
+        "xp": 14.2
+      },
+      "anim_nodes": {
+        "roof_front": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            -1
+          ],
+          "pivot": [
+            0.0,
+            6.9268,
+            4.6
+          ],
+          "tris": 12
+        },
+        "roof_right": {
+          "anim": "roof",
+          "hinge_axis": "z",
+          "inward": [
+            -1,
+            0,
+            0
+          ],
+          "pivot": [
+            9.0,
+            6.9268,
+            -0.35
+          ],
+          "tris": 9
+        },
+        "roof_back": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            1
+          ],
+          "pivot": [
+            0.0,
+            6.9268,
+            -5.3
+          ],
+          "tris": 10
+        },
+        "roof_left": {
+          "anim": "roof",
+          "hinge_axis": "z",
+          "inward": [
+            1,
+            0,
+            0
+          ],
+          "pivot": [
+            -9.0,
+            6.9268,
+            -0.35
+          ],
+          "tris": 9
+        },
+        "roof_pavilion": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            -1
+          ],
+          "pivot": [
+            0.0,
+            7.15,
+            4.83
+          ],
+          "tris": 4
+        },
+        "roof_lantern": {
+          "anim": "roof",
+          "hinge_axis": "none",
+          "pivot": [
+            0.0,
+            9.4847,
+            -0.35
+          ],
+          "tris": 126
+        },
+        "beam_0": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            -3.8,
+            7.1,
+            3.8
+          ],
+          "tris": 44
+        },
+        "beam_1": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            -3.0,
+            7.1,
+            3.8
+          ],
+          "tris": 44
+        },
+        "beam_2": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            3.0,
+            7.1,
+            3.8
+          ],
+          "tris": 44
+        },
+        "beam_3": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            3.8,
+            7.1,
+            3.8
+          ],
+          "tris": 44
+        }
+      },
+      "hp_mult_suggested": 1.5,
+      "look_suggested": "prop forced on the town hall obstacle of the square ('prop': 'vt_town_hall'); breakable.hp_mult ~1.5",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Mairie: symmetric pale-limestone two-storey block on a raised plinth, quoins and cornice, five-bay front with a projecting three-bay centre under a stone pediment with a clock, hipped blue-grey slate roof with a square white bell lantern (lead cap, finial) on the ridge and two rear chimneys, double entrance door with fanlight up three steps, a painted MAIRIE board, a stone balcony with an iron rail, two tricolour flags on brackets, grey-blue louvred shutters on the wings. Roof slopes (4) and lantern are nodes; trusses beam_0..3."
+    },
+    {
+      "id": "vt_workshop",
+      "glb": "res://assets/models/world/town/vt_workshop.glb",
+      "part": "town_buildings",
+      "fit": "stretch",
+      "footprint_m": [
+        12.0,
+        9.0
+      ],
+      "height_m": 6.5,
+      "blocks": "high",
+      "segment_m": null,
+      "front_axis": "+Z",
+      "breakable": "house",
+      "broken": {
+        "xn": "vt_workshop_broken_xn",
+        "xp": "vt_workshop_broken_xp"
+      },
+      "remnant_box": {
+        "xn": {
+          "center": [
+            -4.35,
+            0.0
+          ],
+          "size": [
+            3.0,
+            8.7
+          ],
+          "height_m": 3.5
+        },
+        "xp": {
+          "center": [
+            4.35,
+            0.0
+          ],
+          "size": [
+            3.0,
+            8.7
+          ],
+          "height_m": 3.5
+        }
+      },
+      "tris": 1138,
+      "tris_broken": {
+        "xn": 1996,
+        "xp": 1996
+      },
+      "free_drive_width_m": {
+        "xn": 8.7,
+        "xp": 8.7
+      },
+      "anim_nodes": {
+        "roof_back": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            1
+          ],
+          "pivot": [
+            -1.55,
+            3.4463,
+            -4.5
+          ],
+          "tris": 36
+        },
+        "roof_front": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            -1
+          ],
+          "pivot": [
+            -1.55,
+            3.4463,
+            4.3
+          ],
+          "tris": 42
+        },
+        "roof_lean": {
+          "anim": "roof",
+          "hinge_axis": "z",
+          "inward": [
+            1,
+            0,
+            0
+          ],
+          "pivot": [
+            2.6,
+            3.4,
+            -0.25
+          ],
+          "tris": 10
+        },
+        "beam_post_0": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            3.7,
+            0.0,
+            3.62
+          ],
+          "tris": 10
+        },
+        "beam_post_1": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            5.77,
+            0.0,
+            3.62
+          ],
+          "tris": 10
+        },
+        "beam_post_2": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            5.77,
+            0.0,
+            -0.25
+          ],
+          "tris": 10
+        },
+        "beam_lean": {
+          "anim": "beam",
+          "hinge_axis": "z",
+          "pivot": [
+            2.6,
+            3.16,
+            3.55
+          ],
+          "tris": 10
+        },
+        "beam_0": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            -3.6,
+            3.5,
+            3.6
+          ],
+          "tris": 44
+        },
+        "beam_1": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            -0.4,
+            3.5,
+            3.6
+          ],
+          "tris": 44
+        }
+      },
+      "look_suggested": "edge of the town / behind the square ('prop': 'vt_workshop' or a house variant)",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Village forge / garage: dull brick with limestone quoins on a damp plinth, mossy old-tile roof, big brown plank double doors with iron straps under a painted GARAGE · FORGE board, a man door and a shuttered window, the tall square forge chimney at the rear corner; an open lean-to on +X (rusty corrugated roof on oak posts, tarred back wall) with fuel drums, crates, an anvil on its block and a cart wheel."
     }
   ]
 }

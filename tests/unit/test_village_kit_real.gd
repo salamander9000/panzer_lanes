@@ -48,7 +48,7 @@ func test_every_village_obstacle_and_dressing_entry_is_drawn_from_the_kit_no_fal
 	assert_eq(_mv.kit.village_fallback, 0, "kit: village props drawn %d, fallback %d" % [_mv.kit.village_drawn, _mv.kit.village_fallback])
 	var want := 0
 	for o: Dictionary in _raw["obstacles"]:
-		if String(o.get("prop", "")).begins_with("vk_"):
+		if String(o.get("prop", "")).begins_with("vk_") or String(o.get("prop", "")).begins_with("vt_"):
 			want += 1
 	want += (_raw["dressing"] as Array).size()
 	assert_gt(want, 40)
