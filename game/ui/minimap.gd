@@ -72,7 +72,7 @@ func _build_trees() -> void:
 	_tree_count = PackedInt32Array()
 	_tree_count.resize(w * h)
 	for ob in _map.obstacles:
-		if ob.look == "tree":
+		if ob.look == "tree" and not ob.broken:   # a flattened crush tree stays in the list, flagged
 			_tree_dot(ob.poly.centroid, 1)
 	_tree_tex = ImageTexture.create_from_image(_tree_img)
 	_tree_dirty = false
@@ -250,8 +250,8 @@ func _draw_static() -> void:
 	if _tree_tex != null:
 		c.draw_texture(_tree_tex, Vector2(_pad, _pad))
 	for ob in _map.obstacles:
-		if ob.look == "tree":
-			continue   # the woods layer (a texture) has them
+		if ob.broken or ob.look == "tree":
+			continue   # a flattened crush tree; the woods layer (a texture) has the standing ones
 		elif ob.look == "forest":   # a part of a forest block: its polygon in the wood colour (the parts of a block share edges)
 			c.draw_colored_polygon(_poly_px(ob.poly), _col("wood"))
 		elif ob.terrain == &"cliff":

@@ -340,11 +340,16 @@ Files: `game/view/scenery_view.gd` (animations), `scenery_anim.gd` (timeline + c
 - **Trees from data.** `KitPlan.overrides(raw)` reads `breakable.prop / scale / yaw_deg / canopy_m / crush` of the tree obstacles (`Overrides.trees`); `plan` draws that prop at that
   scale and yaw (`yaw_deg` about +Y), the greybox cones take the scale; a tree without the keys keeps the old hashes. `backdrop_forests` -> `Overrides.backdrop` (ConvexPoly
   `forest` obstacles that are never in the sim) -> `ForestPlan` items. MultiMesh batching per prop / part / 120 m cell is unchanged; a break is O(1) per instance.
-- **O(local) per break.** Minimap: trees are one texture layer (per-pixel counts; a break takes one dot off, one texture upload per frame; wall / house redraw the static layer, fence
-  nothing). Fog: `FogView.scenery_changed(at, reach)` marks only the shapes whose sight circle reaches the obstacle (`FogShapeCache.invalidate_near`). PreviewCull replays
-  `MapDef.break_log` (no rebuild; falls back to a rebuild when the list and the log disagree) and finds the obstacles near the rays through a 24 m grid (`near_obstacles`, same order as
-  `near_indices`). **Seam for A:** if the sim stops logging tree breaks in `break_log`, `PreviewCull.refresh` rebuilds each time (correct, O(n)); a way to follow breaks without the log
-  (an event list) is all it needs.
+- **O(local) per break (round-3 sim integration).** A crush tree stays in `map.obstacles` with `ob.broken` set (`map.tree_break_log`, no `version` / `break_log` change; walls, fences, houses
+  and trees without a class still leave the list). The view never needs the list for a tree: events carry the id and `SceneryView` keeps its own `_defs` (`obstacle_by_id` is null for a
+  broken tree); everything that walks the list skips `ob.broken` (minimap static layer and woods layer, preview cull, debug break). Minimap: trees are one texture layer (per-pixel counts;
+  a break takes one dot off, one upload per frame; wall / house redraw the static layer, fence nothing). Fog: `FogView.scenery_changed(at, reach)` marks only the shapes whose sight circle
+  reaches the obstacle (`FogShapeCache.invalidate_near`), and the lit-blocker test reads the sight polygons near each viewer (`Vision.sight_polys_in`, the sim's index) instead of all
+  `high_polys()`. PreviewCull keeps its own 24 m grid over **collision box + canopy square** (`ObstacleDef.sight()`; a canopy stops shells), skips flagged trees at query time (no
+  maintenance per tree break) and replays `MapDef.break_log` for walls / houses (no rebuild; a rebuild only when the list and the log disagree).
+- **Real-sim check.** `tools/scenery_real_check.gd` (headless, `-- --map=<converted lanes_03>`; `--render` adds the strip `13_ram_line_real.png`) swaps the converted map into a temporary
+  data dir, steps a real match (a Tiger rams a tree line, a Stuart meets a large tree), feeds the sim's events through the same handlers as the duel (SceneryView, minimap, cull, dust,
+  hull kick) and compares view and sim tree for tree (standing drawn = standing in the sim, 4 pool slots per broken tree, no static minimap redraw, no cull rebuild, `map.version` 0).
 - **Dozer blade.** `TankView.set_dozer_blade(on)` hangs `vt_dozer_blade.glb` on the model, scaled to the hull width, at the nose; skipped silently until the glb exists; the duel sets it
   from `econ.slot_item` in match mode.
 - **Review tool.** `tools/scenery_anim_look.gd` (frame strips, `--movie=<case>` frames for ffmpeg): `tree_ram, tree_shell, tree_small, fence, wall_stone, wall_brick, house, barn, mass,

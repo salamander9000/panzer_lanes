@@ -1514,7 +1514,7 @@ func _debug_break_scenery(spec: String) -> void:
 	var kinds := {"trees": &"tree", "walls": &"wall", "houses": &"house"}
 	var events: Array[SimEvent] = []
 	for ob in _match.state.map.obstacles.duplicate():   # the list changes as obstacles break
-		if ob.breakable_kind == &"":
+		if ob.breakable_kind == &"" or ob.broken:
 			continue
 		var take: bool = "all" in want or ob.id in want
 		for w in want:

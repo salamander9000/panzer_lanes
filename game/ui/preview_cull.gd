@@ -36,6 +36,17 @@ func _init(map: MapDef) -> void:
 	_rebuild()
 
 
+## The box a shell can meet [param ob] in: its collision polygon and, for a tree, the canopy square that stops shells and sight (`ObstacleDef.sight()`), whichever is larger.
+static func _box_of(ob: ObstacleDef) -> Array[Vector2]:
+	var lo := ob.poly.min_pt
+	var hi := ob.poly.max_pt
+	var sp := ob.sight()
+	if sp != ob.poly:
+		lo = lo.min(sp.min_pt)
+		hi = hi.max(sp.max_pt)
+	return [lo, hi]
+
+
 func _rebuild() -> void:
 	rebuilds += 1
 	_obs.assign(_map.obstacles)
@@ -45,8 +56,9 @@ func _rebuild() -> void:
 	_order.clear()
 	for i in _obs.size():
 		var ob := _obs[i]
-		var lo := ob.poly.min_pt
-		var hi := ob.poly.max_pt
+		var box := _box_of(ob)
+		var lo := box[0]
+		var hi := box[1]
 		_centres.append((lo + hi) * 0.5)
 		_radii.append((hi - lo).length() * 0.5)
 		_order[ob] = float(i)
@@ -76,8 +88,9 @@ func refresh() -> void:
 		var added: Array = log[k]["added"]
 		for j in added.size():
 			var ob: ObstacleDef = added[j]
-			var lo := ob.poly.min_pt
-			var hi := ob.poly.max_pt
+			var box := _box_of(ob)
+			var lo := box[0]
+			var hi := box[1]
 			_obs.insert(at + j, ob)
 			_centres.insert(at + j, (lo + hi) * 0.5)
 			_radii.insert(at + j, (hi - lo).length() * 0.5)
@@ -90,8 +103,9 @@ func refresh() -> void:
 
 func _cells_of(ob: ObstacleDef) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	var lo := ob.poly.min_pt
-	var hi := ob.poly.max_pt
+	var box := _box_of(ob)
+	var lo := box[0]
+	var hi := box[1]
 	var c := (lo + hi) * 0.5
 	var r := (hi - lo).length() * 0.5 + SLACK_M
 	for cx in range(int(floor((c.x - r) / CELL_M)), int(floor((c.x + r) / CELL_M)) + 1):
@@ -158,7 +172,8 @@ func near_indices(muzzle: Vector2, yaw: float, cone_rad: float, range_m: float, 
 	var n := _centres.size()
 	if cone_rad >= MAX_CONE_RAD:
 		for i in n:
-			out.append(i)
+			if not _obs[i].broken:
+				out.append(i)
 		return out
 	var d := SimMath.dir(yaw)
 	var tan_k := tan(maxf(cone_rad, 0.0))
@@ -167,7 +182,7 @@ func near_indices(muzzle: Vector2, yaw: float, cone_rad: float, range_m: float, 
 	var seg := aim_point - muzzle
 	var seg_len2 := seg.length_squared()
 	for i in n:
-		if _touches(_centres[i], _radii[i] + SLACK_M, muzzle, d, tan_k, inv_cos, reach, seg, seg_len2, margin_m):
+		if not _obs[i].broken and _touches(_centres[i], _radii[i] + SLACK_M, muzzle, d, tan_k, inv_cos, reach, seg, seg_len2, margin_m):
 			out.append(i)
 	return out
 
@@ -177,7 +192,9 @@ func near_indices(muzzle: Vector2, yaw: float, cone_rad: float, range_m: float, 
 func near_obstacles(muzzle: Vector2, yaw: float, cone_rad: float, range_m: float, aim_point: Vector2, margin_m: float) -> Array[ObstacleDef]:
 	var out: Array[ObstacleDef] = []
 	if cone_rad >= MAX_CONE_RAD:
-		out.assign(_obs)
+		for ob in _obs:
+			if not ob.broken:
+				out.append(ob)
 		return out
 	var d := SimMath.dir(yaw)
 	var tan_k := tan(maxf(cone_rad, 0.0))
@@ -201,8 +218,11 @@ func near_obstacles(muzzle: Vector2, yaw: float, cone_rad: float, range_m: float
 				if seen.has(ob):
 					continue
 				seen[ob] = true
-				var a := ob.poly.min_pt
-				var b := ob.poly.max_pt
+				if ob.broken:
+					continue   # a crush tree that was flattened stays in the list, flagged
+				var box := _box_of(ob)
+				var a := box[0]
+				var b := box[1]
 				if _touches((a + b) * 0.5, (b - a).length() * 0.5 + SLACK_M, muzzle, d, tan_k, inv_cos, reach, seg, seg_len2, margin_m):
 					hits.append([_order[ob], ob])
 	hits.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))

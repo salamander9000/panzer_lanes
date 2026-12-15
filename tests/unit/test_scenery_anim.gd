@@ -888,3 +888,75 @@ func test_tree_draw_data_also_comes_from_the_sims_obstacle_when_no_raw_map_is_ha
 	assert_eq(it.prop, "tree_pine")
 	assert_almost_eq(it.xf.basis.get_scale().x, 0.77, 1e-4)
 	assert_eq(wv.map_view.scenery.tree_info["t0"]["crush"], "tree_large")
+
+
+# --- round-3 sim semantics: a crush tree stays in the list, flagged `broken` ----------------------------------------------------------------
+
+func _crush_map(n: int) -> MapDef:
+	var d := _dict(0)
+	for i in n:
+		(d["obstacles"] as Array).append(_tree("c%d" % i, -50.0 + float(i) * 6.0, 20.0, {"crush": "tree_large", "canopy_m": 5.5, "prop": "tree_oak", "scale": 0.9, "yaw_deg": 0.0}))
+	return MapDef.from_dict("crush_test", d, SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")))
+
+
+func test_preview_cull_skips_flagged_trees_without_a_rebuild_and_follows_the_tree_log() -> void:
+	var map := _crush_map(12)
+	var cull := PreviewCull.new(map)
+	var all := map.obstacles.size()
+	assert_eq(cull.near_obstacles(Vector2.ZERO, 0.0, 2.0, 100.0, Vector2.ZERO, 1.0).size(), all)
+	map.break_tree(map.obstacle_by_id("c3"))
+	map.break_tree(map.obstacle_by_id("c4"))
+	cull.refresh()
+	assert_eq(cull.rebuilds, 1, "the break log did not move, the list is the same: nothing to replay or rebuild")
+	var now := cull.near_obstacles(Vector2.ZERO, 0.0, 2.0, 100.0, Vector2.ZERO, 1.0)
+	assert_eq(now.size(), all - 2)
+	for ob in now:
+		assert_false(ob.broken)
+	var cone: Array = [Vector2(-60.0, 20.0), deg_to_rad(90.0), 0.1, 80.0, Vector2(20.0, 20.0), 2.0]
+	var grid: Array = cull.near_obstacles.callv(cone)
+	var scan: Array = cull.near_indices.callv(cone)
+	assert_eq(grid.size(), scan.size(), "the grid and the full scan agree")
+	for ob: ObstacleDef in grid:
+		assert_false(ob.broken)
+
+
+func test_preview_cull_keeps_a_tree_whose_canopy_is_hit_but_not_its_trunk() -> void:
+	var map := _crush_map(1)
+	var tree := map.obstacle_by_id("c0")
+	assert_gt(tree.canopy_m, 0.0)
+	var cull := PreviewCull.new(map)
+	# a ray 2.2 m beside the trunk (a 0.9 m box) passes inside the 5.5 m canopy square
+	var muzzle := tree.poly.centroid + Vector2(-30.0, 2.2)
+	var near := cull.near_obstacles(muzzle, deg_to_rad(90.0), 0.0, 60.0, muzzle + Vector2(60.0, 0.0), 0.3)
+	assert_true(near.has(tree), "the canopy is what stops the shell")
+
+
+func test_minimap_does_not_draw_a_flagged_tree() -> void:
+	var map := _crush_map(5)
+	map.break_tree(map.obstacle_by_id("c2"))
+	var mm: Minimap = autofree(Minimap.new())
+	mm.setup(_db.view("minimap"), map)
+	var a := 0
+	for c in mm._tree_count:
+		a += c
+	var full: Minimap = autofree(Minimap.new())
+	full.setup(_db.view("minimap"), _crush_map(5))
+	var f := 0
+	for c in full._tree_count:
+		f += c
+	assert_lt(a, f, "one dot fewer than with every tree standing")
+
+
+func test_fog_looks_for_lit_blockers_only_near_its_viewers() -> void:
+	var map := _crush_map(12)
+	map.break_tree(map.obstacle_by_id("c0"))
+	var state := MatchState.new()
+	state.map = map
+	var fog := FogView.new()
+	var near := fog._sight_polys_near(state, [FogShapeCache.Viewer.make(1, Vector2(-20.0, 20.0), Vector2(-20.0, 20.0), 14.0, true)] as Array[FogShapeCache.Viewer])
+	# the trees at x = -26 .. -14 (indices 4 .. 6) are in the circle's box (plus their canopy), the one at x = 16 and the broken one are not
+	assert_gt(near.size(), 0)
+	assert_lt(near.size(), 6, "a handful of the 12 trees")
+	var all := fog._sight_polys_near(state, [FogShapeCache.Viewer.make(1, Vector2(-20.0, 20.0), Vector2(-20.0, 20.0), 500.0, true)] as Array[FogShapeCache.Viewer])
+	assert_eq(all.size(), 12, "11 standing trees and the test map's house, each once, the flagged tree never")
+	fog.free()

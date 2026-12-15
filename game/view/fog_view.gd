@@ -181,6 +181,20 @@ func _viewers_of(state: MatchState, sources: Dictionary) -> Array[FogShapeCache.
 	return viewers
 
 
+## The sight polygons of the standing `high` obstacles (canopies for trees) inside the sight circles of [param viewers], through the map's spatial index: the lit-blocker test only needs
+## those, so a forest of thousands of trees costs what is near the viewers, not the whole list. Each polygon once.
+func _sight_polys_near(state: MatchState, viewers: Array[FogShapeCache.Viewer]) -> Array[ConvexPoly]:
+	var seen: Dictionary = {}
+	var out: Array[ConvexPoly] = []
+	for v in viewers:
+		var r := v.range_m + 1.0
+		for poly in Vision.sight_polys_in(state, v.pos.x - r, v.pos.y - r, v.pos.x + r, v.pos.y + r):
+			if not seen.has(poly):
+				seen[poly] = true
+				out.append(poly)
+	return out
+
+
 ## Redraws the mask now from the sim state (also the first frame, where every shape is computed). Later updates recompute only the shapes of
 ## [FogShapeCache] that are due and shift the others (see there), and touch the polygons that changed.
 func refresh(full: bool = true) -> void:
@@ -219,7 +233,7 @@ func refresh(full: bool = true) -> void:
 		else:
 			_poly_for(v.key).position = Vector2.ZERO
 	if changed or _lit_dirty:
-		var lit := _cache.lit_blockers(Vision.high_polys(state), viewers)
+		var lit := _cache.lit_blockers(_sight_polys_near(state, viewers), viewers)
 		if lit != _lit:
 			_lit = lit
 			var grow := float(_cfg["lit_grow_m"])
