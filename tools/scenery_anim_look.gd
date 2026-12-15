@@ -9,7 +9,9 @@ extends SceneTree
 ## Cases (in order): tree_ram, tree_shell, tree_small, fence, wall_stone, wall_brick, house, barn, mass (30 trees + a wall + a house at once), and `line` (a Pz IV driving through a
 ## row of trees at 8 m/s, with the suspension kick). `--movie=<case>` renders one case as frames for `ffmpeg` instead (to --out/<case>_%04d.png at --cell size).
 
-const CASES: Array[String] = ["tree_ram", "tree_shell", "tree_small", "fence", "wall_stone", "wall_brick", "house", "barn", "mass", "line"]
+const CASES: Array[String] = ["tree_ram", "tree_shell", "tree_small", "fence", "wall_stone", "wall_brick", "house", "barn", "mass", "line", "town_church", "town_shops"]
+## Output names of the cases that are not numbered by their position (the town buildings, with their authored roof / beam nodes).
+const FILES := {"town_church": "14_town_church_collapse", "town_shops": "15_town_shop_row"}
 const TIMES_S: Array[float] = [0.0, 0.2, 0.4, 0.6, 0.9, 1.3, 2.0, 3.2]
 
 var _out: String = "/tmp/opencode/anim"
@@ -107,6 +109,7 @@ func _run() -> void:
 const _SPOT := {
 	"tree_ram": Vector2(-200, 0), "tree_shell": Vector2(-140, 0), "tree_small": Vector2(-80, 0), "fence": Vector2(-20, 0), "wall_stone": Vector2(40, 0),
 	"wall_brick": Vector2(100, 0), "house": Vector2(170, 0), "barn": Vector2(-200, 70), "mass": Vector2(0, 110), "line": Vector2(-150, -70),
+	"town_church": Vector2(-120, 70), "town_shops": Vector2(120, 70),
 }
 
 
@@ -151,6 +154,16 @@ func _raw() -> Dictionary:
 	var lc: Vector2 = s["line"]
 	for i in 7:
 		obs.append(_tree_ob("l_tree_%d" % i, lc + Vector2(float(i) * 10.0, 0.0), ["tree_oak", "tree_pine", "tree_poplar"][i % 3], 0.9, float(i) * 61.0, "tree_large"))
+	# the town buildings as the real lanes_03 places them (church heading 90, a shop row heading -90), moved to their spots
+	var ch: Vector2 = s["town_church"]
+	obs.append(_box("t_church", "house", ch, [30, 13], 90.0, true, 28.0, {"kind": "house", "remnant": [
+		{"center": [ch.x, ch.y - 10.8], "size": [8, 12.7], "heading_deg": 90, "height_m": 20}]}, "vt_church"))
+	var sc: Vector2 = s["town_shops"]
+	var shops := ["vt_shop_b", "vt_shop_a", "vt_shop_b"]
+	for i in 3:
+		var c := sc + Vector2(0.0, float(i) * 9.6 - 9.6)
+		obs.append(_box("t_shop_%d" % i, "house", c, [9, 8], -90.0, true, 9.5, {"kind": "house", "remnant": [
+			{"center": [c.x, c.y + 3.2], "size": [2.2, 7.7], "heading_deg": -90, "height_m": 4.5}]}, shops[i]))
 	return {"bounds": {"min": [-260, -120], "max": [260, 160]}, "obstacles": obs, "starts": {}}
 
 
@@ -212,10 +225,25 @@ func _case(name: String, index: int) -> void:
 		"line":
 			await _line_case(index)
 			return
+		"town_church":
+			focus = (_SPOT[name] as Vector2) + Vector2(0.0, -6.0)   # the tower end is on the north
+			dist = 70.0
+			events.append(_event(_map.obstacle_by_id("t_church"), "shell", 90.0))
+		"town_shops":
+			focus = _SPOT[name]
+			dist = 46.0
+			for i in 3:
+				var e := _event(_map.obstacle_by_id("t_shop_%d" % i), "shell", 90.0)
+				e["_at"] = float(i) * 0.45   # one after the other, as a barrage walks along the row
+				events.append(e)
 	_look_at(focus, dist)
 	var intact := await _grab(0)
+	var later: Array[Dictionary] = []
 	for e in events:
-		_mv.on_scenery_broken(e)
+		if float(e.get("_at", 0.0)) > 0.0:
+			later.append(e)
+		else:
+			_mv.on_scenery_broken(e)
 	var frames: Array[Image] = [intact]
 	var f := 0
 	var last := int(round(TIMES_S[TIMES_S.size() - 1] * 30.0))
@@ -224,18 +252,26 @@ func _case(name: String, index: int) -> void:
 		times.append(int(round(t * 30.0)))
 	if _movie != "":
 		for fr in range(0, last + 1):
-			await _tick(fr in times or true)
+			_release(later, float(fr) / 30.0)
+			await _tick(true)
 			_save(_vp.get_texture().get_image(), "%s/%s_%04d.png" % [_out, name, fr])
 		return
 	while f < last:
 		f += 1
+		_release(later, float(f) / 30.0)
 		var want := f in times
 		await _tick(want)
 		if want:
 			frames.append(_vp.get_texture().get_image())
-	_strip(frames, "%s/%02d_%s.png" % [_out, index, name])
+	_strip(frames, "%s/%s.png" % [_out, FILES.get(name, "%02d_%s" % [index, name])])
 	sv.finish_all(true)
 	print("  anim stats %s, debris %d" % [sv.stats, sv.debris().active_count])
+
+
+## Breaks the delayed events whose time ([param t_s]) has come.
+func _release(later: Array[Dictionary], t_s: float) -> void:
+	while not later.is_empty() and float(later[0]["_at"]) <= t_s:
+		_mv.on_scenery_broken(later.pop_front())
 
 
 ## One 1/30 s frame; renders (UPDATE_ONCE) only when [param render].

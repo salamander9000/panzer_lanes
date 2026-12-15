@@ -34,6 +34,10 @@ var canopy_radius_m: float = 0.0
 var parts: Array[Dictionary] = []
 ## The PackedScene (structures instance it whole).
 var scene: PackedScene = null
+## A building with animation nodes (`roof*` / `beam*` parts next to `Body`, the town kit and the breakable village houses) is drawn **intact as one merged mesh** (all its parts of one
+## material baked into a single surface): its MultiMesh batch costs one group per cell, as a one-part building did, and the separate parts are only spawned when a break animation
+## plays ([method WorldKitView.spawn_prop] uses [member parts]). Empty for every other prop (then [method static_parts] is [member parts]).
+var _static_parts: Array[Dictionary] = []
 
 static var _cache: Dictionary = {}
 
@@ -83,8 +87,52 @@ static func _read(path: String, id: String) -> KitProp:
 		for b: Variant in br:
 			p.broken_ids.append(String(b))
 	_collect(root, holder, p)
+	p._static_parts = _merge_anim_parts(p)
 	root.free()
 	return p
+
+
+## The one merged part of a building with animation nodes (see [member _static_parts]); `[]` when the prop has none, its parts do not share one material or it is one part already.
+static func _merge_anim_parts(p: KitProp) -> Array[Dictionary]:
+	var vis: Array[Dictionary] = []
+	var anim := false
+	for d in p.parts:
+		if bool(d["visible"]):
+			vis.append(d)
+			var n := String(d["name"]).to_lower()
+			anim = anim or n.begins_with("roof") or n.begins_with("beam")
+	if not anim or vis.size() < 2:
+		return []
+	var mat: Material = null
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for d in vis:
+		var mesh: Mesh = d["mesh"]
+		for s in mesh.get_surface_count():
+			var m := mesh.surface_get_material(s)
+			if mat == null:
+				mat = m
+			elif m != mat:
+				return []
+			st.append_from(mesh, s, d["xform"])
+	st.set_material(mat)
+	var merged := st.commit()
+	if merged == null or merged.get_surface_count() == 0:
+		return []
+	return [{"name": "Body", "mesh": merged, "xform": Transform3D.IDENTITY, "visible": true}]
+
+
+## The parts the **static** (intact) draw uses: one merged mesh for a building with animation nodes, else [member parts].
+func static_parts() -> Array[Dictionary]:
+	return _static_parts if not _static_parts.is_empty() else parts
+
+
+## The static part named [param part_name] (`{}` when none).
+func static_part(part_name: String) -> Dictionary:
+	for d in static_parts():
+		if d["name"] == part_name:
+			return d
+	return {}
 
 
 static func _extras_node(n: Node) -> Node:

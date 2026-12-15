@@ -58,6 +58,8 @@ static func normalise(manifest: Dictionary) -> Dictionary:
 			e["broken"] = a["broken"]
 		if (a as Dictionary).get("remnant_box") != null:
 			e["remnant_box"] = a["remnant_box"]
+		if (a as Dictionary).get("anim_nodes") is Dictionary:
+			e["anim_nodes"] = a["anim_nodes"]
 		props[String(a["id"])] = e
 	return {"dir": manifest.get("dir", DEFAULT_DIR), "props": props, "looks_suggested": manifest.get("looks_suggested", {})}
 
@@ -79,6 +81,7 @@ static func apply(kit: Dictionary, manifest: Dictionary) -> Dictionary:
 	var added: Dictionary = {}
 	var ids: Dictionary = {}   # the village kit props that exist: the ids of the manifest whose glb is there
 	var remnants: Dictionary = {}
+	var anim_nodes: Dictionary = {}
 	for id: String in manifest["props"]:
 		var e: Dictionary = manifest["props"][id] if manifest["props"][id] is Dictionary else {}
 		var pdir := String(e.get("dir", dir))
@@ -104,6 +107,8 @@ static func apply(kit: Dictionary, manifest: Dictionary) -> Dictionary:
 		var ee: Dictionary = manifest["props"][id] if manifest["props"][id] is Dictionary else {}
 		if ee.has("remnant_box"):
 			remnants[id] = ee["remnant_box"]
+		if ee.get("anim_nodes") is Dictionary:
+			anim_nodes[id] = ee["anim_nodes"]
 		added[id] = ee
 	for id: String in added:   # a broken glb the manifest names but does not list as a prop of its own is loaded too
 		var bdir := String((added[id] as Dictionary).get("dir", dir))   # the broken glbs live next to the intact one
@@ -121,7 +126,7 @@ static func apply(kit: Dictionary, manifest: Dictionary) -> Dictionary:
 			rule[k] = suggested[look][k]
 		if _ids_exist(rule, props):
 			looks[look] = rule
-	out["village_kit"] = {"broken": _broken_table(manifest), "ids": ids, "remnant_box": remnants}
+	out["village_kit"] = {"broken": _broken_table(manifest), "ids": ids, "remnant_box": remnants, "anim_nodes": anim_nodes}
 	return out
 
 

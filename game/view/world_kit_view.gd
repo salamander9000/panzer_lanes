@@ -90,7 +90,7 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Variant = {}) -> void:
 			if not breakable_items.has(it.source):
 				breakable_items[it.source] = []
 			(breakable_items[it.source] as Array).append(it)
-		for part in prop.parts:
+		for part in prop.static_parts():   # a building with animation nodes is one merged mesh here (its parts are spawned only by a break animation)
 			if not bool(part["visible"]):
 				continue
 			var key := "%s|%s|%s" % [it.prop, part["name"], key_cell]
@@ -106,7 +106,7 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Variant = {}) -> void:
 	for key: String in keys:
 		var bits := key.split("|")
 		var prop: KitProp = props[bits[0]]
-		var mm := _add_multimesh(key, prop, prop.part(bits[1]), kit["props"][bits[0]], groups[key])
+		var mm := _add_multimesh(key, prop, prop.static_part(bits[1]), kit["props"][bits[0]], groups[key])
 		if owners.has(key):
 			var who: Array = owners[key]
 			for i in who.size():
