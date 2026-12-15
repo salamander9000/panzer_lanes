@@ -183,8 +183,8 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String) -> void:
 	_abilities = BotAbilities.new(RangePresets.scale_ability_rules(db, db.ai("abilities").get("rules", {}), m.rules.range_scale))
 	_builds = db.ai("builds").get("builds", {})
 	var me := m.state.tanks[p_seat_id]
-	var cruise := m.state.scenery_rules.bot_cruise_frac if m.state.scenery_rules != null else 0.0   # (ADR 0070: what the bot's own tank breaks at cruise is passable)
-	_nav = BotNav.new(m.state.map, profile, me.def, cruise)
+	var sr := m.state.scenery_rules   # (ADR 0070: what the bot's own tank breaks at cruise is passable; forest outlines are steering obstacles for every bot)
+	_nav = BotNav.new(m.state.map, profile, me.def, sr.bot_cruise_frac if sr != null else 0.0, sr.bot_forest_open_frac if sr != null else 0.0)
 	_driver = BotDriver.new(profile, _nav, me.def, _rng)
 	_map = m.state.map
 	_collect_high()

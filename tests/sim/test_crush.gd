@@ -510,7 +510,7 @@ func _nav_for(m: Match, weight: float) -> BotNav:
 	var p := BotProfile.from_dict(_db.ai("difficulty"), "normal", m.rules.tick_hz, m.rules.range_scale, _db.rules("ranges").get("ai_scaled", {}) if _db.has_rules("ranges") else {})
 	var def := m.state.tanks[0].def
 	def.weight_t = weight
-	return BotNav.new(m.state.map, p, def, m.state.scenery_rules.bot_cruise_frac)
+	return BotNav.new(m.state.map, p, def, m.state.scenery_rules.bot_cruise_frac, m.state.scenery_rules.bot_forest_open_frac)
 
 
 func test_bots_steer_round_a_tree_their_own_tank_cannot_break_and_through_one_it_can() -> void:
@@ -538,26 +538,87 @@ func test_a_light_bot_goes_round_a_lone_tree_and_the_nav_follows_its_breaks() ->
 	assert_eq(nav.first_block(Vector2(0, 20), Vector2(0, -20)), -1)
 
 
-func test_a_forest_outline_is_a_steering_obstacle_while_one_tree_stands() -> void:
+func _forest(n_trees: int, weight: float) -> Match:
 	var trees: Array = []
-	for i in 4:
-		trees.append(_tree("f_%d" % i, Vector2(-6.0 + 4.0 * float(i), 0.0), "tree_large", 4.0, "wood"))
-	var m := _match(trees, 15.0, {"map_mut": func(d: Dictionary) -> void:
-		d["tree_groups"] = [{"id": "wood", "points": [[-9, -4], [9, -4], [9, 4], [-9, 4]]}]})
-	var nav := _nav_for(m, 15.0)
-	assert_false(nav.point_free(Vector2(0, 2.5)), "the outline blocks where there is no trunk")
-	assert_eq(nav._src.size(), 1, "one convex piece, not four trees' entries")
-	var heavy := _nav_for(m, 57.0)
-	assert_true(heavy.point_free(Vector2(0, 2.5)), "a tank that crushes the trees plans through the forest")
+	for i in n_trees:
+		trees.append(_tree("f_%d" % i, Vector2(-6.0 + 3.0 * float(i % 4), 3.0 * float(i / 4)), "tree_large", 4.0, "wood"))
+	return _match(trees, weight, {"map_mut": func(d: Dictionary) -> void:
+		d["tree_groups"] = [{"id": "wood", "points": [[-9, -4], [9, -4], [9, 7], [-9, 7]]}]})
+
+
+func test_a_forest_outline_is_a_steering_obstacle_for_every_bot_while_a_quarter_of_its_trees_stand() -> void:
+	var m := _forest(8, 15.0)   # two rows of four
+	var light := _nav_for(m, 15.0)
+	assert_false(light.point_free(Vector2(0, 1.0)), "the outline blocks where there is no trunk")
+	assert_eq(light._src.size(), 1, "one convex piece, not eight trees' entries")
+	var heavy := _nav_for(m, 57.0)   # crushes any of these trees at cruise (57 x 6 = 342 >= 180)...
+	assert_false(heavy.point_free(Vector2(0, 1.0)), "...and still never plans through the forest")
+	assert_ne(heavy.detour(Vector2(0, 30), Vector2(0, -30)), Vector2(0, -30), "it routes round it")
+	assert_gte(heavy.first_block(Vector2(0, 30), Vector2(0, -30)), 0)
 	var map := m.state.map
-	for i in 3:
+	for i in 6:   # 2 of 8 stand = exactly 25 %: still a forest
 		map.break_tree(map.obstacle_by_id("f_%d" % i))
-	nav.refresh()
-	assert_false(nav.point_free(Vector2(0, 2.5)), "one tree left: still a forest")
-	map.break_tree(map.obstacle_by_id("f_3"))
-	nav.refresh()
-	assert_true(nav.point_free(Vector2(0, 2.5)), "all gone: the outline goes with the last tree")
-	assert_eq(nav._src.size(), 0)
+	light.refresh()
+	heavy.refresh()
+	assert_false(light.point_free(Vector2(0, 1.0)))
+	assert_false(heavy.point_free(Vector2(0, 1.0)))
+	map.break_tree(map.obstacle_by_id("f_6"))   # 1 of 8: below 25 %: a clearing
+	light.refresh()
+	heavy.refresh()
+	assert_true(light.point_free(Vector2(0, 1.0)), "under a quarter standing the outline goes (for every bot)")
+	assert_true(heavy.point_free(Vector2(0, 1.0)))
+	assert_eq(light._src.size(), 0)
+
+
+func test_crush_ability_still_decides_a_lone_tree_but_a_group_tree_without_an_outline_is_lone() -> void:
+	var m := _match([_tree("lone", Vector2(0, 0)), _tree("grouped", Vector2(20, 0), "tree_large", 0.0, "no_outline")], 15.0)
+	var light := _nav_for(m, 15.0)
+	var heavy := _nav_for(m, 57.0)
+	assert_false(light.point_free(Vector2(0, 0)), "a large lone tree stops a light bot")
+	assert_ne(light.detour(Vector2(0, 20), Vector2(0, -20)), Vector2(0, -20), "which steers round it")
+	assert_true(heavy.point_free(Vector2(0, 0)), "a heavy one plans through it")
+	assert_false(light.point_free(Vector2(20, 0)), "a tree whose group has no outline is a lone tree")
+	assert_true(heavy.point_free(Vector2(20, 0)))
+
+
+func test_a_bot_inside_a_forest_makes_for_its_nearest_edge_and_its_probes_are_not_blocked_by_it() -> void:
+	var m := _forest(8, 57.0)
+	var nav := _nav_for(m, 57.0)
+	var inside := Vector2(1.0, 1.0)
+	assert_eq(nav.forest_at(inside), "wood")
+	assert_eq(nav.forest_at(Vector2(0, 30)), "")
+	var exit := nav.detour(inside, Vector2(0, 40))
+	assert_false(exit.is_equal_approx(Vector2(0, 40)), "not straight on: the nearest edge")
+	assert_true(exit.y > 7.0 or exit.y < -4.0 or absf(exit.x) > 9.0, "the exit point lies outside the outline: %s" % exit)
+	assert_eq(nav.first_block(inside, exit), -1, "the way out is not blocked by its own forest")
+	assert_eq(nav.probe(inside, Vector2(0, -1), 6.0), 1.0, "nor the probes")
+	assert_eq(nav.probe3(inside, Vector2(0, -1), Vector2(0, -1), Vector2(0, -1), 6.0)[0], 1.0)
+	assert_lt(nav.probe(Vector2(0, 14), Vector2(0, -1), 12.0), 1.0, "from outside the same ray hits the forest")
+
+
+func test_a_heavy_bot_pushed_into_a_forest_drives_out_of_it() -> void:
+	var trees: Array = []
+	for ix in 24:   # a 2.5 m lattice: the 3 m hull cannot slip between the trunks, not even on the diagonal
+		for iz in 24:
+			var at := Vector2(-28.75 + 2.5 * float(ix), -28.75 + 2.5 * float(iz))
+			if at.distance_to(Vector2(0, -15)) > 5.5:   # (a clearing round the start: a hull is never spawned inside trunks)
+				trees.append(_tree("w_%d_%d" % [ix, iz], at, "tree_large", 3.5, "wood"))
+	var m := _match(trees, 57.0, {"map_mut": func(d: Dictionary) -> void:
+		d["tree_groups"] = [{"id": "wood", "points": [[-30, -30], [30, -30], [30, 30], [-30, 30]]}]})
+	var nav := _nav_for(m, 57.0)
+	var p := BotProfile.from_dict(_db.ai("difficulty"), "normal", m.rules.tick_hz, m.rules.range_scale, {})
+	var me := m.state.tanks[0]
+	var driver := BotDriver.new(p, nav, me.def, RandomNumberGenerator.new())
+	SimTestUtil.place(m, 0, Vector2(0, -15), 0.0)
+	var goal := Vector2(0, -80)
+	for tick in 1500:
+		if tick % 15 == 0:
+			nav.refresh()
+			driver.set_goal(me, goal)
+		var out := driver.watch(me, tick, driver.go(me, false, me.heading))
+		m.step({0: TankCommand.make(out.x, out.y, me.pos + SimMath.dir(me.heading) * 20.0)})
+	assert_lt(me.pos.y, -32.0, "out of the forest on its north side (%s)" % me.pos)
+	assert_gt(m.state.map.tree_break_log.size(), 2, "it crushed its way out")
 
 
 # --- determinism ----------------------------------------------------------------------------------------------------

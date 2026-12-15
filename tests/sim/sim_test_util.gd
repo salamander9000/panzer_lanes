@@ -86,7 +86,7 @@ static func base_scenery() -> Dictionary:
 		"wall": {"hp": 250, "he_mult": 1.5},
 		"house": {"hp": 600, "he_mult": 1.5},
 		"crush": {
-			"min_impact_mps": 2.0, "bot_cruise_frac": 0.6,
+			"min_impact_mps": 2.0, "bot_cruise_frac": 0.6, "bot_forest_open_frac": 0.25,
 			"classes": {
 				"fence": {"min_weight_t": 0, "break_momentum": 0, "keep": 0.97},
 				"tree_small": {"min_weight_t": 0, "break_momentum": 0, "keep": 0.92},

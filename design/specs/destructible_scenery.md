@@ -387,12 +387,15 @@ Files: `sim/world/obstacle_index.gd` (new, `ObstacleIndex`), `crush_class.gd` (n
 - **Wave vehicles:** `ObstacleDef.unit_break` (every tree and fence whatever its class; a wall never) is let into by `unit_hull_clear` and broken on contact (cause `contact`, `by` -1).
 - **Hash:** `MatchState.scenery_touched` (ids whose hit points or broken flag ever changed) is all the state hash looks at, sorted by id; an intact map hashes like one without scenery (the
   round-2 hash of lanes_03 changed with it, no other map). `Scenery.setup` still fills `scenery_hp` for every breakable (6000 entries, once per match).
-- **Bots** (`BotNav.new(map, profile, def, cruise_frac)`; `DuelBot` passes its tank and `rules/scenery.json crush.bot_cruise_frac`, 0.6, estimated): an obstacle is **passable** (no entry, no
-  cover, no detour corner) when it yields to any hull or when `weight_t >= min_weight_t` and `weight_t x (cruise_frac x max_fwd) x (1 + crush) >= break_momentum`; everything else is a
-  solid entry (a large lone tree for a light bot, so it steers round). Trees with a `group` that `map.tree_groups` outlines are **never entries**: the outline (convex pieces, concave ones
-  are split by `Geometry2D.decompose_polygon_in_convex`) is the steering obstacle while the group is solid for that tank and has a standing tree; the last broken tree removes it (`refresh()`
-  counts the group down from `tree_break_log`; `refresh()` returns true only on a `version` change). `DuelBot._high` (cover, drive lines) leaves out every breakable tree. Bots never ram on
-  purpose; wave movement is unchanged.
+- **Bots** (`BotNav.new(map, profile, def, cruise_frac, open_frac)`; `DuelBot` passes its tank and `rules/scenery.json crush.bot_cruise_frac` 0.6 and `bot_forest_open_frac` 0.25, both
+  estimated). **Lone / garden / belt trees, walls** (and trees whose `group` has no `tree_groups` outline): **passable** (no entry, no cover, no detour corner) when the obstacle yields to any
+  hull, or when `weight_t >= min_weight_t` and `weight_t x (cruise_frac x max_fwd) x (1 + crush) >= break_momentum`; else a solid entry (a large lone tree for a light bot, so it steers
+  round). **Forest groups** (trees with a `group` that `map.tree_groups` outlines) are never entries themselves and **never planned through, whatever the tank could crush**: the outline
+  (convex pieces, concave ones split by `Geometry2D.decompose_polygon_in_convex`) is a steering obstacle for every bot while at least `bot_forest_open_frac` (25 %) of the group's trees
+  stand; `refresh()` counts the group down from `tree_break_log` and drops the pieces when fewer stand (a trampled clearing is open ground), returning true only on a `version` change.
+  **A bot inside a forest** (`BotNav.forest_at(p)`, e.g. pushed or chasing): its own forest's outline is no wall for `first_block`, `probe` and `probe3`, and `detour` returns the nearest
+  point of the outline, pushed out by the corner margin, so it drives out (crushing what its tank can; a light tank in a dense lattice can still be wedged: the stuck detector's job).
+  `DuelBot._high` (cover, drive lines) leaves out every breakable tree. Bots never ram on purpose; wave movement is unchanged.
 - **Numbers** (all in data, estimated): see `rules/scenery.json crush`; `dozer_blade` 350 gold, `crush` +0.5, `crush_keep` +0.5, `speed` -4 %, caps `crush` 1.0 / `crush_keep` 0.8 (absolute);
   `mobility.weight_t` = the historical weight on all 21 tanks (a hull step may set its own).
 - **Perf** (headless, 3v3 `normal` bots, loaded 4-core machine, so only ratios mean something): `lanes_03` with 6039 tree obstacles (coder C's converted map) costs the same per tick as the
