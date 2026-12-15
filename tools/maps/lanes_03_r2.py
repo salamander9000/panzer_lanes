@@ -39,7 +39,7 @@ MIN_RADIUS = 40.0
 LEG_RADIUS = 45.0
 XC = (-72.0, 0.0, 72.0)  # the north-south crossings (x at the lanes)
 BOW_M = 22.0  # the cross-map road bows north by this much in the middle (z = -BOW_M (1 - (x / MX)^2)^2: flat at both ends, one hump, radius >= 500 m)
-BOW_X = 7.0  # the outer crossings bow toward the centre by this much at z = 0 (radius >= 300 m); the centre crossing stays straight (the x-mirror axis)
+BOW_X = 10.0  # the outer crossings bow toward the centre by this much (peak, north of the middle: the junctions with M are staggered; radius >= 150 m); the centre crossing stays straight (the x-mirror axis)
 PAD_R = 16.0  # half size of a rounded-square junction pad
 LEG_NW = [(-MX, 0.0), (-240.0, -2.0), (-262.0, -26.0), (-276.3, -68.0)]  # west north leg: M's west junction -> the north lane next to the HQ stem
 JUNCTION_R = 17.5  # a junction keeps a disc of 35 m diameter free of obstacles
@@ -47,13 +47,21 @@ GATE_R = {"inner": 48.0, "lane": 40.0}  # gate-coverage disc round a front pillb
 GATES = {"w": {"center": (-105.0, -26.0), "width_m": 106.0}, "e": {"center": (105.0, -26.0), "width_m": 106.0}}  # inner gate = the opening between the band's two cliffs
 BAND = {"n_b1": (103.0, -82.0, 12.5, 28.0), "s_b1": (103.0, 82.0, 12.5, 28.0)}  # band cliffs: |x|, z, rx, rz (the centre island of the band is gone)
 
-# cover masses: (id, x, z, rx, rz, rot) for the north-west and the south-west quadrant (the east half is their x-mirror: the road bows north, so north
-# and south differ; west and east are mirror images, which is what the 10 % fairness needs). Kinds per quadrant, same order.
-MASSES = {"nw": [("a", -36.0, -56.0, 10.0, 12.0, 5.0), ("b", -160.0, -72.0, 28.0, 22.0, 12.0), ("c", -222.0, -64.0, 15.0, 21.0, 80.0)],
-	"sw": [("a", -38.0, 38.0, 12.0, 16.0, -5.0), ("b", -160.0, 60.0, 28.0, 22.0, -12.0), ("c", -222.0, 55.0, 15.0, 21.0, -80.0)]}
-KINDS = {"nw": ("forest", "cliff", "forest"), "ne": ("cliff", "cliff", "forest"), "sw": ("cliff", "forest", "cliff"), "se": ("forest", "forest", "cliff")}
+# cover masses of the west half (the east half is their x-mirror: x -> -x, rot -> -rot; north and south differ because the road bows north):
+# (id, kind west, kind east, x, z, rx, rz, rot, amp). Elongated / irregular rounded masses of different sizes, no two cells alike.
+MASSES = [("nw_a", "cliff", "forest", -30.0, -52.0, 6.0, 12.0, 20.0, 0.12), ("nw_b", "forest", "forest", -160.0, -104.0, 30.0, 18.0, 14.0, 0.22),
+	("nw_c", "cliff", "cliff", -142.0, -68.0, 7.0, 14.0, 8.0, 0.16), ("nw_d", "forest", "cliff", -228.0, -90.0, 10.0, 26.0, 65.0, 0.18),
+	("sw_a", "cliff", "forest", -34.0, 58.0, 6.0, 9.0, 30.0, 0.12), ("sw_b", "cliff", "forest", -165.0, 80.0, 26.0, 16.0, -12.0, 0.22),
+	("sw_c", "forest", "cliff", -139.0, 102.0, 6.5, 13.0, 6.0, 0.16), ("sw_d", "forest", "forest", -226.0, 84.0, 10.0, 24.0, -60.0, 0.18)]
+# hedgerow-lined field plots (west half; the east half is the mirror): (id, x0, z0, x1, z1, hedge sides N / S / W (outer) / E (inner)), the `field` decal
+# covers the plot, the hedges (rows of lone trees with a gate gap) stand on the listed sides, the open sides face a road
+FIELDS = [("nw_1", -184.0, -76.0, -142.0, -36.0, "NWSE"), ("sw_1", -48.0, 14.0, -22.0, 46.0, "NWE"), ("sw_2", -184.0, 20.0, -142.0, 50.0, "NWSE")]
+# orchards (jittered grid of fruit trees, 9 m): (id, x0, z0, x1, z1)
+ORCHARDS = [("nw", -210.0, -70.0, -182.0, -38.0), ("sw", -212.0, 40.0, -182.0, 62.0)]
+# tree belts (polylines of lone trees every 3.6 m with a gate gap every 6th step) beside the roads, west half, mirrored
+BELTS = [("nw_m", [(-212.0, -27.0), (-165.0, -27.0), (-120.0, -33.0)], 7), ("nw_c", [(-19.0, -72.0), (-19.0, -44.0)], 9), ("sw_c", [(-19.0, 24.0), (-19.0, 68.0)], 9)]
 # tree groups (copses of 4-5 lone trees, breakable) beside the roads, in the x-mirrored pairs; centres only, the placement keeps them out of the corridors
-COPSES = [(100.0, -36.0), (100.0, 38.0), (135.0, -38.0), (135.0, 30.0), (200.0, -32.0), (200.0, 34.0), (60.0, -60.0), (62.0, 50.0)]
+COPSES = [(100.0, -36.0), (135.0, 30.0), (200.0, -32.0), (60.0, -60.0), (62.0, 50.0)]
 
 
 def _known(look):
@@ -185,11 +193,12 @@ def m_z(x):
 
 
 def x_cross(x0, z, zm):
-	"""x of the crossing that meets the lane at x0 (zm = its half length) at height z (bowing toward the centre, flat at both ends)."""
+	"""x of the crossing that meets the lane at x0 (zm = its half length) at height z: one bow toward the centre, flat at both ends, its peak (BOW_X) at about
+	a third of the way from the north lane (t ** 0.65 moves the middle of the hump north)."""
 	if abs(x0) < 1e-6:
 		return 0.0
-	w = max(-1.0, min(1.0, z / zm))
-	return x0 - math.copysign(BOW_X, x0) * (1.0 - w * w) ** 2
+	t = max(0.0, min(1.0, (z + zm) / (2.0 * zm))) ** 0.65
+	return x0 - math.copysign(BOW_X, x0) * (4.0 * t * (1.0 - t)) ** 2
 
 
 def network():
@@ -244,35 +253,103 @@ def pad(b, pid, look, x, z, r=PAD_R):
 	b._add("ground", {"id": pid, "look": look, "kind": "poly", "points": pts}, None, False, False)
 
 
+def mirror_pts(pts):
+	return [(-x, z) for x, z in pts]
+
+
+def belt(b, prefix, pts, rr, ok, gap_every):
+	"""A tree belt: lone trees every 3.5-3.7 m along the polyline, a gate gap (two steps left out) every `gap_every` trees, the places that are not `ok` left
+	out too. Returns the number of trees."""
+	smp = sample(pts, 1.0)
+	s_next, run, k, n = 0.0, 0.0, 0, 0
+	for i in range(len(smp)):
+		if i:
+			run += math.hypot(smp[i][0] - smp[i - 1][0], smp[i][1] - smp[i - 1][1])
+		if run + 1e-9 < s_next:
+			continue
+		k += 1
+		s_next = run + rr.uniform(3.5, 3.7)
+		if k % gap_every in (0, 1):
+			continue
+		if ok(smp[i][0], smp[i][1]) and b.tree("%s_%02d" % (prefix, k), smp[i][0], smp[i][1]):
+			n += 1
+	return n
+
+
+def field_poly(x0, z0, x1, z1):
+	"""A plot with rounded corners (the `field` decal): points counter-clockwise."""
+	r = min(6.0, (x1 - x0) / 4.0, (z1 - z0) / 4.0)
+	pts = []
+	for cx, cz, a0 in ((x1 - r, z1 - r, 0.0), (x0 + r, z1 - r, 90.0), (x0 + r, z0 + r, 180.0), (x1 - r, z0 + r, 270.0)):
+		for k in range(5):
+			a = math.radians(a0 + 90.0 * k / 4.0)
+			pts.append([gm.r1(cx + r * math.cos(a)), gm.r1(cz + r * math.sin(a))])
+	return pts
+
+
 def cover_masses(b, roads):
-	"""The cover masses, the tree groups and the band's cliffs. Returns the list of {id, kind, pos, size} for the sidecar."""
+	"""The cover masses, tree groups, field plots with hedgerows, orchards, tree belts and the band's cliffs. Returns the list of {id, kind, pos, size} for the
+	sidecar."""
 	out = []
-	groups = {"nw": MASSES["nw"], "sw": MASSES["sw"],
-		"ne": [(i, -x, z, rx, rz, -rot) for i, x, z, rx, rz, rot in MASSES["nw"]], "se": [(i, -x, z, rx, rz, -rot) for i, x, z, rx, rz, rot in MASSES["sw"]]}
-	for quad in ("nw", "sw", "ne", "se"):
-		for k, (i, x, z, rx, rz, rot) in enumerate(groups[quad]):
-			kind = KINDS[quad][k]
-			sid = "%s_%s" % (quad, i)
-			pts = strictify([(gm.r1(p[0]), gm.r1(p[1])) for p in noisy_blob("r2mass_" + sid, x, z, rx, rz, rot, n=36, amp=0.10)])
+	for mid, kw, ke, x, z, rx, rz, rot, amp in MASSES:
+		for sx, kind in ((1.0, kw), (-1.0, ke)):
+			oid = "%s_%s" % (mid, "w" if sx > 0 else "e")
+			cx = x if sx > 0 else -x
+			pts = strictify([(gm.r1(p[0]), gm.r1(p[1])) for p in noisy_blob("r2mass_" + oid, cx, z, rx, rz, rot * sx, n=36, amp=amp)])
 			if kind == "cliff":
-				oid = "isl_%s_%s" % (quad, i)
+				oid = "isl_" + oid
 				b.poly(oid, "rock", pts, "high", L.island_height(oid), terrain="cliff")
 			else:
-				oid = "forest_%s_%s" % (quad, i)
+				oid = "forest_" + oid
 				L.add_forest_group(b, oid, [pts])
-			out.append({"id": oid, "kind": kind, "pos": [x, z], "size": [rx, rz]})
+			out.append({"id": oid, "kind": kind, "pos": [cx, z], "size": [rx, rz]})
 	for half, sx in (("w", -1.0), ("e", 1.0)):
 		for tag, (bx, bz, rx, rz) in BAND.items():
 			oid = "isl_%s_%s" % (half, tag)
 			pts = strictify([(gm.r1(p[0]), gm.r1(p[1])) for p in noisy_blob("r2band_" + oid, sx * bx, bz, rx, rz, 0.0, n=32, amp=0.08)])
 			b.poly(oid, "rock", pts, "high", L.island_height(oid), terrain="cliff")
 			out.append({"id": oid, "kind": "cliff", "pos": [sx * bx, bz], "size": [rx, rz], "band": True})
-	# tree groups: 4-5 lone trees (3.2-3.8 m apart), every tree >= half the corridor + 4 m from every road centre line
+	# trees: every tree >= half the corridor + 4 m from every road centre line
 	lines = [(r["pts"], r["width_m"] / 2.0 + 4.0) for r in roads.values()]
 
 	def ok(x, z):
 		return all(dist_to_pts((x, z), pts) >= need for pts, need in lines)
 
+	for fid, x0, z0, x1, z1, sides in FIELDS:  # field plots: the decal, then the hedgerows on the listed sides
+		for sx in (1.0, -1.0):
+			xa, xb = (x0, x1) if sx > 0 else (-x1, -x0)
+			tag = "%s_%s" % (fid, "w" if sx > 0 else "e")
+			b._add("ground", {"id": "field_" + tag, "look": "field", "kind": "poly", "points": field_poly(xa, z0, xb, z1)}, None, False, False)
+			rr = L.rng_of("r2field", tag)
+			edges = {"N": [(xa, z0), (xb, z0)], "S": [(xa, z1), (xb, z1)], "W": [(xa, z0), (xa, z1)] if sx > 0 else [(xb, z0), (xb, z1)],
+				"E": [(xb, z0), (xb, z1)] if sx > 0 else [(xa, z0), (xa, z1)]}  # W = the outer edge, E = the inner one (the east half mirrors)
+			n = 0
+			for sd in sides:
+				n += belt(b, "hedge_%s_%s" % (tag, sd), edges[sd], rr, ok, 6)
+			out.append({"id": "field_" + tag, "kind": "field", "pos": [(xa + xb) / 2.0, (z0 + z1) / 2.0], "size": [abs(xb - xa), z1 - z0], "hedge_trees": n})
+	for oid0, x0, z0, x1, z1 in ORCHARDS:  # orchards: a jittered grid of fruit trees
+		for sx in (1.0, -1.0):
+			xa, xb = (x0, x1) if sx > 0 else (-x1, -x0)
+			tag = "%s_%s" % (oid0, "w" if sx > 0 else "e")
+			rr = L.rng_of("r2orchard", tag)
+			n, k = 0, 0
+			zc = z0 + 4.0
+			while zc <= z1:
+				xc = xa + 4.0 + (4.5 if int((zc - z0) / 9.0) % 2 else 0.0)
+				while xc <= xb - 3.0:
+					k += 1
+					x, z = xc + rr.uniform(-0.8, 0.8), zc + rr.uniform(-0.8, 0.8)
+					if ok(x, z) and b.tree("orchard_%s_%02d" % (tag, k), x, z):
+						n += 1
+					xc += 9.0
+				zc += 9.0
+			out.append({"id": "orchard_" + tag, "kind": "orchard", "pos": [(xa + xb) / 2.0, (z0 + z1) / 2.0], "size": [abs(xb - xa), z1 - z0], "trees": n})
+	for bid, pts, gap in BELTS:
+		for sx in (1.0, -1.0):
+			tag = "%s_%s" % (bid, "w" if sx > 0 else "e")
+			line = pts if sx > 0 else mirror_pts(pts)
+			n = belt(b, "belt_" + tag, line, L.rng_of("r2belt", tag), ok, gap)
+			out.append({"id": "belt_" + tag, "kind": "belt", "pos": [line[len(line) // 2][0], line[len(line) // 2][1]], "size": [n, 0]})
 	k = 0
 	for cx, cz in COPSES:
 		for sx in ((-1.0, 1.0) if cx > 0 else (1.0,)):

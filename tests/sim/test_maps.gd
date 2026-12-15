@@ -521,12 +521,12 @@ func test_lanes_03_drive_the_three_north_south_crossings() -> void:
 
 
 func test_lanes_03_cliffs_stop_a_tank_that_drives_into_an_island() -> void:
-	# the cliff isl_nw_b (x -189 .. -130, z -93 .. -51): driving straight into it from the south (x -160) stops at its edge (z -50.9)
+	# the cliff isl_nw_c_w (x -149 .. -136, z -81.5 .. -53): driving straight into it from the south (x -144, through the field's hedge, whose trees break) stops at its edge (z -53)
 	var m := _match("lanes_03", "hq", 0)
-	SimTestUtil.place(m, 0, Vector2(-160.0, -25.0), 0.0)
+	SimTestUtil.place(m, 0, Vector2(-144.0, -25.0), 0.0)
 	for i in 450:
-		m.step({0: TankCommand.make(1.0, 0.0, Vector2(-160.0, -90.0))})
-	assert_gt(m.state.tanks[0].pos.y, -50.8, "an island is a wall: the tank stops south of it, got z %.1f" % m.state.tanks[0].pos.y)
+		m.step({0: TankCommand.make(1.0, 0.0, Vector2(-144.0, -95.0))})
+	assert_gt(m.state.tanks[0].pos.y, -52.8, "an island is a wall: the tank stops south of it, got z %.1f" % m.state.tanks[0].pos.y)
 
 
 # --- hidden flanks ---------------------------------------------------------------------------------------------

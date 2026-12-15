@@ -508,7 +508,7 @@ def build(mid_ruin=True):
 	# --- flank tracks (round 2: bends, loops, pockets, exits) and the corner blocks behind the HQs; plan geometry first: the cells keep clear ---
 	spec = T.pieces_spec(lambda x: z_at(lane_n, x))
 	pieces = {"n_w": T.make_piece("n_w", spec["w"], TRACK_SEED), "n_e": T.make_piece("n_e", spec["e"], TRACK_SEED),
-		"s_w": T.make_piece("s_w", T.rotate_spec(spec["e"]), TRACK_SEED, seed_key="n_e"), "s_e": T.make_piece("s_e", T.rotate_spec(spec["w"]), TRACK_SEED, seed_key="n_w")}
+		"s_w": T.make_piece("s_w", T.rotate_spec(spec["e"], exit_at=(-40.0, 199.5)), TRACK_SEED, seed_key="n_e"), "s_e": T.make_piece("s_e", T.rotate_spec(spec["w"], exit_at=(52.0, 199.5)), TRACK_SEED, seed_key="n_w")}
 	rect = (-448.0, -228.0, 448.0, 228.0)
 	corners = {}
 	for key, pc in pieces.items():

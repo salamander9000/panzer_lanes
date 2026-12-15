@@ -142,14 +142,14 @@ def pieces_spec(lane_z):
 		"loops": [{"at": (-262, -199), "kind": "rock", "u0": 0.0}, {"at": (0, -202), "kind": "forest", "u0": 0.0}],
 		"pockets": [{"at": (-304, -84), "side": -1, "kind": "wall"}, {"at": (-190, -209), "side": -1, "kind": "rocks"},
 			{"at": (-124, -204), "side": +1, "kind": "wreck"}],
-		"exits": [{"at": (-36.5, -199.5), "snap": False}],  # round 2: the exit stands where the village entry F1 is (lanes_03_villages.entries), not at a tooth
+		"exits": [{"at": (-60.0, -199.5), "snap": False}],  # round 2: the exit stands where the village entry F1 is (lanes_03_villages.entries), not at a tooth
 	}
 	east = {
 		"route": zigzag(e_anchor, ZZ_AMP, ZZ_PITCH, calm_e, rr),
 		"loops": [{"at": (0, -202), "kind": "forest", "u0": 0.0, "island": False}, {"at": (262, -199), "kind": "rock", "u0": 0.0}],
 		"pockets": [{"at": (214, -204), "side": +1, "kind": "rocks"},
 			{"at": (304, -84), "side": -1, "kind": "wreck"}, {"at": (296, -178), "side": -1, "kind": "trees"}],
-		"exits": [{"at": (31.5, -199.5), "snap": False}],  # round 2: village entry F2
+		"exits": [{"at": (64.0, -199.5), "snap": False}],  # round 2: village entry F2
 	}
 	return {"w": west, "e": east}
 
@@ -158,10 +158,11 @@ def rot_pt(p):
 	return (-p[0], -p[1])
 
 
-def rotate_spec(spec):
+def rotate_spec(spec, exit_at=None):
+	"""The 180 degree rotation of a piece spec (the south track); `exit_at` puts its exit elsewhere (the south village's flank entries are not the rotation of the north ones)."""
 	out = {"route": [rot_pt(p) for p in spec["route"]], "loops": [{"at": rot_pt(l["at"]), "kind": l["kind"], "u0": l.get("u0", 0.0), "island": l.get("island", True)} for l in spec["loops"]],
 		"pockets": [{"at": rot_pt(p["at"]), "side": p["side"], "kind": p["kind"]} for p in spec["pockets"]],
-		"exits": [{"at": rot_pt(e["at"]), "snap": e.get("snap", True)} for e in spec["exits"]]}
+		"exits": [{"at": (exit_at if exit_at else rot_pt(e["at"])), "snap": e.get("snap", True)} for e in spec["exits"]]}
 	return out
 
 
