@@ -220,3 +220,39 @@ func test_pass_kr_is_an_extra_outside_the_baseline_and_never_a_baseline_pass() -
 	assert_eq(res["summary"]["extra"]["cases"], 1, "pass_kr is an extra")
 	assert_eq(res["summary"]["baseline_total"], 2)
 	assert_eq(res["summary"]["baseline_missing"], ["wide|pass_gone"])
+
+
+# --- aliases and the broken-state run -------------------------------------------------------------------------------------------------
+
+func test_aliased_baseline_cases_are_driven_on_the_successor_and_undriven_ones_are_never_passes() -> void:
+	var db := _db(14.0)
+	var base := ["old_street|fwd", "old_street|rev", "kept|fwd", "gone|fwd"]
+	var res := RouteDriveLib.run_all(db, "m_test", [_route("kept", [[0, -90], [0, 90]], 14.0), _route("new_street", [[0, -80], [0, 80]], 14.0)], false, ["fwd", "rev"], {}, base,
+			{"old_street": "new_street"})
+	var s: Dictionary = res["summary"]
+	assert_eq(s["baseline_total"], 4)
+	assert_eq(s["cases"], 3, "old_street|fwd, old_street|rev (driven as new_street) and kept|fwd")
+	assert_eq(s["passed"], 3)
+	assert_eq(s["baseline_missing"], ["gone|fwd"], "not driven: not a pass")
+	assert_eq(s["aliases_used"], ["old_street -> new_street"])
+	assert_eq(s["extra"]["cases"], 1, "kept|rev is the only driven case no baseline key points at")
+	assert_true(RouteDriveLib.format_table(res).contains("old_street -> new_street"))
+
+
+func test_break_all_runs_with_every_breakable_gone_and_says_so() -> void:
+	var tree := SimTestUtil.box("tree_x", "high", Vector2(0, 0), 2.0, 2.0, 0.0, 10.0)
+	tree["look"] = "tree"
+	tree["breakable"] = {"kind": "tree"}
+	var wall := SimTestUtil.box("wall_x", "high", Vector2(0, 30), 8.0, 1.6, 0.0, 2.5)
+	wall["look"] = "wall"
+	wall["breakable"] = {"kind": "wall"}
+	var db := _db(0.0, [tree, wall])
+	var res := RouteDriveLib.run_all(db, "m_test", [_route()], false, ["fwd"], {}, [], {}, true)
+	assert_true(res["break_all"])
+	var c := _case(res, "fwd")
+	assert_true(c["ok"], str(c["reasons"]))
+	assert_eq(c["broken"], [], "nothing left to break by contact: all broken before the start")
+	assert_eq(c["collisions"].size(), 0, "the wall span is an opening now")
+	var intact := RouteDriveLib.run_all(db, "m_test", [_route()], false, ["fwd"])
+	assert_false(_case(intact, "fwd")["ok"], "the same route with the wall standing fails: it is solid")
+	assert_true(RouteDriveLib.format_table(res).contains("BROKEN-STATE RUN"))

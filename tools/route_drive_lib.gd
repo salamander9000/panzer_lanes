@@ -209,11 +209,15 @@ class Driver extends RefCounted:
 ## Drives the jobs `{tank: id, path: PackedVector2Array, reverse: bool}` (1 or 2, each starting at its path's first point, nose along the path - or against it when
 ## reversing) on a fresh match of [param map_id] for at most [param limit_s]; returns `{ok, reasons[], time_s, reached[], min_speed[], collisions[], broken[], stalls[],
 ## tank_touches, traces[]}` (one entry per job in the arrays; positions are `[x, z]`).
-static func drive(db: DataDB, map_id: String, jobs: Array, limit_s: float) -> Dictionary:
+static func drive(db: DataDB, map_id: String, jobs: Array, limit_s: float, break_all: bool = false) -> Dictionary:
 	var ids: Array = []
 	for j: Dictionary in jobs:
 		ids.append(j["tank"])
 	var m := new_match(db, map_id, ids)
+	if break_all and m != null:   # a SEPARATE kind of run: every breakable obstacle broken before the tanks move ([method Scenery.debug_break]: not replayable, never part of the baseline)
+		for ob in m.state.map.obstacles.duplicate():
+			if ob.breakable_kind != &"":
+				Scenery.debug_break(m.state, ob, 0.0)
 	var out := {"ok": false, "reasons": [], "time_s": 0.0, "reached": [], "min_speed": [], "collisions": [], "broken": [], "stalls": [], "tank_touches": 0, "traces": []}
 	if m == null:
 		out["reasons"].append("no_match")
@@ -350,6 +354,7 @@ static func _limit_s(length_m: float, top_mps: float) -> float:
 ## `{route, kind, case, tank, ok, reasons, time_s, limit_s, length_m, min_speed, collisions, broken, stalls, tank_touches, traces, path}`.
 static func run_route(db: DataDB, map_id: String, route: Dictionary, hulls: Dictionary, endpoints_only: bool = false, cases: Array = [], grid_cache: Dictionary = {}) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var brk: bool = bool(grid_cache.get("break_all", false))
 	var wide := hull_info(db, hulls["wide"])
 	var long_h := hull_info(db, hulls["long"])
 	var want: Array = cases if not cases.is_empty() else CASES
@@ -382,29 +387,29 @@ static func run_route(db: DataDB, map_id: String, route: Dictionary, hulls: Dict
 		var result: Dictionary
 		match case_id:
 			"fwd":
-				result = drive(db, map_id, [{"tank": hull["id"], "path": path}], _limit_s(length, float(hull["fwd"])))
+				result = drive(db, map_id, [{"tank": hull["id"], "path": path}], _limit_s(length, float(hull["fwd"])), brk)
 			"long":
-				result = drive(db, map_id, [{"tank": hull["id"], "path": path}], _limit_s(length, float(hull["fwd"])))
+				result = drive(db, map_id, [{"tank": hull["id"], "path": path}], _limit_s(length, float(hull["fwd"])), brk)
 			"rev":
-				result = drive(db, map_id, [{"tank": hull["id"], "path": reversed(path)}], _limit_s(length, float(hull["fwd"])))
+				result = drive(db, map_id, [{"tank": hull["id"], "path": reversed(path)}], _limit_s(length, float(hull["fwd"])), brk)
 			"back":
-				result = drive(db, map_id, [{"tank": hull["id"], "path": path, "reverse": true}], _limit_s(length, float(hull["rev"])))
+				result = drive(db, map_id, [{"tank": hull["id"], "path": path, "reverse": true}], _limit_s(length, float(hull["rev"])), brk)
 			"off+", "off-":
 				var o := width_m * 0.5 - float(hull["width"]) * 0.5 - OFFSET_MARGIN_M
 				if o <= 0.5:
 					continue   # the road is too narrow for a lateral offset case
-				result = drive(db, map_id, [{"tank": hull["id"], "path": offset_path(path, o if case_id == "off+" else -o)}], _limit_s(length, float(hull["fwd"])))
+				result = drive(db, map_id, [{"tank": hull["id"], "path": offset_path(path, o if case_id == "off+" else -o)}], _limit_s(length, float(hull["fwd"])), brk)
 				rec["offset_m"] = o if case_id == "off+" else -o
 			"pass_kr":
 				var kr := keep_right_paths(_map_of(db, map_id, grid_cache), path, float(hull["width"]), width_m)
 				rec["offsets"] = [_pts_out(kr[0]), _pts_out(kr[1])]
-				result = drive(db, map_id, [{"tank": hull["id"], "path": kr[0]}, {"tank": hull["id"], "path": kr[1]}], _limit_s(length, float(hull["fwd"])))
+				result = drive(db, map_id, [{"tank": hull["id"], "path": kr[0]}, {"tank": hull["id"], "path": kr[1]}], _limit_s(length, float(hull["fwd"])), brk)
 			"pass":
 				var o2 := float(hull["width"]) * 0.5 + PASS_GAP_M
 				var a := offset_path(path, o2)
 				var b := offset_path(reversed(path), o2)
 				rec["offsets"] = [_pts_out(a), _pts_out(b)]
-				result = drive(db, map_id, [{"tank": hull["id"], "path": a}, {"tank": hull["id"], "path": b}], _limit_s(length, float(hull["fwd"])))
+				result = drive(db, map_id, [{"tank": hull["id"], "path": a}, {"tank": hull["id"], "path": b}], _limit_s(length, float(hull["fwd"])), brk)
 			_:
 				continue
 		for k: String in ["ok", "reasons", "time_s", "min_speed", "collisions", "broken", "stalls", "tank_touches", "traces", "reached"]:
@@ -541,44 +546,77 @@ static func _pts_out(pts: PackedVector2Array) -> Array:
 ## Runs [param routes] on [param map_id] of [param db]; the result `{map, hulls, cases: [..], summary: {...}}` is plain JSON data.
 ## **Nothing is excluded:** every case runs on every route; a route with `"pass": false` (a designed single-track lane) is run in full, including the opposing pass, its cases
 ## carry `single_track: true`, are listed in their own section and count as failures when they fail (the summary says how many of the failures are on such lanes).
-## [param baseline]: `"route|case"` keys of an earlier run (the original case set): the summary counts that set first (`cases` = its size, baseline cases that were not
-## run now are listed in `baseline_missing` and are **not** passes), cases outside it are `extra` and summed separately (`summary.extra`).
-static func run_all(db: DataDB, map_id: String, routes: Array, endpoints_only: bool = false, cases: Array = [], hulls: Dictionary = {}, baseline: Array = []) -> Dictionary:
+## [param baseline]: `"route|case"` keys of an earlier run (the original case set): the summary counts that set first (`cases` = the baseline cases that were driven, `baseline_total`
+## = its size). [param aliases]: old route id -> the route of the current plan that replaces it (the same connection); a baseline key `old|case` is answered by the case `new|case`
+## and listed in `summary.aliases_used`. A baseline case whose (aliased) case was **not driven** is in `baseline_missing` and is never a pass. Cases no baseline key points at
+## are `extra`, summed separately (`summary.extra`). [param break_all]: every breakable obstacle is broken before the tanks start ([method Scenery.debug_break]; a separate kind
+## of run, `broken_at_start` is set in the result).
+static func run_all(db: DataDB, map_id: String, routes: Array, endpoints_only: bool = false, cases: Array = [], hulls: Dictionary = {}, baseline: Array = [],
+		aliases: Dictionary = {}, break_all: bool = false) -> Dictionary:
 	var h := hulls if not hulls.is_empty() else pick_hulls(db)
 	var all: Array = []
-	var cache: Dictionary = {}   # the blocked grids of the planner, per clearance (one map, one run)
+	var cache: Dictionary = {"break_all": break_all}   # the blocked grids of the planner, per clearance (one map, one run)
 	var single: Dictionary = {}
 	for route: Dictionary in routes:
 		single[String(route["id"])] = route.get("pass", true) == false
 		all.append_array(run_route(db, map_id, route, h, endpoints_only, cases, cache))
-	var base: Dictionary = {}
-	for key: String in baseline:
-		base[key] = true
-	var seen: Dictionary = {}
+	var by_key: Dictionary = {}
+	for c: Dictionary in all:
+		c["single_track"] = bool(single.get(String(c["route"]), false))
+		c["extra"] = false
+		by_key["%s|%s" % [c["route"], c["case"]]] = c
 	var main := {"cases": 0, "passed": 0, "failed": 0, "failed_single_track": 0}
 	var extra := {"cases": 0, "passed": 0, "failed": 0, "failed_single_track": 0}
-	for c: Dictionary in all:
-		var key := "%s|%s" % [c["route"], c["case"]]
-		seen[key] = true
-		c["single_track"] = bool(single.get(String(c["route"]), false))
-		c["extra"] = not baseline.is_empty() and not base.has(key)
-		var tally: Dictionary = extra if c["extra"] else main
-		tally["cases"] += 1
-		if bool(c["ok"]):
-			tally["passed"] += 1
-		else:
-			tally["failed"] += 1
-			if c["single_track"]:
-				tally["failed_single_track"] += 1
 	var missing: Array = []
+	var used: Array = []
+	var covered: Dictionary = {}
 	for key: String in baseline:
-		if not seen.has(key):
+		var parts := key.split("|")
+		var rid := parts[0]
+		var target := String(aliases.get(rid, rid))
+		var dk := "%s|%s" % [target, parts[1]]
+		if target != rid and not used.has("%s -> %s" % [rid, target]):
+			used.append("%s -> %s" % [rid, target])
+		if not by_key.has(dk):
 			missing.append(key)
+			continue
+		covered[dk] = true
+		var c: Dictionary = by_key[dk]
+		main["cases"] += 1
+		if bool(c["ok"]):
+			main["passed"] += 1
+		else:
+			main["failed"] += 1
+			if c["single_track"]:
+				main["failed_single_track"] += 1
+	for c: Dictionary in all:
+		var dk := "%s|%s" % [c["route"], c["case"]]
+		if baseline.is_empty():
+			main["cases"] += 1 if not covered.has(dk) else 0
+			if not covered.has(dk):
+				if bool(c["ok"]):
+					main["passed"] += 1
+				else:
+					main["failed"] += 1
+					if c["single_track"]:
+						main["failed_single_track"] += 1
+			continue
+		if covered.has(dk):
+			continue
+		c["extra"] = true
+		extra["cases"] += 1
+		if bool(c["ok"]):
+			extra["passed"] += 1
+		else:
+			extra["failed"] += 1
+			if c["single_track"]:
+				extra["failed_single_track"] += 1
 	var summary := main.duplicate()
 	summary["baseline_total"] = baseline.size() if not baseline.is_empty() else int(main["cases"])
 	summary["baseline_missing"] = missing
+	summary["aliases_used"] = used
 	summary["extra"] = extra
-	return {"map": map_id, "hulls": h, "endpoints_only": endpoints_only, "cases": all, "summary": summary}
+	return {"map": map_id, "hulls": h, "endpoints_only": endpoints_only, "break_all": break_all, "cases": all, "summary": summary}
 
 
 ## The routes of a routes file's parsed JSON: a list, or an object with `drive_routes`.
@@ -592,7 +630,8 @@ static func routes_of(parsed: Variant) -> Array:
 static func format_table(res: Dictionary) -> String:
 	var lines: PackedStringArray = []
 	var hulls: Dictionary = res["hulls"]
-	lines.append("route drive: map %s, widest hull %s, longest %s%s" % [res["map"], hulls["wide"], hulls["long"], " (endpoints only: planned paths)" if res["endpoints_only"] else ""])
+	lines.append("route drive: map %s, widest hull %s, longest %s%s%s" % [res["map"], hulls["wide"], hulls["long"], " (endpoints only: planned paths)" if res["endpoints_only"] else "",
+			"  ** BROKEN-STATE RUN: every breakable obstacle broken before the start (Scenery.debug_break; a separate run, not the baseline) **" if res.get("break_all", false) else ""])
 	var sections := [["", false, false], ["== single-track lanes (designed, `pass: false`): run in full, failures count ==", true, false],
 			["== extra routes / cases (not in the baseline set) ==", false, true], ["== extra single-track lanes ==", true, true]]
 	for sec: Array in sections:
@@ -608,6 +647,8 @@ static func format_table(res: Dictionary) -> String:
 	lines.append("")
 	lines.append("gap_m = free width of the path at its tightest spot (twice the distance to the nearest solid obstacle, water or low obstacle; breakable trees / fences not counted); the hull is 2.8-3.7 m wide")
 	lines.append("summary: %d/%d pass, %d fail (of which %d on designed single-track lanes)" % [s["passed"], s["baseline_total"], s["failed"], s["failed_single_track"]])
+	if not (s.get("aliases_used", []) as Array).is_empty():
+		lines.append("route aliases applied to the baseline (old id -> the route that replaces it): %s" % ", ".join(PackedStringArray(s["aliases_used"])))
 	if not (s["baseline_missing"] as Array).is_empty():
 		lines.append("baseline cases NOT run now (renamed / removed routes; not counted as passes): %d: %s" % [(s["baseline_missing"] as Array).size(), ", ".join(PackedStringArray(s["baseline_missing"])).left(300)])
 	var ex: Dictionary = s["extra"]
