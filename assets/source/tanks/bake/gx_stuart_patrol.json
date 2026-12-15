@@ -1,0 +1,87 @@
+{
+	"_doc": "GARAGE ONLY gx_stuart_patrol + variants (Hull_gx_patrol, Turret_gx_patrol, Gun_m6_37, the designed autocannons Gun_gx_ac_al2 / Gun_gx_ac_al3): the stuart look (bake/stuart.json: US olive drab, welded edge wear, mud band, camo option). Designed field kit in spare palette cells, toned here: canvas (bedrolls, recognition panel) in 'british_green', a faded khaki a step lighter than m7_priest's tarp (reads as a light bar on the turret rear), the white ring of the deck air-recognition star in 'soviet_green' (a white ring would be deleted as decal geometry next to the star), sandbags in 'wood' (hessian); round 2: the turret tarp in 'dunkelgelb' (unused on US tanks) toned as a light faded canvas.",
+	"id": "gx_stuart_patrol",
+	"builder": {
+		"script": "build_stuart.py",
+		"spec": "specs/gx_stuart_patrol.json",
+		"variants": "specs/gx_stuart_patrol_variants.json"
+	},
+	"paint": {
+		"tones": {
+			"british_green": [
+				130,
+				124,
+				90
+			],
+			"soviet_green": [
+				214,
+				211,
+				200
+			],
+			"wood": [
+				146,
+				126,
+				90
+			],
+			"dunkelgelb": [
+				152,
+				144,
+				106
+			]
+		}
+	},
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [
+				16,
+				16,
+				15
+			]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [
+				0.49,
+				0.497
+			],
+			"warp": 0.35,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"edge_wear": {
+		"_doc": "as m4_75 (welded M4A2 / M10 edges): thin (<= 1.5 cm), broken, worn olive instead of cream",
+		"edge_width": [
+			0.004,
+			0.015
+		],
+		"worn_toward": [
+			125,
+			118,
+			90
+		],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	},
+	"weather": {
+		"_doc": "deck 1.72 m (about the Pz IV's) but a short, high-sided hull: mud / splash a little lower than the defaults (TEXTURE_GUIDE 4.4)",
+		"mud_z": [
+			0.45,
+			1.15
+		],
+		"splash_z": 1.5
+	},
+	"film": {
+		"z": [
+			0.45,
+			1.5
+		]
+	}
+}
