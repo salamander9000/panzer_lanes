@@ -75,7 +75,7 @@ func test_the_live_crush_rules_are_the_contract_numbers() -> void:
 	assert_eq(rules.min_impact_mps, 2.0)
 	var expect := {
 		&"fence": [0.0, 0.0, 0.0, 0.97, 0.97], &"tree_small": [0.0, 0.0, 0.0, 0.92, 0.92],
-		&"tree_large": [20.0, 180.0, 60.0, 0.35, 0.75], &"wall_low": [20.0, 220.0, 80.0, 0.30, 0.70],
+		&"tree_large": [20.0, 180.0, 60.0, 0.35, 0.85], &"wall_low": [20.0, 220.0, 80.0, 0.30, 0.70],
 		&"wall_brick": [20.0, 380.0, 120.0, 0.25, 0.65], &"wall_reinforced": [38.0, 400.0, 180.0, 0.20, 0.55],
 	}
 	assert_eq(rules.crush_classes.size(), expect.size())
@@ -88,9 +88,9 @@ func test_the_live_crush_rules_are_the_contract_numbers() -> void:
 func test_keep_lerps_over_one_to_two_times_the_break_momentum_and_the_crush_keep_gives_back_loss() -> void:
 	var c := SceneryRules.from_dict(_live.rules("scenery")).crush_class_of(&"tree_large")
 	assert_almost_eq(c.keep_for(180.0, 0.0), 0.35, 1e-9, "at the break momentum: keep_min")
-	assert_almost_eq(c.keep_for(270.0, 0.0), 0.55, 1e-9, "midway")
-	assert_almost_eq(c.keep_for(360.0, 0.0), 0.75, 1e-9, "twice: keep_max")
-	assert_almost_eq(c.keep_for(900.0, 0.0), 0.75, 1e-9, "more: still keep_max")
+	assert_almost_eq(c.keep_for(270.0, 0.0), 0.60, 1e-9, "midway")
+	assert_almost_eq(c.keep_for(360.0, 0.0), 0.85, 1e-9, "twice: keep_max")
+	assert_almost_eq(c.keep_for(900.0, 0.0), 0.85, 1e-9, "more: still keep_max")
 	assert_almost_eq(c.keep_for(180.0, 0.5), 1.0 - 0.65 * 0.5, 1e-9, "crush_keep 0.5 halves the loss")
 	assert_almost_eq(c.chip_frac(90.0), 0.5, 1e-9)
 	var yield_class := SceneryRules.from_dict(_live.rules("scenery")).crush_class_of(&"tree_small")

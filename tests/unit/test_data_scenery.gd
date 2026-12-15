@@ -512,7 +512,7 @@ func test_a_round_3_tree_with_every_new_field_and_the_crush_classes_are_valid_an
 	assert_eq(rules.min_impact_mps, 2.0)
 	assert_eq(rules.crush_classes.size(), 6)
 	var large := rules.crush_class_of(&"tree_large")
-	assert_eq([large.min_weight_t, large.break_momentum, large.chip_momentum, large.keep_min, large.keep_max], [20.0, 180.0, 60.0, 0.35, 0.75])
+	assert_eq([large.min_weight_t, large.break_momentum, large.chip_momentum, large.keep_min, large.keep_max], [20.0, 180.0, 60.0, 0.35, 0.85])
 	assert_false(large.yields())
 	assert_true(rules.crush_class_of(&"tree_small").yields())
 	assert_null(rules.crush_class_of(&"nope"))
@@ -582,7 +582,7 @@ func test_the_crush_classes_of_the_rules_are_checked() -> void:
 	_expect(_load([], r), "tree_large.chip_momentum: must be below break_momentum (180.0)")
 	r = _valid_rules()
 	r["crush"]["classes"]["tree_large"]["keep_min"] = 0.9
-	_expect(_load([], r), "tree_large.keep_min: must not be above keep_max (0.75)")
+	_expect(_load([], r), "tree_large.keep_min: must not be above keep_max (0.85)")
 	r = _valid_rules()
 	(r["crush"]["classes"]["tree_small"] as Dictionary).erase("keep")
 	_expect(_load([], r), "tree_small.keep: a class that yields to any hull (break_momentum 0) needs keep")

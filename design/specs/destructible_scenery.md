@@ -232,7 +232,7 @@ destruction animated in view; a small French town with a market square in the ce
   "classes": {
     "fence":           {"min_weight_t": 0,  "break_momentum": 0,   "keep": 0.97},
     "tree_small":      {"min_weight_t": 0,  "break_momentum": 0,   "keep": 0.92},
-    "tree_large":      {"min_weight_t": 20, "break_momentum": 180, "chip_momentum": 60,  "keep_min": 0.35, "keep_max": 0.75},
+    "tree_large":      {"min_weight_t": 20, "break_momentum": 180, "chip_momentum": 60,  "keep_min": 0.35, "keep_max": 0.85},
     "wall_low":        {"min_weight_t": 20, "break_momentum": 220, "chip_momentum": 80,  "keep_min": 0.30, "keep_max": 0.70},
     "wall_brick":      {"min_weight_t": 20, "break_momentum": 380, "chip_momentum": 120, "keep_min": 0.25, "keep_max": 0.65},
     "wall_reinforced": {"min_weight_t": 38, "break_momentum": 400, "chip_momentum": 180, "keep_min": 0.20, "keep_max": 0.55}
@@ -313,12 +313,17 @@ Files: `sim/world/obstacle_index.gd` (new, `ObstacleIndex`), `crush_class.gd` (n
   `VisionShape._shape_at` / `lit_blockers`, the bots' flat-shot test. The order keys are the index's own (`ObstacleIndex.order_of`), so a second `MapDef` that holds some of the same
   `ObstacleDef`s (the HUD's cut-down preview map) never disturbs the first. The old `contact_trees()` / `contact_tree_grid()` are gone.
 - **Tree breaks.** A tree with a crush class is **flagged, not removed**: `MapDef.break_tree(tree)` sets `ObstacleDef.broken`, drops it from both index layers and appends it to
-  `MapDef.tree_break_log` (the counter is its size); `map.obstacles`, its indices and `map.version` do not change and no obstacle cache is rebuilt (the legacy `high_*` lists skip a broken
-  tree when asked). A viewer follows with `for k in range(seen, map.tree_break_log.size())`. Everything that iterates `map.obstacles` must skip `ob.broken`. Walls, fences, houses and a
+  `MapDef.tree_break_log` (the counter is its size); `map.obstacles`, its indices and `map.version` do not change and **no cache of all the obstacles is rebuilt**: the spatial index and the
+  id map drop the tree, and the cached `high_obstacles()` / `high_bounds()` / `high_polys()` lists follow in place (a native `find` + `remove_at`, no walk over the obstacles).
+  `MapDef.cache_builds` counts every build of such a cache (bounds, high lists, index, id map): a tree break never raises it (`test_crush_perf.gd`: a 57 t tank crushing 60-120 trees in a 3v3
+  bot match, `Vision.high_polys()` asked every tick, 0 builds, also on coder C's converted lanes_03 when a copy is at hand). `obstacle_bounds()` stays the start-up list (broken trunks included;
+  only the start jitter reads it). Audit of the per-tick sim callers: collision, `unit_hull_clear`, shells, vision, `VisionShape`, the preview and the wave brain use the index; `BotNav.refresh`
+  follows `tree_break_log` by count (O(new breaks)); `DuelBot._collect_high` and `obstacle_by_id` rebuild only on a `version` change (a house or wall). A viewer follows with `for k in range(seen, map.tree_break_log.size())`. Everything that iterates `map.obstacles` must skip `ob.broken`. Walls, fences, houses and a
   tree **without** a class break as in round 2 (removed from the list, `version` + `break_log`; the index follows in place; a house's remnants take its keys).
 - **Crush rule** (`Scenery.resolve_ram`, called by `Collision._tank_vs_obstacles` for an obstacle with a momentum class, only when the contact key is neither in `previous` nor in `now`:
   the first tick of a contact). `v_n` = `Scenery.approach_speed` = the signed speed along the heading projected on the push normal (reversing counts). `M = weight_t x v_n x (1 + crush)`.
-  Solid (pushed, `speed x speed_keep_mult`, a `collision` event as any obstacle) when `v_n < min_impact_mps` or `weight_t < min_weight_t` or `M < chip_momentum`; `chip <= M < break`: hit points
+  Solid (pushed, a `collision` event as any obstacle, slowed by `speed_keep_mult` **scaled by how head-on the contact is**: `speed x (1 - (1 - speed_keep_mult) x v_n / |speed|)`, so a hull whose
+  flank grazes a trunk is pushed aside at full speed and only a ram into it is stopped) when `v_n < min_impact_mps` or `weight_t < min_weight_t` or `M < chip_momentum`; `chip <= M < break`: hit points
   `-= hp x hp_mult x M / break_momentum` (`scenery_damaged`, then solid; when that reaches 0 the obstacle breaks like a ram at the end of the phase); `M >= break`: the hull is not pushed,
   `speed x keep` (`keep` lerps `keep_min -> keep_max` over `break .. 2 x break`, then `1 - (1 - keep) x (1 - crush_keep)`), the obstacle is noted and broken at the end of the collision phase
   (cause `ram`). Classes with `break_momentum` 0 (`tree_small`, `fence`) are `contact_break`: any overlap breaks them (cause `contact`), `speed x keep` once; no minimum speed or weight.
@@ -339,10 +344,14 @@ Files: `sim/world/obstacle_index.gd` (new, `ObstacleIndex`), `crush_class.gd` (n
   **A bot inside a forest** (`BotNav.forest_at(p)`, e.g. pushed or chasing): its own forest's outline is no wall for `first_block`, `probe` and `probe3`, and `detour` returns the nearest
   point of the outline, pushed out by the corner margin, so it drives out (crushing what its tank can; a light tank in a dense lattice can still be wedged: the stuck detector's job).
   `DuelBot._high` (cover, drive lines) leaves out every breakable tree. Bots never ram on purpose; wave movement is unchanged.
+- **Feel (follow-up, scripted in `test_crush_feel.gd` on the live data; 100 m of large trees, full throttle from 30 m):** `tree_large` `keep_max` 0.75 -> **0.85** (`keep` still lerps `keep_min` 0.35
+  -> `keep_max` over `break .. 2 x break`; walls unchanged) and the graze rule above (a flank graze at v_n ~ 0 used to cost `x 0.3` and stalled a Tiger after four trees). Resulting average speeds
+  in the forest: 5 m staggered lattice (jitter 1 m): Tiger 7.8 of 8.0 m/s, Panther 11.2 of 11.5, Pz IV 8.8 of 10.5, Stuart bounces at the first trunk (0 breaks); dense 3.5 m lattice (jitter 0.8 m):
+  Tiger 6.9, Panther 9.3, Pz IV stops after ~3 m (needs a run-up for every tree), Stuart bounces. 0.8 would make the Tiger 5.3 m/s in the dense lattice if David wants heavies slower.
 - **Numbers** (all in data, estimated): see `rules/scenery.json crush`; `dozer_blade` 350 gold, `crush` +0.5, `crush_keep` +0.5, `speed` -4 %, caps `crush` 1.0 / `crush_keep` 0.8 (absolute);
   `mobility.weight_t` = the historical weight on all 21 tanks (a hull step may set its own).
 - **Perf** (headless, 3v3 `normal` bots, loaded 4-core machine, so only ratios mean something): `lanes_03` with 6039 tree obstacles (coder C's converted map) costs the same per tick as the
   round-2 map with forest polygons (4.6 vs 4.6 ms/tick quiet, 11.6 vs 12.4 under load 8); the synthetic 5250-tree `lanes_01` (`test_crush_perf.gd`) costs +10 % (2.21 -> 2.44 ms/tick); a Tiger
   through a 2400-tree lattice (3 m spacing) breaks 26 trees and drives 82 m in 20 s at 0.18 ms/tick.
-- **Not done / open:** bots at cruise cannot tell a forest they could crush from one that stalls them (a Tiger in a 3 m lattice averages ~4 m/s, keep 0.35-0.75 per tree); the
+- **Not done / open:** bots at cruise cannot tell a forest they could crush from one that stalls them (a Tiger in a dense lattice averages ~7 m/s after the 0.85 keep, a Pz IV stops); the
   numbers are first guesses. `BotNav` entries for lone large trees are linear lists (hundreds are fine; the converted lanes_03 groups its forests, so only lone trees count).
