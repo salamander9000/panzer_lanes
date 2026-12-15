@@ -45,16 +45,9 @@ var hp_mult: float = 1.0
 ## True once a crush tree is broken: it **stays in** [member MapDef.obstacles] (the list and its indices do not change, the map's `version` does not move); everything that
 ## reads the obstacles skips it ([method MapDef.break_tree], [member MapDef.tree_break_log]). Any other obstacle is removed from the list when it breaks.
 var broken: bool = false
-## Position key of the obstacle in the map list (`index x ObstacleIndex.ORDER_STRIDE`; a house's remnants follow their house): the order every query of
-## [ObstacleIndex] returns. Set by the index.
-var order: int = 0
 ## Scratch of the collision phase: the obstacle is being broken at the end of the phase (noted by [method Scenery.note_ram] / [method Scenery.note_contact]), so no
 ## second hull is pushed by it this tick. Always false between ticks.
 var pending: bool = false
-## Scratch of [ObstacleIndex] queries (the last query that saw this obstacle: one entry per query however many cells it spans).
-var query_stamp: int = 0
-
-
 ## The polygon sight lines and shells meet: the canopy of a tree, else [member poly].
 func sight() -> ConvexPoly:
 	return sight_poly if sight_poly != null else poly

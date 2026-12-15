@@ -18,6 +18,19 @@ var _src: Array[ObstacleDef] = []
 ## The map and the [member MapDef.version] this snapshot follows ([method refresh]); the profile margins for new entries.
 var _map: MapDef = null
 var _version: int = 0
+## What the bot's own tank breaks at cruising speed (ADR 0070): its weight, forward top speed and crush stat, and the share of the top speed a bot is assumed to arrive with
+## (`rules/scenery.json crush.bot_cruise_frac`). [member _cruise_frac] 0 = nothing that needs momentum is passable (a nav made without a tank).
+var _weight_t: float = 0.0
+var _cruise_speed: float = 0.0
+var _crush: float = 0.0
+var _cruise_frac: float = 0.0
+## Forest groups (`MapDef.tree_groups`): group id -> the entries of its outline in [member _src] (convex pieces, synthetic obstacles), group id -> standing trees left, and the
+## groups whose trees the tank cannot crush. The outline is a steering obstacle while the group is solid for this tank and has a standing tree.
+var _group_pieces: Dictionary = {}
+var _group_alive: Dictionary = {}
+var _group_solid: Dictionary = {}
+## How many entries of [member MapDef.tree_break_log] the snapshot has followed.
+var _trees_seen: int = 0
 var _probe_margin: float = 0.0
 var _check_margin: float = 0.0
 var _corner_margin: float = 0.0
@@ -26,53 +39,133 @@ var soft_pos: PackedVector2Array = PackedVector2Array()
 var soft_r: PackedFloat32Array = PackedFloat32Array()
 
 
-func _init(map: MapDef, p: BotProfile) -> void:
+## [param def] (the bot's own tank) and [param cruise_frac] (`rules/scenery.json crush.bot_cruise_frac`) say which crushable obstacles are passable: those the tank breaks
+## when it arrives at that share of its top speed. Without a [param def] only the obstacles that yield to any hull are.
+func _init(map: MapDef, p: BotProfile, def: TankDef = null, cruise_frac: float = 0.0) -> void:
 	var inset := Vector2(p.bounds_inset_m, p.bounds_inset_m)
 	bounds_min = map.bounds_min + inset
 	bounds_max = map.bounds_max - inset
 	_map = map
 	_version = map.version
+	_trees_seen = map.tree_break_log.size()
 	_probe_margin = p.probe_margin_m
 	_check_margin = p.path_check_m
 	_corner_margin = p.path_clearance_m
+	if def != null:
+		_weight_t = def.weight_t
+		_cruise_speed = def.max_fwd_mps * cruise_frac
+		_crush = def.crush
+		_cruise_frac = cruise_frac
+	var outlined: Dictionary = {}
+	for g: Dictionary in map.tree_groups:
+		outlined[g["id"]] = true
 	for ob in map.obstacles:
-		if not is_flimsy(ob):
+		if ob.broken:
+			continue
+		if ob.crush_class != &"" and ob.breakable_kind == &"tree" and ob.group != "" and outlined.has(ob.group):
+			# a tree of a forest group: the group's outline stands for it (never thousands of entries)
+			_group_alive[ob.group] = int(_group_alive.get(ob.group, 0)) + 1
+			if not is_passable(ob):
+				_group_solid[ob.group] = true
+			continue
+		if not is_passable(ob):
 			_add(ob)
 	for ob in map.water:   # tanks cannot cross water either
 		_add(ob)
+	for g: Dictionary in map.tree_groups:
+		if _group_solid.has(g["id"]) and int(_group_alive.get(g["id"], 0)) > 0:
+			_add_group(str(g["id"]), g["points"])
 
 
-## True for an obstacle bots drive through like a player does: a lone tree that breaks on tank contact (destructible scenery). It is no blocker for the
-## steering, no cover and no wall of a drive line.
+## True for an obstacle bots drive through like a player does: one that yields to any hull (a tree or fence that breaks on contact), or a crushable one this bot's tank breaks
+## at cruising speed (weight at least the class minimum and `weight x cruise speed x (1 + crush)` at least its `break_momentum`). It is no blocker for the steering, no
+## cover and no wall of a drive line. Everything else (houses, rocks, a large tree for a light tank) is solid.
+func is_passable(ob: ObstacleDef) -> bool:
+	if ob.contact_break:
+		return true
+	var rule := ob.crush_rule
+	if rule == null or _cruise_frac <= 0.0:
+		return false
+	return _weight_t >= rule.min_weight_t and _weight_t * _cruise_speed * (1.0 + _crush) >= rule.break_momentum
+
+
+## True for an obstacle that breaks on any hull contact with no momentum rule (the old "flimsy" test; the nav itself asks [method is_passable]).
 static func is_flimsy(ob: ObstacleDef) -> bool:
 	return ob.contact_break
 
 
-## Makes the snapshot follow [member MapDef.version]: every break since the last call is replayed from [member MapDef.break_log] (the broken obstacle's
-## entry goes, a house's ruin remnants come); cheap and deterministic, a no-op while nothing was broken. Returns true when something changed. Call it
-## once per bot tick before the nav is read.
+## Makes the snapshot follow the map ([member MapDef.version] and [member MapDef.tree_break_log]). Trees: a crush tree that broke leaves the entries (a lone one) or
+## counts its group down (the outline goes with its last standing tree), O(local). Other breaks are replayed from [member MapDef.break_log] (the broken obstacle's entry goes,
+## a house's ruin remnants come); cheap and deterministic. Returns true when the obstacle list changed (a version bump: callers keep copies of it); tree breaks do not
+## count. Call it once per bot tick before the nav is read.
 func refresh() -> bool:
-	if _map == null or _version == _map.version:
+	if _map == null:
+		return false
+	for k in range(_trees_seen, _map.tree_break_log.size()):
+		_follow_tree(_map.tree_break_log[k])
+	_trees_seen = _map.tree_break_log.size()
+	if _version == _map.version:
 		return false
 	for k in range(_version, _map.version):
 		var entry: Dictionary = _map.break_log[k]
 		var at := _src.find(entry["removed"] as ObstacleDef)
 		if at >= 0:
-			_probe.remove_at(at)
-			_check.remove_at(at)
-			_corner.remove_at(at)
-			_src.remove_at(at)
-			for _k in 4:
-				_probe_bounds.remove_at(at * 4)
-				_check_bounds.remove_at(at * 4)
+			_remove_at(at)
 		var slot := at   # the remnants take the broken obstacle's place in the list, as in a nav built from the map afterwards
 		for added: ObstacleDef in entry["added"]:
-			if not is_flimsy(added):
+			if not is_passable(added):
 				_add(added, slot)
 				if slot >= 0:
 					slot += 1
 	_version = _map.version
 	return true
+
+
+func _follow_tree(tree: ObstacleDef) -> void:
+	if tree.group != "" and _group_alive.has(tree.group):
+		_group_alive[tree.group] = int(_group_alive[tree.group]) - 1
+		if int(_group_alive[tree.group]) <= 0 and _group_pieces.has(tree.group):
+			for piece: ObstacleDef in _group_pieces[tree.group]:
+				var i := _src.find(piece)
+				if i >= 0:
+					_remove_at(i)
+			_group_pieces.erase(tree.group)
+		return
+	var at := _src.find(tree)
+	if at >= 0:
+		_remove_at(at)
+
+
+func _remove_at(at: int) -> void:
+	_probe.remove_at(at)
+	_check.remove_at(at)
+	_corner.remove_at(at)
+	_src.remove_at(at)
+	for _k in 4:
+		_probe_bounds.remove_at(at * 4)
+		_check_bounds.remove_at(at * 4)
+
+
+## Adds the outline [param points] of forest group [param group_id] as convex pieces (a concave outline is split; synthetic obstacles `group:<id>:<n>`).
+func _add_group(group_id: String, points: PackedVector2Array) -> void:
+	var pieces: Array = Geometry2D.decompose_polygon_in_convex(points)
+	if pieces.is_empty() and points.size() >= 3:
+		var hull := Geometry2D.convex_hull(points)   # (closed: the last point repeats the first)
+		if hull.size() > 1 and hull[0] == hull[hull.size() - 1]:
+			hull.remove_at(hull.size() - 1)
+		pieces = [hull]
+	var made: Array[ObstacleDef] = []
+	for piece: PackedVector2Array in pieces:
+		if piece.size() < 3:
+			continue
+		var o := ObstacleDef.new()
+		o.id = "group:%s:%d" % [group_id, made.size()]
+		o.poly = ConvexPoly.from_points(piece)
+		o.high = true
+		o.terrain = &"obstacle"
+		_add(o)
+		made.append(o)
+	_group_pieces[group_id] = made
 
 
 ## Adds the entries of [param ob] at the end, or at index [param at] (>= 0).

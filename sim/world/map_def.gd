@@ -27,6 +27,9 @@ var version: int = 0
 ## One entry per break, `{removed: ObstacleDef, added: Array[ObstacleDef]}` in the order they happened (`break_log.size() == version`): what a cached copy of the
 ## obstacles ([BotNav]) replays to follow the map without rebuilding everything.
 var break_log: Array[Dictionary] = []
+## The crush trees broken so far, in the order they broke ([method break_tree]; `tree_break_log.size()` is the counter). A crush tree **stays in** [member obstacles]
+## (indices and [member version] do not move) with [member ObstacleDef.broken] set; a view or cache that follows the trees replays this list from the last size it saw.
+var tree_break_log: Array[ObstacleDef] = []
 ## Lazy caches of [method obstacle_bounds], [method water_bounds] and [method high_polys] (valid while [member version] and the list size are the
 ## ones they were made at: a break bumps the version, the cached size catches a test that adds an obstacle).
 var _obstacle_bounds: PackedFloat64Array = PackedFloat64Array()
@@ -41,10 +44,13 @@ var _high_obstacles: Array[ObstacleDef] = []
 var _high_bounds: PackedFloat64Array = PackedFloat64Array()
 var _high_obstacles_n: int = -1
 var _high_obstacles_v: int = -1
-var _contact_trees: Array[ObstacleDef] = []
-var _contact_trees_n: int = -1
-var _contact_trees_v: int = -1
-var _tree_grid: Dictionary = {}
+var _high_trees: int = 0
+var _index: ObstacleIndex = null
+var _index_n: int = -1
+var _index_v: int = -1
+var _id_map: Dictionary = {}
+var _id_map_n: int = -1
+var _id_map_v: int = -1
 var _repair_objectives: Array[ObjectiveDef] = []
 var _repair_objectives_n: int = -1
 
@@ -138,11 +144,11 @@ func water_bounds() -> PackedFloat64Array:
 
 ## The polygons of the `high` obstacles in map order (what blocks sight; cached, read-only for callers).
 func high_polys() -> Array[ConvexPoly]:
+	_sync_high()
 	if _high_polys_n != obstacles.size() or _high_polys_v != version:
 		var out: Array[ConvexPoly] = []
-		for ob in obstacles:
-			if ob.high:
-				out.append(ob.poly)
+		for ob in _high_obstacles:
+			out.append(ob.sight())
 		_high_polys = out
 		_high_polys_n = obstacles.size()
 		_high_polys_v = version
@@ -162,86 +168,101 @@ func high_bounds() -> PackedFloat64Array:
 
 
 func _sync_high() -> void:
-	if _high_obstacles_n == obstacles.size() and _high_obstacles_v == version:
+	if _high_obstacles_n == obstacles.size() and _high_obstacles_v == version and _high_trees == tree_break_log.size():
 		return
 	var list: Array[ObstacleDef] = []
 	for ob in obstacles:
-		if ob.high:
+		if ob.high and not ob.broken:
 			list.append(ob)
 	_high_obstacles = list
-	_high_bounds = MapDef._bounds_of(list)
+	_high_bounds = MapDef._bounds_of(list, true)
 	_high_obstacles_n = obstacles.size()
 	_high_obstacles_v = version
+	_high_trees = tree_break_log.size()
+	_high_polys_n = -1   # (the polygon list is made from this one)
 
 
-## Breaks the destructible obstacle [param ob] (design/specs/destructible_scenery.md): a tree or a wall leaves [member obstacles]; a house is replaced, at
-## its place in the list, by its [member ObstacleDef.remnants] (never breakable again). Bumps [member version] (every obstacle cache and nav snapshot
-## follows). Returns the obstacles that now stand where it was (the remnants, empty for a tree or wall); an obstacle that is not in the list is left alone
-## (empty, no version change). Only [Scenery] calls it, on the match's own map.
+## Breaks the destructible obstacle [param ob] (design/specs/destructible_scenery.md): a wall or fence (or a tree without a crush class) leaves [member obstacles]; a house is
+## replaced, at its place in the list, by its [member ObstacleDef.remnants] (never breakable again). Bumps [member version] (the obstacle caches and the bots' nav snapshots follow;
+## the spatial index is updated in place, not rebuilt). Returns the obstacles that now stand where it was (the remnants, empty for a tree or wall); an obstacle that is not in the list
+## is left alone (empty, no version change). A **crush tree** goes through [method break_tree] instead. Only [Scenery] calls it, on the match's own map.
 func break_obstacle(ob: ObstacleDef) -> Array[ObstacleDef]:
 	var at := obstacles.find(ob)
 	var out: Array[ObstacleDef] = []
 	if at < 0:
 		return out
+	var synced := _index != null and _index_n == obstacles.size() and _index_v == version
 	obstacles.remove_at(at)
 	for r in ob.remnants:
 		obstacles.insert(at + out.size(), r)
 		out.append(r)
 	version += 1
 	break_log.append({"removed": ob, "added": out})
+	if synced:   # the index follows in place: the remnants take the keys right after their house's
+		var key := _index.order_of(ob)
+		_index.remove(ob)
+		for i in out.size():
+			_index.add(out[i], key + 1 + i)
+		_index_n = obstacles.size()
+		_index_v = version
 	return out
 
 
-## Side (m) of the cells of [method contact_tree_grid]: a spatial index size, not a game number (a few hull lengths).
-const TREE_CELL_M: float = 8.0
-
-
-## The standing obstacles that break on contact (`contact_break`, the lone trees), in map order (cached by size and [member version]; read-only for callers).
-func contact_trees() -> Array[ObstacleDef]:
-	_sync_trees()
-	return _contact_trees
-
-
-## The same trees in a grid of [constant TREE_CELL_M] cells: `cell key (see [method tree_cell_key]) -> Array[ObstacleDef]` (a tree is in every cell its box touches,
-## in map order). A mover looks up the few cells under its own box instead of testing every tree. Cached like [method contact_trees]; read-only for callers.
-func contact_tree_grid() -> Dictionary:
-	_sync_trees()
-	return _tree_grid
-
-
-## Key of grid cell ([param cx], [param cy]) in [method contact_tree_grid].
-static func tree_cell_key(cx: int, cy: int) -> int:
-	return (cx + 4096) * 8192 + (cy + 4096)
-
-
-func _sync_trees() -> void:
-	if _contact_trees_n == obstacles.size() and _contact_trees_v == version:
+## Breaks the crush tree [param tree]: it stays in [member obstacles] with [member ObstacleDef.broken] set, leaves the spatial index (collision, sight and shells no longer see
+## it) and is appended to [member tree_break_log]. **[member version] and every list cache stay as they are** (O(local) per tree). A tree already broken is left alone.
+func break_tree(tree: ObstacleDef) -> void:
+	if tree.broken:
 		return
-	var out: Array[ObstacleDef] = []
-	var grid: Dictionary = {}
-	for ob in obstacles:
-		if not ob.contact_break:
-			continue
-		out.append(ob)
-		var p := ob.poly
-		for cx in range(floori(p.min_pt.x / TREE_CELL_M), floori(p.max_pt.x / TREE_CELL_M) + 1):
-			for cy in range(floori(p.min_pt.y / TREE_CELL_M), floori(p.max_pt.y / TREE_CELL_M) + 1):
-				var key := MapDef.tree_cell_key(cx, cy)
-				if not grid.has(key):
-					grid[key] = [] as Array[ObstacleDef]
-				(grid[key] as Array[ObstacleDef]).append(ob)
-	_contact_trees = out
-	_tree_grid = grid
-	_contact_trees_n = obstacles.size()
-	_contact_trees_v = version
+	tree.broken = true
+	tree_break_log.append(tree)
+	_id_map.erase(tree.id)   # (the id map is made again by size / version: a stale entry for a broken tree is dropped here)
+	if _index != null:
+		_index.remove(tree)
 
 
-## The obstacle with [param obstacle_id] (null when there is none, or it was broken away).
+## The spatial index of the obstacles ([ObstacleIndex]; built on first use from the standing ones in list order, kept in step with every break). Read-only for callers.
+func obstacle_index() -> ObstacleIndex:
+	if _index == null or _index_n != obstacles.size() or _index_v != version:
+		var idx := ObstacleIndex.new()
+		for i in obstacles.size():
+			if not obstacles[i].broken:
+				idx.add(obstacles[i], i * ObstacleIndex.ORDER_STRIDE)
+		_index = idx
+		_index_n = obstacles.size()
+		_index_v = version
+	return _index
+
+
+## The standing obstacles whose collision box (the trunk box of a tree) overlaps the box `lo .. hi`, in map order ([method ObstacleIndex.near]).
+func obstacles_near(lo: Vector2, hi: Vector2) -> Array[ObstacleDef]:
+	return obstacle_index().near(lo.x, lo.y, hi.x, hi.y)
+
+
+## The standing `high` obstacles whose sight box (the canopy square of a tree) overlaps the box `lo .. hi`, in map order: what can stop a shell or a sight line there.
+func sight_blockers_near(lo: Vector2, hi: Vector2) -> Array[ObstacleDef]:
+	return obstacle_index().sight_near(lo.x, lo.y, hi.x, hi.y)
+
+
+## The sight polygons of [method sight_blockers_near].
+func sight_polys_near(lo: Vector2, hi: Vector2) -> Array[ConvexPoly]:
+	return obstacle_index().sight_polys_near(lo.x, lo.y, hi.x, hi.y)
+
+
+## The sight polygons that can matter for the segment `a -> b` (the standing `high` obstacles whose sight box meets the segment's box), in map order.
+func sight_polys_along(a: Vector2, b: Vector2) -> Array[ConvexPoly]:
+	return obstacle_index().sight_polys_near(minf(a.x, b.x), minf(a.y, b.y), maxf(a.x, b.x), maxf(a.y, b.y))
+
+
+## The obstacle with [param obstacle_id] (null when there is none, or it was broken away; cached by id).
 func obstacle_by_id(obstacle_id: String) -> ObstacleDef:
-	for ob in obstacles:
-		if ob.id == obstacle_id:
-			return ob
-	return null
+	if _id_map_n != obstacles.size() or _id_map_v != version:
+		_id_map = {}
+		for ob in obstacles:
+			if not ob.broken:
+				_id_map[ob.id] = ob
+		_id_map_n = obstacles.size()
+		_id_map_v = version
+	return _id_map.get(obstacle_id)
 
 
 ## The neutral `repair` objectives (repair yards, `team` -1) in file order (cached, read-only for callers). A team-owned `repair`
@@ -256,13 +277,14 @@ func repair_objectives() -> Array[ObjectiveDef]:
 	return _repair_objectives
 
 
-static func _bounds_of(list: Array[ObstacleDef]) -> PackedFloat64Array:
+static func _bounds_of(list: Array[ObstacleDef], sight: bool = false) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	for ob in list:
-		out.append(ob.poly.min_pt.x)
-		out.append(ob.poly.min_pt.y)
-		out.append(ob.poly.max_pt.x)
-		out.append(ob.poly.max_pt.y)
+		var p := ob.sight() if sight else ob.poly
+		out.append(p.min_pt.x)
+		out.append(p.min_pt.y)
+		out.append(p.max_pt.x)
+		out.append(p.max_pt.y)
 	return out
 
 
