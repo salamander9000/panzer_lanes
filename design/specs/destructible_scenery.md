@@ -1,6 +1,10 @@
 # Destructible scenery and villages (lanes_03 prototype)
 
-- Task: `island-villages` (2026-12-13), prototype for David's review; branch `task/island-villages`, not merged.
+- Status: rounds 1-2 built by task `island-villages` (2026-12-13 / 14) and **merged to main 2026-12-15** for David's
+  performance test (A66, taste sign-off open). **Round 3** (task `island-town-crushing`, 2026-12-15, branch only until
+  David has played it): crushing by hull weight and speed, forests as individual destructible trees, animated
+  destruction, a central town; contract in [Round 3](#round-3-2026-12-15-crushing-forests-as-trees-animated-destruction-town).
+- Task history: `island-villages` (2026-12-13), first prototype for David's review.
 - David (2026-12-13 play feedback): the centre's cliffs and rocks are hard to drive through; above and below the lanes
   there is a lot of empty space; add some kind of village; destructible environment (hide behind buildings, but walls
   can be breached and houses destroyed, so cover changes); lone trees still have a huge box that cannot be destroyed.
@@ -180,3 +184,111 @@ layout and village sections above are **superseded**; the sim / view mechanics s
   endpoints and direction match (otherwise the case is listed as removed, never as a pass); `--endpoints-only` plans its own path on a hull-clearance grid
   (old-map comparison); `--break-all` (separate, non-replayable) drives with every breakable broken.
 - **Result:** see the review README and `tools/maps/README.md` (final harness summary).
+
+## Round 3 (2026-12-15): crushing, forests as trees, animated destruction, town
+
+David ("ok go", 2026-12-15) on the next playable iteration: every visible tree on lanes_03 destructible (forests
+included) with trunk-sized colliders and no invisible leftovers; hulls crush scenery by weight and impact speed;
+destruction animated in view; a small French town with a market square in the centre. Decision record:
+[ADR 0070](../decisions/0070-crushing-forest-trees-town-lanes03.md). Everything below is opt-in per map
+(only lanes_03); every other map, fixture and pinned hash stays unchanged.
+
+### Contract: map data (generator -> sim -> view)
+
+**Trees** (lone, garden, orchard, belt **and forest**; the `forest` poly look disappears from lanes_03 inside the bounds):
+
+```json
+{"id": "tree_<group>_<n>", "kind": "box", "height": "high", "height_m": 9.0, "look": "tree",
+ "center": [x, z], "size": [0.9, 0.9], "heading_deg": 0,
+ "breakable": {"kind": "tree", "crush": "tree_large", "canopy_m": 5.5,
+               "prop": "tree_oak", "scale": 0.92, "yaw_deg": 137.0, "group": "forest_w_12"}}
+```
+
+- `size` = the **trunk** box (collision with hulls): `tree_small` 0.5 m, `tree_large` 0.9 m (estimated, data).
+- `breakable.canopy_m` = side of the axis-aligned **canopy square** centred on the trunk, up to `height_m`: it is
+  what blocks **sight and shells** (a forest stays a sight and shell wall while its trees stand). Hull collision
+  uses only the trunk.
+- `crush` = a class of `rules/scenery.json` `crush.classes`; trees: `tree_small` | `tree_large`.
+- `prop`, `scale`, `yaw_deg`: what the view draws (view-only, written by the generator so sim, minimap and view agree
+  tree for tree; small trees use small props / scales, large trees big ones; a drawn tree is always a sim tree and
+  vice versa).
+- `group` (optional): the forest block / belt the tree belongs to; the map also gets a top-level
+  `tree_groups: [{id, points}]` (outline of each forest block, AI hint only: never a collider, sight or shell
+  blocker; the bots' steering may avoid a group outline, nothing else may read it as an obstacle).
+- **Map edge:** the bounds stay the hard limit; forest beyond the bounds is a view-only backdrop (`dressing`
+  `forest_backdrop` outside the bounds), so a crushed edge forest never shows void.
+
+**Walls and fences:** `breakable.crush` on every breakable span: `fence` (fences), `wall_low` (`vk_wall_stone_low`),
+`wall_brick` (`vk_wall_brick_high`, garden walls), `wall_reinforced` (`vk_wall_stone_high` and town walls).
+**Houses, barns, ruins, town buildings:** no `crush` (solid to ramming; shells only, as before). Optional
+`breakable.hp_mult` (landmarks: church, town hall) scales the kind's `hp`.
+
+### Contract: rules (`data/rules/scenery.json`, all `estimated`) and tanks
+
+```json
+"crush": {
+  "min_impact_mps": 2.0,
+  "classes": {
+    "fence":           {"min_weight_t": 0,  "break_momentum": 0,   "keep": 0.97},
+    "tree_small":      {"min_weight_t": 0,  "break_momentum": 0,   "keep": 0.92},
+    "tree_large":      {"min_weight_t": 20, "break_momentum": 180, "chip_momentum": 60,  "keep_min": 0.35, "keep_max": 0.75},
+    "wall_low":        {"min_weight_t": 20, "break_momentum": 220, "chip_momentum": 80,  "keep_min": 0.30, "keep_max": 0.70},
+    "wall_brick":      {"min_weight_t": 20, "break_momentum": 380, "chip_momentum": 120, "keep_min": 0.25, "keep_max": 0.65},
+    "wall_reinforced": {"min_weight_t": 38, "break_momentum": 400, "chip_momentum": 180, "keep_min": 0.20, "keep_max": 0.55}
+  }
+}
+```
+
+- **Weight:** `mobility.weight_t` on every tank (game value, first guess = the researched `historical.weight_t`,
+  `estimated`); a hull step may set `mobility.weight_t` (absolute) and the composed `TankDef.weight_t` follows the
+  current hull, items included.
+- **Impact:** momentum `M = weight_t x v_n x (1 + crush)` where `v_n` = the hull's speed component into the
+  obstacle at the **first tick of a contact** (not in contact the tick before) and `crush` = the tank's crush stat.
+  `v_n < min_impact_mps` or `weight_t < min_weight_t`: solid, no damage (pushed and slowed as any obstacle).
+  `M >= break_momentum`: breaks, the hull drives on with `speed x keep` (`keep` lerps `keep_min` -> `keep_max` as
+  `M` goes from `break_momentum` to 2 x it; the crush stat reduces the loss: `1 - (1 - keep) x (1 - crush_keep)`).
+  `chip_momentum <= M < break_momentum`: the obstacle loses `hp x M / break_momentum` of its **shared** hit points
+  (shells and rams add up) and the hull is stopped as by any obstacle; `M < chip`: nothing. Resting or grinding
+  contact never deals damage (fresh contacts only). `break_momentum` 0 = yields to any hull (fences, small trees),
+  `keep` fixed. **Tanks never lose hit points from ramming scenery.**
+- **Dozer blade:** item `dozer_blade` in `data/items.json` (`kind: stat`, stats `crush` (pct on momentum) and
+  `crush_keep` (pct of the speed loss removed), a small `speed` penalty); shop, inventory, def key and hash as every
+  stat item.
+- **Wave vehicles:** break `tree_small`, `tree_large` and `fence` on contact as before (no momentum rule), never
+  walls; the generator keeps trees off the wave paths.
+- **Bots:** a bot's steering treats the obstacles its own tank breaks at cruising speed as passable, the rest as
+  solid; forest groups are avoided by their outline (`tree_groups`) as before.
+
+### Contract: events (sim -> view)
+
+- `scenery_broken` (existing) gains `crush` (class or ""), `impact_mps` (rams / contacts, else 0) and
+  `speed_keep` (rams, else 1); `cause` `"ram"` for a momentum break, `"contact"` for a yield (fence, small tree,
+  wave vehicle), `"shell"`, `"debug"`.
+- `scenery_damaged` (new) `{id, kind, crush, cause: "shell" | "ram", by, by_unit?, hp_frac (left, 0-1), point: [x, z],
+  dir_deg, impact_mps}`: damage that did not break the obstacle.
+- `collision` (existing, tank vs obstacle) gains `impact_mps` (the view's bump feedback).
+
+### Contract: performance
+
+- No per-tick work over all trees / all obstacles: collision, shells, vision, `unit_hull_clear`, bot probes and the
+  view's fog / minimap / preview cull use a spatial index; a tree break costs O(local), never a rebuild of every
+  obstacle cache (the house break may keep the version bump).
+- View: pooled, bounded animations (`world.json map.scenery.anim`), offscreen breaks skip to the end state, debris
+  is transient and never blocks.
+
+### Contract: town (generator <-> modeller, footprints in metres, ADR 0069 conventions)
+
+Prefix `vt_`, glbs in `assets/models/world/town/`, builders in `assets/source/world/town/`, merged into
+`data/view/village_kit.json` by `build_manifest.py`. Breakable buildings ship `_broken_xn` / `_broken_xp` with a
+`remnant_box` per side (gable-end ruin strip, `rd` 3-4 m; the church keeps its **tower end** standing).
+
+| id | W x D x H (ridge / top) | notes |
+|---|---|---|
+| `vt_church` | 30 x 13 x 13 (tower 7 x 7 x 28 at -X) | landmark; `_broken_xn` = tower + gable remnant (rd 8, rh 20) |
+| `vt_town_hall` | 18 x 11 x 12 | mairie, clock / flag on the facade |
+| `vt_shop_a`, `vt_shop_b` | 9 x 8 x 9.5 | terraced, shopfront + awning on +Z, upper floor |
+| `vt_workshop` | 12 x 9 x 6.5 | forge / garage, big doors |
+| `vt_market_stall`, `vt_fountain`, `vt_bench`, `vt_lamp` | decor (`blocks: none`) | edges of the square only |
+
+The market square (about 40 x 40 m, cobbled, reserved for a future neutral objective, **no objective rules now**)
+stays open in its middle.
