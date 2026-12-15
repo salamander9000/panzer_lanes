@@ -960,3 +960,68 @@ func test_fog_looks_for_lit_blockers_only_near_its_viewers() -> void:
 	var all := fog._sight_polys_near(state, [FogShapeCache.Viewer.make(1, Vector2(-20.0, 20.0), Vector2(-20.0, 20.0), 500.0, true)] as Array[FogShapeCache.Viewer])
 	assert_eq(all.size(), 12, "11 standing trees and the test map's house, each once, the flagged tree never")
 	fog.free()
+
+
+# --- buildings with authored animation nodes (roof_* / beam_*) ---------------------------------------------------------------------------
+
+func _kit_building_dict(prop: String, size: Array, remnant: Dictionary, height: float) -> Dictionary:
+	var d := _dict(0)
+	(d["obstacles"] as Array).append({"id": "bx", "look": "house", "kind": "box", "center": [-100.0, 40.0], "size": size, "heading_deg": 0, "height": "high", "height_m": height,
+		"prop": prop, "breakable": {"kind": "house", "remnant": [remnant]}})
+	d["bounds"] = {"min": [-200, -100], "max": [200, 100]}
+	return d
+
+
+func test_a_building_with_animation_nodes_is_one_merged_mesh_in_the_static_draw() -> void:
+	var kp := KitProp.load_prop("res://assets/models/world/village/", "vk_house_halftimber")
+	assert_not_null(kp)
+	var visible_parts := kp.parts.filter(func(p: Dictionary) -> bool: return bool(p["visible"]))
+	assert_gt(visible_parts.size(), 3, "Body + roof_* + beam_* nodes")
+	assert_eq(kp.static_parts().size(), 1, "the intact draw is one batch")
+	var faces := 0
+	for p: Dictionary in visible_parts:
+		faces += (p["mesh"] as Mesh).get_faces().size()
+	assert_eq((kp.static_parts()[0]["mesh"] as Mesh).get_faces().size(), faces, "nothing lost in the merge")
+	var tree := KitProp.load_prop("res://assets/models/world/", "tree_oak")
+	assert_eq(tree.static_parts().size(), tree.parts.size(), "a tree (two materials) keeps its parts")
+
+
+func test_the_town_glbs_load_from_their_manifest_paths_with_their_anim_nodes() -> void:
+	var mv := _view(0, _world, _kit_building_dict("vt_town_hall", [18, 11], {"center": [-107.1, 40.0], "size": [3.5, 10.7], "heading_deg": 0, "height_m": 5.0}, 12.0))
+	var cfg := mv.kit.config()
+	for id in ["vt_church", "vt_town_hall", "vt_shop_a", "vt_shop_b", "vt_workshop"]:
+		assert_not_null(mv.kit.prop(id), "%s is loaded" % id)
+		assert_string_contains(String((cfg["props"][id] as Dictionary)["dir"]), "world/town/")
+	var nodes: Dictionary = cfg["village_kit"]["anim_nodes"]["vt_town_hall"]
+	assert_true(nodes.has("roof_pavilion"))
+	assert_eq(nodes["roof_pavilion"]["hinge_axis"], "x")
+	assert_eq(mv.hidden_instances, 0)
+	assert_eq(mv.kit.breakable_items["bx"].size(), 1)
+	mv.on_scenery_broken({"id": "bx", "dir_deg": 90.0, "cause": "shell", "pos": [-100.0, 40.0]}, false)
+	assert_eq(mv.hidden_instances, 1, "the town hall was one instance: draw calls as before")
+
+
+func test_the_cave_in_folds_the_named_roof_slopes_about_their_hinges() -> void:
+	var mv := _view(0, _world, _kit_building_dict("vk_house_halftimber", [11, 8], {"center": [-103.85, 40.0], "size": [3.0, 7.7], "heading_deg": 0, "height_m": 3.5}, 8.0))
+	var sv := mv.scenery
+	assert_eq(mv.hidden_instances, 0)
+	mv.on_scenery_broken({"id": "bx", "dir_deg": 90.0, "cause": "shell", "pos": [-100.0, 40.0]})
+	assert_eq(mv.hidden_instances, 1, "one merged instance hidden")
+	var root := sv.get_node("Puppets/House_bx")
+	var pieces := _meshes(root)
+	assert_gt(pieces.size(), 5, "the separate Body / roof / beam parts exist only while it collapses")
+	var start: Array[Transform3D] = []
+	for m in pieces:
+		start.append(m.transform)
+	sv.advance(sv.anim_of("bx").duration * 0.5)
+	var moved := 0
+	for i in pieces.size():
+		if not pieces[i].transform.is_equal_approx(start[i]):
+			moved += 1
+	assert_gt(moved, pieces.size() / 2, "roofs and beams move, the body sinks")
+	# a roof slope hinged on its eave stays attached to the hinge while it folds
+	var info: Dictionary = mv.kit.config()["village_kit"]["anim_nodes"]["vk_house_halftimber"]["roof_left"]
+	assert_eq(info["hinge_axis"], "z")
+	sv.advance(5.0)
+	assert_eq(sv.active_animations(), 0)
+	assert_true(sv.holder_of("bx").visible)

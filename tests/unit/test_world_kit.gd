@@ -181,7 +181,12 @@ func test_trees_are_drawn_at_the_kits_own_scale_and_never_above_their_obstacle()
 			var ob: ObstacleDef = by_id[it.source]
 			var prop: KitProp = _props[it.prop]
 			var s := it.xf.basis.get_scale().x
-			assert_between(s, float(rule["scale_min"]) - 1e-4, float(rule["scale_max"]) + 1e-4, "%s scale" % it.source)
+			if ob.tree_prop != "":   # round 3: the generator's own prop and scale (sim height_m = 10 x scale): sim and view draw the same tree
+				assert_eq(it.prop, ob.tree_prop, "%s prop" % it.source)
+				assert_almost_eq(s, ob.tree_scale, 1e-4, "%s scale is the data's" % it.source)
+				assert_almost_eq(prop.height * s, ob.height_m, 0.05, "%s drawn as tall as the sim box" % it.source)
+			else:
+				assert_between(s, float(rule["scale_min"]) - 1e-4, float(rule["scale_max"]) + 1e-4, "%s scale" % it.source)
 			assert_lte(prop.height * s, ob.height_m + TOL, "%s not above the obstacle" % it.source)
 			assert_almost_eq(it.xf.origin.x, ob.poly.centroid.x, 0.01)
 			assert_almost_eq(it.xf.origin.z, ob.poly.centroid.y, 0.01)

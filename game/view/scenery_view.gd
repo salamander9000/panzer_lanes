@@ -903,7 +903,40 @@ func _dress_house(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) ->
 	var roof_tilt := deg_to_rad(float(hc["roof_tilt_deg"])) * (1.0 if _unit(key + "t") < 0.5 else -1.0)
 	var beam_deg := deg_to_rad(float(hc["beam_deg"]))
 	var drop := float(hc["roof_drop_frac"]) * height
-	var squash_end := float(hc["body_squash"])
+	var squash_end := float(hc["body_squash_named"]) if named else float(hc["body_squash"])
+	# the authored hinges (manifest `anim_nodes`: `hinge_axis` x / z / none, `inward` for a slope; the node's origin is its hinge): a slope folds about its eave line toward the middle,
+	# a beam about its foot toward the middle, a spire / lantern / chimney (`none`) drops and tilts the way the hit went
+	var nodes: Dictionary = (((_kit.config().get("village_kit", {}) as Dictionary).get("anim_nodes", {}) as Dictionary).get(item.prop, {}) as Dictionary)
+	var hinge: Array[Vector3] = []
+	var hax: Array[Vector3] = []
+	var hsgn: Array[float] = []
+	var authored: Array[bool] = []
+	for i in parts.size():
+		var info: Dictionary = nodes.get(String(parts[i]["name"]), {})
+		var px: Transform3D = item.xf * (parts[i]["xform"] as Transform3D)
+		var ax_l := Vector3.ZERO
+		match String(info.get("hinge_axis", "none")):
+			"x":
+				ax_l = Vector3.RIGHT
+			"z":
+				ax_l = Vector3.BACK
+		var aw := (item.xf.basis * ax_l).normalized() if ax_l != Vector3.ZERO else Vector3.ZERO
+		var sgn := 1.0
+		if aw != Vector3.ZERO and kinds[i] == 1 and info.get("inward") is Array:
+			var iw: Array = info["inward"]
+			var inw := item.xf.basis * Vector3(float(iw[0]), float(iw[1]), float(iw[2]))
+			sgn = -1.0 if aw.cross(inw).y >= 0.0 else 1.0
+		elif aw != Vector3.ZERO and kinds[i] == 2:
+			var tc := Vector3(ctr.x - px.origin.x, 0.0, ctr.z - px.origin.z)
+			sgn = 1.0 if aw.cross(Vector3.UP).dot(tc) >= 0.0 else -1.0
+		hinge.append(px.origin)
+		hax.append(aw)
+		hsgn.append(sgn)
+		authored.append(not info.is_empty())
+	var fold := deg_to_rad(float(hc["roof_fold_deg"]))
+	var drop_none := float(hc["roof_drop_none_frac"]) * height
+	var tilt_none := deg_to_rad(float(hc["chimney_tilt_deg"]))
+	var dir_axis := Vector3(SimMath.dir(deg_to_rad(dir_deg)).x, 0.0, SimMath.dir(deg_to_rad(dir_deg)).y).cross(Vector3.UP).normalized()
 	var jitter := deg_to_rad(float(hc["body_tilt_deg"])) * (_unit(key + "j") - 0.5) * 2.0
 	var a := SceneryAnim.new()
 	a.id = ob.id
@@ -919,10 +952,20 @@ func _dress_house(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) ->
 			var base: Transform3D = item.xf * (parts[i]["xform"] as Transform3D)
 			var xf := base
 			match kinds[i]:
-				1:   # roof: caves in, tilting about the ridge direction around the roof line
-					var pivot := ctr + Vector3(0.0, height * 0.75, 0.0)
-					var rot := Basis(axis_w, roof_tilt * q)
-					xf = Transform3D(rot * base.basis * Basis.from_scale(Vector3(1.0, 1.0 - 0.3 * q, 1.0)), pivot + rot * (base.origin - pivot) + Vector3(0.0, -drop * q, 0.0))
+				1:   # roof: caves in
+					if hax[i] != Vector3.ZERO:   # a slope: folds about its eave line, inward
+						var rot := Basis(hax[i], hsgn[i] * fold * q)
+						xf = Transform3D(rot * base.basis, hinge[i] + rot * (base.origin - hinge[i]) + Vector3(0.0, -0.35 * drop * q, 0.0))
+					elif authored[i]:   # a spire / lantern / chimney: drops and tilts the way the hit went
+						var rot := Basis(dir_axis, tilt_none * q)
+						xf = Transform3D(rot * base.basis, hinge[i] + rot * (base.origin - hinge[i]) + Vector3(0.0, -drop_none * q, 0.0))
+					else:   # no authored hinge: the generic cave-in about the roof line
+						var pivot := ctr + Vector3(0.0, height * 0.75, 0.0)
+						var rot := Basis(axis_w, roof_tilt * q)
+						xf = Transform3D(rot * base.basis * Basis.from_scale(Vector3(1.0, 1.0 - 0.3 * q, 1.0)), pivot + rot * (base.origin - pivot) + Vector3(0.0, -drop * q, 0.0))
+				2 when hax[i] != Vector3.ZERO:   # a beam with an authored hinge: folds about its foot toward the middle
+					var rot := Basis(hax[i], hsgn[i] * beam_deg * q)
+					xf = Transform3D(rot * base.basis, hinge[i] + rot * (base.origin - hinge[i]))
 				2:   # beam: folds down about its foot, toward the building's middle
 					var bb: AABB = base * (parts[i]["mesh"] as Mesh).get_aabb()
 					var foot := Vector3(bb.get_center().x, bb.position.y, bb.get_center().z)

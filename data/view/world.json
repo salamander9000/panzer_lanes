@@ -412,7 +412,7 @@
           "chunks_per_tile": 2
         },
         "house": {
-          "collapse_s": 1.4, "barn_mult": 1.15, "swap_frac": 0.4, "ruin_rise_from": 0.5, "ruin_rise_s": 0.3, "puppet_hide_delay_s": 0.15, "roof_tilt_deg": 16, "beam_deg": 70, "roof_drop_frac": 0.4, "body_squash": 0.4,
+          "collapse_s": 1.4, "barn_mult": 1.15, "swap_frac": 0.4, "ruin_rise_from": 0.5, "ruin_rise_s": 0.3, "puppet_hide_delay_s": 0.15, "roof_tilt_deg": 16, "beam_deg": 70, "roof_drop_frac": 0.4, "body_squash": 0.4, "body_squash_named": 0.8, "roof_fold_deg": 55, "roof_drop_none_frac": 0.45, "chimney_tilt_deg": 22,
           "body_tilt_deg": 3, "chunks": 12, "slabs": 3, "slab_size_frac": 0.3
         },
         "damage": {
