@@ -70,7 +70,39 @@ ROLES = {
 	"hedge": dict(look="hedge", kit="hedge_bocage", h=1.4, t=2.2),
 }
 BREAKABLE_ROLES = ("cottage", "farmhouse", "timber", "inn", "barn", "barn_timber", "barn_ht")
-SIZE_VAR = (0.96, 1.0, 1.04, 1.08)  # deterministic size variety (the kit allows +-15 %)
+SIZE_VAR = (0.96, 1.0, 1.04, 1.08)  # deterministic size variety (the kit allows +-15 % per axis, +-10 % height)
+
+
+def _load_manifest():
+	"""data/view/village_kit.json (the village kit r2 manifest) -> {kit id: asset}; empty when the file is missing (the numbers above are then the contract values)."""
+	try:
+		m = json.loads((Path(__file__).resolve().parents[2] / "data" / "view" / "village_kit.json").read_text())
+		return {a["id"]: a for a in m["assets"]}
+	except Exception:
+		return {}
+
+
+KIT = _load_manifest()
+
+
+def _apply_manifest():
+	"""The manifest is the source of truth: nominal footprint / height of every role, the remnant boxes of the breakable houses (local, nominal), the free drive width."""
+	for r in ROLES.values():
+		a = KIT.get(r.get("kit") or "")
+		if not a:
+			continue
+		if "size" in r:
+			r["size"] = (float(a["footprint_m"][0]), float(a["footprint_m"][1]), float(a["height_m"]))
+		if a.get("remnant_box"):
+			r["remnant"] = a["remnant_box"]
+			r["free_m"] = a.get("free_drive_width_m")
+		if r["look"] in ("wall", "fence") and a.get("segment_m"):
+			r["segment_m"] = float(a["segment_m"])
+		if r["look"] == "fence":
+			r["t"] = min(r.get("t", 0.3), 0.45)
+
+
+_apply_manifest()
 
 
 def _kit_props():
@@ -260,6 +292,21 @@ def gable_remnant(c, w, d, h_deg, side, rd, rh_m):
 	return {"center": [gm.r1(cw[0]), gm.r1(cw[1])], "size": [gm.r1(rd), gm.r1(d - 2.0 * MARGIN)], "heading_deg": gm.r1(h_deg), "height_m": gm.r1(rh_m)}
 
 
+def role_remnant(role, c, w, d, h_deg, side, height):
+	"""The sim remnant of a kit house / barn: the manifest `remnant_box.xn` / `.xp` (local nominal centre / size / height) scaled with the box (x by w / nominal W,
+	z by d / nominal D, height by height / nominal H) and turned by the heading, so it matches the broken glb. Falls back to the contract formula."""
+	r = ROLES[role]
+	rb = r.get("remnant")
+	if not rb:
+		return gable_remnant(c, w, d, h_deg, side, r["rd"], r["rh"] * height / r["size"][2])
+	box = rb["xp" if side > 0 else "xn"]
+	fx, fz, fh = r["size"]
+	kx, kz, kh = w / fx, d / fz, height / fh
+	cw = local_to_world(c, h_deg, box["center"][0] * kx, box["center"][1] * kz)
+	return {"center": [gm.r1(cw[0]), gm.r1(cw[1])], "size": [gm.r1(box["size"][0] * kx), gm.r1(box["size"][1] * kz)], "heading_deg": gm.r1(h_deg),
+		"height_m": gm.r1(box["height_m"] * kh)}
+
+
 def strip_of(o):
 	"""(strip polygon across the footprint, the two end polygons) of a breakable house obstacle `o`: the strip is the free part of the footprint (a
 	rectangle STRIP wide), the ends are END_FREE m long, STRIP_MIN wide, beyond the footprint along the strip."""
@@ -273,7 +320,8 @@ def strip_of(o):
 	lx, lz = dx * right[0] + dz * right[1], dx * fwd[0] + dz * fwd[1]
 	if rem["size"][0] < w - 0.5:  # a gable wall: the strip runs along the depth
 		side = 1 if lx > 0 else -1
-		free_c = -side * (rem["size"][0] + MARGIN) / 2.0
+		inner = lx - side * rem["size"][0] / 2.0  # the remnant's inner face; the free part runs from there to the opposite gable
+		free_c = (inner - side * w / 2.0) / 2.0
 		mid = local_to_world(c, h, free_c, 0.0)
 		strip = gm.box_poly(mid, (STRIP, d), h)
 		ends = [gm.box_poly(local_to_world(c, h, free_c, sg * (d / 2.0 + END_FREE / 2.0)), (STRIP_MIN, END_FREE), h) for sg in (-1, 1)]
@@ -365,6 +413,40 @@ class Plan:
 			c = pc["c"]
 		return last
 
+	def link(self, kind, prefix, p0, p1, role=None, max_len=None, end_gap=0.3):
+		"""A straight run of pieces from p0 to p1 (both ends stop `end_gap` m short, so it ends on / against what stands there: a house corner, a gatepost,
+		another run): walls in spans of 6.5-8 m, fences <= 11 m, hedges <= 24 m; joints 0.2 m. Returns the number of pieces (0 = too short for a wall)."""
+		role = role or {"wall": "wall", "fence": "fence_rail", "hedge": "hedge"}[kind]
+		r = ROLES[role]
+		L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+		usable = L - 2.0 * end_gap
+		mx = max_len or {"wall": 8.0, "fence": 11.0, "hedge": 24.0}[kind]
+		n = max(1, int(math.ceil(usable / mx)))
+		if kind == "wall":
+			while n > 1 and (usable - 0.2 * (n - 1)) / n < WALL_LEN[0]:
+				n -= 1
+			if (usable - 0.2 * (n - 1)) / n < WALL_LEN[0] - 1e-6 or (usable - 0.2 * (n - 1)) / n > WALL_LEN[1] + 1e-6:
+				return 0
+		ln = (usable - 0.2 * (n - 1)) / n
+		seg = r.get("segment_m")
+		if seg and kind in ("wall", "fence"):  # whole multiples of the kit tile where that costs < 0.3 segment (the view scales the tiles to the box anyway)
+			snapped = max(1, round(ln / seg)) * seg
+			if abs(snapped - ln) <= 0.3 * seg and (kind == "fence" or WALL_LEN[0] <= snapped <= WALL_LEN[1]):
+				ln = snapped
+		d = ((p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L)
+		direction = compass(d[0], d[1])
+		s_ = end_gap
+		for k in range(n):
+			c = (p0[0] + d[0] * (s_ + ln / 2.0), p0[1] + d[1] * (s_ + ln / 2.0))
+			self.runs.append(dict(id="%s_%d" % (prefix, k + 1), role=role, kind=kind, c=c, size=(round(ln, 1), r.get("t", WALL_T)), h=norm_deg(direction - 90.0), height_m=r["h"]))
+			s_ += ln + 0.2
+		return n
+
+	def corner(self, pid, k):
+		"""Corner k (0..3) of building `pid` (frame coordinates)."""
+		pc = next(x for x in self.pieces if x["id"] == pid)
+		return gm.box_poly(pc["c"], pc["size"][:2], heading_of(pc))[k]
+
 	def row(self, prefix, street_id, s_mid, side, setback, roles, gap=0.6, rems=None):
 		"""A straight terrace along a street: the buildings (closed joints of `gap` m) are centred on arc length `s_mid` of the street's centre line, their
 		facades `setback` m from it, on the `side` of the direction of travel (+1 right, -1 left), doors toward the street. Returns the pieces."""
@@ -418,20 +500,24 @@ class Plan:
 					return (ln[i][0] + (ln[i + 1][0] - ln[i][0]) * f, ln[i][1] + (ln[i + 1][1] - ln[i][1]) * f), t
 			return ln[-1], (0.0, -1.0)
 
-		def free(a, b):
-			return not any(g0 < b and a < g1 for g0, g1 in gaps)
-
-		sv = s0
+		# open segments between the gaps
+		segs, cur = [], s0
+		for g0, g1 in sorted(gaps):
+			if g0 > cur:
+				segs.append((cur, min(g0, s1)))
+			cur = max(cur, g1)
+		if cur < s1:
+			segs.append((cur, s1))
 		k = 0
-		while sv < s1 - 3.0:
-			L = min(piece[1], max(piece[0], (s1 - sv)))
-			a, b = sv, min(s1, sv + L)
-			if b - a < 3.0:
-				break
-			if free(a, b):
-				# the piece's centre is on the offset line at the middle; its direction is the chord between its end points on that line
+		for sa, sb in segs:
+			if sb - sa < 3.0:
+				continue
+			n = max(1, int(math.ceil((sb - sa) / piece[1])))
+			step = (sb - sa) / n
+			for i in range(n):
+				a_, b_ = sa + step * i, sa + step * (i + 1)
 				pts = []
-				for sx in (a, b):
+				for sx in (a_, b_):
 					q, t = at(sx)
 					pts.append((q[0] + (-t[1] * side) * off, q[1] + (t[0] * side) * off))
 				dx, dz = pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]
@@ -439,9 +525,41 @@ class Plan:
 				k += 1
 				cm = ((pts[0][0] + pts[1][0]) / 2.0, (pts[0][1] + pts[1][1]) / 2.0)
 				self.runs.append(dict(id="%s_%d" % (prefix, k), role=role, kind=kind, c=cm, size=(round(ln_ - joint, 1), r.get("t", WALL_T)), h=norm_deg(compass(dx, dz) - 90.0), height_m=r["h"]))
-			sv = b + (0.0 if not free(a, b) else 0.0)
-			sv += 0.0
 		return k
+
+	def rect_hedge(self, prefix, x0, z0, x1, z1, gates=None, kind="hedge"):
+		"""A closed hedge (or fence) rectangle round a plot, corners trimmed so the sides abut (0.2 m); `gates` = {"n"|"s"|"w"|"e": [(start, length), ...]}
+		(distances from the west end of a north / south side or the north end of a west / east side; tank gates >= 7 m)."""
+		t = ROLES["hedge" if kind == "hedge" else "fence_rail"]["t"]
+		gates = gates or {}
+		for side in ("n", "s", "w", "e"):
+			gs = sorted(gates.get(side, []))
+			if side in ("n", "s"):
+				zc = z0 if side == "n" else z1
+				a, b = x0 - t / 2.0, x1 + t / 2.0
+				start, direction = (a, zc), 90.0
+			else:
+				xc = x0 if side == "w" else x1
+				a, b = z0 + t / 2.0 + 0.2, z1 - t / 2.0 - 0.2
+				start, direction = (xc, a), 180.0
+			items, cur = [], 0.0
+			for gs0, gl in gs:
+				if gs0 > cur + 0.5:
+					items.append(gs0 - cur)
+				items.append(("gap", gl))
+				cur = gs0 + gl
+			total = (b - a) if side in ("n", "s") else (b - a)
+			if total - cur > 0.5:
+				items.append(total - cur)
+			# split long pieces
+			split = []
+			for it in items:
+				if isinstance(it, tuple):
+					split.append(it)
+				else:
+					n = max(1, int(math.ceil(it / 24.0)))
+					split += [it / n] * n
+			self.run(kind, "%s_%s" % (prefix, side), start, direction, split)
 
 	def orchard(self, rect, spacing=9.0, seed=1, jitter=1.2):
 		"""Fruit trees on a jittered grid inside the rectangle (x0, z0, x1, z1); the ones that would stand in a strip window, a street corridor or too
@@ -467,7 +585,21 @@ class Plan:
 		self.trees.append((x, z))
 
 	def prop(self, prop, c, h=0.0):
+		"""A decorative kit prop (no collider). `c` = a centre or a list of candidate centres (the first free one is used)."""
 		self.dressing.append((prop, c, h))
+
+	@staticmethod
+	def grid(rect, step=2.5):
+		"""Candidate centres on a grid inside the rectangle (x0, z0, x1, z1), row by row."""
+		x0, z0, x1, z1 = rect
+		out, z = [], z0
+		while z <= z1:
+			x = x0
+			while x <= x1:
+				out.append((round(x, 1), round(z, 1)))
+				x += step
+			z += step
+		return out
 
 
 def door_point(pc, extra=0.0):
@@ -489,126 +621,126 @@ def street_lines(plan, kinds=None):
 # layout NORTH: street village / bourg
 # --------------------------------------------------------------------------------------------------------------
 def layout_north():
+	"""Street village (bourg): an E-W main street along the lane with continuous terraces on both sides (doors to the street, facades 8.5 m from its centre line),
+	the square off its north side with the inn at the head, a street from the lane (rue_sud) and one to the flank track at each end."""
 	p = Plan("Street village")
-	sq = (0.0, -128.0)
-	# --- streets (control points; main street 14 m clear, side streets 9 m) ---
-	p.street("main", [(-3.0, -96.0), (-4.5, -104.0), (-3.0, -112.0), (-2.0, -117.0)], "main")
-	p.street("west", [(-4.4, -108.0), (-20.0, -107.5), (-36.0, -108.0), (-50.0, -111.5), (-62.0, -118.0), (-71.5, -123.5)], "through")
-	p.street("east", [(-3.8, -99.5), (14.0, -99.5), (32.0, -103.5), (48.0, -109.5), (60.0, -116.0), (70.0, -123.5)], "through")
-	p.street("branch_w", [(-11.0, -139.0), (-17.0, -147.0), (-27.0, -157.0), (-36.0, -166.0)], "through", 7.0)
-	p.street("branch_e", [(11.0, -139.0), (17.0, -147.0), (24.0, -157.0), (31.0, -166.0)], "through", 7.0)
-	p.decal("square", "street", sq, (28.0, 22.0), 0.0)
+	M = [(-72.5, -124.5), (-62.0, -127.0), (-48.0, -128.3), (-30.0, -128.8), (-10.0, -128.6), (10.0, -128.6), (30.0, -128.8), (48.0, -128.0), (60.0, -126.0), (70.5, -124.5)]
+	RS = [(-3.0, -95.0), (-3.5, -110.0), (-3.0, -122.0), (-3.0, -128.6)]
+	F1 = [(-64.0, -127.4), (-67.0, -140.0), (-68.5, -155.0), (-65.5, -165.0), (-60.0, -171.5)]
+	F2 = [(66.0, -125.8), (68.0, -140.0), (68.0, -155.0), (66.0, -166.0), (64.0, -172.0)]
+	p.street("main", M, "main", 9.0)
+	p.street("rue_sud", RS, "through", 7.5)
+	p.street("f1", F1, "through", 7.5)
+	p.street("f2", F2, "through", 7.5)
+	p.decal("square", "street", (0.0, -138.5), (28.0, 20.0), 0.0)
+	p.centre = (0.0, -134.0)
 	p.entry("L1", "lane", (-3.0, -95.0), 180.0, 14.0)
-	p.entry("L2", "lane", (-72.0, -124.0), 215.0, 9.0)
-	p.entry("L3", "lane", (70.5, -124.0), 145.0, 9.0)
-	p.entry("F1", "flank", (-36.5, -168.0), 0.0, 10.0)
-	p.entry("F2", "flank", (31.5, -168.0), 0.0, 10.0)
-	main = [(-3.0, -96.0), (-4.5, -104.0), (-3.0, -112.0), (-2.0, -117.0)]
-	p.route("main_flank_w", main + [(-7.5, -128.0), (-11.0, -139.0), (-17.0, -147.0), (-27.0, -157.0), (-36.0, -167.0)])
-	p.route("main_flank_e", main + [(7.5, -128.0), (11.0, -139.0), (17.0, -147.0), (24.0, -157.0), (31.0, -167.0)])
-	p.route("west_street", [(-4.5, -104.0), (-4.4, -108.0), (-20.0, -107.5), (-36.0, -108.0), (-50.0, -111.5), (-62.0, -118.0), (-71.5, -123.5)], 13.0)
-	p.route("east_street", [(-4.5, -104.0), (-3.8, -99.5), (14.0, -99.5), (32.0, -103.5), (48.0, -109.5), (60.0, -116.0), (70.0, -123.5)], 13.0)
-	# --- the square: well in the middle, the inn at the fork, orchards in the two corners ---
-	p.prop("vk_well", (0.0, -128.0))  # the well in the middle of the square: decoration (blocks nothing), the drive routes pass it on both sides
-	p.piece("inn", "inn", (0.0, -152.0), 180.0, rem=1)
-	p.orchard((-34.0, -150.0, -15.0, -124.0), 8.5, 1)
-	p.orchard((15.0, -150.0, 34.0, -124.0), 8.5, 2)
-	p.decal("garden_w", "garden", (-25.0, -137.0), (24.0, 28.0), 0.0)
-	p.decal("garden_e", "garden", (25.0, -137.0), (24.0, 28.0), 0.0)
-	# --- main street stub east side, west and east rows (doors to the street) ---
-	p.piece("main_e", "cottage", (10.5, -113.0), 270.0)
-	p.row("row_w", "west", 25.0, 1, 7.8, ["cottage", "timber"])
-	p.piece("e_cot", "cottage", (41.8, -158.8), 270.0)
-	p.row("bw", "branch_w", 18.0, -1, 6.8, ["cottage"])
-	# inn yard walls: a span either side of the inn, abutting its gables
-	p.run("fence", "fence_og_w", (-37.5, -150.0), 180.0, [8.0], "fence_paling")
-	p.run("fence", "fence_inn_w", (-8.0, -152.0), 270.0, [4.5], "fence_paling")
-	p.run("fence", "fence_inn_e", (8.0, -152.0), 90.0, [4.5], "fence_paling")
-	p.row("row_e", "east", 44.0, -1, 7.8, ["timber", "cottage"])
-	# fences closing the gaps between the rows and their neighbours (they start on a house corner and end on a wall or a house)
-	p.run("fence", "fence_lk_w", (-40.6, -124.0), -37.0, [8.8], "fence_paling")
-	p.run("fence", "fence_lk_e", (45.3, -125.0), 40.4, [6.5], "fence_paling")
-	# --- Farm A (west): farmhouse on the north, barn on the west, wall with a gate to the south ---
-	p.piece("fa_house", "farmhouse", (-54.0, -158.5), 180.0)
-	p.piece("fa_barn", "barn_timber", (-73.0, -148.0), 90.0)
-	p.run("wall", "wall_fa_s", (-72.0, -132.5), 90.0, [7.0, ("gap", 11.0), 7.2])
-	p.run("wall", "wall_fa_e", (-46.1, -133.2), 0.0, [7.2])
-	p.piece("fa_shed", "outbuilding", (-44.0, -158.5), 180.0)
-	p.prop("vk_well", (-52.0, -143.0))
-	p.prop("vk_cart_farm", (-58.0, -139.0), 20.0)
-	p.prop("vk_woodpile", (-66.0, -154.0), 90.0)
-	p.prop("vk_trough", (-60.0, -137.0))
-	p.prop("vk_laundry_line", (-22.0, -136.0), 90.0)
-	p.prop("vk_cart_farm", (66.0, -143.0), 35.0)
-	p.prop("vk_trough", (58.0, -146.0))
-	p.prop("vk_woodpile", (56.0, -150.0))
-	p.decal("fa_court", "yard", (-54.5, -146.0), (30.0, 20.0), 0.0)
-	# --- Farm B (east) ---
-	p.piece("fb_house", "farmhouse", (48.6, -139.0), 90.0)
-	p.piece("fb_barn", "barn", (66.0, -159.0), 180.0)
-	p.run("wall", "wall_fb_s", (53.1, -134.5), 90.0, [7.4, ("gap", 9.0)])
-	p.decal("fb_court", "yard", (66.5, -146.0), (30.0, 20.0), 0.0)
-	p.decal("field_ne", "field", (72.0, -162.0), (24.0, 22.0), 0.0)
-	p.decal("field_nw", "field", (-76.0, -165.0), (20.0, 14.0), 0.0)
+	p.entry("L2", "lane", (-72.5, -124.5), 215.0, 14.0)
+	p.entry("L3", "lane", (70.5, -124.5), 145.0, 14.0)
+	p.entry("F1", "flank", (-60.0, -171.5), 0.0, 10.0)
+	p.entry("F2", "flank", (64.0, -172.0), 0.0, 10.0)
+	p.route("main_flank_w", RS + M[3:5] + [(-10.0, -128.6)][:0] + list(reversed(M[:4]))[1:] + F1[0:], 14.0)
+	p.route("main_flank_e", RS + M[5:7] + M[7:9] + F2[0:], 14.0)
+	p.route("lane_w_flank", [M[0], M[1], F1[0]] + F1[1:], 14.0)
+	p.route("lane_e_flank", [M[-1], M[-2], F2[0]] + F2[1:], 14.0)
+	p.route("main_lane_lane", M, 14.0)
+	# --- the square: inn at the head, a house either side with its door to the square, the well at the edge ---
+	p.piece("inn", "inn", (0.0, -154.0), 180.0, rem=1)
+	p.piece("sq_w", "cottage", (-21.2, -143.0), 90.0)
+	p.piece("sq_e", "farmhouse", (22.5, -143.5), 270.0)
+	p.prop("vk_well", (-11.0, -150.0))
+	# --- terraces north of the main street (doors south), west and east of the square; south of it, west and east of the rue_sud ---
+	p.row("tn_w", "main", 27.5, -1, 8.5, ["cottage", "timber"])
+	p.row("tn_e", "main", 119.7, -1, 8.5, ["timber", "cottage"])
+	p.row("ts_w", "main", 47.0, 1, 8.5, ["cottage", "cottage"])
+	p.row("ts_e", "main", 99.0, 1, 8.5, ["timber", "cottage", "timber"])
+	# --- farm buildings behind the terraces (barn on the back of each plot, a lean-to against it) ---
+	p.piece("tn_w_barn", "barn_timber", (-51.5, -159.0), 180.0)
+	p.piece("tn_e_barn", "barn", (50.0, -159.2), 180.0)
+	p.piece("tn_e_shed", "lean_to", (37.6, -160.0), 180.0)
+	# --- the back plots: straight fences from house corner to barn corner, closed on the sides ---
+	pf = "fence_paling"
+	p.link("fence", "fb_w1", (-57.9, -143.8), (-58.5, -154.7), pf)
+	p.link("fence", "fb_w2", (-44.5, -154.7), (-34.2, -154.7), pf)
+	p.link("fence", "fb_w3", (-34.2, -154.7), (-34.5, -145.5), pf)
+	p.link("fence", "fb_e1", (36.4, -145.5), (36.4, -154.4), pf)
+	p.link("fence", "fb_e2", (36.4, -154.4), (42.0, -154.4), pf)
+	p.link("fence", "fb_e3", (58.0, -154.4), (59.8, -154.4), pf)
+	p.link("fence", "fb_e4", (59.8, -154.4), (59.8, -143.1), pf)
+	p.link("wall", "wall_lw", (-34.1, -137.2), (-25.4, -137.3), end_gap=0.5)
+	p.link("wall", "wall_le", (27.3, -136.8), (35.6, -137.4), end_gap=0.5)
+	p.orchard((-31.0, -163.0, -13.0, -153.0), 8.0, 1)
+	p.orchard((13.0, -163.0, 30.0, -153.0), 8.0, 2)
+	p.prop("vk_woodpile", Plan.grid((-58.0, -154.0, -34.0, -146.0)), 90.0)
+	p.prop("vk_laundry_line", Plan.grid((-58.0, -153.0, -34.0, -146.0), 3.0), 0.0)
+	p.prop("vk_cart_farm", Plan.grid((36.0, -154.0, 60.0, -146.0), 2.5), 15.0)
+	p.prop("vk_trough", Plan.grid((36.0, -154.0, 60.0, -146.0), 2.0), 0.0)
+	p.prop("vk_trough", Plan.grid((-16.0, -152.0, -9.0, -144.0), 1.5), 0.0)
+	p.prop("vk_woodpile", Plan.grid((36.0, -154.0, 60.0, -146.0), 2.5), 0.0)
+	p.prop("vk_laundry_line", Plan.grid((-38.0, -111.0, -12.0, -102.0), 3.0), 0.0)
+	p.prop("vk_woodpile", Plan.grid((6.0, -111.0, 42.0, -102.0), 2.5), 0.0)
+	p.prop("vk_cart_farm", Plan.grid((-38.0, -111.0, -12.0, -102.0), 3.0), 10.0)
+	p.prop("vk_laundry_line", Plan.grid((6.0, -111.0, 42.0, -102.0), 3.0), 0.0)
+	p.decal("plot_w", "garden", (-46.2, -150.0), (25.0, 10.0), 0.0)
+	p.decal("plot_e", "garden", (48.0, -150.0), (24.0, 10.0), 0.0)
 	return p
 
 
 def layout_south():
+	"""Bocage hamlet: one bending sunken lane (hedges close along both sides, gaps for gates) from the lane side to a fork in the west; the west branch goes on to the lane,
+	the north-west branch to the flank track; a track from the bend runs east with a branch to the flank track. Farm courts (house + barn + shed round a yard, hedge + gate to the lane),
+	cottages front the lane, hedged orchards and fields, a well on a green at the fork with the largest farmhouse facing it."""
 	p = Plan("Bocage hamlet")
-	F = (13.0, -130.0)
-	p.centre = F
-	# --- the bending lane with a fork; two field tracks to the lane slopes ---
-	p.street("lane", [(22.0, -96.0), (21.0, -106.0), (17.0, -116.0), (14.0, -124.0), F], "through", 7.0)
-	p.street("nw", [F, (5.0, -136.0), (-5.0, -141.0), (-15.0, -146.0), (-24.0, -151.0), (-31.0, -158.0), (-37.0, -165.0), (-41.0, -171.0)], "through", 7.0)
-	p.street("ne", [F, (18.0, -138.0), (25.0, -146.0), (31.0, -154.0), (37.0, -161.0), (41.0, -167.0), (43.0, -171.0)], "through", 7.0)
-	p.street("track_w", [(-5.0, -141.0), (-18.0, -138.0), (-30.0, -131.0), (-42.0, -124.0), (-52.0, -119.5), (-66.0, -121.0), (-68.0, -121.5)], "through", 7.0)
-	p.street("track_e", [(19.0, -110.5), (30.0, -109.0), (46.0, -112.0), (58.0, -117.0), (70.0, -123.5)], "through", 7.0)
-	p.entry("L1", "lane", (22.0, -95.0), 180.0, 9.0)
-	p.entry("L2", "lane", (-72.5, -125.0), 215.0, 9.0)
-	p.entry("L3", "lane", (70.5, -124.0), 145.0, 9.0)
-	p.entry("F1", "flank", (-41.0, -171.5), 0.0, 10.0)
-	p.entry("F2", "flank", (43.0, -172.0), 0.0, 10.0)
-	p.route("lane_nw", [(22.0, -96.0), (21.0, -106.0), (17.0, -116.0), (14.0, -124.0), F, (5.0, -136.0), (-5.0, -141.0), (-15.0, -146.0), (-24.0, -151.0), (-31.0, -158.0), (-37.0, -165.0), (-41.0, -171.0)], 13.0)
-	p.route("lane_ne", [(22.0, -96.0), (21.0, -106.0), (17.0, -116.0), (14.0, -124.0), F, (18.0, -138.0), (25.0, -146.0), (31.0, -154.0), (37.0, -161.0), (41.0, -167.0), (43.0, -171.0)], 13.0)
-	p.route("track_w", [(5.0, -136.0), (-5.0, -141.0), (-18.0, -138.0), (-30.0, -131.0), (-42.0, -124.0), (-52.0, -119.5), (-66.0, -121.0), (-72.5, -123.5)], 13.0)
-	p.route("track_e", [(17.0, -116.0), (19.0, -110.5), (30.0, -109.0), (46.0, -112.0), (58.0, -117.0), (70.0, -123.5)], 13.0)
-	# --- the fork: a well on a green, a lone house behind it ---
-	p.prop("vk_well", (11.0, -142.0))  # well on the green at the fork (decoration)
-	p.piece("fork_house", "timber", (3.0, -153.0), 180.0)
-	p.decal("green", "garden", (3.0, -147.0), (16.0, 20.0), 0.0)
-	# --- Farm 1 (west): house west, barn north, court open to the field track in the south behind a hedge with a gate ---
-	p.piece("f1_house", "farmhouse", (-67.0, -143.0), 90.0)
-	p.piece("f1_barn", "barn_timber", (-47.0, -153.0), 180.0)
-	p.run("hedge", "hedge_f1_s", (-62.4, -135.0), 90.0, [8.0, ("gap", 8.0), 6.0])
-	p.run("hedge", "hedge_f1_e", (-39.0, -135.0), 0.0, [13.2])
-	p.decal("f1_court", "yard", (-54.0, -142.0), (34.0, 20.0), 0.0)
-	# --- Farm 2 (east of the lane, north of the east track): house west, barn north ---
-	p.piece("f2_house", "timber", (30.0, -127.0), 90.0)
-	p.piece("f2_barn", "barn_ht", (49.0, -140.0), 180.0)
-	p.run("hedge", "hedge_f2_s", (42.8, -125.5), 90.0, [("gap", 8.0), 6.2])
-	p.run("hedge", "hedge_f2_e", (57.7, -126.8), 0.0, [8.5])
-	p.decal("f2_court", "yard", (46.0, -128.0), (26.0, 18.0), 0.0)
-	# --- Farm 3 (far north-east) ---
-	p.piece("f3_house", "cottage", (62.0, -158.0), 270.0)
-	p.piece("f3_shed", "outbuilding", (70.0, -142.5), 180.0)
-	# --- paling fences along the green, field edges ---
-	p.run("fence", "fence_orch_n", (-27.0, -121.0), 90.0, [8.5, ("gap", 3.5), 8.0], "fence_rail")
-	p.run("fence", "fence_orch_w", (-27.0, -120.0), 180.0, [10.5, ("gap", 3.0)], "fence_rail")
-	p.run("hedge", "hedge_nw", (-78.0, -163.5), 90.0, [15.0], None)
-	# (round 2 playtest, M: the lane-side cottage "lc" at (4, -114) stood on the straight line from the centre crossing (world (0, 106)) and trapped a tank that left the paint: dropped, the lane
-	# side is open grass with the orchard)
-	p.piece("f2_shed", "outbuilding", (38.2, -142.0), 180.0)
-	p.decal("field_e", "field", (72.0, -162.0), (22.0, 20.0), 0.0)
-	p.decal("field_w", "field", (-70.0, -166.0), (28.0, 12.0), 0.0)
-	p.decal("garden_c", "garden", (-14.0, -150.0), (24.0, 20.0), 0.0)
-	p.orchard((-26.0, -152.0, -6.0, -134.0), 8.5, 3)
-	p.orchard((-26.0, -118.0, -8.0, -100.0), 8.5, 4)
-	p.orchard((26.0, -156.0, 36.0, -140.0), 8.5, 5)
-	p.prop("vk_cart_farm", (-52.0, -136.0), 15.0)
-	p.prop("vk_woodpile", (-62.0, -152.0), 90.0)
-	p.prop("vk_trough", (-56.0, -132.0))
-	p.prop("vk_cart_farm", (46.0, -122.0), 200.0)
-	p.prop("vk_woodpile", (53.0, -131.0))
+	MAIN = [(22.0, -95.0), (21.0, -106.0), (16.0, -116.0), (8.0, -125.0), (-4.0, -132.0), (-16.0, -137.0), (-28.0, -140.5), (-36.0, -143.0)]
+	WB = [(-36.0, -143.0), (-48.0, -138.5), (-60.0, -131.5), (-72.5, -125.0)]
+	NB = [(-36.0, -143.0), (-44.0, -148.5), (-49.0, -158.0), (-50.5, -165.0), (-52.0, -170.5)]
+	ET = [(16.0, -116.0), (28.0, -113.5), (44.0, -114.5), (58.0, -118.5), (70.5, -124.5)]
+	FB = [(44.0, -114.5), (46.0, -128.0), (44.0, -143.0), (42.0, -158.0), (40.0, -171.5)]
+	p.street("main", MAIN, "through", 7.0)
+	p.street("wb", WB, "through", 7.0)
+	p.street("nb", NB, "through", 7.0)
+	p.street("et", ET, "through", 7.0)
+	p.street("fb", FB, "through", 7.0)
+	p.centre = (-36.0, -143.0)
+	p.entry("L1", "lane", (22.0, -95.0), 180.0, 10.0)
+	p.entry("L2", "lane", (-72.5, -125.0), 215.0, 10.0)
+	p.entry("L3", "lane", (70.5, -124.5), 145.0, 10.0)
+	p.entry("F1", "flank", (-52.0, -170.5), 0.0, 10.0)
+	p.entry("F2", "flank", (40.0, -171.5), 0.0, 10.0)
+	p.route("lane_nw", MAIN + NB[1:], 13.0)
+	p.route("lane_w", MAIN + WB[1:], 13.0)
+	p.route("lane_ne", MAIN[:3] + ET[1:3] + FB[1:], 13.0)
+	p.route("track_e", MAIN[:3] + ET[1:], 13.0)
+	p.route("w_nw", list(reversed(WB)) + NB[1:], 13.0)
+	p.piece("fork_farm", "farmhouse", (-20.0, -154.0), 180.0)
+	p.prop("vk_well", (-31.0, -148.5))
+	p.decal("green", "garden", (-30.0, -147.0), (20.0, 14.0), 0.0)
+	# --- Farm 1 (south of the bend): barn on the south, house on the east, lean-to on the west; hedge to the lane with a gate ---
+	p.piece("f1_barn", "barn_ht", (-24.0, -108.5), 0.0)
+	p.piece("f1_house", "farmhouse", (-2.0, -112.8), 270.0)
+	p.piece("f1_shed", "lean_to", (-34.0, -116.0), 90.0)
+	p.decal("f1_court", "yard", (-20.0, -118.0), (30.0, 16.0), 0.0)
+	p.run("hedge", "hedge_f1_n", (-36.0, -121.6), 90.0, [5.4, ("gap", 11.6), 12.0])
+	# --- Farm 2 (east of the north-east branch): house on the north, barn on the east, lean-to on the south, hedge + gate to the road ---
+	p.piece("f2_house", "timber", (59.2, -160.0), 180.0)
+	p.piece("f2_barn", "barn_timber", (65.0, -139.5), 270.0)
+	p.decal("f2_court", "yard", (58.0, -146.0), (16.0, 28.0), 0.0)
+	p.run("hedge", "hedge_f2_w", (51.8, -163.0), 180.0, [16.8, ("gap", 11.0)])
+	p.link("hedge", "hedge_f2_s", (53.2, -132.4), (59.8, -132.6), end_gap=0.2)
+	# --- cottages front the lane on its north side, a hedged orchard behind the bend, plot hedge beside the fork farm ---
+	p.row("s_cot", "main", 50.0, 1, 8.5, ["cottage"])
+	p.piece("f2_shed", "outbuilding", (68.5, -160.0), 180.0)
+	p.rect_hedge("hedge_fw", -77.5, -158.0, -62.0, -143.0, gates={"e": [(4.0, 8.0)]})
+	p.decal("field_w", "field", (-70.0, -150.5), (17.0, 16.0), 0.0)
+	p.decal("orchard_floor", "garden", (25.0, -147.0), (17.0, 24.0), 0.0)
+	p.prop("vk_cart_farm", [(-25.0, -118.0), (-20.0, -117.5), (-28.0, -117.0)], 20.0)
+	p.prop("vk_woodpile", [(-10.0, -112.0), (-12.0, -110.0), (-30.0, -108.0)], 0.0)
+	p.prop("vk_trough", [(-28.0, -114.0), (-12.0, -116.0)], 0.0)
+	p.prop("vk_laundry_line", [(56.0, -149.0), (55.5, -146.0), (57.0, -153.0)], 90.0)
+	p.prop("vk_woodpile", [(70.5, -152.0), (70.0, -154.0)], 0.0)
+	p.rect_hedge("hedge_o", 17.0, -158.8, 33.5, -134.0, gates={"s": [(5.5, 8.0)]})
+	p.orchard((20.0, -155.0, 31.0, -137.0), 8.0, 7)
+	p.route("l3_f2", list(reversed(ET[2:])) + FB[1:], 13.0)
 	return p
 
 
@@ -637,7 +769,7 @@ def _strip_blockers(plan, pc, side, others):
 	r = ROLES[pc["role"]]
 	hd = heading_of(pc)
 	o = {"center": list(pc["c"]), "size": [w, d], "heading_deg": hd,
-		"breakable": {"remnant": [gable_remnant(pc["c"], w, d, hd, side, r["rd"], r["rh"] * h / r["size"][2])]}}
+		"breakable": {"remnant": [role_remnant(pc["role"], pc["c"], w, d, hd, side, h)]}}
 	strip, ends = strip_of(o)
 	for e in ends:
 		for q in others:
@@ -664,12 +796,9 @@ def _frac(x):
 	return x - math.floor(x)
 
 
-def _orchard_trees(plan, obs_by_id, tag):
-	"""Frame positions of the orchard trees: a jittered grid in every orchard rectangle minus what is in the way (strip windows and strips of the
-	breakable houses, buildings, walls and fences, street corridors, routes, the square, the pocket edge)."""
-	if not plan.orchards:
-		return []
-	bad = []  # (polygon, margin)
+def _windows(plan, obs_by_id, tag):
+	"""Frame polygons that decoration must keep out of: (polygon, margin) for the strip ends of every breakable house and the buildings / runs themselves."""
+	bad = []
 	for pc in plan.pieces:
 		po = gm.box_poly(pc["c"], pc["size"][:2], heading_of(pc))
 		bad.append((po, 2.5))
@@ -679,12 +808,41 @@ def _orchard_trees(plan, obs_by_id, tag):
 			w, d, h = pc["size"]
 			r = ROLES[pc["role"]]
 			of = {"center": list(pc["c"]), "size": [w, d], "heading_deg": heading_of(pc),
-				"breakable": {"remnant": [gable_remnant(pc["c"], w, d, heading_of(pc), side, r["rd"], r["rh"])]}}
+				"breakable": {"remnant": [role_remnant(pc["role"], pc["c"], w, d, heading_of(pc), side, h)]}}
 			strip, ends = strip_of(of)
 			for e in ends:
 				bad.append((e, 1.2))
 	for rn in plan.runs:
 		bad.append((gm.box_poly(rn["c"], rn["size"], rn["h"]), 1.5))
+	return bad
+
+
+def _resolve_dressing(plan, obs_by_id, tag):
+	"""Dressing with candidate centres: the first one that is clear of strips, buildings, runs, street corridors (not for a well) and drive routes."""
+	bad = _windows(plan, obs_by_id, tag)
+	out = []
+	for pr, c, h in plan.dressing:
+		cands = c if isinstance(c, list) else [c]
+		for q in cands:
+			fp = KIT[pr]["footprint_m"] if pr in KIT else (2.0, 2.0)
+			dp = gm.box_poly(q, (fp[0], max(fp[1], 1.0)) if pr != "vk_gateposts_stone" else (2.0, 2.0), h)
+			if any(gm.poly_dist(dp, po) < (0.6 if mg == 1.2 else 0.4) or gm.poly_overlap(dp, po) for po, mg in bad):
+				continue
+			if pr != "vk_well" and any(nearest_on(s["line"], q)[0] < STREET_REQ[s["kind"]] / 2.0 + 0.6 for s in plan.streets):
+				continue
+			if any(nearest_on(smooth(r["pts"], 4.0), q)[0] < 4.0 for r in plan.routes):
+				continue
+			out.append((pr, q, h))
+			break
+	return out
+
+
+def _orchard_trees(plan, obs_by_id, tag):
+	"""Frame positions of the orchard trees: a jittered grid in every orchard rectangle minus what is in the way (strip windows and strips of the
+	breakable houses, buildings, walls and fences, street corridors, routes, the square, the pocket edge)."""
+	if not plan.orchards:
+		return []
+	bad = _windows(plan, obs_by_id, tag)
 	for dc in plan.decals:
 		if dc["id"] == "square":
 			bad.append((gm.box_poly(dc["c"], dc["size"], dc["h"]), 1.0))
@@ -739,7 +897,7 @@ def realise(tag):
 			side = pc["rem"]
 			if side is None:
 				side = 1 if _strip_blockers(plan, pc, 1, others) or not _strip_blockers(plan, pc, -1, others) else -1
-			rem = gable_remnant(c, w, d, o["h"], side, r["rd"], r["rh"] * h / r["size"][2])
+			rem = role_remnant(pc["role"], c, w, d, o["h"], side, h)
 			o["breakable"] = {"kind": "house", "remnant": [rem]}
 			o["rem_side"] = side
 			info["houses"].append(o["id"])
@@ -803,7 +961,7 @@ def realise(tag):
 	ent = [dict(id=e["id"], side=e["side"], point=list(_wpt(tag, e["point"])), dir_deg=gm.r1((e["dir"] + (180.0 if LAYOUTS[tag] else 0.0)) % 360.0), width_m=e["width"]) for e in plan.entries]
 	streets = [dict(id=s["id"], kind=s["kind"], width_m=s["width"], clear_m=STREET_REQ[s["kind"]], points=[list(_wpt(tag, q)) for q in s["line"]]) for s in plan.streets]
 	routes = [dict(id=r["id"], kind="village", **{"pass": r["pass_"]}, width_m=r["width"], points=[list(_wpt(tag, q)) for q in smooth(r["pts"], 2.0)]) for r in plan.routes]
-	dressing = [dict(id="vil_%s_dr_%d" % (tag, k + 1), prop=pr, center=list(_wpt(tag, c)), heading_deg=gm.r1(th(tag, h))) for k, (pr, c, h) in enumerate(plan.dressing)]
+	dressing = [dict(id="vil_%s_dr_%d" % (tag, k + 1), prop=pr, center=list(_wpt(tag, c)), heading_deg=gm.r1(th(tag, h)), size=list(KIT[pr]["footprint_m"]) if pr in KIT else None) for k, (pr, c, h) in enumerate(_resolve_dressing(plan, {o["id"]: o for o in obs}, tag))]
 	info.update(trees_spec=trees, entries=ent, streets=streets, drive_routes=routes, dressing=dressing)
 	return dict(obstacles=obs, grounds=gr, info=info)
 
@@ -1089,7 +1247,8 @@ def checks(m, tags=("n", "s")):
 				if min(math.hypot(q[0] - p_[0], q[1] - p_[1]) for p_ in r_["points"]) < 3.0:
 					errs.append("village %s: %s at (%.0f, %.0f) stands on drive route %s" % (tag, dr["prop"], q[0], q[1], r_["id"]))
 					break
-			dp = gm.box_poly(q, (2.0, 2.0), 0.0)
+			sz = dr.get("size") or (2.0, 2.0)
+			dp = gm.box_poly(q, (sz[0], max(sz[1], 1.0)) if dr["prop"] != "vk_gateposts_stone" else (2.0, 2.0), math.radians(0) + 0.0 if False else dr["heading_deg"])
 			for oid, p2 in others:
 				if oid.startswith(pre) and gm.poly_dist(dp, p2) < 0.3:
 					errs.append("village %s: %s at (%.0f, %.0f) is inside / against %s" % (tag, dr["prop"], q[0], q[1], oid))

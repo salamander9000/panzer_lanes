@@ -77,8 +77,8 @@ func test_breakable_walls_are_single_spans_of_at_least_6_2_m() -> void:
 				village_walls += 1
 				assert_gte(longest, 6.5 - 0.01, "%s: village wall span 6.5-8 m" % o["id"])
 				assert_lte(longest, 8.0 + 0.01, "%s: village wall span 6.5-8 m" % o["id"])
-	assert_gt(n, 5, "walls are breakable")
-	assert_gte(village_walls, 4, "the street village has breakable yard wall spans")
+	assert_gt(n, 3, "walls are breakable")
+	assert_gte(village_walls, 2, "the street village has breakable wall spans")
 
 
 func test_breakable_houses_keep_the_remnant_inside_and_a_drive_strip_of_6_2_m() -> void:
@@ -163,12 +163,12 @@ func test_two_villages_with_buildings_fences_and_different_layouts() -> void:
 				assert_false(o.has("breakable"), "%s: a hedge stays solid" % o["id"])
 			assert_ne(look, "ruin", "%s: no ruin boxes dressed up as churches or chapels (David 2026-12-14)" % o["id"])
 		assert_between(buildings, 8, 16, "village %s has 8-16 buildings (houses, barns, sheds)" % tag)
-		assert_gte(fences, 3, "village %s has fence runs" % tag)
 		centres[tag] = sum / float(maxi(1, buildings))
 		if tag == "n":
-			assert_gte(walls, 4, "the street village has yard wall spans")
+			assert_gte(walls, 2, "the street village has breakable wall spans closing the frontage")
+			assert_gte(fences, 3, "the street village has back-plot fence runs")
 		else:
-			assert_gte(hedges, 2, "the bocage hamlet has hedge runs")
+			assert_gte(hedges, 6, "the bocage hamlet is wrapped in hedge runs (courts, orchard, field)")
 	assert_lt((centres["n"] as Vector2).y, -100.0, "the north village stands between the north lane and the north flank track")
 	assert_gt((centres["s"] as Vector2).y, 100.0, "the south village stands on the other side")
 	assert_lt(absf((centres["n"] as Vector2).x), 80.0, "the villages stand in the middle of the map")
@@ -210,7 +210,8 @@ func test_villages_have_continuous_streets_paths_and_doors_to_the_street() -> vo
 					street.append(c)
 				"path":
 					paths += 1
-				"yard":
+					yards.append(c)
+				"yard", "garden":
 					yards.append(c)
 		assert_gt(street.size(), 30, "village %s: surfaced streets (many overlapping segments)" % tag)
 		assert_gte(paths, 5, "village %s: footpaths to the doors" % tag)
