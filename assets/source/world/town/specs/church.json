@@ -1,0 +1,2056 @@
+{
+ "_doc": "Town kit (vt_), part town_church (task island-town-crushing). Builder build_town.py --part church (geometry, atlas UVs, glbs, ../manifest_part.json), bake bake_town.py --part church (the atlas world_town_church). Metres; Blender X = footprint x (width), Y = footprint z (depth), Z up; origin = footprint centre on the ground; the main facade faces Blender -Y = Godot +Z. Game-designed building (no specific real church): a Normandy town church after the region's Romanesque / Gothic parish churches (west tower with an octagonal slate broach spire, aisleless nave with buttresses and lancets, lower chancel with a canted apse). rd_xn / rh_xn, rd_xp / rh_xp: remnant boxes of the two broken states (the church keeps its tower end at -X and its apse at +X).",
+ "atlas": {
+  "size_px": 2048,
+  "pad_px": 4,
+  "max_angle_deg": 46,
+  "material": "world_town_church",
+  "node_density": {
+   "broken": 0.7
+  }
+ },
+ "bake": {
+  "ao_floor": 0.5,
+  "cavity_floor": 0.55,
+  "edge_lift": 0.22,
+  "dust": [
+   104,
+   94,
+   78
+  ],
+  "grade": {
+   "sat": 0.9,
+   "value": 0.95,
+   "cool": [
+    0.985,
+    1.0,
+    1.02
+   ]
+  }
+ },
+ "roles": {
+  "wall": "vk_limestone",
+  "plinth": "vk_stone_damp",
+  "quoin": "vk_quoin",
+  "coping": "vk_quoin",
+  "roof": "vk_roof_slate",
+  "ridge": "vk_ridge_slate",
+  "verge": "vk_oak_frame",
+  "soffit": "vk_oak_frame",
+  "gutter": "vk_iron",
+  "frame": "vk_frame_white",
+  "glass": "vk_glass",
+  "glass_lit": "vk_glass_lit",
+  "curtain": "vk_curtain",
+  "sill": "vk_quoin",
+  "lintel": "vk_quoin",
+  "surround": "vk_quoin",
+  "shutter": "vk_shutter_sage",
+  "door": "vk_door_oak",
+  "door_frame": "vk_oak_frame",
+  "step": "vk_mortar",
+  "planter": "vk_wood_post",
+  "flowers": "vk_flowers",
+  "iron": "vk_iron",
+  "bench": "vk_wood_post",
+  "hood_roof": "vk_roof_zinc",
+  "chimney": "vk_brick_dull",
+  "chimney_cap": "vk_mortar",
+  "pot": "vk_iron_rust",
+  "dormer_face": "vk_limestone",
+  "dormer_cheek": "vk_roof_zinc",
+  "cornice": "vk_quoin",
+  "rubble": "vk_rubble_stone",
+  "debris_tile": "vk_slate_burnt",
+  "char": "vk_timber_charred",
+  "roof_burnt": "vk_slate_burnt",
+  "ash": "vk_ash_floor",
+  "void": "vk_interior_dark",
+  "interior": "vk_plaster_interior",
+  "interior_burnt": "vk_plaster_burnt",
+  "wall_burnt": "vk_stone_burnt",
+  "daub_burnt": "vk_daub_burnt",
+  "floor": "vk_rubble_stone",
+  "wall_top": "vt_wall_top",
+  "floor_in": "vt_shell_floor",
+  "timber": "vk_oak_frame",
+  "dial": "vt_dial",
+  "louvre": "vt_louvre_oak",
+  "lead": "vk_roof_zinc",
+  "interior_shell": "vt_shell_interior",
+  "bronze": "vt_bronze",
+  "pew": "vk_door_oak",
+  "flag_blue": "vt_flag_blue",
+  "flag_white": "vt_flag_white",
+  "flag_red": "vt_flag_red",
+  "plaster_lump": "vk_limestone_pale",
+  "shop_panel": "vk_door_oak",
+  "door_big": "vk_boards_brown",
+  "boards": "vk_boards_tarred",
+  "roof_lean": "vk_roof_iron_rust",
+  "floor_lean": "vk_floor_earth",
+  "drum": "vt_drum",
+  "drum_top": "vk_iron",
+  "crate": "vt_crate",
+  "logs": "vk_logs",
+  "spire": "vk_roof_slate_dark",
+  "spire_ridge": "vk_roof_zinc"
+ },
+ "surfaces": {
+  "_doc": "Bake surfaces. vk_* entries copied unchanged from the village kit (../../village/houses/specs/houses.json, which carries the palette entries with the houses' roof re-tones; vk_roof_iron_rust / vk_floor_earth from ../../village/farm/specs/farm.json). vt_* entries are the town's own (same format, marked _ours).",
+  "vk_limestone": {
+   "tex": "old_stone_wall",
+   "size_m": 2.2,
+   "tint": [
+    134,
+    124,
+    104
+   ],
+   "sat": 0.75,
+   "rough": 0.9,
+   "normal": 1.0,
+   "weather": "wall"
+  },
+  "vk_limestone_pale": {
+   "tex": "old_stone_wall",
+   "size_m": 2.0,
+   "tint": [
+    152,
+    142,
+    122
+   ],
+   "sat": 0.65,
+   "rough": 0.9,
+   "normal": 1.0,
+   "weather": "wall",
+   "contrast": 0.8
+  },
+  "vk_granite": {
+   "tex": "castle_wall_varriation",
+   "size_m": 2.2,
+   "tint": [
+    106,
+    106,
+    100
+   ],
+   "sat": 0.55,
+   "rough": 0.9,
+   "normal": 1.0,
+   "weather": "wall"
+  },
+  "vk_quoin": {
+   "tex": "old_stone_wall",
+   "size_m": 0.9,
+   "tint": [
+    158,
+    150,
+    132
+   ],
+   "sat": 0.55,
+   "rough": 0.85,
+   "normal": 0.7,
+   "weather": "wall",
+   "contrast": 0.45
+  },
+  "vk_stone_damp": {
+   "tex": "castle_wall_varriation",
+   "size_m": 2.2,
+   "tint": [
+    90,
+    96,
+    86
+   ],
+   "sat": 0.35,
+   "rough": 0.92,
+   "normal": 1.0,
+   "weather": "wall"
+  },
+  "vk_mortar": {
+   "tex": "concrete_wall_003",
+   "size_m": 1.5,
+   "tint": [
+    138,
+    130,
+    116
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.5,
+   "weather": "none",
+   "contrast": 0.4
+  },
+  "vk_plaster_cream": {
+   "tex": "white_rough_plaster",
+   "size_m": 2.4,
+   "tint": [
+    160,
+    150,
+    128
+   ],
+   "sat": 0.7,
+   "rough": 0.92,
+   "normal": 0.8,
+   "weather": "wall",
+   "contrast": 0.55
+  },
+  "vk_plaster_ochre": {
+   "tex": "white_rough_plaster",
+   "size_m": 2.4,
+   "tint": [
+    162,
+    132,
+    84
+   ],
+   "sat": 0.9,
+   "rough": 0.92,
+   "normal": 0.8,
+   "weather": "wall",
+   "contrast": 0.55
+  },
+  "vk_plaster_grey": {
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 2.4,
+   "tint": [
+    146,
+    144,
+    134
+   ],
+   "sat": 0.5,
+   "rough": 0.92,
+   "normal": 0.8,
+   "weather": "wall",
+   "contrast": 0.7
+  },
+  "vk_daub": {
+   "tex": "white_rough_plaster",
+   "size_m": 1.2,
+   "tint": [
+    172,
+    164,
+    144
+   ],
+   "sat": 0.6,
+   "rough": 0.9,
+   "normal": 0.5,
+   "weather": "wall",
+   "contrast": 0.5
+  },
+  "vk_brick": {
+   "tex": "red_brick_03",
+   "size_m": 1.4,
+   "tint": [
+    110,
+    68,
+    54
+   ],
+   "sat": 0.7,
+   "rough": 0.88,
+   "normal": 1.0,
+   "weather": "wall"
+  },
+  "vk_brick_dull": {
+   "tex": "red_brick_03",
+   "size_m": 1.4,
+   "tint": [
+    104,
+    80,
+    68
+   ],
+   "sat": 0.6,
+   "rough": 0.9,
+   "normal": 1.0,
+   "weather": "wall"
+  },
+  "vk_roof_terracotta_a": {
+   "tex": "clay_roof_tiles_03",
+   "size_m": 2.6,
+   "tint": [
+    90,
+    40,
+    22
+   ],
+   "sat": 1.0,
+   "rough": 0.8,
+   "normal": 1.0,
+   "weather": "roof",
+   "_palette_tint": [
+    112,
+    68,
+    52
+   ],
+   "_note": "tint / sat changed vs palette.json (houses part, critic r1): the palette tile baked dusty pink at the game camera; more orange and saturated, darker (target about (100, 66, 52), L <= 85)",
+   "contrast": 0.85
+  },
+  "vk_ridge_terracotta_a": {
+   "tex": "clay_roof_tiles_03",
+   "size_m": 1.5,
+   "tint": [
+    78,
+    34,
+    19
+   ],
+   "sat": 1.0,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "roof",
+   "_palette_tint": [
+    98,
+    58,
+    46
+   ],
+   "_note": "tint / sat changed vs palette.json (houses part, critic r1): the palette tile baked dusty pink at the game camera; more orange and saturated, darker (target about (100, 66, 52), L <= 85)",
+   "contrast": 0.85
+  },
+  "vk_roof_terracotta_b": {
+   "tex": "roof_09",
+   "size_m": 3.4,
+   "tint": [
+    118,
+    82,
+    64
+   ],
+   "sat": 0.7,
+   "rough": 0.8,
+   "normal": 1.0,
+   "weather": "roof"
+  },
+  "vk_ridge_terracotta_b": {
+   "tex": "roof_09",
+   "size_m": 2.0,
+   "tint": [
+    102,
+    70,
+    56
+   ],
+   "sat": 0.65,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "roof"
+  },
+  "vk_roof_tile_mossy": {
+   "tex": "roof_07",
+   "size_m": 2.6,
+   "tint": [
+    86,
+    76,
+    56
+   ],
+   "sat": 0.8,
+   "rough": 0.82,
+   "normal": 1.0,
+   "weather": "roof",
+   "contrast": 0.8,
+   "_palette_tint": [
+    96,
+    84,
+    62
+   ],
+   "_note": "tint darkened x0.90 vs palette.json (houses part): roofs baked as light as the walls in the in-game light (L 91-109 at the game camera); palette rule roofs L 55-95"
+  },
+  "vk_ridge_tile_mossy": {
+   "tex": "roof_07",
+   "size_m": 1.6,
+   "tint": [
+    74,
+    65,
+    49
+   ],
+   "sat": 0.7,
+   "rough": 0.82,
+   "normal": 0.8,
+   "weather": "roof",
+   "contrast": 0.8,
+   "_palette_tint": [
+    82,
+    72,
+    54
+   ],
+   "_note": "tint darkened x0.90 vs palette.json (houses part): roofs baked as light as the walls in the in-game light (L 91-109 at the game camera); palette rule roofs L 55-95"
+  },
+  "vk_roof_slate": {
+   "tex": "roof_slates_02",
+   "size_m": 3.0,
+   "tint": [
+    60,
+    65,
+    72
+   ],
+   "sat": 0.75,
+   "rough": 0.7,
+   "normal": 1.0,
+   "weather": "roof",
+   "_palette_tint": [
+    70,
+    76,
+    84
+   ],
+   "_note": "tint darkened x0.86 vs palette.json (houses part): roofs baked as light as the walls in the in-game light (L 91-109 at the game camera); palette rule roofs L 55-95"
+  },
+  "vk_ridge_slate": {
+   "tex": "roof_slates_02",
+   "size_m": 2.0,
+   "tint": [
+    48,
+    52,
+    57
+   ],
+   "sat": 0.6,
+   "rough": 0.7,
+   "normal": 0.8,
+   "weather": "roof",
+   "_palette_tint": [
+    56,
+    60,
+    66
+   ],
+   "_note": "tint darkened x0.86 vs palette.json (houses part): roofs baked as light as the walls in the in-game light (L 91-109 at the game camera); palette rule roofs L 55-95"
+  },
+  "vk_roof_slate_dark": {
+   "tex": "grey_roof_tiles",
+   "size_m": 3.0,
+   "tint": [
+    53,
+    56,
+    58
+   ],
+   "sat": 0.7,
+   "rough": 0.75,
+   "normal": 1.0,
+   "weather": "roof",
+   "_palette_tint": [
+    60,
+    64,
+    66
+   ],
+   "_note": "tint darkened x0.88 vs palette.json (houses part): roofs baked as light as the walls in the in-game light (L 91-109 at the game camera); palette rule roofs L 55-95"
+  },
+  "vk_roof_thatch": {
+   "tex": "thatch_roof_angled",
+   "size_m": 0.8,
+   "tint": [
+    120,
+    102,
+    70
+   ],
+   "sat": 0.8,
+   "rough": 0.95,
+   "normal": 0.7,
+   "weather": "none"
+  },
+  "vk_roof_zinc": {
+   "tex": "concrete_wall_003",
+   "size_m": 3.0,
+   "tint": [
+    92,
+    96,
+    98
+   ],
+   "sat": 0.2,
+   "rough": 0.55,
+   "normal": 0.3,
+   "weather": "roof",
+   "contrast": 0.35
+  },
+  "vk_oak_frame": {
+   "tex": "weathered_planks",
+   "size_m": 1.6,
+   "tint": [
+    56,
+    46,
+    38
+   ],
+   "sat": 0.6,
+   "rough": 0.88,
+   "normal": 0.8,
+   "weather": "wood",
+   "density": 0.7
+  },
+  "vk_boards_grey": {
+   "tex": "weathered_planks",
+   "size_m": 2.2,
+   "tint": [
+    100,
+    96,
+    88
+   ],
+   "sat": 0.45,
+   "rough": 0.9,
+   "normal": 1.0,
+   "weather": "wall"
+  },
+  "vk_boards_brown": {
+   "tex": "weathered_brown_planks",
+   "size_m": 2.2,
+   "tint": [
+    94,
+    74,
+    56
+   ],
+   "sat": 0.6,
+   "rough": 0.9,
+   "normal": 1.0,
+   "weather": "wall"
+  },
+  "vk_boards_tarred": {
+   "tex": "dark_planks",
+   "size_m": 2.0,
+   "tint": [
+    52,
+    46,
+    40
+   ],
+   "sat": 0.6,
+   "rough": 0.9,
+   "normal": 0.8,
+   "weather": "wall"
+  },
+  "vk_wood_post": {
+   "tex": "dark_planks",
+   "size_m": 1.0,
+   "tint": [
+    92,
+    78,
+    62
+   ],
+   "sat": 0.6,
+   "rough": 0.9,
+   "normal": 0.5,
+   "weather": "none",
+   "density": 0.8
+  },
+  "vk_logs": {
+   "tex": "weathered_brown_planks",
+   "size_m": 1.0,
+   "tint": [
+    104,
+    86,
+    64
+   ],
+   "sat": 0.7,
+   "rough": 0.9,
+   "normal": 1.0,
+   "weather": "none"
+  },
+  "vk_straw": {
+   "tex": "thatch_roof_angled",
+   "size_m": 0.8,
+   "tint": [
+    158,
+    138,
+    88
+   ],
+   "sat": 0.8,
+   "rough": 0.95,
+   "normal": 0.6,
+   "weather": "none"
+  },
+  "vk_shutter_greyblue": {
+   "tex": "blue_painted_planks",
+   "size_m": 1.0,
+   "tint": [
+    84,
+    98,
+    108
+   ],
+   "sat": 0.85,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood"
+  },
+  "vk_shutter_sage": {
+   "tex": "green_rough_planks",
+   "size_m": 1.2,
+   "tint": [
+    86,
+    100,
+    80
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood"
+  },
+  "vk_shutter_oxblood": {
+   "tex": "dark_planks",
+   "size_m": 1.2,
+   "tint": [
+    96,
+    52,
+    46
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood"
+  },
+  "vk_shutter_cream": {
+   "tex": "dark_planks",
+   "size_m": 1.2,
+   "tint": [
+    150,
+    140,
+    118
+   ],
+   "sat": 0.5,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood",
+   "density": 0.8
+  },
+  "vk_door_oak": {
+   "tex": "dark_planks",
+   "size_m": 1.2,
+   "tint": [
+    68,
+    54,
+    42
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood"
+  },
+  "vk_door_greyblue": {
+   "tex": "blue_painted_planks",
+   "size_m": 1.0,
+   "tint": [
+    70,
+    82,
+    90
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood"
+  },
+  "vk_frame_white": {
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 0.8,
+   "tint": [
+    178,
+    174,
+    162
+   ],
+   "sat": 0.3,
+   "rough": 0.7,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.65,
+   "density": 0.8
+  },
+  "vk_glass": {
+   "tex": null,
+   "tint": [
+    34,
+    40,
+    46
+   ],
+   "rough": 0.25,
+   "normal": 0.0,
+   "pattern": "glass",
+   "weather": "none",
+   "density": 0.8
+  },
+  "vk_glass_lit": {
+   "tex": null,
+   "tint": [
+    88,
+    72,
+    44
+   ],
+   "rough": 0.3,
+   "normal": 0.0,
+   "pattern": "glass",
+   "weather": "none",
+   "density": 0.8
+  },
+  "vk_interior_dark": {
+   "tex": null,
+   "tint": [
+    18,
+    17,
+    16
+   ],
+   "rough": 0.95,
+   "normal": 0.0,
+   "weather": "none",
+   "density": 0.8
+  },
+  "vk_curtain": {
+   "tex": "hessian_230",
+   "size_m": 0.4,
+   "tint": [
+    160,
+    150,
+    128
+   ],
+   "sat": 0.25,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5
+  },
+  "vk_iron": {
+   "tex": null,
+   "tint": [
+    46,
+    47,
+    46
+   ],
+   "rough": 0.55,
+   "normal": 0.0,
+   "weather": "none",
+   "density": 0.8
+  },
+  "vk_iron_rust": {
+   "tex": null,
+   "tint": [
+    88,
+    58,
+    42
+   ],
+   "rough": 0.7,
+   "normal": 0.0,
+   "weather": "none",
+   "density": 0.8
+  },
+  "vk_cloth_white": {
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    196,
+    192,
+    180
+   ],
+   "sat": 0.1,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.45
+  },
+  "vk_cloth_blue": {
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    88,
+    104,
+    122
+   ],
+   "sat": 0.4,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5
+  },
+  "vk_cloth_ochre": {
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    152,
+    124,
+    76
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5
+  },
+  "vk_cloth_red": {
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    118,
+    66,
+    58
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5
+  },
+  "vk_sign_paint": {
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 0.8,
+   "tint": [
+    150,
+    138,
+    110
+   ],
+   "sat": 0.4,
+   "rough": 0.85,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.6,
+   "density": 0.8
+  },
+  "vk_plaster_interior": {
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 2.0,
+   "tint": [
+    132,
+    120,
+    100
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.8,
+   "weather": "wall",
+   "contrast": 0.65
+  },
+  "vk_plaster_interior_blue": {
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 2.0,
+   "tint": [
+    112,
+    120,
+    120
+   ],
+   "sat": 0.4,
+   "rough": 0.95,
+   "normal": 0.8,
+   "weather": "wall",
+   "contrast": 0.65
+  },
+  "vk_stone_burnt": {
+   "tex": "castle_wall_varriation",
+   "size_m": 2.4,
+   "tint": [
+    70,
+    66,
+    62
+   ],
+   "sat": 0.4,
+   "rough": 0.92,
+   "normal": 1.0,
+   "weather": "burnt",
+   "density": 0.7
+  },
+  "vk_plaster_burnt": {
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 2.0,
+   "tint": [
+    78,
+    72,
+    66
+   ],
+   "sat": 0.3,
+   "rough": 0.95,
+   "normal": 0.8,
+   "weather": "burnt",
+   "density": 0.7
+  },
+  "vk_brick_burnt": {
+   "tex": "red_brick_03",
+   "size_m": 1.4,
+   "tint": [
+    66,
+    54,
+    50
+   ],
+   "sat": 0.4,
+   "rough": 0.92,
+   "normal": 1.0,
+   "weather": "burnt",
+   "density": 0.7
+  },
+  "vk_daub_burnt": {
+   "tex": "white_rough_plaster",
+   "size_m": 1.2,
+   "tint": [
+    84,
+    78,
+    70
+   ],
+   "sat": 0.3,
+   "rough": 0.95,
+   "normal": 0.5,
+   "weather": "burnt",
+   "density": 0.7
+  },
+  "vk_timber_charred": {
+   "tex": "dark_planks",
+   "size_m": 1.5,
+   "tint": [
+    34,
+    31,
+    29
+   ],
+   "sat": 0.3,
+   "rough": 0.95,
+   "normal": 1.0,
+   "weather": "none",
+   "density": 0.7
+  },
+  "vk_slate_burnt": {
+   "tex": "roof_slates_02",
+   "size_m": 3.0,
+   "tint": [
+    46,
+    47,
+    48
+   ],
+   "sat": 0.4,
+   "rough": 0.8,
+   "normal": 1.0,
+   "weather": "burnt",
+   "density": 0.7
+  },
+  "vk_tile_burnt": {
+   "tex": "clay_roof_tiles_03",
+   "size_m": 2.0,
+   "tint": [
+    70,
+    52,
+    46
+   ],
+   "sat": 0.5,
+   "rough": 0.85,
+   "normal": 1.0,
+   "weather": "burnt",
+   "density": 0.7
+  },
+  "vk_rubble_stone": {
+   "tex": "rubble",
+   "size_m": 1.5,
+   "tint": [
+    102,
+    94,
+    84
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 1.0,
+   "weather": "none",
+   "contrast": 1.0,
+   "density": 0.7
+  },
+  "vk_rubble_brick": {
+   "tex": "red_brick_03",
+   "size_m": 1.0,
+   "tint": [
+    108,
+    74,
+    60
+   ],
+   "sat": 0.6,
+   "rough": 0.95,
+   "normal": 1.0,
+   "weather": "none",
+   "density": 0.7
+  },
+  "vk_rubble_dust": {
+   "tex": "concrete_debris",
+   "size_m": 2.0,
+   "tint": [
+    106,
+    99,
+    88
+   ],
+   "sat": 0.4,
+   "rough": 0.95,
+   "normal": 1.0,
+   "weather": "none",
+   "density": 0.7,
+   "_palette_tint": [
+    118,
+    110,
+    98
+   ],
+   "_note": "tint x0.90 vs palette.json (houses part, critic r1): ruin floor read L 130 at the game camera, target L 105-125"
+  },
+  "vk_ash_floor": {
+   "tex": "concrete_debris",
+   "size_m": 2.0,
+   "tint": [
+    54,
+    50,
+    46
+   ],
+   "sat": 0.3,
+   "rough": 0.95,
+   "normal": 1.0,
+   "weather": "burnt",
+   "density": 0.7
+  },
+  "vk_awning": {
+   "_ours": true,
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    118,
+    66,
+    58
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5,
+   "pattern": "stripes",
+   "stripe": {
+    "w_m": 0.32,
+    "color": [
+     176,
+     168,
+     148
+    ],
+    "axis": "u"
+   }
+  },
+  "vk_flowers": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    62,
+    76,
+    44
+   ],
+   "rough": 0.9,
+   "normal": 0.0,
+   "weather": "none",
+   "pattern": "flowers",
+   "density": 1.0
+  },
+  "vk_shutter_louvre_greyblue": {
+   "tex": "blue_painted_planks",
+   "size_m": 1.0,
+   "tint": [
+    84,
+    98,
+    108
+   ],
+   "sat": 0.85,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood",
+   "_ours": true,
+   "pattern": "louvre"
+  },
+  "vk_shutter_louvre_oxblood": {
+   "tex": "dark_planks",
+   "size_m": 1.2,
+   "tint": [
+    96,
+    52,
+    46
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood",
+   "_ours": true,
+   "pattern": "louvre"
+  },
+  "vk_shutter_louvre_sage": {
+   "tex": "green_rough_planks",
+   "size_m": 1.2,
+   "tint": [
+    86,
+    100,
+    80
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood",
+   "_ours": true,
+   "pattern": "louvre"
+  },
+  "vk_shutter_louvre_cream": {
+   "tex": "dark_planks",
+   "size_m": 1.2,
+   "tint": [
+    150,
+    140,
+    118
+   ],
+   "sat": 0.5,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood",
+   "density": 0.8,
+   "_ours": true,
+   "pattern": "louvre"
+  },
+  "vk_roof_iron_rust": {
+   "tex": "concrete_wall_003",
+   "size_m": 3.0,
+   "tint": [
+    98,
+    60,
+    40
+   ],
+   "sat": 0.85,
+   "rough": 0.65,
+   "normal": 0.4,
+   "pattern": "corrugated",
+   "weather": "roof",
+   "contrast": 0.35,
+   "_doc": "farm addition: rustier corrugated sheets alternating with vk_roof_iron"
+  },
+  "vk_floor_earth": {
+   "tex": "concrete_debris",
+   "size_m": 2.0,
+   "tint": [
+    74,
+    66,
+    56
+   ],
+   "sat": 0.4,
+   "rough": 0.95,
+   "normal": 0.6,
+   "weather": "none",
+   "contrast": 0.6,
+   "_doc": "farm addition: trodden earth floor inside open bays"
+  },
+  "vt_shell_interior": {
+   "_ours": true,
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 2.0,
+   "tint": [
+    120,
+    110,
+    94
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.6,
+   "weather": "none",
+   "contrast": 0.6,
+   "density": 0.2,
+   "_doc": "inner faces of the intact shells (seen only when the roof nodes fall)"
+  },
+  "vt_shell_floor": {
+   "_ours": true,
+   "tex": "concrete_debris",
+   "size_m": 2.0,
+   "tint": [
+    70,
+    64,
+    56
+   ],
+   "sat": 0.4,
+   "rough": 0.95,
+   "normal": 0.6,
+   "weather": "none",
+   "density": 0.2,
+   "_doc": "floor inside the intact shells"
+  },
+  "vt_wall_top": {
+   "_ours": true,
+   "tex": "concrete_wall_003",
+   "size_m": 1.5,
+   "tint": [
+    118,
+    112,
+    100
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.5,
+   "weather": "none",
+   "contrast": 0.4,
+   "density": 0.3,
+   "_doc": "wall tops under the roofs"
+  },
+  "vt_dial": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    206,
+    200,
+    182
+   ],
+   "rough": 0.4,
+   "normal": 0.0,
+   "weather": "none",
+   "density": 1.5,
+   "_doc": "clock dial, enamel"
+  },
+  "vt_louvre_oak": {
+   "_ours": true,
+   "tex": "dark_planks",
+   "size_m": 1.2,
+   "tint": [
+    62,
+    54,
+    46
+   ],
+   "sat": 0.6,
+   "rough": 0.85,
+   "normal": 0.8,
+   "weather": "wood",
+   "pattern": "louvre",
+   "_doc": "belfry louvre boards"
+  },
+  "vt_bronze": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    74,
+    86,
+    66
+   ],
+   "rough": 0.5,
+   "normal": 0.0,
+   "weather": "none",
+   "_doc": "bell, green patina"
+  },
+  "vt_flag_blue": {
+   "_ours": true,
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    44,
+    64,
+    120
+   ],
+   "sat": 0.9,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5
+  },
+  "vt_flag_white": {
+   "_ours": true,
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    204,
+    202,
+    192
+   ],
+   "sat": 0.1,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5
+  },
+  "vt_flag_red": {
+   "_ours": true,
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    164,
+    46,
+    42
+   ],
+   "sat": 0.9,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5
+  },
+  "vt_shop_green": {
+   "_ours": true,
+   "tex": "dark_planks",
+   "size_m": 1.2,
+   "tint": [
+    50,
+    72,
+    58
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood",
+   "_doc": "painted shopfront, dark bottle green (grocer)"
+  },
+  "vt_awning_green": {
+   "_ours": true,
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    60,
+    88,
+    66
+   ],
+   "sat": 0.6,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5,
+   "pattern": "stripes",
+   "stripe": {
+    "w_m": 0.3,
+    "color": [
+     178,
+     170,
+     146
+    ],
+    "axis": "u"
+   }
+  },
+  "vt_goods_bread": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    150,
+    112,
+    64
+   ],
+   "rough": 0.9,
+   "normal": 0.0,
+   "weather": "none",
+   "pattern": "flowers",
+   "_doc": "bread and jars behind the bakery window"
+  },
+  "vt_goods_grocer": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    86,
+    106,
+    58
+   ],
+   "rough": 0.9,
+   "normal": 0.0,
+   "weather": "none",
+   "pattern": "flowers",
+   "_doc": "vegetables and fruit behind the grocer's window"
+  },
+  "vt_blade_gold": {
+   "_ours": true,
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 0.6,
+   "tint": [
+    168,
+    128,
+    56
+   ],
+   "sat": 0.9,
+   "rough": 0.6,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.6,
+   "_doc": "gilded blade sign"
+  },
+  "vt_drum": {
+   "_ours": true,
+   "tex": "concrete_wall_003",
+   "size_m": 1.0,
+   "tint": [
+    70,
+    78,
+    60
+   ],
+   "sat": 0.6,
+   "rough": 0.6,
+   "normal": 0.3,
+   "weather": "none",
+   "pattern": "drum",
+   "contrast": 0.4
+  },
+  "vt_crate": {
+   "_ours": true,
+   "tex": "weathered_planks",
+   "size_m": 1.0,
+   "tint": [
+    118,
+    100,
+    76
+   ],
+   "sat": 0.6,
+   "rough": 0.9,
+   "normal": 0.8,
+   "weather": "none",
+   "pattern": "crates"
+  },
+  "vt_sign_mairie": {
+   "_ours": true,
+   "tex": "old_stone_wall",
+   "size_m": 0.9,
+   "tint": [
+    164,
+    156,
+    138
+   ],
+   "sat": 0.5,
+   "rough": 0.85,
+   "normal": 0.4,
+   "weather": "none",
+   "contrast": 0.4,
+   "density": 2.0,
+   "pattern": "sign",
+   "sign": {
+    "image": "sign_mairie.png",
+    "rect_m": [
+     -1.25,
+     3.78,
+     2.5,
+     0.42
+    ],
+    "ink": [
+     44,
+     42,
+     40
+    ]
+   }
+  },
+  "vt_sign_boulangerie": {
+   "_ours": true,
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 0.8,
+   "tint": [
+    176,
+    164,
+    136
+   ],
+   "sat": 0.4,
+   "rough": 0.85,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.6,
+   "density": 2.0,
+   "pattern": "sign",
+   "sign": {
+    "image": "sign_boulangerie.png",
+    "rect_m": [
+     -3.85,
+     2.92,
+     7.7,
+     0.5
+    ],
+    "ink": [
+     44,
+     54,
+     82
+    ]
+   }
+  },
+  "vt_sign_epicerie": {
+   "_ours": true,
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 0.8,
+   "tint": [
+    54,
+    76,
+    60
+   ],
+   "sat": 0.6,
+   "rough": 0.85,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.6,
+   "density": 2.0,
+   "pattern": "sign",
+   "sign": {
+    "image": "sign_epicerie.png",
+    "rect_m": [
+     -3.85,
+     2.92,
+     7.7,
+     0.5
+    ],
+    "ink": [
+     200,
+     188,
+     150
+    ]
+   }
+  },
+  "vt_sign_garage": {
+   "_ours": true,
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 0.8,
+   "tint": [
+    92,
+    46,
+    38
+   ],
+   "sat": 0.7,
+   "rough": 0.85,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.6,
+   "density": 2.0,
+   "pattern": "sign",
+   "sign": {
+    "image": "sign_garage.png",
+    "rect_m": [
+     -3.9,
+     3.05,
+     3.8,
+     0.4
+    ],
+    "ink": [
+     204,
+     192,
+     160
+    ]
+   }
+  },
+  "vt_canvas_blue": {
+   "_ours": true,
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    74,
+    92,
+    118
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5,
+   "pattern": "stripes",
+   "stripe": {
+    "w_m": 0.28,
+    "color": [
+     186,
+     180,
+     160
+    ],
+    "axis": "u"
+   }
+  },
+  "vt_produce_green": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    78,
+    112,
+    56
+   ],
+   "rough": 0.9,
+   "normal": 0.0,
+   "weather": "none"
+  },
+  "vt_produce_red": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    150,
+    46,
+    38
+   ],
+   "rough": 0.8,
+   "normal": 0.0,
+   "weather": "none"
+  },
+  "vt_produce_orange": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    176,
+    102,
+    40
+   ],
+   "rough": 0.85,
+   "normal": 0.0,
+   "weather": "none"
+  },
+  "vt_water": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    40,
+    54,
+    58
+   ],
+   "rough": 0.15,
+   "normal": 0.0,
+   "weather": "none",
+   "pattern": "glass"
+  },
+  "vt_bench_green": {
+   "_ours": true,
+   "tex": "green_rough_planks",
+   "size_m": 1.0,
+   "tint": [
+    58,
+    82,
+    62
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood"
+  },
+  "vt_od": {
+   "_ours": true,
+   "tex": "concrete_wall_003",
+   "size_m": 1.2,
+   "tint": [
+    78,
+    80,
+    54
+   ],
+   "sat": 0.7,
+   "rough": 0.6,
+   "normal": 0.4,
+   "weather": "none",
+   "contrast": 0.5,
+   "_doc": "olive drab steel (dozer blade)"
+  },
+  "vt_od_dark": {
+   "_ours": true,
+   "tex": "concrete_wall_003",
+   "size_m": 1.2,
+   "tint": [
+    60,
+    62,
+    44
+   ],
+   "sat": 0.7,
+   "rough": 0.65,
+   "normal": 0.4,
+   "weather": "none",
+   "contrast": 0.5,
+   "_doc": "olive drab, shaded back of the blade"
+  },
+  "vt_steel_worn": {
+   "_ours": true,
+   "tex": "concrete_wall_003",
+   "size_m": 1.0,
+   "tint": [
+    92,
+    88,
+    80
+   ],
+   "sat": 0.3,
+   "rough": 0.4,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5,
+   "_doc": "worn cutting edge"
+  }
+ },
+ "props": {
+  "vt_church": {
+   "_doc": "Town church, the landmark of the square: buff limestone, west tower 7 x 7 m in three stages (pointed west door, lancet, clock on the square side, paired louvred belfry openings, corbelled cornice) under an octagonal slate broach spire with lead hip rolls and an iron cross (28 m); aisleless nave (ridge 13 m) under a steep dark-slate roof with five stepped buttresses and four tall lancets a side, a small gabled stone porch on the south (+Z) side; lower chancel (ridge 10.6 m) with a canted three-sided apse at +X; stone cross on the nave's east gable. Roof slopes, chancel, apse roof and spire are separate nodes; five attic trusses (beam_0..4).",
+   "builder": "church",
+   "footprint_m": [
+    30.0,
+    13.0
+   ],
+   "height_m": 28.0,
+   "rd_xn": 8.0,
+   "rh_xn": 20.0,
+   "rd_xp": 5.0,
+   "rh_xp": 8.0,
+   "budget": [
+    6500,
+    5000
+   ],
+   "hp_mult_suggested": 2.0,
+   "roles": {
+    "wall": "vk_limestone",
+    "roof": "vk_roof_slate_dark",
+    "ridge": "vk_ridge_slate",
+    "verge": "vk_ridge_slate",
+    "soffit": "vk_oak_frame",
+    "plinth": "vk_stone_damp",
+    "glass": "vk_glass",
+    "floor": "vk_rubble_dust"
+   },
+   "tower": {
+    "x0": -14.85,
+    "x1": -7.85,
+    "hw": 3.5,
+    "top": 18.0,
+    "courses": [
+     6.5,
+     12.6
+    ],
+    "buttress_z": 9.0,
+    "lancet_z": 7.3,
+    "clock_z": 10.4,
+    "belfry_z": 13.6,
+    "spire_top": 26.9,
+    "spire_apothem": 3.3,
+    "broach_h": 2.6
+   },
+   "nave": {
+    "x0": -8.6,
+    "x1": 6.0,
+    "hw": 5.75,
+    "eave": 7.2,
+    "ridge": 13.0,
+    "ov": 0.4,
+    "t": 0.8,
+    "buttress_x": [
+     -8.15,
+     -4.4,
+     -0.6,
+     3.2,
+     5.55
+    ],
+    "buttress_proj": 0.7,
+    "buttress_z": 5.4,
+    "win_x": [
+     -6.3,
+     -2.5,
+     1.3,
+     4.35
+    ],
+    "win_z": 2.4,
+    "win_w": 1.1,
+    "win_h": 4.2,
+    "porch_x": -6.3,
+    "porch_d": 0.6,
+    "truss_x": [
+     -5.6,
+     -2.0,
+     1.6,
+     4.9
+    ]
+   },
+   "chancel": {
+    "x0": 6.0,
+    "x1": 12.0,
+    "hw": 4.5,
+    "eave": 6.2,
+    "ridge": 10.6,
+    "ov": 0.3,
+    "t": 0.7,
+    "apse_x": 14.5,
+    "apse_hw": 1.9,
+    "win_z": 2.3,
+    "win_xc": 9.0
+   },
+   "ruin_xn": {
+    "seed": 71,
+    "tower_zsplit": 11.0,
+    "west_top": [
+     17.0,
+     18.8
+    ],
+    "south_top": [
+     18.6,
+     12.5
+    ],
+    "north_top": [
+     13.5,
+     19.6
+    ],
+    "east_top": [
+     10.0,
+     13.0
+    ],
+    "buttress_h": [
+     7.5,
+     5.0
+    ],
+    "belfry_beams_y": [
+     -1.8,
+     0.4,
+     2.1
+    ],
+    "tower_heap": 3.8,
+    "wing_top": [
+     9.2,
+     5.8
+    ],
+    "return_top": [
+     5.4,
+     2.2
+    ],
+    "corner_buttress_h": 4.4,
+    "heaps": [
+     [
+      -7.25,
+      -4.25,
+      0.6,
+      0.8,
+      2.2
+     ],
+     [
+      -7.25,
+      4.25,
+      0.6,
+      0.8,
+      2.0
+     ],
+     [
+      -11.2,
+      -5.3,
+      2.6,
+      0.9,
+      1.7
+     ],
+     [
+      -12.0,
+      5.2,
+      2.4,
+      1.0,
+      1.5
+     ]
+    ],
+    "cross_h": 2.6,
+    "rafters": [
+     [
+      [
+       -8.2,
+       -4.6,
+       5.8
+      ],
+      [
+       -7.2,
+       -3.0,
+       0.3
+      ]
+     ],
+     [
+      [
+       -8.3,
+       4.2,
+       6.2
+      ],
+      [
+       -7.3,
+       2.6,
+       0.4
+      ]
+     ]
+    ],
+    "floor": "vk_rubble_dust",
+    "ash": [
+     [
+      0.15,
+      0.6,
+      2.2,
+      1.5
+     ],
+     [
+      0.5,
+      0.3,
+      2.6,
+      1.7
+     ],
+     [
+      0.8,
+      0.7,
+      1.8,
+      1.3
+     ]
+    ],
+    "low_mounds": [
+     [
+      0.04,
+      0.5,
+      1.0,
+      1.8
+     ],
+     [
+      0.35,
+      0.8,
+      1.2,
+      0.9
+     ],
+     [
+      0.62,
+      0.22,
+      1.0,
+      0.8
+     ],
+     [
+      0.9,
+      0.55,
+      0.9,
+      1.1
+     ]
+    ],
+    "debris": [
+     [
+      "block",
+      "wall",
+      40
+     ],
+     [
+      "shard",
+      "debris_tile",
+      40
+     ],
+     [
+      "beam",
+      "char",
+      8
+     ],
+     [
+      "board",
+      "pew",
+      8
+     ],
+     [
+      "lump",
+      "wall",
+      10
+     ]
+    ]
+   },
+   "ruin_xp": {
+    "seed": 83,
+    "apse_tops": [
+     [
+      5.4,
+      7.0,
+      7.8
+     ],
+     [
+      7.3,
+      6.4,
+      7.9
+     ],
+     [
+      6.8,
+      5.0,
+      7.5
+     ]
+    ],
+    "return_top": [
+     2.8,
+     6.4
+    ],
+    "heaps": [
+     [
+      12.9,
+      0.0,
+      1.2,
+      2.2,
+      3.0
+     ],
+     [
+      11.0,
+      2.0,
+      0.9,
+      1.1,
+      2.0
+     ],
+     [
+      11.2,
+      -2.2,
+      0.9,
+      1.0,
+      1.6
+     ]
+    ],
+    "cross_h": 2.4,
+    "rafters": [
+     [
+      [
+       10.4,
+       -2.6,
+       3.8
+      ],
+      [
+       12.8,
+       -1.0,
+       0.4
+      ]
+     ],
+     [
+      [
+       13.6,
+       1.0,
+       5.8
+      ],
+      [
+       11.6,
+       2.4,
+       0.4
+      ]
+     ]
+    ],
+    "floor": "vk_rubble_dust",
+    "ash": [
+     [
+      0.3,
+      0.6,
+      2.0,
+      1.4
+     ],
+     [
+      0.62,
+      0.3,
+      2.4,
+      1.6
+     ],
+     [
+      0.9,
+      0.7,
+      1.6,
+      1.2
+     ]
+    ],
+    "low_mounds": [
+     [
+      0.25,
+      0.5,
+      1.2,
+      1.5
+     ],
+     [
+      0.5,
+      0.8,
+      1.2,
+      0.9
+     ],
+     [
+      0.75,
+      0.25,
+      1.0,
+      0.8
+     ],
+     [
+      0.97,
+      0.55,
+      0.8,
+      1.0
+     ]
+    ],
+    "tower_spread": [
+     [
+      0.3,
+      0.3,
+      2.4,
+      1.9
+     ],
+     [
+      0.7,
+      0.65,
+      2.5,
+      2.0
+     ],
+     [
+      0.5,
+      0.95,
+      1.8,
+      1.0
+     ]
+    ],
+    "debris": [
+     [
+      "block",
+      "wall",
+      44
+     ],
+     [
+      "shard",
+      "debris_tile",
+      40
+     ],
+     [
+      "beam",
+      "char",
+      8
+     ],
+     [
+      "board",
+      "pew",
+      8
+     ],
+     [
+      "lump",
+      "wall",
+      12
+     ]
+    ]
+   },
+   "look_suggested": "prop forced on the one church obstacle of the town ('prop': 'vt_church'); breakable.hp_mult ~2"
+  }
+ }
+}

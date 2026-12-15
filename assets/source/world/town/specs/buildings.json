@@ -1,0 +1,3243 @@
+{
+ "_doc": "Town kit (vt_), part town_buildings (task island-town-crushing). Builder build_town.py --part buildings (geometry, atlas UVs, glbs, ../manifest_part.json), bake bake_town.py --part buildings (the atlas world_town_buildings). Metres; Blender X = footprint x (width), Y = footprint z (depth), Z up; origin = footprint centre on the ground; the main facade faces Blender -Y = Godot +Z. Game-designed buildings (no specific real building): a 19th-century Normandy mairie, two terraced town houses with shops, a village forge / garage. rd / rh: remnant box of the broken states (houses.ruin; the +X glb is its mirror).",
+ "atlas": {
+  "size_px": 2048,
+  "pad_px": 4,
+  "max_angle_deg": 46,
+  "material": "world_town_buildings",
+  "node_density": {
+   "broken": 0.7
+  }
+ },
+ "bake": {
+  "ao_floor": 0.5,
+  "cavity_floor": 0.55,
+  "edge_lift": 0.22,
+  "dust": [
+   104,
+   94,
+   78
+  ],
+  "grade": {
+   "sat": 0.9,
+   "value": 0.95,
+   "cool": [
+    0.985,
+    1.0,
+    1.02
+   ]
+  }
+ },
+ "roles": {
+  "wall": "vk_limestone",
+  "plinth": "vk_stone_damp",
+  "quoin": "vk_quoin",
+  "coping": "vk_quoin",
+  "roof": "vk_roof_slate",
+  "ridge": "vk_ridge_slate",
+  "verge": "vk_oak_frame",
+  "soffit": "vk_oak_frame",
+  "gutter": "vk_iron",
+  "frame": "vk_frame_white",
+  "glass": "vk_glass",
+  "glass_lit": "vk_glass_lit",
+  "curtain": "vk_curtain",
+  "sill": "vk_quoin",
+  "lintel": "vk_quoin",
+  "surround": "vk_quoin",
+  "shutter": "vk_shutter_sage",
+  "door": "vk_door_oak",
+  "door_frame": "vk_oak_frame",
+  "step": "vk_mortar",
+  "planter": "vk_wood_post",
+  "flowers": "vk_flowers",
+  "iron": "vk_iron",
+  "bench": "vk_wood_post",
+  "hood_roof": "vk_roof_zinc",
+  "chimney": "vk_brick_dull",
+  "chimney_cap": "vk_mortar",
+  "pot": "vk_iron_rust",
+  "dormer_face": "vk_limestone",
+  "dormer_cheek": "vk_roof_zinc",
+  "cornice": "vk_quoin",
+  "rubble": "vk_rubble_stone",
+  "debris_tile": "vk_slate_burnt",
+  "char": "vk_timber_charred",
+  "roof_burnt": "vk_slate_burnt",
+  "ash": "vk_ash_floor",
+  "void": "vk_interior_dark",
+  "interior": "vk_plaster_interior",
+  "interior_burnt": "vk_plaster_burnt",
+  "wall_burnt": "vk_stone_burnt",
+  "daub_burnt": "vk_daub_burnt",
+  "floor": "vk_rubble_stone",
+  "wall_top": "vt_wall_top",
+  "floor_in": "vt_shell_floor",
+  "timber": "vk_oak_frame",
+  "dial": "vt_dial",
+  "louvre": "vt_louvre_oak",
+  "lead": "vk_roof_zinc",
+  "interior_shell": "vt_shell_interior",
+  "bronze": "vt_bronze",
+  "pew": "vk_door_oak",
+  "flag_blue": "vt_flag_blue",
+  "flag_white": "vt_flag_white",
+  "flag_red": "vt_flag_red",
+  "plaster_lump": "vk_limestone_pale",
+  "shop_panel": "vk_door_oak",
+  "door_big": "vk_boards_brown",
+  "boards": "vk_boards_tarred",
+  "roof_lean": "vk_roof_iron_rust",
+  "floor_lean": "vk_floor_earth",
+  "drum": "vt_drum",
+  "drum_top": "vk_iron",
+  "crate": "vt_crate",
+  "logs": "vk_logs",
+  "spire": "vk_roof_slate_dark",
+  "spire_ridge": "vk_roof_zinc"
+ },
+ "surfaces": {
+  "_doc": "Bake surfaces. vk_* entries copied unchanged from the village kit (../../village/houses/specs/houses.json, which carries the palette entries with the houses' roof re-tones; vk_roof_iron_rust / vk_floor_earth from ../../village/farm/specs/farm.json). vt_* entries are the town's own (same format, marked _ours).",
+  "vk_limestone": {
+   "tex": "old_stone_wall",
+   "size_m": 2.2,
+   "tint": [
+    134,
+    124,
+    104
+   ],
+   "sat": 0.75,
+   "rough": 0.9,
+   "normal": 1.0,
+   "weather": "wall"
+  },
+  "vk_limestone_pale": {
+   "tex": "old_stone_wall",
+   "size_m": 2.0,
+   "tint": [
+    152,
+    142,
+    122
+   ],
+   "sat": 0.65,
+   "rough": 0.9,
+   "normal": 1.0,
+   "weather": "wall",
+   "contrast": 0.8
+  },
+  "vk_granite": {
+   "tex": "castle_wall_varriation",
+   "size_m": 2.2,
+   "tint": [
+    106,
+    106,
+    100
+   ],
+   "sat": 0.55,
+   "rough": 0.9,
+   "normal": 1.0,
+   "weather": "wall"
+  },
+  "vk_quoin": {
+   "tex": "old_stone_wall",
+   "size_m": 0.9,
+   "tint": [
+    158,
+    150,
+    132
+   ],
+   "sat": 0.55,
+   "rough": 0.85,
+   "normal": 0.7,
+   "weather": "wall",
+   "contrast": 0.45
+  },
+  "vk_stone_damp": {
+   "tex": "castle_wall_varriation",
+   "size_m": 2.2,
+   "tint": [
+    90,
+    96,
+    86
+   ],
+   "sat": 0.35,
+   "rough": 0.92,
+   "normal": 1.0,
+   "weather": "wall"
+  },
+  "vk_mortar": {
+   "tex": "concrete_wall_003",
+   "size_m": 1.5,
+   "tint": [
+    138,
+    130,
+    116
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.5,
+   "weather": "none",
+   "contrast": 0.4
+  },
+  "vk_plaster_cream": {
+   "tex": "white_rough_plaster",
+   "size_m": 2.4,
+   "tint": [
+    160,
+    150,
+    128
+   ],
+   "sat": 0.7,
+   "rough": 0.92,
+   "normal": 0.8,
+   "weather": "wall",
+   "contrast": 0.55
+  },
+  "vk_plaster_ochre": {
+   "tex": "white_rough_plaster",
+   "size_m": 2.4,
+   "tint": [
+    162,
+    132,
+    84
+   ],
+   "sat": 0.9,
+   "rough": 0.92,
+   "normal": 0.8,
+   "weather": "wall",
+   "contrast": 0.55
+  },
+  "vk_plaster_grey": {
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 2.4,
+   "tint": [
+    146,
+    144,
+    134
+   ],
+   "sat": 0.5,
+   "rough": 0.92,
+   "normal": 0.8,
+   "weather": "wall",
+   "contrast": 0.7
+  },
+  "vk_daub": {
+   "tex": "white_rough_plaster",
+   "size_m": 1.2,
+   "tint": [
+    172,
+    164,
+    144
+   ],
+   "sat": 0.6,
+   "rough": 0.9,
+   "normal": 0.5,
+   "weather": "wall",
+   "contrast": 0.5
+  },
+  "vk_brick": {
+   "tex": "red_brick_03",
+   "size_m": 1.4,
+   "tint": [
+    110,
+    68,
+    54
+   ],
+   "sat": 0.7,
+   "rough": 0.88,
+   "normal": 1.0,
+   "weather": "wall"
+  },
+  "vk_brick_dull": {
+   "tex": "red_brick_03",
+   "size_m": 1.4,
+   "tint": [
+    104,
+    80,
+    68
+   ],
+   "sat": 0.6,
+   "rough": 0.9,
+   "normal": 1.0,
+   "weather": "wall"
+  },
+  "vk_roof_terracotta_a": {
+   "tex": "clay_roof_tiles_03",
+   "size_m": 2.6,
+   "tint": [
+    90,
+    40,
+    22
+   ],
+   "sat": 1.0,
+   "rough": 0.8,
+   "normal": 1.0,
+   "weather": "roof",
+   "_palette_tint": [
+    112,
+    68,
+    52
+   ],
+   "_note": "tint / sat changed vs palette.json (houses part, critic r1): the palette tile baked dusty pink at the game camera; more orange and saturated, darker (target about (100, 66, 52), L <= 85)",
+   "contrast": 0.85
+  },
+  "vk_ridge_terracotta_a": {
+   "tex": "clay_roof_tiles_03",
+   "size_m": 1.5,
+   "tint": [
+    78,
+    34,
+    19
+   ],
+   "sat": 1.0,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "roof",
+   "_palette_tint": [
+    98,
+    58,
+    46
+   ],
+   "_note": "tint / sat changed vs palette.json (houses part, critic r1): the palette tile baked dusty pink at the game camera; more orange and saturated, darker (target about (100, 66, 52), L <= 85)",
+   "contrast": 0.85
+  },
+  "vk_roof_terracotta_b": {
+   "tex": "roof_09",
+   "size_m": 3.4,
+   "tint": [
+    118,
+    82,
+    64
+   ],
+   "sat": 0.7,
+   "rough": 0.8,
+   "normal": 1.0,
+   "weather": "roof"
+  },
+  "vk_ridge_terracotta_b": {
+   "tex": "roof_09",
+   "size_m": 2.0,
+   "tint": [
+    102,
+    70,
+    56
+   ],
+   "sat": 0.65,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "roof"
+  },
+  "vk_roof_tile_mossy": {
+   "tex": "roof_07",
+   "size_m": 2.6,
+   "tint": [
+    86,
+    76,
+    56
+   ],
+   "sat": 0.8,
+   "rough": 0.82,
+   "normal": 1.0,
+   "weather": "roof",
+   "contrast": 0.8,
+   "_palette_tint": [
+    96,
+    84,
+    62
+   ],
+   "_note": "tint darkened x0.90 vs palette.json (houses part): roofs baked as light as the walls in the in-game light (L 91-109 at the game camera); palette rule roofs L 55-95"
+  },
+  "vk_ridge_tile_mossy": {
+   "tex": "roof_07",
+   "size_m": 1.6,
+   "tint": [
+    74,
+    65,
+    49
+   ],
+   "sat": 0.7,
+   "rough": 0.82,
+   "normal": 0.8,
+   "weather": "roof",
+   "contrast": 0.8,
+   "_palette_tint": [
+    82,
+    72,
+    54
+   ],
+   "_note": "tint darkened x0.90 vs palette.json (houses part): roofs baked as light as the walls in the in-game light (L 91-109 at the game camera); palette rule roofs L 55-95"
+  },
+  "vk_roof_slate": {
+   "tex": "roof_slates_02",
+   "size_m": 3.0,
+   "tint": [
+    60,
+    65,
+    72
+   ],
+   "sat": 0.75,
+   "rough": 0.7,
+   "normal": 1.0,
+   "weather": "roof",
+   "_palette_tint": [
+    70,
+    76,
+    84
+   ],
+   "_note": "tint darkened x0.86 vs palette.json (houses part): roofs baked as light as the walls in the in-game light (L 91-109 at the game camera); palette rule roofs L 55-95"
+  },
+  "vk_ridge_slate": {
+   "tex": "roof_slates_02",
+   "size_m": 2.0,
+   "tint": [
+    48,
+    52,
+    57
+   ],
+   "sat": 0.6,
+   "rough": 0.7,
+   "normal": 0.8,
+   "weather": "roof",
+   "_palette_tint": [
+    56,
+    60,
+    66
+   ],
+   "_note": "tint darkened x0.86 vs palette.json (houses part): roofs baked as light as the walls in the in-game light (L 91-109 at the game camera); palette rule roofs L 55-95"
+  },
+  "vk_roof_slate_dark": {
+   "tex": "grey_roof_tiles",
+   "size_m": 3.0,
+   "tint": [
+    53,
+    56,
+    58
+   ],
+   "sat": 0.7,
+   "rough": 0.75,
+   "normal": 1.0,
+   "weather": "roof",
+   "_palette_tint": [
+    60,
+    64,
+    66
+   ],
+   "_note": "tint darkened x0.88 vs palette.json (houses part): roofs baked as light as the walls in the in-game light (L 91-109 at the game camera); palette rule roofs L 55-95"
+  },
+  "vk_roof_thatch": {
+   "tex": "thatch_roof_angled",
+   "size_m": 0.8,
+   "tint": [
+    120,
+    102,
+    70
+   ],
+   "sat": 0.8,
+   "rough": 0.95,
+   "normal": 0.7,
+   "weather": "none"
+  },
+  "vk_roof_zinc": {
+   "tex": "concrete_wall_003",
+   "size_m": 3.0,
+   "tint": [
+    92,
+    96,
+    98
+   ],
+   "sat": 0.2,
+   "rough": 0.55,
+   "normal": 0.3,
+   "weather": "roof",
+   "contrast": 0.35
+  },
+  "vk_oak_frame": {
+   "tex": "weathered_planks",
+   "size_m": 1.6,
+   "tint": [
+    56,
+    46,
+    38
+   ],
+   "sat": 0.6,
+   "rough": 0.88,
+   "normal": 0.8,
+   "weather": "wood",
+   "density": 0.7
+  },
+  "vk_boards_grey": {
+   "tex": "weathered_planks",
+   "size_m": 2.2,
+   "tint": [
+    100,
+    96,
+    88
+   ],
+   "sat": 0.45,
+   "rough": 0.9,
+   "normal": 1.0,
+   "weather": "wall"
+  },
+  "vk_boards_brown": {
+   "tex": "weathered_brown_planks",
+   "size_m": 2.2,
+   "tint": [
+    94,
+    74,
+    56
+   ],
+   "sat": 0.6,
+   "rough": 0.9,
+   "normal": 1.0,
+   "weather": "wall"
+  },
+  "vk_boards_tarred": {
+   "tex": "dark_planks",
+   "size_m": 2.0,
+   "tint": [
+    52,
+    46,
+    40
+   ],
+   "sat": 0.6,
+   "rough": 0.9,
+   "normal": 0.8,
+   "weather": "wall"
+  },
+  "vk_wood_post": {
+   "tex": "dark_planks",
+   "size_m": 1.0,
+   "tint": [
+    92,
+    78,
+    62
+   ],
+   "sat": 0.6,
+   "rough": 0.9,
+   "normal": 0.5,
+   "weather": "none",
+   "density": 0.8
+  },
+  "vk_logs": {
+   "tex": "weathered_brown_planks",
+   "size_m": 1.0,
+   "tint": [
+    104,
+    86,
+    64
+   ],
+   "sat": 0.7,
+   "rough": 0.9,
+   "normal": 1.0,
+   "weather": "none"
+  },
+  "vk_straw": {
+   "tex": "thatch_roof_angled",
+   "size_m": 0.8,
+   "tint": [
+    158,
+    138,
+    88
+   ],
+   "sat": 0.8,
+   "rough": 0.95,
+   "normal": 0.6,
+   "weather": "none"
+  },
+  "vk_shutter_greyblue": {
+   "tex": "blue_painted_planks",
+   "size_m": 1.0,
+   "tint": [
+    84,
+    98,
+    108
+   ],
+   "sat": 0.85,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood"
+  },
+  "vk_shutter_sage": {
+   "tex": "green_rough_planks",
+   "size_m": 1.2,
+   "tint": [
+    86,
+    100,
+    80
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood"
+  },
+  "vk_shutter_oxblood": {
+   "tex": "dark_planks",
+   "size_m": 1.2,
+   "tint": [
+    96,
+    52,
+    46
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood"
+  },
+  "vk_shutter_cream": {
+   "tex": "dark_planks",
+   "size_m": 1.2,
+   "tint": [
+    150,
+    140,
+    118
+   ],
+   "sat": 0.5,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood",
+   "density": 0.8
+  },
+  "vk_door_oak": {
+   "tex": "dark_planks",
+   "size_m": 1.2,
+   "tint": [
+    68,
+    54,
+    42
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood"
+  },
+  "vk_door_greyblue": {
+   "tex": "blue_painted_planks",
+   "size_m": 1.0,
+   "tint": [
+    70,
+    82,
+    90
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood"
+  },
+  "vk_frame_white": {
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 0.8,
+   "tint": [
+    178,
+    174,
+    162
+   ],
+   "sat": 0.3,
+   "rough": 0.7,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.65,
+   "density": 0.8
+  },
+  "vk_glass": {
+   "tex": null,
+   "tint": [
+    34,
+    40,
+    46
+   ],
+   "rough": 0.25,
+   "normal": 0.0,
+   "pattern": "glass",
+   "weather": "none",
+   "density": 0.8
+  },
+  "vk_glass_lit": {
+   "tex": null,
+   "tint": [
+    88,
+    72,
+    44
+   ],
+   "rough": 0.3,
+   "normal": 0.0,
+   "pattern": "glass",
+   "weather": "none",
+   "density": 0.8
+  },
+  "vk_interior_dark": {
+   "tex": null,
+   "tint": [
+    18,
+    17,
+    16
+   ],
+   "rough": 0.95,
+   "normal": 0.0,
+   "weather": "none",
+   "density": 0.8
+  },
+  "vk_curtain": {
+   "tex": "hessian_230",
+   "size_m": 0.4,
+   "tint": [
+    160,
+    150,
+    128
+   ],
+   "sat": 0.25,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5
+  },
+  "vk_iron": {
+   "tex": null,
+   "tint": [
+    46,
+    47,
+    46
+   ],
+   "rough": 0.55,
+   "normal": 0.0,
+   "weather": "none",
+   "density": 0.8
+  },
+  "vk_iron_rust": {
+   "tex": null,
+   "tint": [
+    88,
+    58,
+    42
+   ],
+   "rough": 0.7,
+   "normal": 0.0,
+   "weather": "none",
+   "density": 0.8
+  },
+  "vk_cloth_white": {
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    196,
+    192,
+    180
+   ],
+   "sat": 0.1,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.45
+  },
+  "vk_cloth_blue": {
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    88,
+    104,
+    122
+   ],
+   "sat": 0.4,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5
+  },
+  "vk_cloth_ochre": {
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    152,
+    124,
+    76
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5
+  },
+  "vk_cloth_red": {
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    118,
+    66,
+    58
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5
+  },
+  "vk_sign_paint": {
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 0.8,
+   "tint": [
+    150,
+    138,
+    110
+   ],
+   "sat": 0.4,
+   "rough": 0.85,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.6,
+   "density": 0.8
+  },
+  "vk_plaster_interior": {
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 2.0,
+   "tint": [
+    132,
+    120,
+    100
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.8,
+   "weather": "wall",
+   "contrast": 0.65
+  },
+  "vk_plaster_interior_blue": {
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 2.0,
+   "tint": [
+    112,
+    120,
+    120
+   ],
+   "sat": 0.4,
+   "rough": 0.95,
+   "normal": 0.8,
+   "weather": "wall",
+   "contrast": 0.65
+  },
+  "vk_stone_burnt": {
+   "tex": "castle_wall_varriation",
+   "size_m": 2.4,
+   "tint": [
+    70,
+    66,
+    62
+   ],
+   "sat": 0.4,
+   "rough": 0.92,
+   "normal": 1.0,
+   "weather": "burnt",
+   "density": 0.7
+  },
+  "vk_plaster_burnt": {
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 2.0,
+   "tint": [
+    78,
+    72,
+    66
+   ],
+   "sat": 0.3,
+   "rough": 0.95,
+   "normal": 0.8,
+   "weather": "burnt",
+   "density": 0.7
+  },
+  "vk_brick_burnt": {
+   "tex": "red_brick_03",
+   "size_m": 1.4,
+   "tint": [
+    66,
+    54,
+    50
+   ],
+   "sat": 0.4,
+   "rough": 0.92,
+   "normal": 1.0,
+   "weather": "burnt",
+   "density": 0.7
+  },
+  "vk_daub_burnt": {
+   "tex": "white_rough_plaster",
+   "size_m": 1.2,
+   "tint": [
+    84,
+    78,
+    70
+   ],
+   "sat": 0.3,
+   "rough": 0.95,
+   "normal": 0.5,
+   "weather": "burnt",
+   "density": 0.7
+  },
+  "vk_timber_charred": {
+   "tex": "dark_planks",
+   "size_m": 1.5,
+   "tint": [
+    34,
+    31,
+    29
+   ],
+   "sat": 0.3,
+   "rough": 0.95,
+   "normal": 1.0,
+   "weather": "none",
+   "density": 0.7
+  },
+  "vk_slate_burnt": {
+   "tex": "roof_slates_02",
+   "size_m": 3.0,
+   "tint": [
+    46,
+    47,
+    48
+   ],
+   "sat": 0.4,
+   "rough": 0.8,
+   "normal": 1.0,
+   "weather": "burnt",
+   "density": 0.7
+  },
+  "vk_tile_burnt": {
+   "tex": "clay_roof_tiles_03",
+   "size_m": 2.0,
+   "tint": [
+    70,
+    52,
+    46
+   ],
+   "sat": 0.5,
+   "rough": 0.85,
+   "normal": 1.0,
+   "weather": "burnt",
+   "density": 0.7
+  },
+  "vk_rubble_stone": {
+   "tex": "rubble",
+   "size_m": 1.5,
+   "tint": [
+    102,
+    94,
+    84
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 1.0,
+   "weather": "none",
+   "contrast": 1.0,
+   "density": 0.7
+  },
+  "vk_rubble_brick": {
+   "tex": "red_brick_03",
+   "size_m": 1.0,
+   "tint": [
+    108,
+    74,
+    60
+   ],
+   "sat": 0.6,
+   "rough": 0.95,
+   "normal": 1.0,
+   "weather": "none",
+   "density": 0.7
+  },
+  "vk_rubble_dust": {
+   "tex": "concrete_debris",
+   "size_m": 2.0,
+   "tint": [
+    106,
+    99,
+    88
+   ],
+   "sat": 0.4,
+   "rough": 0.95,
+   "normal": 1.0,
+   "weather": "none",
+   "density": 0.7,
+   "_palette_tint": [
+    118,
+    110,
+    98
+   ],
+   "_note": "tint x0.90 vs palette.json (houses part, critic r1): ruin floor read L 130 at the game camera, target L 105-125"
+  },
+  "vk_ash_floor": {
+   "tex": "concrete_debris",
+   "size_m": 2.0,
+   "tint": [
+    54,
+    50,
+    46
+   ],
+   "sat": 0.3,
+   "rough": 0.95,
+   "normal": 1.0,
+   "weather": "burnt",
+   "density": 0.7
+  },
+  "vk_awning": {
+   "_ours": true,
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    118,
+    66,
+    58
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5,
+   "pattern": "stripes",
+   "stripe": {
+    "w_m": 0.32,
+    "color": [
+     176,
+     168,
+     148
+    ],
+    "axis": "u"
+   }
+  },
+  "vk_flowers": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    62,
+    76,
+    44
+   ],
+   "rough": 0.9,
+   "normal": 0.0,
+   "weather": "none",
+   "pattern": "flowers",
+   "density": 1.0
+  },
+  "vk_shutter_louvre_greyblue": {
+   "tex": "blue_painted_planks",
+   "size_m": 1.0,
+   "tint": [
+    84,
+    98,
+    108
+   ],
+   "sat": 0.85,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood",
+   "_ours": true,
+   "pattern": "louvre"
+  },
+  "vk_shutter_louvre_oxblood": {
+   "tex": "dark_planks",
+   "size_m": 1.2,
+   "tint": [
+    96,
+    52,
+    46
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood",
+   "_ours": true,
+   "pattern": "louvre"
+  },
+  "vk_shutter_louvre_sage": {
+   "tex": "green_rough_planks",
+   "size_m": 1.2,
+   "tint": [
+    86,
+    100,
+    80
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood",
+   "_ours": true,
+   "pattern": "louvre"
+  },
+  "vk_shutter_louvre_cream": {
+   "tex": "dark_planks",
+   "size_m": 1.2,
+   "tint": [
+    150,
+    140,
+    118
+   ],
+   "sat": 0.5,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood",
+   "density": 0.8,
+   "_ours": true,
+   "pattern": "louvre"
+  },
+  "vk_roof_iron_rust": {
+   "tex": "concrete_wall_003",
+   "size_m": 3.0,
+   "tint": [
+    98,
+    60,
+    40
+   ],
+   "sat": 0.85,
+   "rough": 0.65,
+   "normal": 0.4,
+   "pattern": "corrugated",
+   "weather": "roof",
+   "contrast": 0.35,
+   "_doc": "farm addition: rustier corrugated sheets alternating with vk_roof_iron"
+  },
+  "vk_floor_earth": {
+   "tex": "concrete_debris",
+   "size_m": 2.0,
+   "tint": [
+    74,
+    66,
+    56
+   ],
+   "sat": 0.4,
+   "rough": 0.95,
+   "normal": 0.6,
+   "weather": "none",
+   "contrast": 0.6,
+   "_doc": "farm addition: trodden earth floor inside open bays"
+  },
+  "vt_shell_interior": {
+   "_ours": true,
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 2.0,
+   "tint": [
+    120,
+    110,
+    94
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.6,
+   "weather": "none",
+   "contrast": 0.6,
+   "density": 0.2,
+   "_doc": "inner faces of the intact shells (seen only when the roof nodes fall)"
+  },
+  "vt_shell_floor": {
+   "_ours": true,
+   "tex": "concrete_debris",
+   "size_m": 2.0,
+   "tint": [
+    70,
+    64,
+    56
+   ],
+   "sat": 0.4,
+   "rough": 0.95,
+   "normal": 0.6,
+   "weather": "none",
+   "density": 0.2,
+   "_doc": "floor inside the intact shells"
+  },
+  "vt_wall_top": {
+   "_ours": true,
+   "tex": "concrete_wall_003",
+   "size_m": 1.5,
+   "tint": [
+    118,
+    112,
+    100
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.5,
+   "weather": "none",
+   "contrast": 0.4,
+   "density": 0.3,
+   "_doc": "wall tops under the roofs"
+  },
+  "vt_dial": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    206,
+    200,
+    182
+   ],
+   "rough": 0.4,
+   "normal": 0.0,
+   "weather": "none",
+   "density": 1.5,
+   "_doc": "clock dial, enamel"
+  },
+  "vt_louvre_oak": {
+   "_ours": true,
+   "tex": "dark_planks",
+   "size_m": 1.2,
+   "tint": [
+    62,
+    54,
+    46
+   ],
+   "sat": 0.6,
+   "rough": 0.85,
+   "normal": 0.8,
+   "weather": "wood",
+   "pattern": "louvre",
+   "_doc": "belfry louvre boards"
+  },
+  "vt_bronze": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    74,
+    86,
+    66
+   ],
+   "rough": 0.5,
+   "normal": 0.0,
+   "weather": "none",
+   "_doc": "bell, green patina"
+  },
+  "vt_flag_blue": {
+   "_ours": true,
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    44,
+    64,
+    120
+   ],
+   "sat": 0.9,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5
+  },
+  "vt_flag_white": {
+   "_ours": true,
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    204,
+    202,
+    192
+   ],
+   "sat": 0.1,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5
+  },
+  "vt_flag_red": {
+   "_ours": true,
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    164,
+    46,
+    42
+   ],
+   "sat": 0.9,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5
+  },
+  "vt_shop_green": {
+   "_ours": true,
+   "tex": "dark_planks",
+   "size_m": 1.2,
+   "tint": [
+    50,
+    72,
+    58
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood",
+   "_doc": "painted shopfront, dark bottle green (grocer)"
+  },
+  "vt_awning_green": {
+   "_ours": true,
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    60,
+    88,
+    66
+   ],
+   "sat": 0.6,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5,
+   "pattern": "stripes",
+   "stripe": {
+    "w_m": 0.3,
+    "color": [
+     178,
+     170,
+     146
+    ],
+    "axis": "u"
+   }
+  },
+  "vt_goods_bread": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    150,
+    112,
+    64
+   ],
+   "rough": 0.9,
+   "normal": 0.0,
+   "weather": "none",
+   "pattern": "flowers",
+   "_doc": "bread and jars behind the bakery window"
+  },
+  "vt_goods_grocer": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    86,
+    106,
+    58
+   ],
+   "rough": 0.9,
+   "normal": 0.0,
+   "weather": "none",
+   "pattern": "flowers",
+   "_doc": "vegetables and fruit behind the grocer's window"
+  },
+  "vt_blade_gold": {
+   "_ours": true,
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 0.6,
+   "tint": [
+    168,
+    128,
+    56
+   ],
+   "sat": 0.9,
+   "rough": 0.6,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.6,
+   "_doc": "gilded blade sign"
+  },
+  "vt_drum": {
+   "_ours": true,
+   "tex": "concrete_wall_003",
+   "size_m": 1.0,
+   "tint": [
+    70,
+    78,
+    60
+   ],
+   "sat": 0.6,
+   "rough": 0.6,
+   "normal": 0.3,
+   "weather": "none",
+   "pattern": "drum",
+   "contrast": 0.4
+  },
+  "vt_crate": {
+   "_ours": true,
+   "tex": "weathered_planks",
+   "size_m": 1.0,
+   "tint": [
+    118,
+    100,
+    76
+   ],
+   "sat": 0.6,
+   "rough": 0.9,
+   "normal": 0.8,
+   "weather": "none",
+   "pattern": "crates"
+  },
+  "vt_sign_mairie": {
+   "_ours": true,
+   "tex": "old_stone_wall",
+   "size_m": 0.9,
+   "tint": [
+    164,
+    156,
+    138
+   ],
+   "sat": 0.5,
+   "rough": 0.85,
+   "normal": 0.4,
+   "weather": "none",
+   "contrast": 0.4,
+   "density": 2.0,
+   "pattern": "sign",
+   "sign": {
+    "image": "sign_mairie.png",
+    "rect_m": [
+     -1.25,
+     3.78,
+     2.5,
+     0.42
+    ],
+    "ink": [
+     44,
+     42,
+     40
+    ]
+   }
+  },
+  "vt_sign_boulangerie": {
+   "_ours": true,
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 0.8,
+   "tint": [
+    176,
+    164,
+    136
+   ],
+   "sat": 0.4,
+   "rough": 0.85,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.6,
+   "density": 2.0,
+   "pattern": "sign",
+   "sign": {
+    "image": "sign_boulangerie.png",
+    "rect_m": [
+     -3.85,
+     2.92,
+     7.7,
+     0.5
+    ],
+    "ink": [
+     44,
+     54,
+     82
+    ]
+   }
+  },
+  "vt_sign_epicerie": {
+   "_ours": true,
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 0.8,
+   "tint": [
+    54,
+    76,
+    60
+   ],
+   "sat": 0.6,
+   "rough": 0.85,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.6,
+   "density": 2.0,
+   "pattern": "sign",
+   "sign": {
+    "image": "sign_epicerie.png",
+    "rect_m": [
+     -3.85,
+     2.92,
+     7.7,
+     0.5
+    ],
+    "ink": [
+     200,
+     188,
+     150
+    ]
+   }
+  },
+  "vt_sign_garage": {
+   "_ours": true,
+   "tex": "worn_mossy_plasterwall",
+   "size_m": 0.8,
+   "tint": [
+    92,
+    46,
+    38
+   ],
+   "sat": 0.7,
+   "rough": 0.85,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.6,
+   "density": 2.0,
+   "pattern": "sign",
+   "sign": {
+    "image": "sign_garage.png",
+    "rect_m": [
+     -3.9,
+     3.05,
+     3.8,
+     0.4
+    ],
+    "ink": [
+     204,
+     192,
+     160
+    ]
+   }
+  },
+  "vt_canvas_blue": {
+   "_ours": true,
+   "tex": "hessian_230",
+   "size_m": 0.5,
+   "tint": [
+    74,
+    92,
+    118
+   ],
+   "sat": 0.5,
+   "rough": 0.95,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5,
+   "pattern": "stripes",
+   "stripe": {
+    "w_m": 0.28,
+    "color": [
+     186,
+     180,
+     160
+    ],
+    "axis": "u"
+   }
+  },
+  "vt_produce_green": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    78,
+    112,
+    56
+   ],
+   "rough": 0.9,
+   "normal": 0.0,
+   "weather": "none"
+  },
+  "vt_produce_red": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    150,
+    46,
+    38
+   ],
+   "rough": 0.8,
+   "normal": 0.0,
+   "weather": "none"
+  },
+  "vt_produce_orange": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    176,
+    102,
+    40
+   ],
+   "rough": 0.85,
+   "normal": 0.0,
+   "weather": "none"
+  },
+  "vt_water": {
+   "_ours": true,
+   "tex": null,
+   "tint": [
+    40,
+    54,
+    58
+   ],
+   "rough": 0.15,
+   "normal": 0.0,
+   "weather": "none",
+   "pattern": "glass"
+  },
+  "vt_bench_green": {
+   "_ours": true,
+   "tex": "green_rough_planks",
+   "size_m": 1.0,
+   "tint": [
+    58,
+    82,
+    62
+   ],
+   "sat": 0.8,
+   "rough": 0.8,
+   "normal": 0.8,
+   "weather": "wood"
+  },
+  "vt_od": {
+   "_ours": true,
+   "tex": "concrete_wall_003",
+   "size_m": 1.2,
+   "tint": [
+    78,
+    80,
+    54
+   ],
+   "sat": 0.7,
+   "rough": 0.6,
+   "normal": 0.4,
+   "weather": "none",
+   "contrast": 0.5,
+   "_doc": "olive drab steel (dozer blade)"
+  },
+  "vt_od_dark": {
+   "_ours": true,
+   "tex": "concrete_wall_003",
+   "size_m": 1.2,
+   "tint": [
+    60,
+    62,
+    44
+   ],
+   "sat": 0.7,
+   "rough": 0.65,
+   "normal": 0.4,
+   "weather": "none",
+   "contrast": 0.5,
+   "_doc": "olive drab, shaded back of the blade"
+  },
+  "vt_steel_worn": {
+   "_ours": true,
+   "tex": "concrete_wall_003",
+   "size_m": 1.0,
+   "tint": [
+    92,
+    88,
+    80
+   ],
+   "sat": 0.3,
+   "rough": 0.4,
+   "normal": 0.3,
+   "weather": "none",
+   "contrast": 0.5,
+   "_doc": "worn cutting edge"
+  }
+ },
+ "props": {
+  "vt_town_hall": {
+   "_doc": "Mairie: symmetric pale-limestone two-storey block on a raised plinth, quoins and cornice, five-bay front with a projecting three-bay centre under a stone pediment with a clock, hipped blue-grey slate roof with a square white bell lantern (lead cap, finial) on the ridge and two rear chimneys, double entrance door with fanlight up three steps, a painted MAIRIE board, a stone balcony with an iron rail, two tricolour flags on brackets, grey-blue louvred shutters on the wings. Roof slopes (4) and lantern are nodes; trusses beam_0..3.",
+   "builder": "town_hall",
+   "footprint_m": [
+    18.0,
+    11.0
+   ],
+   "height_m": 12.0,
+   "rd": 3.5,
+   "rh": 5.0,
+   "budget": [
+    5500,
+    3500
+   ],
+   "hp_mult_suggested": 1.5,
+   "roles": {
+    "wall": "vk_limestone_pale",
+    "roof": "vk_roof_slate",
+    "ridge": "vk_ridge_slate",
+    "verge": "vk_roof_zinc",
+    "shutter": "vk_shutter_louvre_greyblue",
+    "door": "vk_door_greyblue",
+    "sign": "vt_sign_mairie",
+    "chimney": "vk_brick_dull",
+    "wall_burnt": "vk_stone_burnt",
+    "debris_tile": "vk_slate_burnt",
+    "roof_burnt": "vk_slate_burnt",
+    "interior_ruin": "vk_plaster_interior_blue"
+   },
+   "ov": 0.3,
+   "front_y": -4.3,
+   "back_y": 5.0,
+   "ac_y": -4.75,
+   "ac_hw": 2.6,
+   "floor_z": 0.55,
+   "eave": 7.2,
+   "band_z": 3.95,
+   "pitch_deg": 30,
+   "pediment_h": 1.6,
+   "lantern_w": 1.5,
+   "lantern_base": 0.35,
+   "lantern_open": 0.6,
+   "finial_h": 0.3,
+   "door_w": 1.7,
+   "door_h": 2.4,
+   "step_d": 0.23,
+   "sign": [
+    3.78,
+    4.2,
+    2.5
+   ],
+   "balcony_z": 4.45,
+   "flag_z": 3.3,
+   "flag_reach": 0.65,
+   "chimneys": [
+    {
+     "x": -6.2,
+     "y": 2.6,
+     "top": 11.0
+    },
+    {
+     "x": 6.2,
+     "y": 2.6,
+     "top": 11.0
+    }
+   ],
+   "truss_x": [
+    -3.6,
+    -1.2,
+    1.2,
+    3.6
+   ],
+   "front": [
+    {
+     "k": "w",
+     "c": -7.0,
+     "z": 1.3,
+     "w": 1.0,
+     "h": 2.0,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "glass": "glass"
+    },
+    {
+     "k": "w",
+     "c": -7.0,
+     "z": 4.5,
+     "w": 1.0,
+     "h": 1.9,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "sh": "closed"
+    },
+    {
+     "k": "w",
+     "c": -4.6,
+     "z": 1.3,
+     "w": 1.0,
+     "h": 2.0,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "glass": "glass"
+    },
+    {
+     "k": "w",
+     "c": -4.6,
+     "z": 4.5,
+     "w": 1.0,
+     "h": 1.9,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "sh": "open"
+    },
+    {
+     "k": "w",
+     "c": 4.6,
+     "z": 1.3,
+     "w": 1.0,
+     "h": 2.0,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "glass": "glass_lit"
+    },
+    {
+     "k": "w",
+     "c": 4.6,
+     "z": 4.5,
+     "w": 1.0,
+     "h": 1.9,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "sh": "open"
+    },
+    {
+     "k": "w",
+     "c": 7.0,
+     "z": 1.3,
+     "w": 1.0,
+     "h": 2.0,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "glass": "glass"
+    },
+    {
+     "k": "w",
+     "c": 7.0,
+     "z": 4.5,
+     "w": 1.0,
+     "h": 1.9,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "sh": "open"
+    }
+   ],
+   "ac_front": [
+    {
+     "k": "w",
+     "c": -1.65,
+     "z": 1.3,
+     "w": 0.95,
+     "h": 2.0,
+     "sur": true,
+     "sh": "none",
+     "panes": [
+      2,
+      4
+     ]
+    },
+    {
+     "k": "w",
+     "c": 1.65,
+     "z": 1.3,
+     "w": 0.95,
+     "h": 2.0,
+     "sur": true,
+     "sh": "none",
+     "panes": [
+      2,
+      4
+     ]
+    },
+    {
+     "k": "w",
+     "c": 0.0,
+     "z": 4.55,
+     "w": 1.15,
+     "h": 2.05,
+     "sur": true,
+     "sh": "none",
+     "panes": [
+      2,
+      4
+     ],
+     "glass": "glass_lit"
+    },
+    {
+     "k": "w",
+     "c": -1.65,
+     "z": 4.55,
+     "w": 0.95,
+     "h": 1.95,
+     "sur": true,
+     "sh": "none",
+     "panes": [
+      2,
+      4
+     ],
+     "rail": true
+    },
+    {
+     "k": "w",
+     "c": 1.65,
+     "z": 4.55,
+     "w": 0.95,
+     "h": 1.95,
+     "sur": true,
+     "sh": "none",
+     "panes": [
+      2,
+      4
+     ],
+     "rail": true
+    }
+   ],
+   "back": [
+    {
+     "k": "w",
+     "c": -7.0,
+     "z": 4.5,
+     "w": 1.0,
+     "h": 1.9,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ]
+    },
+    {
+     "k": "w",
+     "c": -7.0,
+     "z": 1.3,
+     "w": 1.0,
+     "h": 2.0,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "sh": "open"
+    },
+    {
+     "k": "w",
+     "c": -3.5,
+     "z": 4.5,
+     "w": 1.0,
+     "h": 1.9,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ]
+    },
+    {
+     "k": "w",
+     "c": -3.5,
+     "z": 1.3,
+     "w": 1.0,
+     "h": 2.0,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "sh": "open"
+    },
+    {
+     "k": "w",
+     "c": 0.0,
+     "z": 4.5,
+     "w": 1.0,
+     "h": 1.9,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ]
+    },
+    {
+     "k": "w",
+     "c": 3.5,
+     "z": 4.5,
+     "w": 1.0,
+     "h": 1.9,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ]
+    },
+    {
+     "k": "w",
+     "c": 3.5,
+     "z": 1.3,
+     "w": 1.0,
+     "h": 2.0,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "sh": "closed"
+    },
+    {
+     "k": "w",
+     "c": 7.0,
+     "z": 4.5,
+     "w": 1.0,
+     "h": 1.9,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ]
+    },
+    {
+     "k": "w",
+     "c": 7.0,
+     "z": 1.3,
+     "w": 1.0,
+     "h": 2.0,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "sh": "open"
+    },
+    {
+     "k": "d",
+     "c": 0.0,
+     "w": 1.2,
+     "h": 2.4,
+     "fan": 0.4,
+     "step_d": 0.3
+    }
+   ],
+   "left": [
+    {
+     "k": "w",
+     "c": -1.6,
+     "z": 1.3,
+     "w": 1.0,
+     "h": 2.0,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ]
+    },
+    {
+     "k": "w",
+     "c": 2.0,
+     "z": 1.3,
+     "w": 1.0,
+     "h": 2.0,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "sh": "closed"
+    },
+    {
+     "k": "w",
+     "c": -1.6,
+     "z": 4.5,
+     "w": 1.0,
+     "h": 1.9,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ]
+    },
+    {
+     "k": "w",
+     "c": 2.0,
+     "z": 4.5,
+     "w": 1.0,
+     "h": 1.9,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "glass": "glass_lit"
+    }
+   ],
+   "right": [
+    {
+     "k": "w",
+     "c": -1.6,
+     "z": 1.3,
+     "w": 1.0,
+     "h": 2.0,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ]
+    },
+    {
+     "k": "w",
+     "c": 2.0,
+     "z": 1.3,
+     "w": 1.0,
+     "h": 2.0,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "sh": "closed"
+    },
+    {
+     "k": "w",
+     "c": -1.6,
+     "z": 4.5,
+     "w": 1.0,
+     "h": 1.9,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ]
+    },
+    {
+     "k": "w",
+     "c": 2.0,
+     "z": 4.5,
+     "w": 1.0,
+     "h": 1.9,
+     "sur": true,
+     "panes": [
+      2,
+      4
+     ],
+     "glass": "glass_lit"
+    }
+   ],
+   "ruin": {
+    "x_out": -8.7,
+    "y0": -4.3,
+    "y1": 5.0,
+    "t": 0.6,
+    "x_far": 8.7,
+    "outer": "wall",
+    "chimney_y": 2.4,
+    "chimney_w": 1.4,
+    "zsplit": 2.6,
+    "end_holes": [
+     [
+      -2.1,
+      -1.1,
+      1.3,
+      3.3
+     ],
+     [
+      1.5,
+      2.5,
+      1.3,
+      3.3
+     ]
+    ],
+    "front_holes": [
+     [
+      -7.5,
+      -6.5,
+      1.3,
+      3.3
+     ]
+    ],
+    "back_holes": [
+     [
+      -7.5,
+      -6.5,
+      1.3,
+      3.3
+     ]
+    ],
+    "joist_z": 4.0,
+    "joists_y": [
+     -3.2,
+     -1.6,
+     0.5,
+     2.6,
+     4.1
+    ],
+    "rafter": [
+     -2.0,
+     -0.8
+    ],
+    "roof_piece": [
+     -0.4,
+     1.2
+    ],
+    "heaps": [
+     [
+      -2.0,
+      1.8,
+      1.5
+     ],
+     [
+      2.6,
+      1.6,
+      1.2
+     ]
+    ],
+    "low_mounds": [
+     [
+      0.4,
+      0.8,
+      1.2
+     ],
+     [
+      0.8,
+      0.2,
+      1.0
+     ],
+     [
+      0.2,
+      0.25,
+      0.8
+     ],
+     [
+      0.65,
+      0.55,
+      0.9
+     ]
+    ],
+    "seed": 61,
+    "bits": [
+     "wall",
+     "debris_tile",
+     "rubble",
+     "wall",
+     "debris_tile"
+    ],
+    "floor": "vk_rubble_dust",
+    "ash": [
+     [
+      0.25,
+      0.7,
+      1.6,
+      1.1
+     ],
+     [
+      0.65,
+      0.35,
+      1.9,
+      1.2
+     ],
+     [
+      0.9,
+      0.8,
+      0.8,
+      0.8
+     ]
+    ],
+    "debris": [
+     [
+      "block",
+      "wall",
+      22
+     ],
+     [
+      "shard",
+      "debris_tile",
+      18
+     ],
+     [
+      "beam",
+      "char",
+      3
+     ],
+     [
+      "board",
+      "door",
+      3
+     ],
+     [
+      "lump",
+      "wall",
+      4
+     ],
+     [
+      "scrap",
+      "flag_blue",
+      1
+     ]
+    ],
+    "stack": {
+     "z0": 2.0,
+     "w": 1.4
+    }
+   },
+   "look_suggested": "prop forced on the town hall obstacle of the square ('prop': 'vt_town_hall'); breakable.hp_mult ~1.5"
+  },
+  "vt_shop_a": {
+   "_doc": "Terraced town house with a bakery: cream lime render, blank party-wall gables with fire-wall copings and chimney stacks, painted grey-blue shopfront (two lit windows, glazed door, BOULANGERIE fascia), red-and-cream striped awning on iron arms, a gilded blade sign, three shuttered first-floor windows (window box), a slate roof with a gabled dormer front and back. Joins vt_shop_b (or itself) side by side.",
+   "builder": "shop",
+   "footprint_m": [
+    9.0,
+    8.0
+   ],
+   "height_m": 9.5,
+   "rd": 2.2,
+   "rh": 4.5,
+   "budget": [
+    4000,
+    3000
+   ],
+   "roles": {
+    "wall": "vk_plaster_cream",
+    "roof": "vk_roof_slate",
+    "ridge": "vk_ridge_slate",
+    "shop": "vk_door_greyblue",
+    "sign": "vt_sign_boulangerie",
+    "awning": "vk_awning",
+    "blade": "vt_blade_gold",
+    "goods": "vt_goods_bread",
+    "shutter": "vk_shutter_louvre_sage",
+    "dormer_face": "vk_plaster_cream",
+    "dormer_cheek": "vk_roof_zinc",
+    "chimney": "vk_brick_dull",
+    "wall_burnt": "vk_plaster_burnt",
+    "debris_tile": "vk_slate_burnt",
+    "roof_burnt": "vk_slate_burnt",
+    "reveal": "vk_stone_burnt",
+    "plaster_lump": "vk_plaster_cream"
+   },
+   "front_y": -2.75,
+   "back_y": 3.7,
+   "ov": 0.3,
+   "eave": 6.3,
+   "ridge_top": 9.0,
+   "band_z": 3.55,
+   "shopfront": {
+    "x0": -4.0,
+    "x1": 4.0,
+    "top": 3.45,
+    "glass": [
+     [
+      -3.7,
+      -0.5,
+      0.6,
+      2.75
+     ],
+     [
+      1.05,
+      3.7,
+      0.6,
+      2.75
+     ]
+    ],
+    "doors": [
+     {
+      "x0": -0.35,
+      "x1": 0.9,
+      "h": 2.6
+     }
+    ]
+   },
+   "awnings": [
+    {
+     "x0": -3.9,
+     "x1": 3.9,
+     "z_wall": 2.85,
+     "z_out": 2.35,
+     "valance": 0.25
+    }
+   ],
+   "blade_sign": {
+    "x": 3.55,
+    "z": 4.1,
+    "reach": 0.85,
+    "h": 0.55
+   },
+   "front": [
+    {
+     "k": "w",
+     "c": -2.6,
+     "z": 3.95,
+     "w": 0.95,
+     "h": 1.75,
+     "sur": true,
+     "panes": [
+      2,
+      3
+     ]
+    },
+    {
+     "k": "w",
+     "c": 0.0,
+     "z": 3.95,
+     "w": 0.95,
+     "h": 1.75,
+     "sur": true,
+     "panes": [
+      2,
+      3
+     ],
+     "rail": true,
+     "glass": "glass_lit",
+     "box": true
+    },
+    {
+     "k": "w",
+     "c": 2.6,
+     "z": 3.95,
+     "w": 0.95,
+     "h": 1.75,
+     "sur": true,
+     "panes": [
+      2,
+      3
+     ],
+     "sh": "closed"
+    }
+   ],
+   "back": [
+    {
+     "k": "w",
+     "c": -2.4,
+     "z": 0.9,
+     "w": 0.9,
+     "h": 1.4,
+     "sur": true
+    },
+    {
+     "k": "d",
+     "c": 1.6,
+     "w": 1.0,
+     "h": 2.15
+    },
+    {
+     "k": "w",
+     "c": -2.4,
+     "z": 3.95,
+     "w": 0.9,
+     "h": 1.5,
+     "sur": true
+    },
+    {
+     "k": "w",
+     "c": 1.6,
+     "z": 3.95,
+     "w": 0.9,
+     "h": 1.5,
+     "sur": true,
+     "glass": "glass_lit"
+    }
+   ],
+   "dormers": [
+    {
+     "x": 0.0,
+     "w": 1.5,
+     "zt": 7.6,
+     "setback": 0.35,
+     "kd": 0.9,
+     "win_w": 0.9,
+     "win_h": 0.85
+    },
+    {
+     "x": 0.0,
+     "w": 1.2,
+     "zt": 7.4,
+     "setback": 0.35,
+     "kd": 0.9,
+     "win_w": 0.7,
+     "win_h": 0.75,
+     "rear": true
+    }
+   ],
+   "chimney_dy": 0.0,
+   "pots": 2,
+   "truss_x": [
+    -2.2,
+    2.2
+   ],
+   "ruin": {
+    "x_out": -4.33,
+    "y0": -2.75,
+    "y1": 3.7,
+    "t": 0.5,
+    "x_far": 4.33,
+    "outer": "wall",
+    "chimney_y": 0.475,
+    "chimney_w": 1.1,
+    "zsplit": 2.2,
+    "end_holes": [],
+    "front_holes": [
+     [
+      -4.0,
+      -3.3,
+      0.6,
+      2.7
+     ]
+    ],
+    "back_holes": [],
+    "joist_z": 3.4,
+    "joists_y": [
+     -1.9,
+     -0.5,
+     1.1,
+     2.7
+    ],
+    "rafter": [
+     -1.2,
+     0.3
+    ],
+    "roof_piece": [
+     1.0,
+     2.4
+    ],
+    "heaps": [
+     [
+      -1.3,
+      1.2,
+      1.3
+     ],
+     [
+      2.1,
+      1.0,
+      1.1
+     ]
+    ],
+    "front_bank": {
+     "h": 1.3,
+     "pieces": [
+      [
+       0.35,
+       "shop",
+       [
+        1.1,
+        0.08,
+        0.5
+       ],
+       6
+      ],
+      [
+       0.7,
+       "awning",
+       [
+        1.0,
+        0.45,
+        0.03
+       ],
+       -10
+      ]
+     ]
+    },
+    "low_mounds": [
+     [
+      0.4,
+      0.8,
+      1.0
+     ],
+     [
+      0.75,
+      0.2,
+      0.8
+     ],
+     [
+      0.2,
+      0.3,
+      0.7
+     ]
+    ],
+    "seed": 41,
+    "bits": [
+     "wall",
+     "debris_tile",
+     "rubble",
+     "wall",
+     "debris_tile"
+    ],
+    "floor": "vk_rubble_dust",
+    "ash": [
+     [
+      0.3,
+      0.6,
+      1.3,
+      1.0
+     ],
+     [
+      0.75,
+      0.35,
+      1.4,
+      1.1
+     ]
+    ],
+    "debris": [
+     [
+      "block",
+      "wall",
+      12
+     ],
+     [
+      "shard",
+      "debris_tile",
+      12
+     ],
+     [
+      "board",
+      "shop",
+      3
+     ],
+     [
+      "beam",
+      "char",
+      2
+     ],
+     [
+      "lump",
+      "wall",
+      4
+     ]
+    ],
+    "stack": {
+     "z0": 1.8,
+     "w": 1.1
+    }
+   },
+   "look_suggested": "town street front (terrace); alternate with vt_shop_b; party walls at +-4.5 m join neighbours"
+  },
+  "vt_shop_b": {
+   "_doc": "Terraced three-storey town house with a grocer: grey render, blank party-wall gables with fire-wall copings, dark bottle-green shopfront (two lit windows, centred glazed door, ÉPICERIE fascia in cream), two separate green-and-cream striped awnings, first-floor French windows with balconette rails, cream louvred shutters, a low-pitched brown pantile roof with a three-pot stack on the rear slope by each party wall. Joins vt_shop_a.",
+   "builder": "shop",
+   "footprint_m": [
+    9.0,
+    8.0
+   ],
+   "height_m": 9.5,
+   "rd": 2.2,
+   "rh": 4.5,
+   "budget": [
+    4000,
+    3000
+   ],
+   "roles": {
+    "wall": "vk_plaster_grey",
+    "roof": "vk_roof_terracotta_b",
+    "ridge": "vk_ridge_terracotta_b",
+    "shop": "vt_shop_green",
+    "sign": "vt_sign_epicerie",
+    "awning": "vt_awning_green",
+    "blade": "vt_blade_gold",
+    "goods": "vt_goods_grocer",
+    "shutter": "vk_shutter_louvre_cream",
+    "chimney": "vk_brick",
+    "wall_burnt": "vk_plaster_burnt",
+    "debris_tile": "vk_tile_burnt",
+    "roof_burnt": "vk_tile_burnt",
+    "reveal": "vk_stone_burnt",
+    "plaster_lump": "vk_plaster_grey"
+   },
+   "front_y": -2.75,
+   "back_y": 3.7,
+   "ov": 0.3,
+   "eave": 7.7,
+   "ridge_top": 9.1,
+   "band_z": 3.55,
+   "shopfront": {
+    "x0": -4.0,
+    "x1": 4.0,
+    "top": 3.45,
+    "glass": [
+     [
+      -3.7,
+      -1.15,
+      0.55,
+      2.75
+     ],
+     [
+      1.15,
+      3.7,
+      0.55,
+      2.75
+     ]
+    ],
+    "doors": [
+     {
+      "x0": -0.6,
+      "x1": 0.6,
+      "h": 2.6
+     }
+    ]
+   },
+   "awnings": [
+    {
+     "x0": -3.8,
+     "x1": -1.05,
+     "z_wall": 2.85,
+     "z_out": 2.4,
+     "valance": 0.22
+    },
+    {
+     "x0": 1.05,
+     "x1": 3.8,
+     "z_wall": 2.85,
+     "z_out": 2.4,
+     "valance": 0.22
+    }
+   ],
+   "front": [
+    {
+     "k": "w",
+     "c": -2.6,
+     "z": 3.95,
+     "w": 0.95,
+     "h": 1.6,
+     "sur": true,
+     "panes": [
+      2,
+      3
+     ],
+     "rail": true,
+     "glass": "glass_lit"
+    },
+    {
+     "k": "w",
+     "c": -2.6,
+     "z": 5.95,
+     "w": 0.9,
+     "h": 1.25,
+     "sur": true,
+     "panes": [
+      2,
+      2
+     ],
+     "sh": "open"
+    },
+    {
+     "k": "w",
+     "c": 0.0,
+     "z": 3.95,
+     "w": 0.95,
+     "h": 1.6,
+     "sur": true,
+     "panes": [
+      2,
+      3
+     ],
+     "rail": true,
+     "glass": "glass"
+    },
+    {
+     "k": "w",
+     "c": 0.0,
+     "z": 5.95,
+     "w": 0.9,
+     "h": 1.25,
+     "sur": true,
+     "panes": [
+      2,
+      2
+     ],
+     "sh": "open"
+    },
+    {
+     "k": "w",
+     "c": 2.6,
+     "z": 3.95,
+     "w": 0.95,
+     "h": 1.6,
+     "sur": true,
+     "panes": [
+      2,
+      3
+     ],
+     "rail": true,
+     "glass": "glass"
+    },
+    {
+     "k": "w",
+     "c": 2.6,
+     "z": 5.95,
+     "w": 0.9,
+     "h": 1.25,
+     "sur": true,
+     "panes": [
+      2,
+      2
+     ],
+     "sh": "closed"
+    }
+   ],
+   "back": [
+    {
+     "k": "w",
+     "c": -2.4,
+     "z": 0.9,
+     "w": 0.9,
+     "h": 1.4,
+     "sur": true
+    },
+    {
+     "k": "d",
+     "c": 1.6,
+     "w": 1.0,
+     "h": 2.15
+    },
+    {
+     "k": "w",
+     "c": -2.4,
+     "z": 3.95,
+     "w": 0.9,
+     "h": 1.45,
+     "sur": true
+    },
+    {
+     "k": "w",
+     "c": 1.6,
+     "z": 3.95,
+     "w": 0.9,
+     "h": 1.45,
+     "sur": true,
+     "sh": "closed"
+    },
+    {
+     "k": "w",
+     "c": -0.4,
+     "z": 5.95,
+     "w": 0.9,
+     "h": 1.2,
+     "sur": true
+    }
+   ],
+   "dormers": [],
+   "chimney_dy": 1.4,
+   "pots": 3,
+   "truss_x": [
+    -2.2,
+    2.2
+   ],
+   "ruin": {
+    "x_out": -4.33,
+    "y0": -2.75,
+    "y1": 3.7,
+    "t": 0.5,
+    "x_far": 4.33,
+    "outer": "wall",
+    "chimney_y": 0.475,
+    "chimney_w": 1.1,
+    "zsplit": 2.2,
+    "end_holes": [],
+    "front_holes": [
+     [
+      -4.0,
+      -3.3,
+      0.6,
+      2.7
+     ]
+    ],
+    "back_holes": [],
+    "joist_z": 3.4,
+    "joists_y": [
+     -1.9,
+     -0.5,
+     1.1,
+     2.7
+    ],
+    "rafter": [
+     -1.2,
+     0.3
+    ],
+    "roof_piece": [
+     1.0,
+     2.4
+    ],
+    "heaps": [
+     [
+      -1.3,
+      1.2,
+      1.3
+     ],
+     [
+      2.1,
+      1.0,
+      1.1
+     ]
+    ],
+    "front_bank": {
+     "h": 1.3,
+     "pieces": [
+      [
+       0.35,
+       "shop",
+       [
+        1.1,
+        0.08,
+        0.5
+       ],
+       6
+      ],
+      [
+       0.7,
+       "awning",
+       [
+        1.0,
+        0.45,
+        0.03
+       ],
+       -10
+      ]
+     ]
+    },
+    "low_mounds": [
+     [
+      0.4,
+      0.8,
+      1.0
+     ],
+     [
+      0.75,
+      0.2,
+      0.8
+     ],
+     [
+      0.2,
+      0.3,
+      0.7
+     ]
+    ],
+    "seed": 43,
+    "bits": [
+     "wall",
+     "debris_tile",
+     "rubble",
+     "wall",
+     "debris_tile"
+    ],
+    "floor": "vk_rubble_dust",
+    "ash": [
+     [
+      0.3,
+      0.6,
+      1.3,
+      1.0
+     ],
+     [
+      0.75,
+      0.35,
+      1.4,
+      1.1
+     ]
+    ],
+    "debris": [
+     [
+      "block",
+      "wall",
+      12
+     ],
+     [
+      "shard",
+      "debris_tile",
+      12
+     ],
+     [
+      "board",
+      "shop",
+      3
+     ],
+     [
+      "beam",
+      "char",
+      2
+     ],
+     [
+      "scrap",
+      "awning",
+      1
+     ]
+    ],
+    "stack": {
+     "z0": 1.8,
+     "w": 1.1
+    }
+   },
+   "look_suggested": "town street front (terrace); alternate with vt_shop_a"
+  },
+  "vt_workshop": {
+   "_doc": "Village forge / garage: dull brick with limestone quoins on a damp plinth, mossy old-tile roof, big brown plank double doors with iron straps under a painted GARAGE · FORGE board, a man door and a shuttered window, the tall square forge chimney at the rear corner; an open lean-to on +X (rusty corrugated roof on oak posts, tarred back wall) with fuel drums, crates, an anvil on its block and a cart wheel.",
+   "builder": "workshop",
+   "footprint_m": [
+    12.0,
+    9.0
+   ],
+   "height_m": 6.5,
+   "rd": 3.0,
+   "rh": 3.5,
+   "budget": [
+    4000,
+    3000
+   ],
+   "roles": {
+    "wall": "vk_brick_dull",
+    "roof": "vk_roof_tile_mossy",
+    "ridge": "vk_ridge_tile_mossy",
+    "verge": "vk_oak_frame",
+    "door": "vk_door_oak",
+    "shutter": "vk_shutter_greyblue",
+    "sign": "vt_sign_garage",
+    "chimney": "vk_brick",
+    "wall_burnt": "vk_brick_burnt",
+    "debris_tile": "vk_tile_burnt",
+    "roof_burnt": "vk_tile_burnt",
+    "reveal": "vk_stone_burnt",
+    "plaster_lump": "vk_rubble_brick"
+   },
+   "main_x": [
+    -5.7,
+    2.6
+   ],
+   "front_y": -4.0,
+   "back_y": 4.2,
+   "ov": 0.3,
+   "ov_x": 0.3,
+   "eave": 3.6,
+   "ridge_top": 5.9,
+   "big_door": {
+    "c": -2.0,
+    "w": 3.2,
+    "h": 2.9
+   },
+   "chimney": {
+    "x": -4.6,
+    "y": 2.5,
+    "w": 0.85
+   },
+   "front": [
+    {
+     "k": "w",
+     "c": -4.85,
+     "z": 1.0,
+     "w": 1.0,
+     "h": 1.2,
+     "sur": true,
+     "panes": [
+      3,
+      3
+     ]
+    },
+    {
+     "k": "d",
+     "c": 1.35,
+     "w": 0.95,
+     "h": 2.1,
+     "step": false
+    }
+   ],
+   "back": [
+    {
+     "k": "w",
+     "c": -1.0,
+     "z": 1.2,
+     "w": 1.2,
+     "h": 1.1,
+     "sur": true,
+     "panes": [
+      3,
+      2
+     ],
+     "sh": "closed"
+    }
+   ],
+   "left": [
+    {
+     "k": "w",
+     "c": -0.6,
+     "z": 1.1,
+     "w": 0.9,
+     "h": 1.0,
+     "sur": true,
+     "panes": [
+      2,
+      2
+     ]
+    }
+   ],
+   "lean_to": {
+    "x1": 5.85,
+    "y": [
+     -3.7,
+     4.2
+    ],
+    "z_hi": 3.4,
+    "z_lo": 2.55,
+    "posts": [
+     [
+      3.7,
+      -3.62
+     ],
+     [
+      5.77,
+      -3.62
+     ],
+     [
+      5.77,
+      0.25
+     ]
+    ],
+    "drums": [
+     [
+      3.3,
+      -2.6,
+      0.3,
+      0.88
+     ],
+     [
+      3.95,
+      -2.45,
+      0.3,
+      0.88
+     ],
+     [
+      3.55,
+      -1.9,
+      0.3,
+      0.88
+     ]
+    ],
+    "crates": [
+     [
+      5.0,
+      -2.8,
+      0.8,
+      0.6,
+      0.6
+     ],
+     [
+      5.15,
+      -2.0,
+      0.6,
+      0.5,
+      0.5
+     ],
+     [
+      3.4,
+      3.2,
+      0.9,
+      0.7,
+      0.7
+     ]
+    ],
+    "wheel": [
+     5.35,
+     -0.6
+    ],
+    "anvil": [
+     4.3,
+     -1.0
+    ]
+   },
+   "truss_x": [
+    -3.6,
+    -0.4
+   ],
+   "ruin": {
+    "x_out": -5.7,
+    "y0": -4.0,
+    "y1": 4.2,
+    "t": 0.5,
+    "x_far": 5.75,
+    "outer": "wall",
+    "chimney_y": 2.5,
+    "chimney_w": 1.1,
+    "zsplit": 1.8,
+    "end_holes": [
+     [
+      -1.0,
+      -0.2,
+      1.1,
+      2.1
+     ]
+    ],
+    "front_holes": [],
+    "back_holes": [],
+    "joist_z": 2.9,
+    "joists_y": [
+     -3.0,
+     -1.2,
+     0.6,
+     2.0
+    ],
+    "rafter": [
+     -2.0,
+     -0.6
+    ],
+    "roof_piece": [
+     -1.2,
+     0.6
+    ],
+    "heaps": [
+     [
+      -1.6,
+      1.6,
+      1.2
+     ],
+     [
+      1.6,
+      1.3,
+      1.0
+     ]
+    ],
+    "low_mounds": [
+     [
+      0.35,
+      0.75,
+      1.0
+     ],
+     [
+      0.7,
+      0.2,
+      0.9
+     ],
+     [
+      0.9,
+      0.6,
+      0.8
+     ]
+    ],
+    "seed": 53,
+    "bits": [
+     "wall",
+     "debris_tile",
+     "rubble",
+     "char",
+     "debris_tile"
+    ],
+    "floor": "vk_rubble_dust",
+    "ash": [
+     [
+      0.3,
+      0.6,
+      1.6,
+      1.2
+     ],
+     [
+      0.7,
+      0.4,
+      1.4,
+      1.0
+     ]
+    ],
+    "debris": [
+     [
+      "block",
+      "wall",
+      14
+     ],
+     [
+      "shard",
+      "debris_tile",
+      14
+     ],
+     [
+      "shard",
+      "roof_lean",
+      4
+     ],
+     [
+      "beam",
+      "char",
+      3
+     ],
+     [
+      "board",
+      "door_big",
+      3
+     ],
+     [
+      "lump",
+      "plaster_lump",
+      4
+     ]
+    ],
+    "stack": {
+     "z0": 1.6,
+     "w": 1.0
+    }
+   },
+   "look_suggested": "edge of the town / behind the square ('prop': 'vt_workshop' or a house variant)"
+  }
+ }
+}
