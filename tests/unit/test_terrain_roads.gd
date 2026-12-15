@@ -43,14 +43,14 @@ func test_every_new_look_has_a_decal_rule_a_flat_colour_and_a_known_layer() -> v
 			assert_true(TerrainSplat.LAYERS.has(String(d["verge"]["layer"])), look)
 
 
-func test_road_main_is_road_with_a_dirt_shoulder_and_a_wide_road_track() -> void:
+func test_road_main_is_road_with_a_thin_verge_line_and_the_main_road_track() -> void:
 	var s := _splat([_box("rm_1", "road_main", 0, 0, 80, 8)])
 	assert_almost_eq(s.weight_at("road", Vector2(0, 0)), 1.0, 0.01, "the road itself")
-	assert_gt(s.weight_at("dirt", Vector2(0, 5.2)), 0.1, "the shoulder just outside the edge (4 m + 1.2)")
-	assert_lt(s.weight_at("dirt", Vector2(0, 8.5)), 0.05, "and it ends 3 m out")
+	assert_gt(s.weight_at("dirt", Vector2(0, 4.4)), 0.1, "a thin darker verge just outside the edge (4 m + 0.4)")
+	assert_lt(s.weight_at("dirt", Vector2(0, 5.3)), 0.05, "0.9 m wide: no broad dirt shoulder any more")
 	assert_lt(s.weight_at("dirt", Vector2(0, 0)), 0.01, "nothing under the road")
 	var i4 := (int(floor((0.0 - s.origin.y) * s.size.y / s.extent.y)) * s.size.x + int(floor((0.0 - s.origin.x) * s.size.x / s.extent.x))) * 4
-	assert_eq(s.c[i4 + 3], 255, "kind 255: the wide road look (a second rut pair)")
+	assert_eq(s.c[i4 + 3], 180, "kind 180: the main road look (pale gravel, subtle tracks, clean edges); the lanes stay 255")
 
 
 func test_road_is_a_single_rut_pair_and_softer_than_road_main() -> void:
@@ -100,10 +100,11 @@ func test_a_junction_of_two_roads_has_no_seam_or_blob() -> void:
 
 func test_street_is_packed_ground_with_a_narrow_kerb_and_no_ruts() -> void:
 	var s := _splat([_box("st_1", "street", 0, 0, 60, 5)])
-	assert_gt(s.weight_at("village", Vector2(0, 0)), 0.5, "packed grey gravel over the road layer")
-	assert_gt(s.weight_at("road", Vector2(0, 0)), 0.3)
-	assert_gt(s.weight_at("dirt", Vector2(0, 3.0)), 0.08, "the kerb tint just outside")
-	assert_lt(s.weight_at("dirt", Vector2(0, 4.8)), 0.05, "1.2 m wide")
+	assert_gt(s.weight_at("rock", Vector2(0, 0)), 0.5, "grey stone (the rock layer) with a packed-gravel mix")
+	assert_gt(s.weight_at("village", Vector2(0, 0)), 0.1)
+	assert_lt(s.weight_at("road", Vector2(0, 0)), 0.05, "not the brown dirt of a road")
+	assert_gt(s.weight_at("dirt", Vector2(0, 2.9)), 0.08, "the kerb tint just outside")
+	assert_lt(s.weight_at("dirt", Vector2(0, 4.2)), 0.05, "0.8 m wide")
 	var i4 := (int(floor((0.0 - s.origin.y) * s.size.y / s.extent.y)) * s.size.x + int(floor((0.0 - s.origin.x) * s.size.x / s.extent.x))) * 4
 	assert_gt(s.c[i4], 200, "the centre line is in picture C ...")
 	assert_eq(s.c[i4 + 3], 100, "... with the street kind: the shader draws a crisp edge and a kerb and cuts no ruts")

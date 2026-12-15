@@ -87,10 +87,10 @@
           "yard": {"layer": "village", "strength": 1.0, "round_m": 2.0, "soft_m": 1.8, "layer2": "mud", "strength2": 0.3},
           "woods_floor": {"layer": "forest", "strength": 1.0, "round_m": 4.5, "soft_m": 4.5},
           "mud": {"layer": "mud", "strength": 0.8, "round_m": 3.4, "soft_m": 5.0},
-          "path": {"layer": "dirt", "strength": 1.0, "round_m": 1.0, "soft_m": 0.8, "merge": "path"},
+          "path": {"layer": "village", "strength": 0.8, "round_m": 1.0, "soft_m": 0.6, "merge": "path"},
           "road": {"layer": "road", "strength": 0.9, "round_m": 0.0, "soft_m": 1.6, "merge": "roads"},
-          "road_main": {"layer": "road", "strength": 1.0, "round_m": 0.0, "soft_m": 2.0, "merge": "roads", "verge": {"layer": "dirt", "strength": 0.5, "width_m": 3.0}},
-          "street": {"layer": "road", "strength": 1.0, "round_m": 0.6, "soft_m": 0.6, "layer2": "village", "strength2": 0.6, "merge": "streets", "verge": {"layer": "dirt", "strength": 0.4, "width_m": 1.2}},
+          "road_main": {"layer": "road", "strength": 1.0, "round_m": 0.0, "soft_m": 0.8, "merge": "roads", "verge": {"layer": "dirt", "strength": 0.55, "width_m": 0.9}},
+          "street": {"layer": "rock", "strength": 0.85, "round_m": 0.6, "soft_m": 0.5, "layer2": "village", "strength2": 0.35, "merge": "streets", "verge": {"layer": "dirt", "strength": 0.45, "width_m": 0.8}},
           "bridge": {"layer": "road", "strength": 1.0, "round_m": 0.0, "soft_m": -1.0},
           "ford": {"layer": "dirt", "strength": 0.7, "water_depth": 0.4, "round_m": 0.0, "soft_m": -1.0}
         },
@@ -101,7 +101,7 @@
         "bank": {"width_m": 6.0, "layer": "mud", "strength": 1.0},
         "scree": {"width_m": 3.2, "layer": "dirt", "strength": 0.55},
         "water": {"deep_m": 9.0, "shore_m": 1.2},
-        "track": {"enabled": true, "max_lat_m": 10.0, "reach_m": 3.0, "decal_looks": ["road", "road_main", "street"], "kinds": {"road_main": 255, "street": 100}, "chain_decals": true, "fillet_m": 7.0}
+        "track": {"enabled": true, "max_lat_m": 10.0, "reach_m": 3.0, "decal_looks": ["road", "road_main", "street"], "kinds": {"road_main": 180, "street": 100}, "chain_decals": true, "fillet_m": 7.0}
       },
       "layers": {
         "grass": {"albedo": "res://assets/textures/world/ground/grass_hd_albedo.png", "normal": "res://assets/textures/world/ground/grass_hd_normal.png", "scale_m": 3.0, "roughness": 0.92, "detail": 1.4, "normal_strength": 1.2, "tint": [0.9, 1.0, 0.97], "saturation": 0.88, "brightness": 0.9, "contrast": 1.1, "fallback_color": [0.29, 0.34, 0.22]},
@@ -115,7 +115,8 @@
       },
       "macro": {"texture": "res://assets/textures/world/ground/macro_noise.png", "scale_m": 260.0, "gain": 3.5, "strength": 0.18, "detail_scale_m": 47.0, "detail_strength": 0.08, "mid_scale_m": 13.0, "mid_strength": 0.08},
       "road": {"enabled": true, "rut_pos_m": 1.15, "rut_width_m": 0.5, "rut_darken": 0.62, "rut_depth_m": 0.05, "rut_tint": [0.66, 0.58, 0.5], "wander_m": 0.3, "wander_scale_m": 14.0, "break": 0.6, "outer_pos_m": 3.0, "outer_strength": 0.25, "centre_width_m": 0.55, "centre_strength": 0.3, "centre_tint": [0.8, 1.0, 0.6], "dust": 0.08, "dust_scale_m": 6.0, "fade_near_m": 150.0, "fade_far_m": 330.0, "fade_min": 0.3, "width_var": 0.3, "gauge_var_m": 0.3, "gauge_scale_m": 11.0, "break_floor": 0.0,
-        "street": {"edge_share": 0.3, "noise_share": 0.35, "kerb_dark": 0.22},
+        "street": {"edge_share": 0.25, "noise_share": 0.3, "kerb_dark": 0.4, "tint": [0.2, 0.195, 0.19], "tint_mix": 0.85, "cobble": 0.3, "cobble_scale_m": 0.45},
+        "main": {"edge_share": 0.35, "noise_share": 0.25, "hblend_share": 0.3, "rut_share": 0.75, "tint": [0.44, 0.36, 0.23], "tint_mix": 0.5, "verge_dark": 0.3},
         "edge": {"distort_mult": 2.4, "scale_m": 7.0, "amp_m": 0.7, "breakup_mult": 1.6}},
       "antitile": {"strength": 1.0, "scale_m": 31.0, "ratio": 0.78, "layers": {"grass": 1, "field": 1, "dirt": 1, "mud": 0, "road": 1, "forest": 1, "village": 1, "rock": 0}},
       "hblend": {"strength": 1.0, "gain": 8.0, "noise": 3.0, "noise_scale_m": 1.6, "layer_gain": {"grass": 1.0, "field": 1.0, "dirt": 1.0, "mud": 1.0, "road": 1.0, "forest": 1.0, "village": 1.0, "rock": 1.0}},
@@ -279,7 +280,7 @@
            "per_100m": 5.0, "scale_min": 1.1, "scale_max": 1.8, "squash": 0.8, "sink_frac": 0.4, "spacing_m": 1.0, "reach_frac": 0.15}
         ]},
       "door_minus_z": ["house_c"],
-      "village_kit_defaults": {"tall_height_m": 3.0, "fair_tall": true, "fair_low": false, "shadows": true, "range_tall_m": 0.0, "range_low_m": 480.0},
+      "village_kit_defaults": {"tall_height_m": 3.0, "fair_tall": true, "fair_low": false, "shadows": true, "range_tall_m": 0.0, "range_low_m": 480.0, "thin_tile_depth_m": 0.35, "thin_tile_max_thickness_m": 0.45},
       "dressing": {
         "default": "crate_stack",
         "fallback": {

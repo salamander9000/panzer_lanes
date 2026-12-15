@@ -163,8 +163,17 @@ static func _set_road(m: ShaderMaterial, cfg: Dictionary, has_track: bool) -> vo
 	if r.has("street"):   # village streets: crisp-ish edge, no ruts, a kerb (the whole effect is off without the `street` object)
 		var st: Dictionary = r["street"]
 		m.set_shader_parameter("street_cfg", Vector4(1.0 if has_track else 0.0, float(st["edge_share"]), float(st["noise_share"]), float(st["kerb_dark"])))
+		m.set_shader_parameter("street_tint", _v3(st["tint"]))
+		m.set_shader_parameter("street_misc", Vector4(float(st["tint_mix"]), float(st["cobble"]), maxf(float(st["cobble_scale_m"]), 0.05), 0.0))
 	else:
 		m.set_shader_parameter("street_cfg", Vector4(0.0, 1.0, 1.0, 0.0))
+	if r.has("main"):   # the main road: pale gravel, clean edges, subtle tracks (off without the `main` object)
+		var mn: Dictionary = r["main"]
+		m.set_shader_parameter("main_cfg", Vector4(1.0 if has_track else 0.0, float(mn["edge_share"]), float(mn["noise_share"]), float(mn["hblend_share"])))
+		m.set_shader_parameter("main_misc", Vector4(float(mn["rut_share"]), float(mn["tint_mix"]), float(mn["verge_dark"]), 0.0))
+		m.set_shader_parameter("main_tint", _v3(mn["tint"]))
+	else:
+		m.set_shader_parameter("main_cfg", Vector4(0.0, 1.0, 1.0, 1.0))
 	if r.has("edge"):   # irregular road borders (off without the `edge` object)
 		var re: Dictionary = r["edge"]
 		m.set_shader_parameter("road_edge", Vector4(float(re["distort_mult"]), maxf(float(re["scale_m"]), 0.1), float(re["amp_m"]), float(re["breakup_mult"])))

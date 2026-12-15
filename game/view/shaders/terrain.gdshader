@@ -71,6 +71,11 @@ uniform vec4 road_c = vec4(0.55, 0.5, 3.0, 0.5);        // centre strip width (m
 uniform vec4 road_d = vec4(0.45, 0.0, 6.0, 0.0);        // rut darkening, dust variation of the road, its scale (m), wide-road edge wear
 uniform vec4 road_e = vec4(1000.0, 2000.0, 1.0, 0.0);   // ruts fade from camera distance near to far (m) down to this share, rut width variation (fraction)
 uniform vec4 street_cfg = vec4(0.0, 0.3, 0.35, 0.2);      // village streets (picture C kind ~0.39): enabled, share of the border distortion / of the noise break-up / of the height blend that stays (1 = like a road), kerb darkening
+uniform vec4 main_cfg = vec4(0.0, 0.35, 0.25, 0.3);        // the main road (picture C kind ~0.71): enabled, share of the border distortion / noise break-up / height blend that stays (clean edges)
+uniform vec4 main_misc = vec4(0.3, 0.55, 0.25, 0.0);       // rut strength share (subtle tracks), tint mix (pale compacted gravel), darker verge line at the edge
+uniform vec3 main_tint = vec3(0.8, 0.74, 0.6);             // pale ochre-grey of the main road (linear multiplier of the layer's luminance)
+uniform vec3 street_tint = vec3(0.5, 0.52, 0.55);          // dark grey stone of village streets
+uniform vec4 street_misc = vec4(0.6, 0.25, 0.5, 0.0);      // tint mix, cobble contrast, cobble scale (m)
 uniform vec4 road_edge = vec4(1.0, 7.0, 0.0, 1.0);        // road borders (not streets): border distortion multiplier, scale (m) and amplitude (m) of a finer wobble, noise break-up multiplier: a road edge is not ruler-straight
 uniform vec4 road_f = vec4(0.0, 11.0, 0.15, 0.0);       // rut gauge variation (m), its scale (m), the least rut strength where the noise breaks them up
 uniform vec3 rut_tint = vec3(0.62, 0.55, 0.47);         // rut colour multiplier (linear)
@@ -154,22 +159,26 @@ void fragment() {
 	float nb = (texture(macro_tex, p / (edge_scale_m * 0.41) + vec2(0.13, 0.57)).r - 0.5) * macro_gain;
 
 	vec2 uv0 = (p - splat_rect.xy) / splat_rect.zw;
-	float street = 0.0;   // a village street (kind byte ~100 of picture C): a crisp-ish edge, no ruts, a kerb
-	float roadk = 0.0;    // near a lane / road decal that is not a street: a more irregular border (verge noise, grass creeping in)
+	float street = 0.0;   // a village street (kind byte ~100 of picture C): a crisp-ish edge, no ruts, a kerb, dark stone
+	float mainr = 0.0;    // the main road (kind ~180): pale gravel, clean edge, subtle tracks
+	float roadk = 0.0;    // near a lane / road decal that is neither: a more irregular border (verge noise, grass creeping in)
 	if (road_a.x > 0.5) {
 		vec4 tc0 = texture(splat_c, uv0);
 		float has_road = step(0.02, tc0.r);
-		street = has_road * step(0.3, tc0.a) * (1.0 - step(0.9, tc0.a)) * step(0.5, street_cfg.x);
-		roadk = has_road * (1.0 - street);
+		street = has_road * step(0.3, tc0.a) * (1.0 - step(0.55, tc0.a)) * step(0.5, street_cfg.x);
+		mainr = has_road * step(0.55, tc0.a) * (1.0 - step(0.9, tc0.a)) * step(0.5, main_cfg.x);
+		roadk = has_road * (1.0 - street) * (1.0 - mainr);
 	}
+	float ef = mix(mix(mix(1.0, street_cfg.y, street), main_cfg.y, mainr), road_edge.x, roadk);   // border distortion share
+	float nf = mix(mix(mix(1.0, street_cfg.z, street), main_cfg.z, mainr), road_edge.w, roadk);   // noise break-up share
 	vec2 wob = vec2(texture(macro_tex, p / road_edge.y + vec2(0.13, 0.41)).r - 0.5, texture(macro_tex, p / road_edge.y + vec2(0.62, 0.27)).r - 0.5) * (macro_gain * 2.0 * road_edge.z);
-	vec2 uv = (p + off * mix(mix(1.0, street_cfg.y, street), road_edge.x, roadk) + wob * roadk - splat_rect.xy) / splat_rect.zw;
+	vec2 uv = (p + off * ef + wob * roadk - splat_rect.xy) / splat_rect.zw;
 	bool inside = uv0.x >= 0.0 && uv0.y >= 0.0 && uv0.x <= 1.0 && uv0.y <= 1.0;
 	vec4 wa = texture(splat_a, uv);
 	vec4 wb = texture(splat_b, uv);
 	float depth_w = wb.a;
 	wb.a = 0.0;
-	vec4 k = vec4(4.0 * edge_breakup * nb * mix(mix(1.0, street_cfg.z, street), road_edge.w, roadk));
+	vec4 k = vec4(4.0 * edge_breakup * nb * nf);
 	wa = clamp(wa + wa * (vec4(1.0) - wa) * k, 0.0, 1.0);   // noise only moves the soft part of a border, never the pure areas
 	wb = clamp(wb + wb * (vec4(1.0) - wb) * k, 0.0, 1.0);
 	if (mask_warp.x > 0.0) {   // the area masks (not the roads) get a noisy, sharper ramp: ragged patches instead of straight painted edges
@@ -194,7 +203,7 @@ void fragment() {
 	float patch_t = smoothstep(patches.y, patches.y + patches.z, texture(macro_tex, p / patches.x + vec2(0.81, 0.29)).r);
 	float patch_w = grass * patch_t * patches.w;
 
-	float hbm = mix(1.0, street_cfg.z, street);   // height blend: tufts poke into a road, much less into a street
+	float hbm = mix(mix(1.0, street_cfg.z, street), main_cfg.w, mainr);   // height blend: tufts poke into a road, much less into a street
 	vec3 col = vec3(0.0);
 	vec2 nxy = vec2(0.0);
 	float rough = 0.0;
@@ -234,7 +243,7 @@ void fragment() {
 			float wvar = 1.0 + road_e.w * clamp((texture(macro_tex, p / (road_f.y * 0.6) + vec2(0.05, 0.9)).r - 0.5) * macro_gain, -1.0, 1.0);
 			float cam_fade = mix(1.0, road_e.z, smoothstep(road_e.x, road_e.y, -VERTEX.z));
 			float l = lat + wander;
-			float in_road = smoothstep(0.45, 0.9, wa.w) * (1.0 - street);
+			float in_road = smoothstep(0.45, 0.9, wa.w) * (1.0 - street) * mix(1.0, main_misc.x, mainr);
 			float brk = clamp(1.0 + nbk * road_b.z * 3.0, road_f.z, 1.15);
 			float rw = road_a.w * wvar;
 			float pos1 = road_a.z + gauge;
@@ -246,7 +255,7 @@ void fragment() {
 			col = mix(col, col * rut_tint, rut * road_d.x);
 			// worn centre strip: grass tufts between the ruts (patchy)
 			float tuft = clamp(0.5 + nbk * 1.2, 0.0, 1.0) * (1.0 - smoothstep(road_c.x * 0.5, road_c.x * 1.6, lat)) * in_road;
-			col = mix(col, col * centre_tint, tuft * road_c.y);
+			col = mix(col, col * centre_tint, tuft * road_c.y * (1.0 - mainr));
 			// dust: lighter or darker road along its length
 			float dv = clamp((texture(macro_tex, p / road_d.z + vec2(0.88, 0.34)).r - 0.5) * macro_gain, -1.0, 1.0);
 			col *= 1.0 + road_d.y * dv * in_road;
@@ -255,8 +264,19 @@ void fragment() {
 			nxy += 0.5 * vec2(-away.x, away.y) * dh;
 		}
 	}
-	if (street > 0.5) {   // the kerb: a darker line where the street's coverage falls off
-		col *= 1.0 - street_cfg.w * smoothstep(0.2, 0.5, wa.w + wb.y) * (1.0 - smoothstep(0.6, 0.9, wa.w + wb.y));
+	if (mainr > 0.5) {   // the main road: pale compacted gravel (the layer's texture keeps showing through), a thin darker verge line at its edge
+		float cov = wa.w;
+		float lm = dot(col, vec3(0.2126, 0.7152, 0.0722));
+		col = mix(col, main_tint * (0.55 + 0.9 * lm), main_misc.y * smoothstep(0.3, 0.7, cov));
+		col *= 1.0 - main_misc.z * smoothstep(0.1, 0.35, cov) * (1.0 - smoothstep(0.45, 0.75, cov));
+	}
+	if (street > 0.5) {   // village street: dark grey stone with a cobble mottle and a crisp kerb line where the coverage falls off
+		float cov = wa.w + wb.y + wb.z;
+		float ls = dot(col, vec3(0.2126, 0.7152, 0.0722));
+		col = mix(col, street_tint * (0.5 + 1.0 * ls), street_misc.x * smoothstep(0.3, 0.7, cov));
+		float cn = texture(macro_tex, p / street_misc.z).r - 0.5;
+		col *= 1.0 + street_misc.y * cn * macro_gain * smoothstep(0.4, 0.8, cov);
+		col *= 1.0 - street_cfg.w * smoothstep(0.2, 0.5, cov) * (1.0 - smoothstep(0.6, 0.9, cov));
 	}
 	if (detail_cfg.y > 0.0) {   // fine bump normal on top, fading out with the distance
 		float fd = 1.0 - smoothstep(detail_cfg.z, detail_cfg.w, -VERTEX.z);

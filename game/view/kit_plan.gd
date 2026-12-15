@@ -21,6 +21,8 @@ class Item:
 	var role: String = ""
 	## The nominal footprint circle radius (m, after scaling) of dressing, for the spacing checks.
 	var radius: float = 0.0
+	## True when the map asked for a village kit prop (a forced `prop` / a dressing entry) that is not in the kit and this item is today's stand-in for it.
+	var fallback: bool = false
 
 
 ## What the view takes from the raw map file besides the obstacles ([method overrides]): the forced kit props, the boxes' frames and the dressing list. Three separate
@@ -70,10 +72,18 @@ static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides_
 			continue
 		if (props[prop_id] as KitProp).fit == "tile":
 			var pcfg: Dictionary = (kit["props"] as Dictionary).get(prop_id, {})
-			out.append_array(tile_items(ob, props[prop_id], centre, float(pcfg.get("min_thickness_m", 0.0)), float(pcfg.get("max_thickness_m", 0.0))))
+			var tiles: Array[Item]
+			if (props[prop_id] as KitProp).front_axis == "+Z" and (frames.get(ob.id, []) as Array).size() == 3:   # the village kit: whole segments along the box's own axis
+				tiles = village_tile_items(ob, props[prop_id], frames[ob.id], float(pcfg.get("min_thickness_m", 0.0)), float(pcfg.get("max_thickness_m", 0.0)))
+			else:
+				tiles = tile_items(ob, props[prop_id], centre, float(pcfg.get("min_thickness_m", 0.0)), float(pcfg.get("max_thickness_m", 0.0)))
+			for t in tiles:
+				t.fallback = forced_missing
+			out.append_array(tiles)
 			continue
 		var it := place_obstacle(ob, props[prop_id], centre, kit, (frames.get(ob.id, []) as Array), forced_missing)
 		if it != null:
+			it.fallback = forced_missing
 			out.append(it)
 	if looks.has("forest"):
 		out.append_array(forest_items(map, looks["forest"], props))
@@ -237,11 +247,49 @@ static func dressing_items(list: Array, kit: Dictionary, props: Dictionary) -> A
 			it2.prop = pid
 			it2.source = String(d.get("id", "dressing"))
 			it2.role = "dressing"
+			it2.fallback = true
 			it2.radius = 0.5 * (props[pid] as KitProp).footprint.length() * float(sc[0])
 			var at := rot * Vector3(float(off[0]), 0.0, float(off[1]))
 			it2.xf = Transform3D(rot * Basis(Vector3.UP, -deg_to_rad(float(piece["yaw_deg"]))) * Basis.from_scale(Vector3(float(sc[0]), float(sc[1]), float(sc[2]))),
 				Vector3(centre.x + at.x, 0.0, centre.y + at.z))
 			out.append(it2)
+	return out
+
+
+## The tiles of a village kit wall / fence on the box of the map file ([param frame] = `[heading_deg, width, depth]`): whole `segment_m` pieces along the box's right axis,
+## never a stretched one: a remainder under a quarter segment lengthens the last piece (at most 1.25x), a bigger one is a shorter last piece. The depth is the box's, capped
+## to `max_thickness_m` (a fence is never plank-like) and at least `min_thickness_m`; the height is the box's `height_m`; the run stays centred in its box.
+static func village_tile_items(ob: ObstacleDef, prop: KitProp, frame: Array, min_thickness_m: float = 0.0, max_thickness_m: float = 0.0) -> Array[Item]:
+	var out: Array[Item] = []
+	var h := deg_to_rad(float(frame[0]))
+	var right := SimMath.right(h)
+	var forward := SimMath.dir(h)
+	var length := float(frame[1])
+	var thick := maxf(float(frame[2]), min_thickness_m)
+	if max_thickness_m > 0.0:
+		thick = minf(thick, max_thickness_m)
+	var seg := prop.segment_m if prop.segment_m > 0.0 else prop.footprint.x
+	var lens: Array[float] = []
+	var n_full := int(floor(length / seg + 1.0e-6))
+	for i in n_full:
+		lens.append(seg)
+	var rem := length - float(n_full) * seg
+	if n_full == 0:
+		lens.append(length)
+	elif rem < 0.25 * seg:
+		lens[n_full - 1] += rem
+	elif rem > 0.02:
+		lens.append(rem)
+	var at := -length * 0.5
+	for l in lens:
+		var it := Item.new()
+		it.prop = prop.id
+		it.source = ob.id
+		it.role = "tile"
+		var c := ob.poly.centroid + right * (at + l * 0.5)
+		it.xf = stretch_xf(c, right, forward, l / prop.footprint.x, ob.height_m / prop.height, thick / prop.footprint.y)
+		out.append(it)
+		at += l
 	return out
 
 

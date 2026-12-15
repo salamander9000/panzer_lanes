@@ -209,6 +209,7 @@ func _new_world() -> Dictionary:
 	m["terrain"]["splat"]["track"]["decal_looks"] = ["road"]
 	(m["terrain"]["splat"]["track"] as Dictionary).erase("kinds")
 	(m["terrain"]["road"] as Dictionary).erase("street")
+	(m["terrain"]["road"] as Dictionary).erase("main")
 	(m["terrain"]["road"] as Dictionary).erase("edge")
 	(m["kit"] as Dictionary).erase("dressing")   # view-only map dressing fallbacks (fence tint / thickness below too)
 	(m["kit"] as Dictionary).erase("door_minus_z")

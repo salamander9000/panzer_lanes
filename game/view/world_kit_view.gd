@@ -13,6 +13,10 @@ var structures: Dictionary = {}
 var covered: Dictionary = {}
 ## The placements drawn (structures included).
 var items: Array[KitPlan.Item] = []
+## Village kit use on this map ([method village_stats]): the map obstacles / dressing entries drawn from a village kit glb, and the ones drawn by today's stand-in because
+## their `prop` is not in the kit. Printed once per build when there is any.
+var village_drawn: int = 0
+var village_fallback: int = 0
 ## Number of [MultiMeshInstance3D] nodes made and the instances in them (the draw-call cost of the kit, before culling).
 var multimesh_count: int = 0
 var instance_count: int = 0
@@ -48,6 +52,18 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Variant = {}) -> void:
 			props[id] = p
 	_props = props
 	items = KitPlan.plan(map, map_cfg, props, overrides)
+	var vids: Dictionary = (kit.get("village_kit", {}) as Dictionary).get("ids", {})
+	var drawn: Dictionary = {}
+	var fell: Dictionary = {}
+	for it0 in items:
+		if it0.fallback:
+			fell[it0.source] = true
+		elif vids.has(it0.prop):
+			drawn[it0.source] = true
+	village_drawn = drawn.size()
+	village_fallback = fell.size()
+	if village_drawn + village_fallback > 0:
+		print("kit: village props drawn %d, fallback %d" % [village_drawn, village_fallback])
 	var look_of: Dictionary = {}
 	var breakable: Dictionary = {}   # ids of the destructible obstacles (a map without any pays nothing below)
 	for ob in map.obstacles:
