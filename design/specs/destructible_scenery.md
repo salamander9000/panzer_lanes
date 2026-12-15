@@ -215,8 +215,9 @@ destruction animated in view; a small French town with a market square in the ce
 - `group` (optional): the forest block / belt the tree belongs to; the map also gets a top-level
   `tree_groups: [{id, points}]` (outline of each forest block, AI hint only: never a collider, sight or shell
   blocker; the bots' steering may avoid a group outline, nothing else may read it as an obstacle).
-- **Map edge:** the bounds stay the hard limit; forest beyond the bounds is a view-only backdrop (`dressing`
-  `forest_backdrop` outside the bounds), so a crushed edge forest never shows void.
+- **Map edge:** the bounds stay the hard limit; forest beyond the bounds is a view-only backdrop (top-level
+  `backdrop_forests: [{id, points}]`, polygons outside or on the bounds, drawn with the old forest fill, never read
+  by the sim), so a crushed edge forest never shows void.
 
 **Walls and fences:** `breakable.crush` on every breakable span: `fence` (fences), `wall_low` (`vk_wall_stone_low`),
 `wall_brick` (`vk_wall_brick_high`, garden walls), `wall_reinforced` (`vk_wall_stone_high` and town walls).
@@ -261,6 +262,10 @@ destruction animated in view; a small French town with a market square in the ce
 
 ### Contract: events (sim -> view)
 
+- Audio cue names (`data/view/audio.json`, files `assets/audio/scenery/<cue>_<n>.wav`): `scenery_tree_crack`
+  (ram / contact), `scenery_tree_fall`, `scenery_tree_shell`, `scenery_shrub`, `scenery_fence`, `scenery_wall_stone`,
+  `scenery_wall_brick`, `scenery_house_collapse`, `scenery_barn_collapse`, `scenery_ram_thud` (solid bump / chip),
+  `scenery_debris`.
 - `scenery_broken` (existing) gains `crush` (class or ""), `impact_mps` (rams / contacts, else 0) and
   `speed_keep` (rams, else 1); `cause` `"ram"` for a momentum break, `"contact"` for a yield (fence, small tree,
   wave vehicle), `"shell"`, `"debug"`.
