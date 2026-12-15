@@ -1,0 +1,5254 @@
+{
+	"_doc": "gx_crusader_cm: garage-only integrated casemate look on the medium T1 hull (modular garage, ADR 0065; designed by the game, ADR 0017: stylised, period-inspired, not a replica). Hull, guards, bins, running gear and hull details = specs/crusader.json (copied by /data/art/work/panzer_lanes/garage_art_complete/gx_allied_cm_medium/tools/make_gx_crusader_cm.py, minus the ring band and the small deck hatch box under the gun shield), painted in the US olive drab swatches (the garage's unified Allied olive) instead of the uk: scheme. Turret node = the fixed superstructure (origin on the crusader ring point), Gun node = the casemate gun mount (gun_x: left of the driver's hood; build_gx_uk_casemate.py). `data` points at this file: its `shape` block is the casemate's own shape (garage-only, never a sim value).",
+	"id": "gx_crusader_cm",
+	"data": "assets/source/tanks/specs/gx_crusader_cm.json",
+	"palette": "assets/source/tanks/palette.json",
+	"shading": "soft",
+	"gun_ids": {
+		"_doc": "role -> data gun id (the ONE place to rename a gun id)",
+		"base": "qf6_57",
+		"cs": "qf3in_how"
+	},
+	"blueprint": {
+		"ring_y": 0.3,
+		"ring_z": 1.48,
+		"gun_axis_z": 1.87,
+		"hull_length": 5.98,
+		"hull_width": 2.75,
+		"hull_roof_z": 1.47,
+		"_note": "designed: ring = the crusader ring point (hull roof), gun axis / trunnion / gun_x = the casemate mount; hull values as crusader.json"
+	},
+	"shape": {
+		"_doc": "the casemate's own shape (read by the builder as its data file; garage-only)",
+		"hull": {
+			"height_m": 1.47,
+			"length_m": 5.98,
+			"width_m": 2.75
+		},
+		"turret": {
+			"pivot_offset_m": 0.3,
+			"ring_height_m": 1.48,
+			"height_m": 0.6
+		},
+		"muzzle": {
+			"height_m": 1.87,
+			"barrel_length_m": 3.06
+		}
+	},
+	"ring_x": 0.0,
+	"gun_x": -0.3,
+	"trunnion_y": 1.64,
+	"paint": {
+		"base": "olive_drab",
+		"camo": null,
+		"edge_break": 0.15,
+		"weathering": {
+			"_doc": "realism recipe (art_style Realism pass, ADR 0035): dust / mud mask in COLOR_0 alpha with the palette.json weathering defaults; the high mud band ends at 1.05 m as on the matilda2 (the side plates start at 0.99 m and would turn dust-grey up to the bins)",
+			"mud_high": [
+				0.45,
+				0.55,
+				1.05
+			]
+		},
+		"markings": {
+			"_doc": "plain Allied white stars (no unit codes): the crusader hull stars + one on each superstructure side plate",
+			"stars": [
+				{
+					"_doc": "flat star on the round plate of the left front deck (round 2, critic C-1: one flat top-facing star like the m4_75 roof star, reads from above)",
+					"c": [
+						-0.45,
+						1.95,
+						1.3
+					],
+					"u": [
+						1,
+						0,
+						0
+					],
+					"up": [
+						0,
+						1,
+						0
+					],
+					"size": 0.52,
+					"sub": 0
+				},
+				{
+					"_doc": "upper nose plate, between the headlamps",
+					"c": [
+						0.0,
+						2.82,
+						0.96
+					],
+					"u": [
+						-1,
+						0,
+						0
+					],
+					"up": [
+						0,
+						-0.229,
+						0.973
+					],
+					"size": 0.3,
+					"sub": 0
+				},
+				{
+					"_doc": "outer side plate, right, ahead of the turret",
+					"c": [
+						1.38,
+						0.85,
+						1.145
+					],
+					"u": [
+						0,
+						1,
+						0
+					],
+					"up": [
+						0,
+						0,
+						1
+					],
+					"size": 0.27,
+					"sub": 0
+				},
+				{
+					"_doc": "outer side plate, left",
+					"c": [
+						-1.38,
+						0.85,
+						1.145
+					],
+					"u": [
+						0,
+						-1,
+						0
+					],
+					"up": [
+						0,
+						0,
+						1
+					],
+					"size": 0.27,
+					"sub": 0
+				},
+				{
+					"_doc": "white star on the superstructure side plate",
+					"c": [
+						0.97,
+						0.27,
+						1.76
+					],
+					"u": [
+						0.0,
+						1.0,
+						0.0
+					],
+					"up": [
+						-0.3764,
+						0.0,
+						0.9265
+					],
+					"size": 0.34,
+					"sub": 1,
+					"node": "Turret",
+					"lift": 0.006
+				},
+				{
+					"_doc": "white star on the superstructure side plate",
+					"c": [
+						-0.97,
+						0.27,
+						1.76
+					],
+					"u": [
+						0.0,
+						-1.0,
+						0.0
+					],
+					"up": [
+						0.3764,
+						0.0,
+						0.9265
+					],
+					"size": 0.34,
+					"sub": 1,
+					"node": "Turret",
+					"lift": 0.006
+				}
+			]
+		}
+	},
+	"node_camo": {},
+	"vertex_shade": [
+		{
+			"_doc": "superstructure: tops lighter than walls",
+			"node": "Turret",
+			"axis": "nz",
+			"z0": 0.0,
+			"z1": 0.9,
+			"k0": 0.86,
+			"k1": 1.0
+		},
+		{
+			"_doc": "superstructure foot: slight shade along the joint with the hull",
+			"node": "Turret",
+			"z0": -0.06,
+			"z1": 0.05,
+			"k0": 0.8,
+			"k1": 1.0
+		},
+		{
+			"_doc": "hull: tops lighter than sides",
+			"node": "Hull",
+			"axis": "nz",
+			"z0": 0.2,
+			"z1": 0.9,
+			"k0": 0.84,
+			"k1": 1.0
+		},
+		{
+			"_doc": "hull roof / deck a step darker than the turret roof",
+			"node": "Hull",
+			"z0": 1.25,
+			"z1": 1.5,
+			"k0": 1.0,
+			"k1": 0.9
+		},
+		{
+			"_doc": "running gear darker",
+			"node": "WheelsL",
+			"z0": -9,
+			"z1": 9,
+			"k0": 0.8,
+			"k1": 0.8
+		},
+		{
+			"_doc": "running gear darker",
+			"node": "WheelsR",
+			"z0": -9,
+			"z1": 9,
+			"k0": 0.8,
+			"k1": 0.8
+		},
+		{
+			"_doc": "gun: full value (the tube is painted uk:light so it reads over the hull)",
+			"node": "Gun",
+			"z0": -9,
+			"z1": 9,
+			"k0": 1.0,
+			"k1": 1.0
+		},
+		{
+			"_doc": "engine deck a step darker than the fighting-compartment roof (tone steps, as matilda2)",
+			"node": "Hull",
+			"axis": "y",
+			"z0": -1.7,
+			"z1": -0.8,
+			"k0": 0.9,
+			"k1": 1.0
+		}
+	],
+	"hull": [
+		{
+			"name": "lower_hull",
+			"_doc": "hull between the tracks (front view x +-1.02): belly 0.42 (published ground clearance 0.41), lower nose plate sloping back under the nose (front view z 0.42..0.80; photos: in shadow), near-vertical upper nose plate with the headlamps (top view front edge y 2.84, front view z 0.80..1.14, leaning back 13 deg; photos), front deck rising gently behind it (side view: just above the guards, z 1.24 at y 2.40; front view top line z 1.30) (driver / ex-MG-turret deck), step up to the fighting-compartment roof z 1.47 at y 1.55, roof to the engine deck, rear deck sloping to the rear plate (side view y -1.65 z 1.30 -> y -2.95)",
+			"type": "prism_x",
+			"x": [
+				-1.02,
+				1.02
+			],
+			"bevel": 0.02,
+			"profile_yz": [
+				[
+					-2.86,
+					0.42
+				],
+				[
+					2.58,
+					0.42
+				],
+				[
+					2.84,
+					0.8
+				],
+				[
+					2.76,
+					1.14
+				],
+				[
+					2.4,
+					1.24
+				],
+				[
+					1.55,
+					1.3
+				],
+				[
+					1.55,
+					1.47
+				],
+				[
+					-1.65,
+					1.47
+				],
+				[
+					-2.88,
+					1.13
+				],
+				[
+					-2.96,
+					1.0
+				]
+			]
+		},
+		{
+			"name": "suspension_recess",
+			"_doc": "dark lower hull side between the big road wheels (Christie spring tubes and arms in shadow; photos)",
+			"type": "box",
+			"min": [
+				1.02,
+				-2.45,
+				0.42
+			],
+			"max": [
+				1.03,
+				2.3,
+				0.99
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true
+		},
+		{
+			"name": "side_body",
+			"_doc": "outer side plate (vertical, x 1.38, z 0.99..1.30: side view, front view hull sides 2.75 m over the plates, published 2.77) with the long stowage bins on top (side view bins y 1.25..-1.60 to z 1.50; front / rear views: outer face up to 1.45, ridge x 1.14 z 1.51, inner edge at the roof); the track top run shows below it (Bovington Crusader III, no sand shields)",
+			"type": "convex",
+			"points": [
+				[
+					1.02,
+					1.4,
+					0.99
+				],
+				[
+					1.38,
+					1.4,
+					0.99
+				],
+				[
+					1.38,
+					1.4,
+					1.3
+				],
+				[
+					1.02,
+					1.4,
+					1.3
+				],
+				[
+					1.02,
+					1.25,
+					0.99
+				],
+				[
+					1.38,
+					1.25,
+					0.99
+				],
+				[
+					1.38,
+					1.25,
+					1.3
+				],
+				[
+					1.3,
+					1.25,
+					1.45
+				],
+				[
+					1.14,
+					1.25,
+					1.51
+				],
+				[
+					1.02,
+					1.25,
+					1.48
+				],
+				[
+					1.02,
+					-1.65,
+					0.99
+				],
+				[
+					1.38,
+					-1.65,
+					0.99
+				],
+				[
+					1.38,
+					-1.65,
+					1.3
+				],
+				[
+					1.3,
+					-1.65,
+					1.45
+				],
+				[
+					1.14,
+					-1.65,
+					1.51
+				],
+				[
+					1.02,
+					-1.65,
+					1.48
+				]
+			],
+			"bevel": 0.02,
+			"mirror": true
+		},
+		{
+			"name": "front_guard",
+			"_doc": "front track guard over the idler (side view: top 1.30 -> 1.13 at y 2.81, forward-leaning front face to the tip y 2.99 z 0.80 = the 5.98 m nose, lower edge rising along the track to y 1.40; top view x 1.02..1.38)",
+			"type": "convex",
+			"points": [
+				[
+					1.02,
+					1.4,
+					1.3
+				],
+				[
+					1.02,
+					2.4,
+					1.19
+				],
+				[
+					1.02,
+					2.81,
+					1.13
+				],
+				[
+					1.02,
+					2.99,
+					0.8
+				],
+				[
+					1.02,
+					2.87,
+					0.72
+				],
+				[
+					1.02,
+					1.4,
+					1.27
+				],
+				[
+					1.38,
+					1.4,
+					1.3
+				],
+				[
+					1.38,
+					2.4,
+					1.19
+				],
+				[
+					1.38,
+					2.81,
+					1.13
+				],
+				[
+					1.38,
+					2.99,
+					0.8
+				],
+				[
+					1.38,
+					2.87,
+					0.72
+				],
+				[
+					1.38,
+					1.4,
+					1.27
+				]
+			],
+			"bevel": 0.015,
+			"mirror": true
+		},
+		{
+			"name": "rear_guard",
+			"_doc": "rear track guard (side view: top 1.30 at y -1.65 sloping to 1.06 at the rear y -2.98, lower edge 0.99 -> 0.84)",
+			"type": "convex",
+			"points": [
+				[
+					1.02,
+					-1.65,
+					1.3
+				],
+				[
+					1.02,
+					-2.98,
+					1.06
+				],
+				[
+					1.02,
+					-2.98,
+					0.84
+				],
+				[
+					1.02,
+					-2.4,
+					0.99
+				],
+				[
+					1.02,
+					-1.65,
+					0.99
+				],
+				[
+					1.38,
+					-1.65,
+					1.3
+				],
+				[
+					1.38,
+					-2.98,
+					1.06
+				],
+				[
+					1.38,
+					-2.98,
+					0.84
+				],
+				[
+					1.38,
+					-2.4,
+					0.99
+				],
+				[
+					1.38,
+					-1.65,
+					0.99
+				]
+			],
+			"bevel": 0.015,
+			"mirror": true
+		},
+		{
+			"name": "rear_guard_box",
+			"_doc": "long stowage box on the rear guard (side view y -2.15..-2.95, z 1.20..1.38; rear view louvred end x 1.03..1.38)",
+			"type": "obox",
+			"c": [
+				1.2,
+				-2.55,
+				1.25
+			],
+			"size": [
+				0.3,
+				0.8,
+				0.24
+			],
+			"bevel": 0.015,
+			"mirror": true
+		},
+		{
+			"name": "driver_hood",
+			"_doc": "driver's raised hood, right front (top view x 0.12..0.88, front at y 1.85; front view z 1.30..1.50; photos: box with the visor on the tank's right)",
+			"type": "obox",
+			"c": [
+				0.49,
+				1.7,
+				1.4
+			],
+			"size": [
+				0.74,
+				0.32,
+				0.24
+			],
+			"bevel": 0.02
+		},
+		{
+			"name": "driver_visor",
+			"type": "obox",
+			"c": [
+				0.45,
+				1.865,
+				1.44
+			],
+			"size": [
+				0.3,
+				0.02,
+				0.07
+			],
+			"paint": "glass"
+		},
+		{
+			"name": "driver_visor_flap",
+			"type": "obox",
+			"c": [
+				0.45,
+				1.87,
+				1.485
+			],
+			"size": [
+				0.4,
+				0.04,
+				0.04
+			],
+			"paint": "olive_drab_dark"
+		},
+		{
+			"name": "mg_turret_plate",
+			"_doc": "round plate on the left front deck where the Crusader I's Besa sub-turret was (top view centre x -0.45, y 1.88, d 0.55)",
+			"type": "cyl",
+			"p0": [
+				-0.45,
+				1.95,
+				1.255
+			],
+			"p1": [
+				-0.45,
+				1.95,
+				1.3
+			],
+			"r": 0.27,
+			"segs": 16
+		},
+		{
+			"name": "headlight",
+			"_doc": "headlamps on the glacis (front view x +-0.50, z 1.05; photos: with U-shaped brush guards)",
+			"type": "lathe",
+			"p0": [
+				0.5,
+				2.66,
+				1.1
+			],
+			"dir": [
+				0,
+				1,
+				0
+			],
+			"segs": 10,
+			"mirror": true,
+			"profile": [
+				[
+					0.03,
+					0.0
+				],
+				[
+					0.08,
+					0.01
+				],
+				[
+					0.095,
+					0.06
+				],
+				[
+					0.095,
+					0.1
+				],
+				[
+					0.08,
+					0.12
+				]
+			],
+			"paints": "olive_drab",
+			"cap1": "glass"
+		},
+		{
+			"name": "tow_eye",
+			"type": "obox",
+			"c": [
+				0.8,
+				2.81,
+				1.0
+			],
+			"size": [
+				0.1,
+				0.08,
+				0.14
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.01,
+			"mirror": true
+		},
+		{
+			"name": "tow_eye",
+			"type": "obox",
+			"c": [
+				0.6,
+				2.75,
+				0.65
+			],
+			"size": [
+				0.1,
+				0.08,
+				0.14
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.01,
+			"mirror": true
+		},
+		{
+			"name": "spare_link",
+			"type": "obox",
+			"c": [
+				1.2,
+				2.45,
+				1.219
+			],
+			"size": [
+				0.28,
+				0.12,
+				0.05
+			],
+			"rot": [
+				-6.28,
+				0,
+				0
+			],
+			"paint": "track_steel",
+			"bevel": 0.008
+		},
+		{
+			"name": "spare_link",
+			"type": "obox",
+			"c": [
+				1.2,
+				2.31,
+				1.235
+			],
+			"size": [
+				0.28,
+				0.12,
+				0.05
+			],
+			"rot": [
+				-6.28,
+				0,
+				0
+			],
+			"paint": "track_steel",
+			"bevel": 0.008
+		},
+		{
+			"name": "spare_link",
+			"type": "obox",
+			"c": [
+				1.2,
+				2.17,
+				1.25
+			],
+			"size": [
+				0.28,
+				0.12,
+				0.05
+			],
+			"rot": [
+				-6.28,
+				0,
+				0
+			],
+			"paint": "track_steel",
+			"bevel": 0.008
+		},
+		{
+			"name": "spare_link",
+			"type": "obox",
+			"c": [
+				1.2,
+				2.03,
+				1.266
+			],
+			"size": [
+				0.28,
+				0.12,
+				0.05
+			],
+			"rot": [
+				-6.28,
+				0,
+				0
+			],
+			"paint": "track_steel",
+			"bevel": 0.008
+		},
+		{
+			"name": "guard_toolbox",
+			"_doc": "stowage box on the left front guard (top view)",
+			"type": "obox",
+			"c": [
+				-1.2,
+				2.15,
+				1.265
+			],
+			"size": [
+				0.28,
+				0.55,
+				0.1
+			],
+			"rot": [
+				-6.3,
+				0,
+				0
+			],
+			"bevel": 0.015
+		},
+		{
+			"name": "engine_hatch",
+			"_doc": "engine access hatch with handle (top view y -1.05..-1.60, x +-0.33)",
+			"type": "obox",
+			"c": [
+				0,
+				-1.33,
+				1.482
+			],
+			"size": [
+				0.66,
+				0.55,
+				0.025
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.006
+		},
+		{
+			"name": "deck_lid",
+			"_doc": "side lids on the engine deck (top view y -0.95..-1.60, x 0.42..0.85)",
+			"type": "obox",
+			"c": [
+				-0.63,
+				-1.28,
+				1.48
+			],
+			"size": [
+				0.4,
+				0.62,
+				0.02
+			],
+			"bevel": 0.006
+		},
+		{
+			"name": "deck_lid",
+			"_doc": "side lids on the engine deck (top view y -0.95..-1.60, x 0.42..0.85)",
+			"type": "obox",
+			"c": [
+				0.63,
+				-1.28,
+				1.48
+			],
+			"size": [
+				0.4,
+				0.62,
+				0.02
+			],
+			"bevel": 0.006
+		},
+		{
+			"name": "rear_louvre_bed",
+			"type": "obox",
+			"c": [
+				0,
+				-2.25,
+				1.308
+			],
+			"size": [
+				1.3,
+				0.8,
+				0.01
+			],
+			"rot": [
+				15.45,
+				0,
+				0
+			],
+			"paint": "grille"
+		},
+		{
+			"name": "rear_louvre",
+			"type": "obox",
+			"c": [
+				-0.56,
+				-2.25,
+				1.33
+			],
+			"size": [
+				0.12,
+				0.76,
+				0.04
+			],
+			"rot": [
+				15.45,
+				0,
+				0
+			],
+			"bevel": 0.008
+		},
+		{
+			"name": "rear_louvre",
+			"type": "obox",
+			"c": [
+				-0.4,
+				-2.25,
+				1.33
+			],
+			"size": [
+				0.12,
+				0.76,
+				0.04
+			],
+			"rot": [
+				15.45,
+				0,
+				0
+			],
+			"bevel": 0.008
+		},
+		{
+			"name": "rear_louvre",
+			"type": "obox",
+			"c": [
+				-0.24,
+				-2.25,
+				1.33
+			],
+			"size": [
+				0.12,
+				0.76,
+				0.04
+			],
+			"rot": [
+				15.45,
+				0,
+				0
+			],
+			"bevel": 0.008
+		},
+		{
+			"name": "rear_louvre",
+			"type": "obox",
+			"c": [
+				-0.08,
+				-2.25,
+				1.33
+			],
+			"size": [
+				0.12,
+				0.76,
+				0.04
+			],
+			"rot": [
+				15.45,
+				0,
+				0
+			],
+			"bevel": 0.008
+		},
+		{
+			"name": "rear_louvre",
+			"type": "obox",
+			"c": [
+				0.08,
+				-2.25,
+				1.33
+			],
+			"size": [
+				0.12,
+				0.76,
+				0.04
+			],
+			"rot": [
+				15.45,
+				0,
+				0
+			],
+			"bevel": 0.008
+		},
+		{
+			"name": "rear_louvre",
+			"type": "obox",
+			"c": [
+				0.24,
+				-2.25,
+				1.33
+			],
+			"size": [
+				0.12,
+				0.76,
+				0.04
+			],
+			"rot": [
+				15.45,
+				0,
+				0
+			],
+			"bevel": 0.008
+		},
+		{
+			"name": "rear_louvre",
+			"type": "obox",
+			"c": [
+				0.4,
+				-2.25,
+				1.33
+			],
+			"size": [
+				0.12,
+				0.76,
+				0.04
+			],
+			"rot": [
+				15.45,
+				0,
+				0
+			],
+			"bevel": 0.008
+		},
+		{
+			"name": "rear_louvre",
+			"type": "obox",
+			"c": [
+				0.56,
+				-2.25,
+				1.33
+			],
+			"size": [
+				0.12,
+				0.76,
+				0.04
+			],
+			"rot": [
+				15.45,
+				0,
+				0
+			],
+			"bevel": 0.008
+		},
+		{
+			"name": "exhaust_pipe",
+			"type": "cyl",
+			"p0": [
+				0.62,
+				-1.95,
+				1.36
+			],
+			"p1": [
+				0.62,
+				-1.95,
+				1.43
+			],
+			"r": 0.06,
+			"segs": 8,
+			"paint": "exhaust_rust",
+			"mirror": true
+		},
+		{
+			"name": "exhaust_pipe",
+			"type": "cyl",
+			"p0": [
+				0.62,
+				-1.95,
+				1.43
+			],
+			"p1": [
+				0.9,
+				-1.95,
+				1.43
+			],
+			"r": 0.06,
+			"segs": 8,
+			"paint": "exhaust_rust",
+			"mirror": true
+		},
+		{
+			"name": "exhaust_pipe",
+			"type": "cyl",
+			"p0": [
+				0.9,
+				-1.95,
+				1.43
+			],
+			"p1": [
+				1.03,
+				-1.99,
+				1.42
+			],
+			"r": 0.06,
+			"segs": 8,
+			"paint": "exhaust_rust",
+			"mirror": true
+		},
+		{
+			"name": "exhaust_pipe",
+			"type": "cyl",
+			"p0": [
+				1.03,
+				-1.99,
+				1.42
+			],
+			"p1": [
+				1.12,
+				-2.08,
+				1.41
+			],
+			"r": 0.06,
+			"segs": 8,
+			"paint": "exhaust_rust",
+			"mirror": true
+		},
+		{
+			"name": "exhaust_pipe",
+			"type": "cyl",
+			"p0": [
+				1.12,
+				-2.08,
+				1.41
+			],
+			"p1": [
+				1.16,
+				-2.2,
+				1.4
+			],
+			"r": 0.06,
+			"segs": 8,
+			"paint": "exhaust_rust",
+			"mirror": true
+		},
+		{
+			"name": "exhaust_pipe",
+			"type": "cyl",
+			"p0": [
+				1.16,
+				-2.2,
+				1.4
+			],
+			"p1": [
+				1.17,
+				-2.32,
+				1.38
+			],
+			"r": 0.06,
+			"segs": 8,
+			"paint": "exhaust_rust",
+			"mirror": true
+		},
+		{
+			"name": "rear_louvre_box",
+			"_doc": "louvred top of the rear plate (Bovington rear photo: horizontal slats across the upper rear; rear view z 1.00..1.22)",
+			"type": "obox",
+			"c": [
+				0,
+				-2.93,
+				1.1
+			],
+			"size": [
+				1.6,
+				0.08,
+				0.22
+			],
+			"rot": [
+				-25,
+				0,
+				0
+			],
+			"paint": "grille"
+		},
+		{
+			"name": "rear_louvre_slat",
+			"type": "obox",
+			"c": [
+				0,
+				-2.955,
+				1.015
+			],
+			"size": [
+				1.62,
+				0.05,
+				0.022
+			],
+			"rot": [
+				-25,
+				0,
+				0
+			]
+		},
+		{
+			"name": "rear_louvre_slat",
+			"type": "obox",
+			"c": [
+				0,
+				-2.942,
+				1.07
+			],
+			"size": [
+				1.62,
+				0.05,
+				0.022
+			],
+			"rot": [
+				-25,
+				0,
+				0
+			]
+		},
+		{
+			"name": "rear_louvre_slat",
+			"type": "obox",
+			"c": [
+				0,
+				-2.929,
+				1.125
+			],
+			"size": [
+				1.62,
+				0.05,
+				0.022
+			],
+			"rot": [
+				-25,
+				0,
+				0
+			]
+		},
+		{
+			"name": "rear_louvre_slat",
+			"type": "obox",
+			"c": [
+				0,
+				-2.916,
+				1.18
+			],
+			"size": [
+				1.62,
+				0.05,
+				0.022
+			],
+			"rot": [
+				-25,
+				0,
+				0
+			]
+		},
+		{
+			"name": "rear_plate_hatch",
+			"_doc": "central access plate on the rear plate (rear view x +-0.15, z 0.62..0.95)",
+			"type": "obox",
+			"c": [
+				0,
+				-2.935,
+				0.78
+			],
+			"size": [
+				0.3,
+				0.04,
+				0.32
+			],
+			"rot": [
+				-8,
+				0,
+				0
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.008
+		},
+		{
+			"name": "rear_tow_eye",
+			"type": "obox",
+			"c": [
+				0.78,
+				-2.93,
+				0.72
+			],
+			"size": [
+				0.1,
+				0.1,
+				0.18
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.01,
+			"mirror": true
+		}
+	],
+	"turret": [
+		{
+			"name": "shell",
+			"_doc": "designed by the game (garage-only, ADR 0017 designed part): long, low superstructure of bolted rolled plates over the fighting compartment (front 45 deg, sides 24, rear 15; cheek and rear chamfers); plates go down to z 1.44 inside the hull roof and the bins' inner slope (joint = plate on hull, no gap); roof 0.54 above the ring",
+			"type": "convex",
+			"mirror_points": true,
+			"points": [
+				[
+					0.62,
+					0.99,
+					2.08
+				],
+				[
+					0.84,
+					0.8,
+					2.08
+				],
+				[
+					0.84,
+					-0.6,
+					2.08
+				],
+				[
+					0.74,
+					-0.7,
+					2.08
+				],
+				[
+					0.92,
+					1.57,
+					1.44
+				],
+				[
+					1.1,
+					1.22,
+					1.44
+				],
+				[
+					1.1,
+					-0.76,
+					1.44
+				],
+				[
+					1.0,
+					-0.86,
+					1.44
+				]
+			],
+			"bevel": 0.015
+		},
+		{
+			"name": "gun_shield",
+			"_doc": "designed by the game (garage-only, ADR 0017 designed part): simple welded gun shield (box with chamfered edges, bolted face) left of the driver's hood, standing on the front deck; face 8 cm ahead of the trunnion so light to heavy mantlets sit on it",
+			"type": "convex",
+			"points": [
+				[
+					-0.64,
+					1.72,
+					2.07
+				],
+				[
+					0.04,
+					1.72,
+					2.07
+				],
+				[
+					-0.64,
+					1.72,
+					1.31
+				],
+				[
+					0.04,
+					1.72,
+					1.31
+				],
+				[
+					-0.7,
+					1.66,
+					2.07
+				],
+				[
+					0.1,
+					1.66,
+					2.07
+				],
+				[
+					-0.7,
+					1.66,
+					1.31
+				],
+				[
+					0.1,
+					1.66,
+					1.31
+				],
+				[
+					-0.7,
+					1.1,
+					2.07
+				],
+				[
+					0.1,
+					1.1,
+					2.07
+				],
+				[
+					-0.7,
+					1.1,
+					1.46
+				],
+				[
+					0.1,
+					1.1,
+					1.46
+				],
+				[
+					-0.7,
+					1.4,
+					1.31
+				],
+				[
+					0.1,
+					1.4,
+					1.31
+				]
+			],
+			"bevel": 0.012
+		},
+		{
+			"name": "gun_opening",
+			"type": "obox",
+			"c": [
+				-0.3,
+				1.722,
+				1.87
+			],
+			"size": [
+				0.4,
+				0.006,
+				0.3
+			],
+			"paint": "grille",
+			"edge_wear": false
+		},
+		{
+			"name": "shield_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.6,
+				1.724,
+				1.44
+			],
+			"dir": [
+				0.0,
+				-1.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "shield_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.6,
+				1.724,
+				1.62
+			],
+			"dir": [
+				0.0,
+				-1.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "shield_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.6,
+				1.724,
+				1.8
+			],
+			"dir": [
+				0.0,
+				-1.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "shield_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.6,
+				1.724,
+				1.98
+			],
+			"dir": [
+				0.0,
+				-1.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "shield_bolt",
+			"type": "lathe",
+			"p0": [
+				0.0,
+				1.724,
+				1.44
+			],
+			"dir": [
+				0.0,
+				-1.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "shield_bolt",
+			"type": "lathe",
+			"p0": [
+				0.0,
+				1.724,
+				1.62
+			],
+			"dir": [
+				0.0,
+				-1.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "shield_bolt",
+			"type": "lathe",
+			"p0": [
+				0.0,
+				1.724,
+				1.8
+			],
+			"dir": [
+				0.0,
+				-1.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "shield_bolt",
+			"type": "lathe",
+			"p0": [
+				0.0,
+				1.724,
+				1.98
+			],
+			"dir": [
+				0.0,
+				-1.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "front_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.55,
+				1.0206,
+				2.0403
+			],
+			"dir": [
+				0.0,
+				0.741,
+				0.6715
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "front_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.3667,
+				1.0206,
+				2.0403
+			],
+			"dir": [
+				0.0,
+				0.741,
+				0.6715
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "front_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.1833,
+				1.0206,
+				2.0403
+			],
+			"dir": [
+				0.0,
+				0.741,
+				0.6715
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "front_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.0,
+				1.0206,
+				2.0403
+			],
+			"dir": [
+				0.0,
+				0.741,
+				0.6715
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "front_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.1833,
+				1.0206,
+				2.0403
+			],
+			"dir": [
+				0.0,
+				0.741,
+				0.6715
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "front_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.3667,
+				1.0206,
+				2.0403
+			],
+			"dir": [
+				0.0,
+				0.741,
+				0.6715
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "front_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.55,
+				1.0206,
+				2.0403
+			],
+			"dir": [
+				0.0,
+				0.741,
+				0.6715
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "spare_link",
+			"type": "convex",
+			"points": [
+				[
+					0.63,
+					1.5106,
+					1.5055
+				],
+				[
+					0.63,
+					1.5328,
+					1.5257
+				],
+				[
+					0.63,
+					1.43,
+					1.5945
+				],
+				[
+					0.63,
+					1.4523,
+					1.6146
+				],
+				[
+					0.33,
+					1.5106,
+					1.5055
+				],
+				[
+					0.33,
+					1.5328,
+					1.5257
+				],
+				[
+					0.33,
+					1.43,
+					1.5945
+				],
+				[
+					0.33,
+					1.4523,
+					1.6146
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "spare_link_horn",
+			"type": "convex",
+			"points": [
+				[
+					0.515,
+					1.5362,
+					1.522
+				],
+				[
+					0.515,
+					1.551,
+					1.5354
+				],
+				[
+					0.515,
+					1.4489,
+					1.6183
+				],
+				[
+					0.515,
+					1.4637,
+					1.6317
+				],
+				[
+					0.445,
+					1.5362,
+					1.522
+				],
+				[
+					0.445,
+					1.551,
+					1.5354
+				],
+				[
+					0.445,
+					1.4489,
+					1.6183
+				],
+				[
+					0.445,
+					1.4637,
+					1.6317
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "spare_link",
+			"type": "convex",
+			"points": [
+				[
+					0.63,
+					1.3928,
+					1.6355
+				],
+				[
+					0.63,
+					1.415,
+					1.6557
+				],
+				[
+					0.63,
+					1.3122,
+					1.7245
+				],
+				[
+					0.63,
+					1.3344,
+					1.7446
+				],
+				[
+					0.33,
+					1.3928,
+					1.6355
+				],
+				[
+					0.33,
+					1.415,
+					1.6557
+				],
+				[
+					0.33,
+					1.3122,
+					1.7245
+				],
+				[
+					0.33,
+					1.3344,
+					1.7446
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "spare_link_horn",
+			"type": "convex",
+			"points": [
+				[
+					0.515,
+					1.4184,
+					1.652
+				],
+				[
+					0.515,
+					1.4332,
+					1.6654
+				],
+				[
+					0.515,
+					1.3311,
+					1.7483
+				],
+				[
+					0.515,
+					1.3459,
+					1.7617
+				],
+				[
+					0.445,
+					1.4184,
+					1.652
+				],
+				[
+					0.445,
+					1.4332,
+					1.6654
+				],
+				[
+					0.445,
+					1.3311,
+					1.7483
+				],
+				[
+					0.445,
+					1.3459,
+					1.7617
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "spare_link",
+			"type": "convex",
+			"points": [
+				[
+					0.63,
+					1.275,
+					1.7655
+				],
+				[
+					0.63,
+					1.2972,
+					1.7857
+				],
+				[
+					0.63,
+					1.1944,
+					1.8545
+				],
+				[
+					0.63,
+					1.2166,
+					1.8746
+				],
+				[
+					0.33,
+					1.275,
+					1.7655
+				],
+				[
+					0.33,
+					1.2972,
+					1.7857
+				],
+				[
+					0.33,
+					1.1944,
+					1.8545
+				],
+				[
+					0.33,
+					1.2166,
+					1.8746
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "spare_link_horn",
+			"type": "convex",
+			"points": [
+				[
+					0.515,
+					1.3006,
+					1.782
+				],
+				[
+					0.515,
+					1.3154,
+					1.7954
+				],
+				[
+					0.515,
+					1.2133,
+					1.8783
+				],
+				[
+					0.515,
+					1.2281,
+					1.8917
+				],
+				[
+					0.445,
+					1.3006,
+					1.782
+				],
+				[
+					0.445,
+					1.3154,
+					1.7954
+				],
+				[
+					0.445,
+					1.2133,
+					1.8783
+				],
+				[
+					0.445,
+					1.2281,
+					1.8917
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "spare_link_bar",
+			"type": "convex",
+			"points": [
+				[
+					0.5,
+					1.5002,
+					1.517
+				],
+				[
+					0.5,
+					1.5336,
+					1.5472
+				],
+				[
+					0.5,
+					1.2048,
+					1.843
+				],
+				[
+					0.5,
+					1.2381,
+					1.8732
+				],
+				[
+					0.46,
+					1.5002,
+					1.517
+				],
+				[
+					0.46,
+					1.5336,
+					1.5472
+				],
+				[
+					0.46,
+					1.2048,
+					1.843
+				],
+				[
+					0.46,
+					1.2381,
+					1.8732
+				]
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "front_lifting_eye",
+			"type": "convex",
+			"points": [
+				[
+					0.755,
+					1.1595,
+					1.893
+				],
+				[
+					0.755,
+					1.204,
+					1.9332
+				],
+				[
+					0.755,
+					1.0924,
+					1.967
+				],
+				[
+					0.755,
+					1.1368,
+					2.0073
+				],
+				[
+					0.725,
+					1.1595,
+					1.893
+				],
+				[
+					0.725,
+					1.204,
+					1.9332
+				],
+				[
+					0.725,
+					1.0924,
+					1.967
+				],
+				[
+					0.725,
+					1.1368,
+					2.0073
+				]
+			],
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "front_lifting_eye",
+			"type": "convex",
+			"points": [
+				[
+					0.015,
+					1.1595,
+					1.893
+				],
+				[
+					0.015,
+					1.204,
+					1.9332
+				],
+				[
+					0.015,
+					1.0924,
+					1.967
+				],
+				[
+					0.015,
+					1.1368,
+					2.0073
+				],
+				[
+					-0.015,
+					1.1595,
+					1.893
+				],
+				[
+					-0.015,
+					1.204,
+					1.9332
+				],
+				[
+					-0.015,
+					1.0924,
+					1.967
+				],
+				[
+					-0.015,
+					1.1368,
+					2.0073
+				]
+			],
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "cmd_hatch",
+			"type": "obox",
+			"c": [
+				-0.38,
+				-0.12,
+				2.1
+			],
+			"size": [
+				0.52,
+				0.52,
+				0.04
+			],
+			"bevel": 0.01,
+			"paint": "olive_drab_dark"
+		},
+		{
+			"name": "cmd_hatch_seam",
+			"type": "obox",
+			"c": [
+				-0.38,
+				-0.12,
+				2.121
+			],
+			"size": [
+				0.025,
+				0.52,
+				0.006
+			],
+			"paint": "grille",
+			"edge_wear": false
+		},
+		{
+			"name": "cmd_hatch_hinge",
+			"type": "cyl",
+			"p0": [
+				-0.62,
+				-0.4,
+				2.11
+			],
+			"p1": [
+				-0.14,
+				-0.4,
+				2.11
+			],
+			"r": 0.025,
+			"segs": 8,
+			"paint": "olive_drab_dark"
+		},
+		{
+			"name": "loader_hatch",
+			"type": "obox",
+			"c": [
+				0.36,
+				-0.2,
+				2.098
+			],
+			"size": [
+				0.42,
+				0.44,
+				0.036
+			],
+			"bevel": 0.01,
+			"paint": "olive_drab_dark"
+		},
+		{
+			"name": "loader_hinge",
+			"type": "cyl",
+			"p0": [
+				0.17,
+				0.04,
+				2.105
+			],
+			"p1": [
+				0.55,
+				0.04,
+				2.105
+			],
+			"r": 0.022,
+			"segs": 8,
+			"paint": "olive_drab_dark"
+		},
+		{
+			"name": "vent",
+			"type": "cyl",
+			"p0": [
+				0.1,
+				0.36,
+				2.0700000000000003
+			],
+			"p1": [
+				0.1,
+				0.36,
+				2.15
+			],
+			"r": 0.1,
+			"segs": 12,
+			"paint": "olive_drab_dark"
+		},
+		{
+			"name": "vent_cap",
+			"type": "cyl",
+			"p0": [
+				0.1,
+				0.36,
+				2.15
+			],
+			"p1": [
+				0.1,
+				0.36,
+				2.17
+			],
+			"r": 0.12,
+			"segs": 12,
+			"paint": "olive_drab_dark"
+		},
+		{
+			"name": "aerial_base",
+			"type": "cyl",
+			"p0": [
+				-0.62,
+				-0.52,
+				2.0700000000000003
+			],
+			"p1": [
+				-0.62,
+				-0.52,
+				2.16
+			],
+			"r": 0.04,
+			"segs": 8,
+			"paint": "steel_dark"
+		},
+		{
+			"name": "aerial",
+			"type": "cyl",
+			"p0": [
+				-0.62,
+				-0.52,
+				2.16
+			],
+			"p1": [
+				-0.62,
+				-0.52,
+				3.5300000000000002
+			],
+			"r": 0.007,
+			"segs": 4,
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "periscope",
+			"type": "obox",
+			"c": [
+				-0.5,
+				0.76,
+				2.125
+			],
+			"size": [
+				0.2,
+				0.13,
+				0.09
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.008
+		},
+		{
+			"name": "periscope_glass",
+			"type": "obox",
+			"c": [
+				-0.5,
+				0.827,
+				2.1350000000000002
+			],
+			"size": [
+				0.15,
+				0.006,
+				0.04
+			],
+			"paint": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "periscope_hood",
+			"type": "obox",
+			"c": [
+				-0.5,
+				0.8,
+				2.18
+			],
+			"size": [
+				0.22,
+				0.1,
+				0.016
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "periscope",
+			"type": "obox",
+			"c": [
+				0.42,
+				0.76,
+				2.125
+			],
+			"size": [
+				0.2,
+				0.13,
+				0.09
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.008
+		},
+		{
+			"name": "periscope_glass",
+			"type": "obox",
+			"c": [
+				0.42,
+				0.827,
+				2.1350000000000002
+			],
+			"size": [
+				0.15,
+				0.006,
+				0.04
+			],
+			"paint": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "periscope_hood",
+			"type": "obox",
+			"c": [
+				0.42,
+				0.8,
+				2.18
+			],
+			"size": [
+				0.22,
+				0.1,
+				0.016
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.7,
+				-0.62,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.5,
+				-0.62,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.3,
+				-0.62,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.1,
+				-0.62,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.1,
+				-0.62,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.3,
+				-0.62,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.5,
+				-0.62,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.7,
+				-0.62,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.52,
+				0.92,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.312,
+				0.92,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.104,
+				0.92,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.104,
+				0.92,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.312,
+				0.92,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.52,
+				0.92,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.76,
+				-0.45,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.76,
+				-0.15,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.76,
+				0.15,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.76,
+				0.45,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.76,
+				-0.45,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.76,
+				-0.15,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.76,
+				0.15,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.76,
+				0.45,
+				2.076
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "vision_slit_cover",
+			"type": "convex",
+			"points": [
+				[
+					0.9569,
+					0.53,
+					1.7922
+				],
+				[
+					0.9847,
+					0.53,
+					1.8035
+				],
+				[
+					0.9343,
+					0.53,
+					1.8478
+				],
+				[
+					0.9621,
+					0.53,
+					1.8591
+				],
+				[
+					0.9569,
+					0.71,
+					1.7922
+				],
+				[
+					0.9847,
+					0.71,
+					1.8035
+				],
+				[
+					0.9343,
+					0.71,
+					1.8478
+				],
+				[
+					0.9621,
+					0.71,
+					1.8591
+				]
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.006,
+			"edge_wear": false
+		},
+		{
+			"name": "vision_slit",
+			"type": "convex",
+			"points": [
+				[
+					0.9889,
+					0.56,
+					1.7933
+				],
+				[
+					1.0,
+					0.56,
+					1.7978
+				],
+				[
+					0.9843,
+					0.56,
+					1.8044
+				],
+				[
+					0.9955,
+					0.56,
+					1.8089
+				],
+				[
+					0.9889,
+					0.68,
+					1.7933
+				],
+				[
+					1.0,
+					0.68,
+					1.7978
+				],
+				[
+					0.9843,
+					0.68,
+					1.8044
+				],
+				[
+					0.9955,
+					0.68,
+					1.8089
+				]
+			],
+			"paint": "grille",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.8551,
+				-0.5,
+				2.0322
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.8551,
+				-0.3286,
+				2.0322
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.8551,
+				-0.1571,
+				2.0322
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.8551,
+				0.0143,
+				2.0322
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.8551,
+				0.1857,
+				2.0322
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.8551,
+				0.3571,
+				2.0322
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.8551,
+				0.5286,
+				2.0322
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.8551,
+				0.7,
+				2.0322
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				1.0699,
+				-0.5,
+				1.5033
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				1.0699,
+				-0.3286,
+				1.5033
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				1.0699,
+				-0.1571,
+				1.5033
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				1.0699,
+				0.0143,
+				1.5033
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				1.0699,
+				0.1857,
+				1.5033
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				1.0699,
+				0.3571,
+				1.5033
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				1.0699,
+				0.5286,
+				1.5033
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				1.0699,
+				0.7,
+				1.5033
+			],
+			"dir": [
+				0.9265,
+				-0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "grab_post",
+			"type": "convex",
+			"points": [
+				[
+					1.0,
+					-0.365,
+					1.6861
+				],
+				[
+					1.0556,
+					-0.365,
+					1.7087
+				],
+				[
+					0.9887,
+					-0.365,
+					1.7139
+				],
+				[
+					1.0443,
+					-0.365,
+					1.7365
+				],
+				[
+					1.0,
+					-0.335,
+					1.6861
+				],
+				[
+					1.0556,
+					-0.335,
+					1.7087
+				],
+				[
+					0.9887,
+					-0.335,
+					1.7139
+				],
+				[
+					1.0443,
+					-0.335,
+					1.7365
+				]
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "grab_post",
+			"type": "convex",
+			"points": [
+				[
+					1.0,
+					0.035,
+					1.6861
+				],
+				[
+					1.0556,
+					0.035,
+					1.7087
+				],
+				[
+					0.9887,
+					0.035,
+					1.7139
+				],
+				[
+					1.0443,
+					0.035,
+					1.7365
+				],
+				[
+					1.0,
+					0.065,
+					1.6861
+				],
+				[
+					1.0556,
+					0.065,
+					1.7087
+				],
+				[
+					0.9887,
+					0.065,
+					1.7139
+				],
+				[
+					1.0443,
+					0.065,
+					1.7365
+				]
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "grab_rail",
+			"type": "convex",
+			"points": [
+				[
+					1.0454,
+					-0.365,
+					1.7072
+				],
+				[
+					1.0686,
+					-0.365,
+					1.7166
+				],
+				[
+					1.036,
+					-0.365,
+					1.7304
+				],
+				[
+					1.0592,
+					-0.365,
+					1.7398
+				],
+				[
+					1.0454,
+					0.065,
+					1.7072
+				],
+				[
+					1.0686,
+					0.065,
+					1.7166
+				],
+				[
+					1.036,
+					0.065,
+					1.7304
+				],
+				[
+					1.0592,
+					0.065,
+					1.7398
+				]
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "vision_slit_cover",
+			"type": "convex",
+			"points": [
+				[
+					-0.9569,
+					0.71,
+					1.7922
+				],
+				[
+					-0.9847,
+					0.71,
+					1.8035
+				],
+				[
+					-0.9343,
+					0.71,
+					1.8478
+				],
+				[
+					-0.9621,
+					0.71,
+					1.8591
+				],
+				[
+					-0.9569,
+					0.53,
+					1.7922
+				],
+				[
+					-0.9847,
+					0.53,
+					1.8035
+				],
+				[
+					-0.9343,
+					0.53,
+					1.8478
+				],
+				[
+					-0.9621,
+					0.53,
+					1.8591
+				]
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.006,
+			"edge_wear": false
+		},
+		{
+			"name": "vision_slit",
+			"type": "convex",
+			"points": [
+				[
+					-0.9889,
+					0.68,
+					1.7933
+				],
+				[
+					-1.0,
+					0.68,
+					1.7978
+				],
+				[
+					-0.9843,
+					0.68,
+					1.8044
+				],
+				[
+					-0.9955,
+					0.68,
+					1.8089
+				],
+				[
+					-0.9889,
+					0.56,
+					1.7933
+				],
+				[
+					-1.0,
+					0.56,
+					1.7978
+				],
+				[
+					-0.9843,
+					0.56,
+					1.8044
+				],
+				[
+					-0.9955,
+					0.56,
+					1.8089
+				]
+			],
+			"paint": "grille",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.8551,
+				0.5,
+				2.0322
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.8551,
+				0.3286,
+				2.0322
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.8551,
+				0.1571,
+				2.0322
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.8551,
+				-0.0143,
+				2.0322
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.8551,
+				-0.1857,
+				2.0322
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.8551,
+				-0.3571,
+				2.0322
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.8551,
+				-0.5286,
+				2.0322
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.8551,
+				-0.7,
+				2.0322
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				-1.0699,
+				0.5,
+				1.5033
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				-1.0699,
+				0.3286,
+				1.5033
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				-1.0699,
+				0.1571,
+				1.5033
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				-1.0699,
+				-0.0143,
+				1.5033
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				-1.0699,
+				-0.1857,
+				1.5033
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				-1.0699,
+				-0.3571,
+				1.5033
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				-1.0699,
+				-0.5286,
+				1.5033
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "side_foot_bolt",
+			"type": "lathe",
+			"p0": [
+				-1.0699,
+				-0.7,
+				1.5033
+			],
+			"dir": [
+				-0.9265,
+				0.0,
+				0.3764
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "grab_post",
+			"type": "convex",
+			"points": [
+				[
+					-1.0,
+					-0.335,
+					1.6861
+				],
+				[
+					-1.0556,
+					-0.335,
+					1.7087
+				],
+				[
+					-0.9887,
+					-0.335,
+					1.7139
+				],
+				[
+					-1.0443,
+					-0.335,
+					1.7365
+				],
+				[
+					-1.0,
+					-0.365,
+					1.6861
+				],
+				[
+					-1.0556,
+					-0.365,
+					1.7087
+				],
+				[
+					-0.9887,
+					-0.365,
+					1.7139
+				],
+				[
+					-1.0443,
+					-0.365,
+					1.7365
+				]
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "grab_post",
+			"type": "convex",
+			"points": [
+				[
+					-1.0,
+					0.065,
+					1.6861
+				],
+				[
+					-1.0556,
+					0.065,
+					1.7087
+				],
+				[
+					-0.9887,
+					0.065,
+					1.7139
+				],
+				[
+					-1.0443,
+					0.065,
+					1.7365
+				],
+				[
+					-1.0,
+					0.035,
+					1.6861
+				],
+				[
+					-1.0556,
+					0.035,
+					1.7087
+				],
+				[
+					-0.9887,
+					0.035,
+					1.7139
+				],
+				[
+					-1.0443,
+					0.035,
+					1.7365
+				]
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "grab_rail",
+			"type": "convex",
+			"points": [
+				[
+					-1.0454,
+					0.065,
+					1.7072
+				],
+				[
+					-1.0686,
+					0.065,
+					1.7166
+				],
+				[
+					-1.036,
+					0.065,
+					1.7304
+				],
+				[
+					-1.0592,
+					0.065,
+					1.7398
+				],
+				[
+					-1.0454,
+					-0.365,
+					1.7072
+				],
+				[
+					-1.0686,
+					-0.365,
+					1.7166
+				],
+				[
+					-1.036,
+					-0.365,
+					1.7304
+				],
+				[
+					-1.0592,
+					-0.365,
+					1.7398
+				]
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin",
+			"_doc": "designed by the game (garage-only, ADR 0017 designed part): stowage bin on the superstructure rear (the crusader turret bin's place)",
+			"type": "convex",
+			"points": [
+				[
+					-0.56,
+					-0.8,
+					1.62
+				],
+				[
+					0.56,
+					-0.8,
+					1.62
+				],
+				[
+					-0.56,
+					-0.7,
+					1.95
+				],
+				[
+					0.56,
+					-0.7,
+					1.95
+				],
+				[
+					-0.56,
+					-1.14,
+					1.62
+				],
+				[
+					0.56,
+					-1.14,
+					1.62
+				],
+				[
+					-0.56,
+					-1.14,
+					1.93
+				],
+				[
+					0.56,
+					-1.14,
+					1.93
+				]
+			],
+			"bevel": 0.012
+		},
+		{
+			"name": "rear_bin_lid",
+			"type": "obox",
+			"c": [
+				0,
+				-1.143,
+				1.88
+			],
+			"size": [
+				1.08,
+				0.008,
+				0.012
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin_hasp",
+			"type": "obox",
+			"c": [
+				-0.3,
+				-1.148,
+				1.84
+			],
+			"size": [
+				0.06,
+				0.014,
+				0.08
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin_hasp",
+			"type": "obox",
+			"c": [
+				0.3,
+				-1.148,
+				1.84
+			],
+			"size": [
+				0.06,
+				0.014,
+				0.08
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin_bracket",
+			"type": "obox",
+			"c": [
+				-0.42,
+				-0.95,
+				1.58
+			],
+			"size": [
+				0.04,
+				0.34,
+				0.06
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin_bracket",
+			"type": "obox",
+			"c": [
+				0.42,
+				-0.95,
+				1.58
+			],
+			"size": [
+				0.04,
+				0.34,
+				0.06
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "pistol_port",
+			"type": "lathe",
+			"p0": [
+				0.72,
+				-0.78,
+				1.76
+			],
+			"dir": [
+				0.0,
+				-0.9701,
+				0.2425
+			],
+			"segs": 10,
+			"profile": [
+				[
+					0.08,
+					0.0
+				],
+				[
+					0.08,
+					0.03
+				],
+				[
+					0.055,
+					0.045
+				]
+			],
+			"cap1": "olive_drab_dark"
+		},
+		{
+			"name": "rear_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.62,
+				-0.7082,
+				2.0305
+			],
+			"dir": [
+				0.0,
+				-0.9701,
+				0.2425
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.4133,
+				-0.7082,
+				2.0305
+			],
+			"dir": [
+				0.0,
+				-0.9701,
+				0.2425
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				-0.2067,
+				-0.7082,
+				2.0305
+			],
+			"dir": [
+				0.0,
+				-0.9701,
+				0.2425
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.0,
+				-0.7082,
+				2.0305
+			],
+			"dir": [
+				0.0,
+				-0.9701,
+				0.2425
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.2067,
+				-0.7082,
+				2.0305
+			],
+			"dir": [
+				0.0,
+				-0.9701,
+				0.2425
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.4133,
+				-0.7082,
+				2.0305
+			],
+			"dir": [
+				0.0,
+				-0.9701,
+				0.2425
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_roof_bolt",
+			"type": "lathe",
+			"p0": [
+				0.62,
+				-0.7082,
+				2.0305
+			],
+			"dir": [
+				0.0,
+				-0.9701,
+				0.2425
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.018000000000000002
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		}
+	],
+	"gun": {
+		"_doc": "the crusader 6-pdr block moved to the casemate mount (x -0.30, trunnion y 1.64, axis 1.87): the garage replaces it with the chosen gun",
+		"segs": 12,
+		"paints": [
+			"olive_drab",
+			"olive_drab",
+			"olive_drab",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"metal_worn",
+			"metal_worn",
+			"metal_worn"
+		],
+		"cap1": "grille",
+		"profile": [
+			[
+				1.56,
+				0.085
+			],
+			[
+				1.86,
+				0.085
+			],
+			[
+				1.86,
+				0.07
+			],
+			[
+				1.99,
+				0.07
+			],
+			[
+				1.99,
+				0.056
+			],
+			[
+				3.17,
+				0.052
+			],
+			[
+				3.17,
+				0.075
+			],
+			[
+				3.36,
+				0.075
+			],
+			[
+				3.36,
+				0.03
+			]
+		],
+		"parts": [
+			{
+				"name": "inner_mantlet",
+				"_doc": "internal mantlet block inside the front-plate opening, curved about the trunnion (r 0.16); elevates with the gun (photos: Bovington)",
+				"type": "prism_x",
+				"x": [
+					-0.6599999999999999,
+					-0.09999999999999998
+				],
+				"profile_yz": [
+					[
+						1.66,
+						1.76
+					],
+					[
+						1.7589,
+						1.7629
+					],
+					[
+						1.7813,
+						1.7949
+					],
+					[
+						1.7952,
+						1.8313
+					],
+					[
+						1.8,
+						1.87
+					],
+					[
+						1.7952,
+						1.9087
+					],
+					[
+						1.7813,
+						1.9451
+					],
+					[
+						1.7589,
+						1.9771
+					],
+					[
+						1.66,
+						1.98
+					]
+				],
+				"bevel": 0.012
+			},
+			{
+				"name": "coax_boss",
+				"type": "cyl",
+				"p0": [
+					-0.55,
+					1.79,
+					1.955
+				],
+				"p1": [
+					-0.55,
+					1.85,
+					1.955
+				],
+				"r": 0.035,
+				"segs": 8,
+				"paint": "olive_drab_dark"
+			},
+			{
+				"name": "coax_besa",
+				"_doc": "7.92 mm Besa coax, left of the gun (front view; photos)",
+				"type": "cyl",
+				"p0": [
+					-0.55,
+					1.85,
+					1.955
+				],
+				"p1": [
+					-0.55,
+					1.99,
+					1.955
+				],
+				"r": 0.016,
+				"segs": 6,
+				"paint": "steel_dark"
+			},
+			{
+				"name": "sight_aperture",
+				"type": "obox",
+				"c": [
+					-0.4,
+					1.795,
+					1.99
+				],
+				"size": [
+					0.07,
+					0.03,
+					0.05
+				],
+				"paint": "glass"
+			}
+		]
+	},
+	"running_gear": {
+		"_doc": "Christie suspension: five big road wheels per side (side view centres, tyre d 0.81 = published 32 in), twin discs with rubber tyres and the guide-horn gap between them, no return rollers (the top run lies on the wheels), front idler, rear sprocket. Track 0.26 wide (front view x 1.11..1.37), link pitch 0.124 (drawn guide teeth)",
+		"track": {
+			"x": [
+				1.11,
+				1.37
+			],
+			"thickness": 0.075,
+			"link_pitch": 0.124,
+			"points": 120,
+			"sag": 0.0,
+			"faces": [
+				0,
+				1,
+				2
+			],
+			"grouser": {
+				"len": 0.08,
+				"h": [
+					0.04,
+					0.02
+				],
+				"inset": 0.02,
+				"skip_inner_cap": true
+			},
+			"horn": {
+				"x": [],
+				"w": 0.05,
+				"len": 0.08,
+				"h": 0.08,
+				"min_up": 0.85
+			}
+		},
+		"loop_circles": [
+			[
+				2.58,
+				0.63,
+				0.25
+			],
+			[
+				1.617,
+				0.48,
+				0.405
+			],
+			[
+				0.715,
+				0.48,
+				0.405
+			],
+			[
+				-0.163,
+				0.48,
+				0.405
+			],
+			[
+				-1.02,
+				0.48,
+				0.405
+			],
+			[
+				-1.91,
+				0.48,
+				0.405
+			],
+			[
+				-2.72,
+				0.63,
+				0.27
+			]
+		],
+		"sprocket": {
+			"y": -2.72,
+			"z": 0.63,
+			"track_r": 0.27,
+			"r": 0.31,
+			"root_r": 0.27,
+			"inner_r": 0.12,
+			"teeth": 15,
+			"ring_x": [
+				1.33,
+				1.15
+			],
+			"ring_w": 0.04,
+			"hub_out": 1.36,
+			"segs": 14,
+			"hub_profile": [
+				[
+					0.06,
+					-0.03
+				],
+				[
+					0.14,
+					0.0
+				],
+				[
+					0.17,
+					0.04
+				],
+				[
+					0.17,
+					0.1
+				]
+			]
+		},
+		"idler": {
+			"y": 2.58,
+			"z": 0.63,
+			"r": 0.25
+		},
+		"return_rollers": {
+			"yz": [],
+			"r": 0.0
+		},
+		"wheels": [
+			{
+				"_doc": "road wheels: Christie twin discs, rubber tyres (d 0.81), hub cap; gap between the tyres for the guide horns",
+				"x_out": 1.37,
+				"y": [
+					1.617,
+					0.715,
+					-0.163,
+					-1.02,
+					-1.91
+				],
+				"z": 0.48,
+				"segs": 16,
+				"profile": [
+					[
+						0.1,
+						-0.06
+					],
+					[
+						0.13,
+						-0.03
+					],
+					[
+						0.22,
+						-0.015
+					],
+					[
+						0.26,
+						-0.03
+					],
+					[
+						0.32,
+						-0.01
+					],
+					[
+						0.345,
+						-0.005
+					],
+					[
+						0.405,
+						0.01
+					],
+					[
+						0.405,
+						0.105
+					],
+					[
+						0.34,
+						0.118
+					],
+					[
+						0.405,
+						0.13
+					],
+					[
+						0.405,
+						0.23
+					]
+				],
+				"paints": [
+					"olive_drab",
+					"olive_drab",
+					"olive_drab",
+					"olive_drab",
+					"olive_drab_dark",
+					"rubber",
+					"rubber",
+					"rubber",
+					"rubber",
+					"rubber"
+				]
+			},
+			{
+				"_doc": "front idler (side view centre y 2.58 z 0.63, rim r 0.25)",
+				"x_out": 1.36,
+				"y": [
+					2.58
+				],
+				"z": 0.63,
+				"segs": 14,
+				"profile": [
+					[
+						0.08,
+						-0.04
+					],
+					[
+						0.11,
+						-0.03
+					],
+					[
+						0.15,
+						-0.02
+					],
+					[
+						0.18,
+						-0.02
+					],
+					[
+						0.21,
+						0.0
+					],
+					[
+						0.25,
+						0.015
+					],
+					[
+						0.25,
+						0.22
+					]
+				],
+				"paints": [
+					"olive_drab",
+					"olive_drab",
+					"olive_drab_dark",
+					"olive_drab",
+					"olive_drab",
+					"olive_drab_dark"
+				]
+			}
+		]
+	}
+}

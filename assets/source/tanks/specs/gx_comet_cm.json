@@ -1,0 +1,6005 @@
+{
+	"_doc": "gx_comet_cm: garage-only integrated casemate look on the medium T3 hull (modular garage, ADR 0065; designed by the game, ADR 0017: stylised, period-inspired, not a replica). Hull, guards, bins, running gear and hull details = specs/comet.json (copied by /data/art/work/panzer_lanes/garage_art_complete/gx_allied_cm_medium/tools/make_gx_comet_cm.py, minus the ring band, the raised deck plate and the front roof hatches / periscopes under the superstructure), painted in the US olive drab swatches (the garage's unified Allied olive) instead of the uk: scheme. Turret node = the fixed superstructure (origin on the comet ring point), Gun node = the casemate gun mount (centreline). `data` points at this file: its `shape` block is the casemate's own shape (garage-only, never a sim value).",
+	"id": "gx_comet_cm",
+	"data": "assets/source/tanks/specs/gx_comet_cm.json",
+	"palette": "assets/source/tanks/palette.json",
+	"shading": "soft",
+	"gun_ids": {
+		"_doc": "role -> data gun id (the ONE place to rename a gun id)",
+		"base": "qf77_hv"
+	},
+	"blueprint": {
+		"ring_y": 0.48,
+		"ring_z": 1.61,
+		"gun_axis_z": 1.98,
+		"hull_length": 6.28,
+		"hull_width": 3.16,
+		"hull_roof_z": 1.61,
+		"_note": "designed: ring = the comet ring point (hull roof), gun axis / trunnion = the casemate mount; hull values as comet.json"
+	},
+	"shape": {
+		"_doc": "the casemate's own shape (read by the builder as its data file; garage-only)",
+		"hull": {
+			"height_m": 1.61,
+			"length_m": 6.28,
+			"width_m": 3.16
+		},
+		"turret": {
+			"pivot_offset_m": 0.48,
+			"ring_height_m": 1.61,
+			"height_m": 0.63
+		},
+		"muzzle": {
+			"height_m": 1.98,
+			"barrel_length_m": 4.32
+		}
+	},
+	"ring_x": 0.0,
+	"trunnion_y": 1.6,
+	"paint": {
+		"base": "olive_drab",
+		"camo": null,
+		"edge_break": 0.15,
+		"weathering": {
+			"_doc": "realism recipe (ADR 0035) with the palette.json defaults; the high mud band ends at 1.20 m (the guards sit at 1.24-1.30, the bins above them stay clean; British tanks with lower side plates end at 1.05); running gear factor 0.45 (round 2; 0.6 as tiger1 / pershing in round 1 still tinted the tyres mud-brown and the wheels merged at 90 / 270)",
+			"mud_high": [
+				0.45,
+				0.6,
+				1.2
+			],
+			"nodes": {
+				"WheelsL": 0.45,
+				"WheelsR": 0.45
+			}
+		},
+		"markings": {
+			"_doc": "plain Allied white stars (no unit codes): the comet engine-lid star + one on each superstructure side plate",
+			"stars": [
+				{
+					"_doc": "flat star on the left engine lid: reads from above (rule 14); round 2: 0.14 m clear of the travel lock's leg, inside the lid, 0.11 m ahead of the cowl",
+					"c": [
+						-0.56,
+						-2.08,
+						1.6320000000000001
+					],
+					"u": [
+						1,
+						0,
+						0
+					],
+					"up": [
+						0,
+						1,
+						0
+					],
+					"size": 0.52,
+					"sub": 0
+				},
+				{
+					"_doc": "white star on the superstructure side plate, ahead of the track links",
+					"c": [
+						1.0837,
+						0.46,
+						1.86
+					],
+					"u": [
+						0.0,
+						1.0,
+						0.0
+					],
+					"up": [
+						-0.5,
+						0.0,
+						0.866
+					],
+					"size": 0.32,
+					"sub": 1,
+					"node": "Turret",
+					"lift": 0.006
+				},
+				{
+					"_doc": "white star on the superstructure side plate, ahead of the track links",
+					"c": [
+						-1.0837,
+						0.46,
+						1.86
+					],
+					"u": [
+						0.0,
+						-1.0,
+						0.0
+					],
+					"up": [
+						0.5,
+						0.0,
+						0.866
+					],
+					"size": 0.32,
+					"sub": 1,
+					"node": "Turret",
+					"lift": 0.006
+				}
+			]
+		}
+	},
+	"node_camo": {},
+	"vertex_shade": [
+		{
+			"_doc": "superstructure: tops lighter than walls",
+			"node": "Turret",
+			"axis": "nz",
+			"z0": 0.0,
+			"z1": 0.9,
+			"k0": 0.86,
+			"k1": 1.0
+		},
+		{
+			"_doc": "superstructure foot: slight shade along the joint with the hull",
+			"node": "Turret",
+			"z0": -0.1,
+			"z1": 0.0,
+			"k0": 0.8,
+			"k1": 1.0
+		},
+		{
+			"_doc": "hull: tops lighter than sides",
+			"node": "Hull",
+			"axis": "nz",
+			"z0": 0.2,
+			"z1": 0.9,
+			"k0": 0.84,
+			"k1": 1.0
+		},
+		{
+			"_doc": "hull roof / deck a step darker than the turret roof (value step turret / hull from above; rule 13)",
+			"node": "Hull",
+			"z0": 1.45,
+			"z1": 1.62,
+			"k0": 1.0,
+			"k1": 0.78
+		},
+		{
+			"_doc": "running gear: round 2 full value (was x0.84) so the discs stay lighter than the dark rubber and the wheels do not merge into one dark band at 90 / 270",
+			"node": "WheelsL",
+			"z0": -9,
+			"z1": 9,
+			"k0": 1.0,
+			"k1": 1.0
+		},
+		{
+			"node": "WheelsR",
+			"z0": -9,
+			"z1": 9,
+			"k0": 1.0,
+			"k1": 1.0
+		},
+		{
+			"_doc": "gun full value (the tube is painted uk:light so it reads over the hull)",
+			"node": "Gun",
+			"z0": -9,
+			"z1": 9,
+			"k0": 1.0,
+			"k1": 1.0
+		}
+	],
+	"hull": [
+		{
+			"name": "lower_hull",
+			"_doc": "hull between the tracks (front / rear views x +-1.04): belly 0.42 (published ground clearance 0.40-0.46), angled lower nose plate (front view z 0.45..0.95; photos BU 3202 / HK: sloping back under the nose), glacis shelf rising back at ~17 deg from the horizontal (data: 32 mm @ 17 deg from horizontal; top view nose y 3.05, front view band 0.95..1.20) to the vertical 76 mm driver's plate (top view y 2.22, front view z 1.20..1.61), flat roof and engine deck z 1.61 (front / rear views 1.60-1.62, side view hull top edge), vertical rear plate y -2.90 (side view)",
+			"type": "prism_x",
+			"x": [
+				-1.04,
+				1.04
+			],
+			"bevel": 0.02,
+			"profile_yz": [
+				[
+					-2.8,
+					0.42
+				],
+				[
+					2.72,
+					0.42
+				],
+				[
+					3.05,
+					0.95
+				],
+				[
+					2.22,
+					1.2
+				],
+				[
+					2.22,
+					1.61
+				],
+				[
+					-2.9,
+					1.61
+				],
+				[
+					-2.9,
+					0.52
+				]
+			]
+		},
+		{
+			"name": "suspension_recess",
+			"_doc": "dark lower hull side between the road wheels (Christie spring tubes and arms in shadow; photos)",
+			"type": "box",
+			"min": [
+				1.04,
+				-2.55,
+				0.42
+			],
+			"max": [
+				1.05,
+				2.45,
+				1.22
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true
+		},
+		{
+			"name": "guard_plate",
+			"_doc": "track guard over the top run, full length (side view line z 1.30 from the front guard to the rear flap; top view outer edge x 1.58 after the 5 % across resample = front view guards 3.17 m; photos: the guards stand a little outside the tracks)",
+			"type": "box",
+			"min": [
+				1.04,
+				-2.8,
+				1.24
+			],
+			"max": [
+				1.58,
+				2.58,
+				1.3
+			],
+			"mirror": true
+		},
+		{
+			"name": "guard_lip",
+			"_doc": "outer lip of the guard (photos: the dark band under the bins, Duxford / Overloon side photos)",
+			"type": "box",
+			"min": [
+				1.56,
+				-2.8,
+				1.18
+			],
+			"max": [
+				1.58,
+				2.58,
+				1.24
+			],
+			"mirror": true
+		},
+		{
+			"name": "front_guard",
+			"_doc": "front track guard over the idler: the curved 'nose' of the side view (top 1.30 at y 2.50 curving to the tip y 3.14 z 1.00, lower edge back over the idler and the rising front run of the track); top view x 1.04..1.58, tip at y 3.14 (the 6.28 m hull's front end)",
+			"type": "convex",
+			"points": [
+				[
+					1.04,
+					2.5,
+					1.3
+				],
+				[
+					1.04,
+					2.8,
+					1.255
+				],
+				[
+					1.04,
+					2.98,
+					1.17
+				],
+				[
+					1.04,
+					3.14,
+					1.0
+				],
+				[
+					1.04,
+					3.04,
+					0.92
+				],
+				[
+					1.04,
+					2.8,
+					0.99
+				],
+				[
+					1.04,
+					2.5,
+					1.08
+				],
+				[
+					1.58,
+					2.5,
+					1.3
+				],
+				[
+					1.58,
+					2.8,
+					1.255
+				],
+				[
+					1.58,
+					2.98,
+					1.17
+				],
+				[
+					1.58,
+					3.14,
+					1.0
+				],
+				[
+					1.58,
+					3.04,
+					0.92
+				],
+				[
+					1.58,
+					2.8,
+					0.99
+				],
+				[
+					1.58,
+					2.5,
+					1.08
+				]
+			],
+			"bevel": 0.015,
+			"mirror": true
+		},
+		{
+			"name": "rear_guard",
+			"_doc": "rear mud flap: plate angled back and down from the guard (side view (-2.84, 1.30) -> tip (-3.14, 0.83) = the 6.28 m hull's rear end; rear view x 1.04..1.58; BU 4976 rear photo)",
+			"type": "convex",
+			"points": [
+				[
+					1.04,
+					-2.74,
+					1.3
+				],
+				[
+					1.04,
+					-2.84,
+					1.3
+				],
+				[
+					1.04,
+					-3.14,
+					0.83
+				],
+				[
+					1.04,
+					-3.08,
+					0.79
+				],
+				[
+					1.04,
+					-2.96,
+					0.86
+				],
+				[
+					1.04,
+					-2.74,
+					1.2
+				],
+				[
+					1.58,
+					-2.74,
+					1.3
+				],
+				[
+					1.58,
+					-2.84,
+					1.3
+				],
+				[
+					1.58,
+					-3.14,
+					0.83
+				],
+				[
+					1.58,
+					-3.08,
+					0.79
+				],
+				[
+					1.58,
+					-2.96,
+					0.86
+				],
+				[
+					1.58,
+					-2.74,
+					1.2
+				]
+			],
+			"bevel": 0.015,
+			"mirror": true
+		},
+		{
+			"name": "bin_front",
+			"_doc": "bin_front: front box over the guard, beside the driver's plate (side view y 2.20..1.22 z 1.30..1.60; photos); section from the front / rear views: vertical outer face x 1.57 z 1.30..1.45, sloped top up to the hull side at z 1.61",
+			"type": "convex",
+			"points": [
+				[
+					1.04,
+					1.22,
+					1.3
+				],
+				[
+					1.57,
+					1.22,
+					1.3
+				],
+				[
+					1.57,
+					1.22,
+					1.45
+				],
+				[
+					1.04,
+					1.22,
+					1.61
+				],
+				[
+					1.04,
+					2.18,
+					1.3
+				],
+				[
+					1.57,
+					2.18,
+					1.3
+				],
+				[
+					1.57,
+					2.18,
+					1.45
+				],
+				[
+					1.04,
+					2.18,
+					1.61
+				]
+			],
+			"bevel": 0.012,
+			"mirror": true
+		},
+		{
+			"name": "bin_mid",
+			"_doc": "bin_mid: long stowage bin over the guard under the turret (side view y 1.16..-0.98; Duxford / Overloon photos: the long box under the turret); section from the front / rear views: vertical outer face x 1.57 z 1.30..1.45, sloped top up to the hull side at z 1.61",
+			"type": "convex",
+			"points": [
+				[
+					1.04,
+					-0.98,
+					1.3
+				],
+				[
+					1.57,
+					-0.98,
+					1.3
+				],
+				[
+					1.57,
+					-0.98,
+					1.45
+				],
+				[
+					1.04,
+					-0.98,
+					1.61
+				],
+				[
+					1.04,
+					1.16,
+					1.3
+				],
+				[
+					1.57,
+					1.16,
+					1.3
+				],
+				[
+					1.57,
+					1.16,
+					1.45
+				],
+				[
+					1.04,
+					1.16,
+					1.61
+				]
+			],
+			"bevel": 0.012,
+			"mirror": true
+		},
+		{
+			"name": "bin_rear",
+			"_doc": "bin_rear: rear stowage bin over the guard beside the engine deck (side view y -1.04..-2.62, the long handle rail); section from the front / rear views: vertical outer face x 1.57 z 1.30..1.45, sloped top up to the hull side at z 1.61",
+			"type": "convex",
+			"points": [
+				[
+					1.04,
+					-2.62,
+					1.3
+				],
+				[
+					1.57,
+					-2.62,
+					1.3
+				],
+				[
+					1.57,
+					-2.62,
+					1.45
+				],
+				[
+					1.04,
+					-2.62,
+					1.61
+				],
+				[
+					1.04,
+					-1.04,
+					1.3
+				],
+				[
+					1.57,
+					-1.04,
+					1.3
+				],
+				[
+					1.57,
+					-1.04,
+					1.45
+				],
+				[
+					1.04,
+					-1.04,
+					1.61
+				]
+			],
+			"bevel": 0.012,
+			"mirror": true
+		},
+		{
+			"name": "bin_rail",
+			"_doc": "handle rail along the rear bin (side view z 1.47, y -0.40..-1.90)",
+			"type": "cyl",
+			"p0": [
+				1.585,
+				-1.1,
+				1.43
+			],
+			"p1": [
+				1.585,
+				-2.45,
+				1.43
+			],
+			"r": 0.012,
+			"segs": 4,
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "bin_latch",
+			"type": "obox",
+			"c": [
+				1.585,
+				-0.1,
+				1.4
+			],
+			"size": [
+				0.02,
+				0.06,
+				0.07
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "bin_latch",
+			"type": "obox",
+			"c": [
+				1.585,
+				0.75,
+				1.4
+			],
+			"size": [
+				0.02,
+				0.06,
+				0.07
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "rear_end_plate",
+			"_doc": "rear end of the side superstructure over the guard (side view y -2.64..-2.88 z 1.30..1.60 with lightening holes)",
+			"type": "obox",
+			"c": [
+				1.3,
+				-2.76,
+				1.45
+			],
+			"size": [
+				0.52,
+				0.22,
+				0.3
+			],
+			"bevel": 0.012,
+			"mirror": true
+		},
+		{
+			"name": "driver_door",
+			"_doc": "driver's round visor door on the driver's plate, tank's right (front view x +0.38 z 1.42 r 0.16; HK front photo: hinged round door)",
+			"type": "cyl",
+			"p0": [
+				0.38,
+				2.22,
+				1.42
+			],
+			"p1": [
+				0.38,
+				2.255,
+				1.42
+			],
+			"r": 0.16,
+			"segs": 14,
+			"paint": "olive_drab_dark"
+		},
+		{
+			"name": "driver_hinge",
+			"type": "obox",
+			"c": [
+				0.17,
+				2.24,
+				1.42
+			],
+			"size": [
+				0.06,
+				0.05,
+				0.26
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "mg_ring",
+			"_doc": "hull Besa ball mount, tank's left (front view x -0.27 z 1.42, bolted ring r 0.17; HK / BU 3202 photos)",
+			"type": "cyl",
+			"p0": [
+				-0.27,
+				2.22,
+				1.42
+			],
+			"p1": [
+				-0.27,
+				2.26,
+				1.42
+			],
+			"r": 0.17,
+			"segs": 14
+		},
+		{
+			"name": "mg_ball",
+			"type": "lathe",
+			"p0": [
+				-0.27,
+				2.26,
+				1.42
+			],
+			"dir": [
+				0,
+				1,
+				0
+			],
+			"segs": 10,
+			"profile": [
+				[
+					0.09,
+					0.0
+				],
+				[
+					0.09,
+					0.03
+				],
+				[
+					0.06,
+					0.07
+				],
+				[
+					0.03,
+					0.08
+				]
+			],
+			"paints": "olive_drab_dark"
+		},
+		{
+			"name": "mg_barrel",
+			"type": "cyl",
+			"p0": [
+				-0.27,
+				2.33,
+				1.42
+			],
+			"p1": [
+				-0.27,
+				2.52,
+				1.42
+			],
+			"r": 0.02,
+			"segs": 6,
+			"paint": "steel_dark"
+		},
+		{
+			"name": "glacis_box",
+			"_doc": "box on the glacis shelf (front view x -0.05..+0.25 z 0.98..1.10; HK photo)",
+			"type": "obox",
+			"c": [
+				0.1,
+				2.7,
+				1.105
+			],
+			"size": [
+				0.3,
+				0.22,
+				0.12
+			],
+			"rot": [
+				-16.76,
+				0,
+				0
+			],
+			"bevel": 0.012
+		},
+		{
+			"name": "glacis_eye",
+			"_doc": "lifting / towing brackets at the ends of the glacis (HK photo U-brackets; front view x +-0.72)",
+			"type": "obox",
+			"c": [
+				0.72,
+				2.55,
+				1.161
+			],
+			"size": [
+				0.06,
+				0.18,
+				0.12
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"bevel": 0.008
+		},
+		{
+			"name": "tow_shackle",
+			"_doc": "tow shackles on the lower nose plate (front view x +-0.62 z 0.72)",
+			"type": "obox",
+			"c": [
+				0.62,
+				2.95,
+				0.74
+			],
+			"size": [
+				0.1,
+				0.1,
+				0.18
+			],
+			"rot": [
+				-28,
+				0,
+				0
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.01,
+			"mirror": true
+		},
+		{
+			"name": "tow_cable",
+			"_doc": "tow cable lying on the glacis (top view loops y 2.6..3.1)",
+			"type": "cyl",
+			"p0": [
+				-0.85,
+				2.85,
+				1.035
+			],
+			"p1": [
+				0.85,
+				2.85,
+				1.035
+			],
+			"r": 0.025,
+			"segs": 6,
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "guard_filler",
+			"_doc": "hull side plate between the glacis edge and the track guard (y 2.20..2.75): closes the dark slot under the front guard beside the glacis (round 2, critic backlog)",
+			"type": "convex",
+			"points": [
+				[
+					1.03,
+					2.2,
+					1.18
+				],
+				[
+					1.03,
+					2.2,
+					1.29
+				],
+				[
+					1.03,
+					2.75,
+					1.29
+				],
+				[
+					1.03,
+					2.75,
+					1.0
+				],
+				[
+					1.05,
+					2.2,
+					1.18
+				],
+				[
+					1.05,
+					2.2,
+					1.29
+				],
+				[
+					1.05,
+					2.75,
+					1.29
+				],
+				[
+					1.05,
+					2.75,
+					1.0
+				]
+			],
+			"mirror": true
+		},
+		{
+			"name": "headlamp",
+			"_doc": "headlamp on the front guard (side view y 2.50..2.60 z 1.30..1.42; front view at the guard's inner edge)",
+			"type": "lathe",
+			"p0": [
+				1.2,
+				2.47,
+				1.37
+			],
+			"dir": [
+				0,
+				1,
+				0
+			],
+			"segs": 10,
+			"mirror": true,
+			"profile": [
+				[
+					0.03,
+					0.0
+				],
+				[
+					0.07,
+					0.01
+				],
+				[
+					0.08,
+					0.06
+				],
+				[
+					0.08,
+					0.09
+				],
+				[
+					0.07,
+					0.11
+				]
+			],
+			"paints": "olive_drab",
+			"cap1": "glass"
+		},
+		{
+			"name": "lamp_post",
+			"type": "obox",
+			"c": [
+				1.2,
+				2.47,
+				1.315
+			],
+			"size": [
+				0.04,
+				0.04,
+				0.05
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "engine_lid",
+			"_doc": "engine access lids (top view y -1.20..-2.45, x 0.05..0.95)",
+			"type": "obox",
+			"c": [
+				-0.5,
+				-1.83,
+				1.621
+			],
+			"size": [
+				0.86,
+				1.22,
+				0.022
+			],
+			"bevel": 0.005
+		},
+		{
+			"name": "lid_handle",
+			"type": "obox",
+			"c": [
+				-0.5,
+				-1.3,
+				1.645
+			],
+			"size": [
+				0.2,
+				0.03,
+				0.03
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "engine_lid",
+			"_doc": "engine access lids (top view y -1.20..-2.45, x 0.05..0.95)",
+			"type": "obox",
+			"c": [
+				0.5,
+				-1.83,
+				1.621
+			],
+			"size": [
+				0.86,
+				1.22,
+				0.022
+			],
+			"bevel": 0.005
+		},
+		{
+			"name": "lid_handle",
+			"type": "obox",
+			"c": [
+				0.5,
+				-1.3,
+				1.645
+			],
+			"size": [
+				0.2,
+				0.03,
+				0.03
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "travel_lock",
+			"_doc": "gun travel lock folded on the engine deck (top view A-frame at y -1.35..-1.85, x +-0.30)",
+			"type": "obox",
+			"c": [
+				0,
+				-1.55,
+				1.6600000000000001
+			],
+			"size": [
+				0.16,
+				0.42,
+				0.06
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.008
+		},
+		{
+			"name": "travel_lock_leg",
+			"type": "obox",
+			"c": [
+				-0.16,
+				-1.7,
+				1.645
+			],
+			"size": [
+				0.05,
+				0.4,
+				0.04
+			],
+			"rot": [
+				0,
+				0,
+				-25
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "travel_lock_leg",
+			"type": "obox",
+			"c": [
+				0.16,
+				-1.7,
+				1.645
+			],
+			"size": [
+				0.05,
+				0.4,
+				0.04
+			],
+			"rot": [
+				0,
+				0,
+				25
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_grille",
+			"_doc": "exhaust outlet louvre at the top rear of the engine deck (Type A: the exhaust vents through the deck, top view cross-hatched y -2.55..-2.85 x +-0.95)",
+			"type": "obox",
+			"c": [
+				0,
+				-2.7,
+				1.614
+			],
+			"size": [
+				1.9,
+				0.32,
+				0.01
+			],
+			"paint": "grille"
+		},
+		{
+			"name": "exhaust_cowl",
+			"_doc": "Comet I Type A split exhaust cowls: two hoods over the deck outlets, rounded top, open to the rear (photos IWM BU 4976, May 1945, and the SA Type A 'Comet Type A.jpg'; not on the drawing, which draws the bare outlet louvre). Round 3 (critic-expert backlog 3): quarter-round hood rising from the deck at the front to its highest point at the rear lip, open over the whole rear face (~0.20 m), per BU 4976. Round 2: 0.20 m over the deck, 0.42 deep (BU 4976 against the rear plate: apparent 70 px over the deck edge at ~323 px/m across the plate, camera ~30 deg down; mouth ~0.13 high); round 1 had 0.28 / 0.50",
+			"type": "prism_x",
+			"x": [
+				0.07,
+				0.92
+			],
+			"profile_yz": [
+				[
+					-2.48,
+					1.61
+				],
+				[
+					-2.52,
+					1.695
+				],
+				[
+					-2.6,
+					1.75
+				],
+				[
+					-2.7,
+					1.786
+				],
+				[
+					-2.8,
+					1.804
+				],
+				[
+					-2.9,
+					1.81
+				],
+				[
+					-2.9,
+					1.61
+				]
+			],
+			"bevel": 0.012,
+			"mirror": true,
+			"edge_paint": "olive_drab_worn"
+		},
+		{
+			"name": "cowl_mouth",
+			"_doc": "open rear end of each cowl (dark, sooty interior): the whole rear face, ~0.19 m (round 3)",
+			"type": "obox",
+			"c": [
+				0.495,
+				-2.905,
+				1.708
+			],
+			"size": [
+				0.8,
+				0.012,
+				0.185
+			],
+			"paint": "grille",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "tail_lamp",
+			"_doc": "tail lamp boxes (rear view x +-0.42 z 1.18..1.30)",
+			"type": "obox",
+			"c": [
+				-0.42,
+				-2.94,
+				1.24
+			],
+			"size": [
+				0.22,
+				0.08,
+				0.12
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.008
+		},
+		{
+			"name": "tail_lamp",
+			"_doc": "tail lamp boxes (rear view x +-0.42 z 1.18..1.30)",
+			"type": "obox",
+			"c": [
+				0.42,
+				-2.94,
+				1.24
+			],
+			"size": [
+				0.22,
+				0.08,
+				0.12
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.008
+		},
+		{
+			"name": "rear_hatch",
+			"_doc": "access plate on the rear plate (rear view x -0.12..+0.18 z 1.20..1.42)",
+			"type": "obox",
+			"c": [
+				0.03,
+				-2.915,
+				1.31
+			],
+			"size": [
+				0.3,
+				0.03,
+				0.22
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.006
+		},
+		{
+			"name": "tow_bar",
+			"_doc": "towing bar with brackets across the rear plate (rear view z 0.85, x +-0.55)",
+			"type": "obox",
+			"c": [
+				0,
+				-2.95,
+				0.86
+			],
+			"size": [
+				1.1,
+				0.06,
+				0.07
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.008
+		},
+		{
+			"name": "rear_shackle",
+			"type": "obox",
+			"c": [
+				0.45,
+				-2.95,
+				0.7
+			],
+			"size": [
+				0.1,
+				0.1,
+				0.16
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.01,
+			"mirror": true
+		}
+	],
+	"turret": [
+		{
+			"name": "shell",
+			"_doc": "designed by the game (garage-only, ADR 0017 designed part): long, low, well-sloped welded superstructure (front 55 deg, sides 30, rear 20; cheek and rear chamfers) standing on the hull roof and over the stowage bins (side plates on the bins' sloped tops, y 1.74..-0.83 inside the bins' length); plates go down to z 1.52 inside the hull / bins (joint = plate on hull, no gap); roof 0.63 above the ring",
+			"type": "convex",
+			"mirror_points": true,
+			"points": [
+				[
+					0.66,
+					1.1303,
+					2.24
+				],
+				[
+					0.8643,
+					0.93,
+					2.24
+				],
+				[
+					0.8643,
+					-0.58,
+					2.24
+				],
+				[
+					0.74,
+					-0.6908,
+					2.24
+				],
+				[
+					1.0,
+					2.17,
+					1.52
+				],
+				[
+					1.28,
+					1.74,
+					1.52
+				],
+				[
+					1.28,
+					-0.83,
+					1.52
+				],
+				[
+					1.12,
+					-0.95,
+					1.52
+				]
+			],
+			"bevel": 0.02
+		},
+		{
+			"name": "gun_housing",
+			"_doc": "designed by the game (garage-only, ADR 0017 designed part): crowned cast gun housing blended into the 55 deg front plate (soft corners r 0.15-0.21, face crowned 14 cm): the most refined of the three Allied medium shields; face 8 cm ahead of the trunnion for light to heavy mantlets",
+			"type": "convex",
+			"points": [
+				[
+					0.5,
+					1.68,
+					2.02
+				],
+				[
+					0.4927,
+					1.68,
+					2.0664
+				],
+				[
+					0.4714,
+					1.68,
+					2.1082
+				],
+				[
+					0.4382,
+					1.68,
+					2.1414
+				],
+				[
+					0.3964,
+					1.68,
+					2.1627
+				],
+				[
+					0.35,
+					1.68,
+					2.17
+				],
+				[
+					-0.35,
+					1.68,
+					2.17
+				],
+				[
+					-0.3964,
+					1.68,
+					2.1627
+				],
+				[
+					-0.4382,
+					1.68,
+					2.1414
+				],
+				[
+					-0.4714,
+					1.68,
+					2.1082
+				],
+				[
+					-0.4927,
+					1.68,
+					2.0664
+				],
+				[
+					-0.5,
+					1.68,
+					2.02
+				],
+				[
+					-0.5,
+					1.68,
+					1.94
+				],
+				[
+					-0.4927,
+					1.68,
+					1.8936
+				],
+				[
+					-0.4714,
+					1.68,
+					1.8518
+				],
+				[
+					-0.4382,
+					1.68,
+					1.8186
+				],
+				[
+					-0.3964,
+					1.68,
+					1.7973
+				],
+				[
+					-0.35,
+					1.68,
+					1.79
+				],
+				[
+					0.35,
+					1.68,
+					1.79
+				],
+				[
+					0.3964,
+					1.68,
+					1.7973
+				],
+				[
+					0.4382,
+					1.68,
+					1.8186
+				],
+				[
+					0.4714,
+					1.68,
+					1.8518
+				],
+				[
+					0.4927,
+					1.68,
+					1.8936
+				],
+				[
+					0.5,
+					1.68,
+					1.94
+				],
+				[
+					0.565,
+					1.655,
+					2.02
+				],
+				[
+					0.5562,
+					1.655,
+					2.0756
+				],
+				[
+					0.5306,
+					1.655,
+					2.1258
+				],
+				[
+					0.4908,
+					1.655,
+					2.1656
+				],
+				[
+					0.4406,
+					1.655,
+					2.1912
+				],
+				[
+					0.385,
+					1.655,
+					2.2
+				],
+				[
+					-0.385,
+					1.655,
+					2.2
+				],
+				[
+					-0.4406,
+					1.655,
+					2.1912
+				],
+				[
+					-0.4908,
+					1.655,
+					2.1656
+				],
+				[
+					-0.5306,
+					1.655,
+					2.1258
+				],
+				[
+					-0.5562,
+					1.655,
+					2.0756
+				],
+				[
+					-0.565,
+					1.655,
+					2.02
+				],
+				[
+					-0.565,
+					1.655,
+					1.94
+				],
+				[
+					-0.5562,
+					1.655,
+					1.8844
+				],
+				[
+					-0.5306,
+					1.655,
+					1.8342
+				],
+				[
+					-0.4908,
+					1.655,
+					1.7944
+				],
+				[
+					-0.4406,
+					1.655,
+					1.7688
+				],
+				[
+					-0.385,
+					1.655,
+					1.76
+				],
+				[
+					0.385,
+					1.655,
+					1.76
+				],
+				[
+					0.4406,
+					1.655,
+					1.7688
+				],
+				[
+					0.4908,
+					1.655,
+					1.7944
+				],
+				[
+					0.5306,
+					1.655,
+					1.8342
+				],
+				[
+					0.5562,
+					1.655,
+					1.8844
+				],
+				[
+					0.565,
+					1.655,
+					1.94
+				],
+				[
+					0.6,
+					1.61,
+					2.023
+				],
+				[
+					0.5902,
+					1.61,
+					2.0848
+				],
+				[
+					0.5618,
+					1.61,
+					2.1406
+				],
+				[
+					0.5176,
+					1.61,
+					2.1848
+				],
+				[
+					0.4618,
+					1.61,
+					2.2132
+				],
+				[
+					0.4,
+					1.61,
+					2.223
+				],
+				[
+					-0.4,
+					1.61,
+					2.223
+				],
+				[
+					-0.4618,
+					1.61,
+					2.2132
+				],
+				[
+					-0.5176,
+					1.61,
+					2.1848
+				],
+				[
+					-0.5618,
+					1.61,
+					2.1406
+				],
+				[
+					-0.5902,
+					1.61,
+					2.0848
+				],
+				[
+					-0.6,
+					1.61,
+					2.023
+				],
+				[
+					-0.6,
+					1.61,
+					1.937
+				],
+				[
+					-0.5902,
+					1.61,
+					1.8752
+				],
+				[
+					-0.5618,
+					1.61,
+					1.8194
+				],
+				[
+					-0.5176,
+					1.61,
+					1.7752
+				],
+				[
+					-0.4618,
+					1.61,
+					1.7468
+				],
+				[
+					-0.4,
+					1.61,
+					1.737
+				],
+				[
+					0.4,
+					1.61,
+					1.737
+				],
+				[
+					0.4618,
+					1.61,
+					1.7468
+				],
+				[
+					0.5176,
+					1.61,
+					1.7752
+				],
+				[
+					0.5618,
+					1.61,
+					1.8194
+				],
+				[
+					0.5902,
+					1.61,
+					1.8752
+				],
+				[
+					0.6,
+					1.61,
+					1.937
+				],
+				[
+					0.62,
+					1.54,
+					2.02
+				],
+				[
+					0.6097,
+					1.54,
+					2.0849
+				],
+				[
+					0.5799,
+					1.54,
+					2.1434
+				],
+				[
+					0.5334,
+					1.54,
+					2.1899
+				],
+				[
+					0.4749,
+					1.54,
+					2.2197
+				],
+				[
+					0.41,
+					1.54,
+					2.23
+				],
+				[
+					-0.41,
+					1.54,
+					2.23
+				],
+				[
+					-0.4749,
+					1.54,
+					2.2197
+				],
+				[
+					-0.5334,
+					1.54,
+					2.1899
+				],
+				[
+					-0.5799,
+					1.54,
+					2.1434
+				],
+				[
+					-0.6097,
+					1.54,
+					2.0849
+				],
+				[
+					-0.62,
+					1.54,
+					2.02
+				],
+				[
+					-0.62,
+					1.54,
+					1.94
+				],
+				[
+					-0.6097,
+					1.54,
+					1.8751
+				],
+				[
+					-0.5799,
+					1.54,
+					1.8166
+				],
+				[
+					-0.5334,
+					1.54,
+					1.7701
+				],
+				[
+					-0.4749,
+					1.54,
+					1.7403
+				],
+				[
+					-0.41,
+					1.54,
+					1.73
+				],
+				[
+					0.41,
+					1.54,
+					1.73
+				],
+				[
+					0.4749,
+					1.54,
+					1.7403
+				],
+				[
+					0.5334,
+					1.54,
+					1.7701
+				],
+				[
+					0.5799,
+					1.54,
+					1.8166
+				],
+				[
+					0.6097,
+					1.54,
+					1.8751
+				],
+				[
+					0.62,
+					1.54,
+					1.94
+				],
+				[
+					0.62,
+					1.25,
+					2.02
+				],
+				[
+					0.6097,
+					1.25,
+					2.0849
+				],
+				[
+					0.5799,
+					1.25,
+					2.1434
+				],
+				[
+					0.5334,
+					1.25,
+					2.1899
+				],
+				[
+					0.4749,
+					1.25,
+					2.2197
+				],
+				[
+					0.41,
+					1.25,
+					2.23
+				],
+				[
+					-0.41,
+					1.25,
+					2.23
+				],
+				[
+					-0.4749,
+					1.25,
+					2.2197
+				],
+				[
+					-0.5334,
+					1.25,
+					2.1899
+				],
+				[
+					-0.5799,
+					1.25,
+					2.1434
+				],
+				[
+					-0.6097,
+					1.25,
+					2.0849
+				],
+				[
+					-0.62,
+					1.25,
+					2.02
+				],
+				[
+					-0.62,
+					1.25,
+					1.94
+				],
+				[
+					-0.6097,
+					1.25,
+					1.8751
+				],
+				[
+					-0.5799,
+					1.25,
+					1.8166
+				],
+				[
+					-0.5334,
+					1.25,
+					1.7701
+				],
+				[
+					-0.4749,
+					1.25,
+					1.7403
+				],
+				[
+					-0.41,
+					1.25,
+					1.73
+				],
+				[
+					0.41,
+					1.25,
+					1.73
+				],
+				[
+					0.4749,
+					1.25,
+					1.7403
+				],
+				[
+					0.5334,
+					1.25,
+					1.7701
+				],
+				[
+					0.5799,
+					1.25,
+					1.8166
+				],
+				[
+					0.6097,
+					1.25,
+					1.8751
+				],
+				[
+					0.62,
+					1.25,
+					1.94
+				]
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "gun_opening",
+			"type": "obox",
+			"c": [
+				0,
+				1.682,
+				1.98
+			],
+			"size": [
+				0.46,
+				0.006,
+				0.28
+			],
+			"paint": "grille",
+			"edge_wear": false
+		},
+		{
+			"name": "housing_chin",
+			"_doc": "cast lip under the housing (the comet turret's chin, smaller)",
+			"type": "obox",
+			"c": [
+				0,
+				1.5799999999999998,
+				1.725
+			],
+			"size": [
+				1.1,
+				0.16,
+				0.06
+			],
+			"bevel": 0.018,
+			"edge_wear": false
+		},
+		{
+			"name": "front_lifting_eye",
+			"type": "convex",
+			"points": [
+				[
+					0.82,
+					1.3447,
+					2.0915
+				],
+				[
+					0.82,
+					1.3846,
+					2.1491
+				],
+				[
+					0.82,
+					1.2625,
+					2.1485
+				],
+				[
+					0.82,
+					1.3023,
+					2.206
+				],
+				[
+					0.78,
+					1.3447,
+					2.0915
+				],
+				[
+					0.78,
+					1.3846,
+					2.1491
+				],
+				[
+					0.78,
+					1.2625,
+					2.1485
+				],
+				[
+					0.78,
+					1.3023,
+					2.206
+				]
+			],
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "front_lifting_eye",
+			"type": "convex",
+			"points": [
+				[
+					-0.78,
+					1.3447,
+					2.0915
+				],
+				[
+					-0.78,
+					1.3846,
+					2.1491
+				],
+				[
+					-0.78,
+					1.2625,
+					2.1485
+				],
+				[
+					-0.78,
+					1.3023,
+					2.206
+				],
+				[
+					-0.82,
+					1.3447,
+					2.0915
+				],
+				[
+					-0.82,
+					1.3846,
+					2.1491
+				],
+				[
+					-0.82,
+					1.2625,
+					2.1485
+				],
+				[
+					-0.82,
+					1.3023,
+					2.206
+				]
+			],
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "cupola",
+			"type": "lathe",
+			"p0": [
+				-0.4,
+				-0.05,
+				2.2300000000000004
+			],
+			"dir": [
+				0,
+				0,
+				1
+			],
+			"segs": 18,
+			"profile": [
+				[
+					0.32,
+					0.0
+				],
+				[
+					0.32,
+					0.1
+				],
+				[
+					0.28,
+					0.125
+				],
+				[
+					0.22,
+					0.135
+				],
+				[
+					0.0,
+					0.15
+				]
+			],
+			"paints": [
+				"olive_drab",
+				"olive_drab",
+				"olive_drab_dark",
+				"olive_drab_dark"
+			]
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				-0.4,
+				0.2,
+				2.365
+			],
+			"size": [
+				0.1,
+				0.08,
+				0.06
+			],
+			"rot": [
+				0,
+				0,
+				180
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				-0.6165,
+				0.075,
+				2.365
+			],
+			"size": [
+				0.1,
+				0.08,
+				0.06
+			],
+			"rot": [
+				0,
+				0,
+				240
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				-0.6165,
+				-0.175,
+				2.365
+			],
+			"size": [
+				0.1,
+				0.08,
+				0.06
+			],
+			"rot": [
+				0,
+				0,
+				300
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				-0.4,
+				-0.3,
+				2.365
+			],
+			"size": [
+				0.1,
+				0.08,
+				0.06
+			],
+			"rot": [
+				0,
+				0,
+				360
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				-0.1835,
+				-0.175,
+				2.365
+			],
+			"size": [
+				0.1,
+				0.08,
+				0.06
+			],
+			"rot": [
+				0,
+				0,
+				420
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				-0.1835,
+				0.075,
+				2.365
+			],
+			"size": [
+				0.1,
+				0.08,
+				0.06
+			],
+			"rot": [
+				0,
+				0,
+				480
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "loader_hatch",
+			"type": "obox",
+			"c": [
+				0.42,
+				-0.1,
+				2.254
+			],
+			"size": [
+				0.4,
+				0.52,
+				0.026
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.006
+		},
+		{
+			"name": "loader_hinge",
+			"type": "obox",
+			"c": [
+				0.42,
+				-0.1,
+				2.2720000000000002
+			],
+			"size": [
+				0.42,
+				0.035,
+				0.02
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "vent",
+			"type": "cyl",
+			"p0": [
+				0.05,
+				-0.42,
+				2.2300000000000004
+			],
+			"p1": [
+				0.05,
+				-0.42,
+				2.29
+			],
+			"r": 0.075,
+			"segs": 10
+		},
+		{
+			"name": "aerial_base",
+			"type": "cyl",
+			"p0": [
+				0.6,
+				-0.52,
+				2.2300000000000004
+			],
+			"p1": [
+				0.6,
+				-0.52,
+				2.3200000000000003
+			],
+			"r": 0.04,
+			"segs": 8,
+			"paint": "olive_drab_dark"
+		},
+		{
+			"name": "aerial",
+			"type": "cyl",
+			"p0": [
+				0.6,
+				-0.52,
+				2.3200000000000003
+			],
+			"p1": [
+				0.6,
+				-0.52,
+				3.4400000000000004
+			],
+			"r": 0.006,
+			"r1": 0.004,
+			"segs": 4,
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_periscope",
+			"type": "obox",
+			"c": [
+				-0.48,
+				0.92,
+				2.2750000000000004
+			],
+			"size": [
+				0.15,
+				0.13,
+				0.08
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.008
+		},
+		{
+			"name": "roof_periscope_glass",
+			"type": "obox",
+			"c": [
+				-0.48,
+				0.987,
+				2.285
+			],
+			"size": [
+				0.11,
+				0.006,
+				0.035
+			],
+			"paint": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_periscope",
+			"type": "obox",
+			"c": [
+				0.48,
+				0.92,
+				2.2750000000000004
+			],
+			"size": [
+				0.15,
+				0.13,
+				0.08
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.008
+		},
+		{
+			"name": "roof_periscope_glass",
+			"type": "obox",
+			"c": [
+				0.48,
+				0.987,
+				2.285
+			],
+			"size": [
+				0.11,
+				0.006,
+				0.035
+			],
+			"paint": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "lifting_eye",
+			"type": "obox",
+			"c": [
+				-0.8,
+				0.7,
+				2.27
+			],
+			"size": [
+				0.04,
+				0.09,
+				0.08
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "lifting_eye",
+			"type": "obox",
+			"c": [
+				-0.76,
+				-0.5,
+				2.27
+			],
+			"size": [
+				0.04,
+				0.09,
+				0.08
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "lifting_eye",
+			"type": "obox",
+			"c": [
+				0.8,
+				0.7,
+				2.27
+			],
+			"size": [
+				0.04,
+				0.09,
+				0.08
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "lifting_eye",
+			"type": "obox",
+			"c": [
+				0.76,
+				-0.5,
+				2.27
+			],
+			"size": [
+				0.04,
+				0.09,
+				0.08
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "side_link",
+			"type": "convex",
+			"points": [
+				[
+					1.1687,
+					-0.625,
+					1.7128
+				],
+				[
+					1.199,
+					-0.625,
+					1.7303
+				],
+				[
+					0.9987,
+					-0.625,
+					2.0072
+				],
+				[
+					1.029,
+					-0.625,
+					2.0247
+				],
+				[
+					1.1687,
+					-0.475,
+					1.7128
+				],
+				[
+					1.199,
+					-0.475,
+					1.7303
+				],
+				[
+					0.9987,
+					-0.475,
+					2.0072
+				],
+				[
+					1.029,
+					-0.475,
+					2.0247
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false,
+			"_doc": "designed by the game (garage-only, ADR 0017 designed part): spare track links hung on the side plate: dark link body (the track's value), grouser, centre guide horn, pin ends"
+		},
+		{
+			"name": "side_link_grouser",
+			"type": "convex",
+			"points": [
+				[
+					1.189,
+					-0.5425,
+					1.7476
+				],
+				[
+					1.2081,
+					-0.5425,
+					1.7586
+				],
+				[
+					1.039,
+					-0.5425,
+					2.0074
+				],
+				[
+					1.0581,
+					-0.5425,
+					2.0184
+				],
+				[
+					1.189,
+					-0.5075,
+					1.7476
+				],
+				[
+					1.2081,
+					-0.5075,
+					1.7586
+				],
+				[
+					1.039,
+					-0.5075,
+					2.0074
+				],
+				[
+					1.0581,
+					-0.5075,
+					2.0184
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_horn",
+			"type": "convex",
+			"points": [
+				[
+					1.1315,
+					-0.605,
+					1.8472
+				],
+				[
+					1.1748,
+					-0.605,
+					1.8722
+				],
+				[
+					1.0965,
+					-0.605,
+					1.9078
+				],
+				[
+					1.1398,
+					-0.605,
+					1.9328
+				],
+				[
+					1.1315,
+					-0.535,
+					1.8472
+				],
+				[
+					1.1748,
+					-0.535,
+					1.8722
+				],
+				[
+					1.0965,
+					-0.535,
+					1.9078
+				],
+				[
+					1.1398,
+					-0.535,
+					1.9328
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					1.188,
+					-0.6175,
+					1.6893
+				],
+				[
+					1.214,
+					-0.6175,
+					1.7043
+				],
+				[
+					1.173,
+					-0.6175,
+					1.7153
+				],
+				[
+					1.199,
+					-0.6175,
+					1.7303
+				],
+				[
+					1.188,
+					-0.5825,
+					1.6893
+				],
+				[
+					1.214,
+					-0.5825,
+					1.7043
+				],
+				[
+					1.173,
+					-0.5825,
+					1.7153
+				],
+				[
+					1.199,
+					-0.5825,
+					1.7303
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					1.003,
+					-0.6175,
+					2.0097
+				],
+				[
+					1.029,
+					-0.6175,
+					2.0247
+				],
+				[
+					0.988,
+					-0.6175,
+					2.0357
+				],
+				[
+					1.014,
+					-0.6175,
+					2.0507
+				],
+				[
+					1.003,
+					-0.5825,
+					2.0097
+				],
+				[
+					1.029,
+					-0.5825,
+					2.0247
+				],
+				[
+					0.988,
+					-0.5825,
+					2.0357
+				],
+				[
+					1.014,
+					-0.5825,
+					2.0507
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link",
+			"type": "convex",
+			"points": [
+				[
+					1.1687,
+					-0.455,
+					1.7128
+				],
+				[
+					1.199,
+					-0.455,
+					1.7303
+				],
+				[
+					0.9987,
+					-0.455,
+					2.0072
+				],
+				[
+					1.029,
+					-0.455,
+					2.0247
+				],
+				[
+					1.1687,
+					-0.305,
+					1.7128
+				],
+				[
+					1.199,
+					-0.305,
+					1.7303
+				],
+				[
+					0.9987,
+					-0.305,
+					2.0072
+				],
+				[
+					1.029,
+					-0.305,
+					2.0247
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_grouser",
+			"type": "convex",
+			"points": [
+				[
+					1.189,
+					-0.3725,
+					1.7476
+				],
+				[
+					1.2081,
+					-0.3725,
+					1.7586
+				],
+				[
+					1.039,
+					-0.3725,
+					2.0074
+				],
+				[
+					1.0581,
+					-0.3725,
+					2.0184
+				],
+				[
+					1.189,
+					-0.3375,
+					1.7476
+				],
+				[
+					1.2081,
+					-0.3375,
+					1.7586
+				],
+				[
+					1.039,
+					-0.3375,
+					2.0074
+				],
+				[
+					1.0581,
+					-0.3375,
+					2.0184
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_horn",
+			"type": "convex",
+			"points": [
+				[
+					1.1315,
+					-0.435,
+					1.8472
+				],
+				[
+					1.1748,
+					-0.435,
+					1.8722
+				],
+				[
+					1.0965,
+					-0.435,
+					1.9078
+				],
+				[
+					1.1398,
+					-0.435,
+					1.9328
+				],
+				[
+					1.1315,
+					-0.365,
+					1.8472
+				],
+				[
+					1.1748,
+					-0.365,
+					1.8722
+				],
+				[
+					1.0965,
+					-0.365,
+					1.9078
+				],
+				[
+					1.1398,
+					-0.365,
+					1.9328
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					1.188,
+					-0.4475,
+					1.6893
+				],
+				[
+					1.214,
+					-0.4475,
+					1.7043
+				],
+				[
+					1.173,
+					-0.4475,
+					1.7153
+				],
+				[
+					1.199,
+					-0.4475,
+					1.7303
+				],
+				[
+					1.188,
+					-0.4125,
+					1.6893
+				],
+				[
+					1.214,
+					-0.4125,
+					1.7043
+				],
+				[
+					1.173,
+					-0.4125,
+					1.7153
+				],
+				[
+					1.199,
+					-0.4125,
+					1.7303
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					1.003,
+					-0.4475,
+					2.0097
+				],
+				[
+					1.029,
+					-0.4475,
+					2.0247
+				],
+				[
+					0.988,
+					-0.4475,
+					2.0357
+				],
+				[
+					1.014,
+					-0.4475,
+					2.0507
+				],
+				[
+					1.003,
+					-0.4125,
+					2.0097
+				],
+				[
+					1.029,
+					-0.4125,
+					2.0247
+				],
+				[
+					0.988,
+					-0.4125,
+					2.0357
+				],
+				[
+					1.014,
+					-0.4125,
+					2.0507
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link",
+			"type": "convex",
+			"points": [
+				[
+					1.1687,
+					-0.285,
+					1.7128
+				],
+				[
+					1.199,
+					-0.285,
+					1.7303
+				],
+				[
+					0.9987,
+					-0.285,
+					2.0072
+				],
+				[
+					1.029,
+					-0.285,
+					2.0247
+				],
+				[
+					1.1687,
+					-0.135,
+					1.7128
+				],
+				[
+					1.199,
+					-0.135,
+					1.7303
+				],
+				[
+					0.9987,
+					-0.135,
+					2.0072
+				],
+				[
+					1.029,
+					-0.135,
+					2.0247
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_grouser",
+			"type": "convex",
+			"points": [
+				[
+					1.189,
+					-0.2025,
+					1.7476
+				],
+				[
+					1.2081,
+					-0.2025,
+					1.7586
+				],
+				[
+					1.039,
+					-0.2025,
+					2.0074
+				],
+				[
+					1.0581,
+					-0.2025,
+					2.0184
+				],
+				[
+					1.189,
+					-0.1675,
+					1.7476
+				],
+				[
+					1.2081,
+					-0.1675,
+					1.7586
+				],
+				[
+					1.039,
+					-0.1675,
+					2.0074
+				],
+				[
+					1.0581,
+					-0.1675,
+					2.0184
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_horn",
+			"type": "convex",
+			"points": [
+				[
+					1.1315,
+					-0.265,
+					1.8472
+				],
+				[
+					1.1748,
+					-0.265,
+					1.8722
+				],
+				[
+					1.0965,
+					-0.265,
+					1.9078
+				],
+				[
+					1.1398,
+					-0.265,
+					1.9328
+				],
+				[
+					1.1315,
+					-0.195,
+					1.8472
+				],
+				[
+					1.1748,
+					-0.195,
+					1.8722
+				],
+				[
+					1.0965,
+					-0.195,
+					1.9078
+				],
+				[
+					1.1398,
+					-0.195,
+					1.9328
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					1.188,
+					-0.2775,
+					1.6893
+				],
+				[
+					1.214,
+					-0.2775,
+					1.7043
+				],
+				[
+					1.173,
+					-0.2775,
+					1.7153
+				],
+				[
+					1.199,
+					-0.2775,
+					1.7303
+				],
+				[
+					1.188,
+					-0.2425,
+					1.6893
+				],
+				[
+					1.214,
+					-0.2425,
+					1.7043
+				],
+				[
+					1.173,
+					-0.2425,
+					1.7153
+				],
+				[
+					1.199,
+					-0.2425,
+					1.7303
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					1.003,
+					-0.2775,
+					2.0097
+				],
+				[
+					1.029,
+					-0.2775,
+					2.0247
+				],
+				[
+					0.988,
+					-0.2775,
+					2.0357
+				],
+				[
+					1.014,
+					-0.2775,
+					2.0507
+				],
+				[
+					1.003,
+					-0.2425,
+					2.0097
+				],
+				[
+					1.029,
+					-0.2425,
+					2.0247
+				],
+				[
+					0.988,
+					-0.2425,
+					2.0357
+				],
+				[
+					1.014,
+					-0.2425,
+					2.0507
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link",
+			"type": "convex",
+			"points": [
+				[
+					1.1687,
+					-0.115,
+					1.7128
+				],
+				[
+					1.199,
+					-0.115,
+					1.7303
+				],
+				[
+					0.9987,
+					-0.115,
+					2.0072
+				],
+				[
+					1.029,
+					-0.115,
+					2.0247
+				],
+				[
+					1.1687,
+					0.035,
+					1.7128
+				],
+				[
+					1.199,
+					0.035,
+					1.7303
+				],
+				[
+					0.9987,
+					0.035,
+					2.0072
+				],
+				[
+					1.029,
+					0.035,
+					2.0247
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_grouser",
+			"type": "convex",
+			"points": [
+				[
+					1.189,
+					-0.0325,
+					1.7476
+				],
+				[
+					1.2081,
+					-0.0325,
+					1.7586
+				],
+				[
+					1.039,
+					-0.0325,
+					2.0074
+				],
+				[
+					1.0581,
+					-0.0325,
+					2.0184
+				],
+				[
+					1.189,
+					0.0025,
+					1.7476
+				],
+				[
+					1.2081,
+					0.0025,
+					1.7586
+				],
+				[
+					1.039,
+					0.0025,
+					2.0074
+				],
+				[
+					1.0581,
+					0.0025,
+					2.0184
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_horn",
+			"type": "convex",
+			"points": [
+				[
+					1.1315,
+					-0.095,
+					1.8472
+				],
+				[
+					1.1748,
+					-0.095,
+					1.8722
+				],
+				[
+					1.0965,
+					-0.095,
+					1.9078
+				],
+				[
+					1.1398,
+					-0.095,
+					1.9328
+				],
+				[
+					1.1315,
+					-0.025,
+					1.8472
+				],
+				[
+					1.1748,
+					-0.025,
+					1.8722
+				],
+				[
+					1.0965,
+					-0.025,
+					1.9078
+				],
+				[
+					1.1398,
+					-0.025,
+					1.9328
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					1.188,
+					-0.1075,
+					1.6893
+				],
+				[
+					1.214,
+					-0.1075,
+					1.7043
+				],
+				[
+					1.173,
+					-0.1075,
+					1.7153
+				],
+				[
+					1.199,
+					-0.1075,
+					1.7303
+				],
+				[
+					1.188,
+					-0.0725,
+					1.6893
+				],
+				[
+					1.214,
+					-0.0725,
+					1.7043
+				],
+				[
+					1.173,
+					-0.0725,
+					1.7153
+				],
+				[
+					1.199,
+					-0.0725,
+					1.7303
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					1.003,
+					-0.1075,
+					2.0097
+				],
+				[
+					1.029,
+					-0.1075,
+					2.0247
+				],
+				[
+					0.988,
+					-0.1075,
+					2.0357
+				],
+				[
+					1.014,
+					-0.1075,
+					2.0507
+				],
+				[
+					1.003,
+					-0.0725,
+					2.0097
+				],
+				[
+					1.029,
+					-0.0725,
+					2.0247
+				],
+				[
+					0.988,
+					-0.0725,
+					2.0357
+				],
+				[
+					1.014,
+					-0.0725,
+					2.0507
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link",
+			"type": "convex",
+			"points": [
+				[
+					1.1687,
+					0.055,
+					1.7128
+				],
+				[
+					1.199,
+					0.055,
+					1.7303
+				],
+				[
+					0.9987,
+					0.055,
+					2.0072
+				],
+				[
+					1.029,
+					0.055,
+					2.0247
+				],
+				[
+					1.1687,
+					0.205,
+					1.7128
+				],
+				[
+					1.199,
+					0.205,
+					1.7303
+				],
+				[
+					0.9987,
+					0.205,
+					2.0072
+				],
+				[
+					1.029,
+					0.205,
+					2.0247
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_grouser",
+			"type": "convex",
+			"points": [
+				[
+					1.189,
+					0.1375,
+					1.7476
+				],
+				[
+					1.2081,
+					0.1375,
+					1.7586
+				],
+				[
+					1.039,
+					0.1375,
+					2.0074
+				],
+				[
+					1.0581,
+					0.1375,
+					2.0184
+				],
+				[
+					1.189,
+					0.1725,
+					1.7476
+				],
+				[
+					1.2081,
+					0.1725,
+					1.7586
+				],
+				[
+					1.039,
+					0.1725,
+					2.0074
+				],
+				[
+					1.0581,
+					0.1725,
+					2.0184
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_horn",
+			"type": "convex",
+			"points": [
+				[
+					1.1315,
+					0.075,
+					1.8472
+				],
+				[
+					1.1748,
+					0.075,
+					1.8722
+				],
+				[
+					1.0965,
+					0.075,
+					1.9078
+				],
+				[
+					1.1398,
+					0.075,
+					1.9328
+				],
+				[
+					1.1315,
+					0.145,
+					1.8472
+				],
+				[
+					1.1748,
+					0.145,
+					1.8722
+				],
+				[
+					1.0965,
+					0.145,
+					1.9078
+				],
+				[
+					1.1398,
+					0.145,
+					1.9328
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					1.188,
+					0.0625,
+					1.6893
+				],
+				[
+					1.214,
+					0.0625,
+					1.7043
+				],
+				[
+					1.173,
+					0.0625,
+					1.7153
+				],
+				[
+					1.199,
+					0.0625,
+					1.7303
+				],
+				[
+					1.188,
+					0.0975,
+					1.6893
+				],
+				[
+					1.214,
+					0.0975,
+					1.7043
+				],
+				[
+					1.173,
+					0.0975,
+					1.7153
+				],
+				[
+					1.199,
+					0.0975,
+					1.7303
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					1.003,
+					0.0625,
+					2.0097
+				],
+				[
+					1.029,
+					0.0625,
+					2.0247
+				],
+				[
+					0.988,
+					0.0625,
+					2.0357
+				],
+				[
+					1.014,
+					0.0625,
+					2.0507
+				],
+				[
+					1.003,
+					0.0975,
+					2.0097
+				],
+				[
+					1.029,
+					0.0975,
+					2.0247
+				],
+				[
+					0.988,
+					0.0975,
+					2.0357
+				],
+				[
+					1.014,
+					0.0975,
+					2.0507
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_bar",
+			"type": "convex",
+			"points": [
+				[
+					0.9654,
+					-0.57,
+					2.0648
+				],
+				[
+					1.0001,
+					-0.57,
+					2.0848
+				],
+				[
+					0.9479,
+					-0.57,
+					2.0952
+				],
+				[
+					0.9826,
+					-0.57,
+					2.1152
+				],
+				[
+					0.9654,
+					0.31,
+					2.0648
+				],
+				[
+					1.0001,
+					0.31,
+					2.0848
+				],
+				[
+					0.9479,
+					0.31,
+					2.0952
+				],
+				[
+					0.9826,
+					0.31,
+					2.1152
+				]
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "vision_port",
+			"type": "convex",
+			"points": [
+				[
+					1.0294,
+					0.57,
+					1.954
+				],
+				[
+					1.0554,
+					0.57,
+					1.969
+				],
+				[
+					0.9994,
+					0.57,
+					2.006
+				],
+				[
+					1.0254,
+					0.57,
+					2.021
+				],
+				[
+					1.0294,
+					0.75,
+					1.954
+				],
+				[
+					1.0554,
+					0.75,
+					1.969
+				],
+				[
+					0.9994,
+					0.75,
+					2.006
+				],
+				[
+					1.0254,
+					0.75,
+					2.021
+				]
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.006,
+			"edge_wear": false
+		},
+		{
+			"name": "vision_slit",
+			"type": "convex",
+			"points": [
+				[
+					1.0609,
+					0.6,
+					1.9595
+				],
+				[
+					1.0713,
+					0.6,
+					1.9655
+				],
+				[
+					1.0549,
+					0.6,
+					1.9699
+				],
+				[
+					1.0653,
+					0.6,
+					1.9759
+				],
+				[
+					1.0609,
+					0.72,
+					1.9595
+				],
+				[
+					1.0713,
+					0.72,
+					1.9655
+				],
+				[
+					1.0549,
+					0.72,
+					1.9699
+				],
+				[
+					1.0653,
+					0.72,
+					1.9759
+				]
+			],
+			"paint": "grille",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link",
+			"type": "convex",
+			"points": [
+				[
+					-1.1687,
+					-0.475,
+					1.7128
+				],
+				[
+					-1.199,
+					-0.475,
+					1.7303
+				],
+				[
+					-0.9987,
+					-0.475,
+					2.0072
+				],
+				[
+					-1.029,
+					-0.475,
+					2.0247
+				],
+				[
+					-1.1687,
+					-0.625,
+					1.7128
+				],
+				[
+					-1.199,
+					-0.625,
+					1.7303
+				],
+				[
+					-0.9987,
+					-0.625,
+					2.0072
+				],
+				[
+					-1.029,
+					-0.625,
+					2.0247
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false,
+			"_doc": "designed by the game (garage-only, ADR 0017 designed part): spare track links hung on the side plate: dark link body (the track's value), grouser, centre guide horn, pin ends"
+		},
+		{
+			"name": "side_link_grouser",
+			"type": "convex",
+			"points": [
+				[
+					-1.189,
+					-0.5575,
+					1.7476
+				],
+				[
+					-1.2081,
+					-0.5575,
+					1.7586
+				],
+				[
+					-1.039,
+					-0.5575,
+					2.0074
+				],
+				[
+					-1.0581,
+					-0.5575,
+					2.0184
+				],
+				[
+					-1.189,
+					-0.5925,
+					1.7476
+				],
+				[
+					-1.2081,
+					-0.5925,
+					1.7586
+				],
+				[
+					-1.039,
+					-0.5925,
+					2.0074
+				],
+				[
+					-1.0581,
+					-0.5925,
+					2.0184
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_horn",
+			"type": "convex",
+			"points": [
+				[
+					-1.1315,
+					-0.495,
+					1.8472
+				],
+				[
+					-1.1748,
+					-0.495,
+					1.8722
+				],
+				[
+					-1.0965,
+					-0.495,
+					1.9078
+				],
+				[
+					-1.1398,
+					-0.495,
+					1.9328
+				],
+				[
+					-1.1315,
+					-0.565,
+					1.8472
+				],
+				[
+					-1.1748,
+					-0.565,
+					1.8722
+				],
+				[
+					-1.0965,
+					-0.565,
+					1.9078
+				],
+				[
+					-1.1398,
+					-0.565,
+					1.9328
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					-1.188,
+					-0.4825,
+					1.6893
+				],
+				[
+					-1.214,
+					-0.4825,
+					1.7043
+				],
+				[
+					-1.173,
+					-0.4825,
+					1.7153
+				],
+				[
+					-1.199,
+					-0.4825,
+					1.7303
+				],
+				[
+					-1.188,
+					-0.5175,
+					1.6893
+				],
+				[
+					-1.214,
+					-0.5175,
+					1.7043
+				],
+				[
+					-1.173,
+					-0.5175,
+					1.7153
+				],
+				[
+					-1.199,
+					-0.5175,
+					1.7303
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					-1.003,
+					-0.4825,
+					2.0097
+				],
+				[
+					-1.029,
+					-0.4825,
+					2.0247
+				],
+				[
+					-0.988,
+					-0.4825,
+					2.0357
+				],
+				[
+					-1.014,
+					-0.4825,
+					2.0507
+				],
+				[
+					-1.003,
+					-0.5175,
+					2.0097
+				],
+				[
+					-1.029,
+					-0.5175,
+					2.0247
+				],
+				[
+					-0.988,
+					-0.5175,
+					2.0357
+				],
+				[
+					-1.014,
+					-0.5175,
+					2.0507
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link",
+			"type": "convex",
+			"points": [
+				[
+					-1.1687,
+					-0.305,
+					1.7128
+				],
+				[
+					-1.199,
+					-0.305,
+					1.7303
+				],
+				[
+					-0.9987,
+					-0.305,
+					2.0072
+				],
+				[
+					-1.029,
+					-0.305,
+					2.0247
+				],
+				[
+					-1.1687,
+					-0.455,
+					1.7128
+				],
+				[
+					-1.199,
+					-0.455,
+					1.7303
+				],
+				[
+					-0.9987,
+					-0.455,
+					2.0072
+				],
+				[
+					-1.029,
+					-0.455,
+					2.0247
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_grouser",
+			"type": "convex",
+			"points": [
+				[
+					-1.189,
+					-0.3875,
+					1.7476
+				],
+				[
+					-1.2081,
+					-0.3875,
+					1.7586
+				],
+				[
+					-1.039,
+					-0.3875,
+					2.0074
+				],
+				[
+					-1.0581,
+					-0.3875,
+					2.0184
+				],
+				[
+					-1.189,
+					-0.4225,
+					1.7476
+				],
+				[
+					-1.2081,
+					-0.4225,
+					1.7586
+				],
+				[
+					-1.039,
+					-0.4225,
+					2.0074
+				],
+				[
+					-1.0581,
+					-0.4225,
+					2.0184
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_horn",
+			"type": "convex",
+			"points": [
+				[
+					-1.1315,
+					-0.325,
+					1.8472
+				],
+				[
+					-1.1748,
+					-0.325,
+					1.8722
+				],
+				[
+					-1.0965,
+					-0.325,
+					1.9078
+				],
+				[
+					-1.1398,
+					-0.325,
+					1.9328
+				],
+				[
+					-1.1315,
+					-0.395,
+					1.8472
+				],
+				[
+					-1.1748,
+					-0.395,
+					1.8722
+				],
+				[
+					-1.0965,
+					-0.395,
+					1.9078
+				],
+				[
+					-1.1398,
+					-0.395,
+					1.9328
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					-1.188,
+					-0.3125,
+					1.6893
+				],
+				[
+					-1.214,
+					-0.3125,
+					1.7043
+				],
+				[
+					-1.173,
+					-0.3125,
+					1.7153
+				],
+				[
+					-1.199,
+					-0.3125,
+					1.7303
+				],
+				[
+					-1.188,
+					-0.3475,
+					1.6893
+				],
+				[
+					-1.214,
+					-0.3475,
+					1.7043
+				],
+				[
+					-1.173,
+					-0.3475,
+					1.7153
+				],
+				[
+					-1.199,
+					-0.3475,
+					1.7303
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					-1.003,
+					-0.3125,
+					2.0097
+				],
+				[
+					-1.029,
+					-0.3125,
+					2.0247
+				],
+				[
+					-0.988,
+					-0.3125,
+					2.0357
+				],
+				[
+					-1.014,
+					-0.3125,
+					2.0507
+				],
+				[
+					-1.003,
+					-0.3475,
+					2.0097
+				],
+				[
+					-1.029,
+					-0.3475,
+					2.0247
+				],
+				[
+					-0.988,
+					-0.3475,
+					2.0357
+				],
+				[
+					-1.014,
+					-0.3475,
+					2.0507
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link",
+			"type": "convex",
+			"points": [
+				[
+					-1.1687,
+					-0.135,
+					1.7128
+				],
+				[
+					-1.199,
+					-0.135,
+					1.7303
+				],
+				[
+					-0.9987,
+					-0.135,
+					2.0072
+				],
+				[
+					-1.029,
+					-0.135,
+					2.0247
+				],
+				[
+					-1.1687,
+					-0.285,
+					1.7128
+				],
+				[
+					-1.199,
+					-0.285,
+					1.7303
+				],
+				[
+					-0.9987,
+					-0.285,
+					2.0072
+				],
+				[
+					-1.029,
+					-0.285,
+					2.0247
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_grouser",
+			"type": "convex",
+			"points": [
+				[
+					-1.189,
+					-0.2175,
+					1.7476
+				],
+				[
+					-1.2081,
+					-0.2175,
+					1.7586
+				],
+				[
+					-1.039,
+					-0.2175,
+					2.0074
+				],
+				[
+					-1.0581,
+					-0.2175,
+					2.0184
+				],
+				[
+					-1.189,
+					-0.2525,
+					1.7476
+				],
+				[
+					-1.2081,
+					-0.2525,
+					1.7586
+				],
+				[
+					-1.039,
+					-0.2525,
+					2.0074
+				],
+				[
+					-1.0581,
+					-0.2525,
+					2.0184
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_horn",
+			"type": "convex",
+			"points": [
+				[
+					-1.1315,
+					-0.155,
+					1.8472
+				],
+				[
+					-1.1748,
+					-0.155,
+					1.8722
+				],
+				[
+					-1.0965,
+					-0.155,
+					1.9078
+				],
+				[
+					-1.1398,
+					-0.155,
+					1.9328
+				],
+				[
+					-1.1315,
+					-0.225,
+					1.8472
+				],
+				[
+					-1.1748,
+					-0.225,
+					1.8722
+				],
+				[
+					-1.0965,
+					-0.225,
+					1.9078
+				],
+				[
+					-1.1398,
+					-0.225,
+					1.9328
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					-1.188,
+					-0.1425,
+					1.6893
+				],
+				[
+					-1.214,
+					-0.1425,
+					1.7043
+				],
+				[
+					-1.173,
+					-0.1425,
+					1.7153
+				],
+				[
+					-1.199,
+					-0.1425,
+					1.7303
+				],
+				[
+					-1.188,
+					-0.1775,
+					1.6893
+				],
+				[
+					-1.214,
+					-0.1775,
+					1.7043
+				],
+				[
+					-1.173,
+					-0.1775,
+					1.7153
+				],
+				[
+					-1.199,
+					-0.1775,
+					1.7303
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					-1.003,
+					-0.1425,
+					2.0097
+				],
+				[
+					-1.029,
+					-0.1425,
+					2.0247
+				],
+				[
+					-0.988,
+					-0.1425,
+					2.0357
+				],
+				[
+					-1.014,
+					-0.1425,
+					2.0507
+				],
+				[
+					-1.003,
+					-0.1775,
+					2.0097
+				],
+				[
+					-1.029,
+					-0.1775,
+					2.0247
+				],
+				[
+					-0.988,
+					-0.1775,
+					2.0357
+				],
+				[
+					-1.014,
+					-0.1775,
+					2.0507
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link",
+			"type": "convex",
+			"points": [
+				[
+					-1.1687,
+					0.035,
+					1.7128
+				],
+				[
+					-1.199,
+					0.035,
+					1.7303
+				],
+				[
+					-0.9987,
+					0.035,
+					2.0072
+				],
+				[
+					-1.029,
+					0.035,
+					2.0247
+				],
+				[
+					-1.1687,
+					-0.115,
+					1.7128
+				],
+				[
+					-1.199,
+					-0.115,
+					1.7303
+				],
+				[
+					-0.9987,
+					-0.115,
+					2.0072
+				],
+				[
+					-1.029,
+					-0.115,
+					2.0247
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_grouser",
+			"type": "convex",
+			"points": [
+				[
+					-1.189,
+					-0.0475,
+					1.7476
+				],
+				[
+					-1.2081,
+					-0.0475,
+					1.7586
+				],
+				[
+					-1.039,
+					-0.0475,
+					2.0074
+				],
+				[
+					-1.0581,
+					-0.0475,
+					2.0184
+				],
+				[
+					-1.189,
+					-0.0825,
+					1.7476
+				],
+				[
+					-1.2081,
+					-0.0825,
+					1.7586
+				],
+				[
+					-1.039,
+					-0.0825,
+					2.0074
+				],
+				[
+					-1.0581,
+					-0.0825,
+					2.0184
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_horn",
+			"type": "convex",
+			"points": [
+				[
+					-1.1315,
+					0.015,
+					1.8472
+				],
+				[
+					-1.1748,
+					0.015,
+					1.8722
+				],
+				[
+					-1.0965,
+					0.015,
+					1.9078
+				],
+				[
+					-1.1398,
+					0.015,
+					1.9328
+				],
+				[
+					-1.1315,
+					-0.055,
+					1.8472
+				],
+				[
+					-1.1748,
+					-0.055,
+					1.8722
+				],
+				[
+					-1.0965,
+					-0.055,
+					1.9078
+				],
+				[
+					-1.1398,
+					-0.055,
+					1.9328
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					-1.188,
+					0.0275,
+					1.6893
+				],
+				[
+					-1.214,
+					0.0275,
+					1.7043
+				],
+				[
+					-1.173,
+					0.0275,
+					1.7153
+				],
+				[
+					-1.199,
+					0.0275,
+					1.7303
+				],
+				[
+					-1.188,
+					-0.0075,
+					1.6893
+				],
+				[
+					-1.214,
+					-0.0075,
+					1.7043
+				],
+				[
+					-1.173,
+					-0.0075,
+					1.7153
+				],
+				[
+					-1.199,
+					-0.0075,
+					1.7303
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					-1.003,
+					0.0275,
+					2.0097
+				],
+				[
+					-1.029,
+					0.0275,
+					2.0247
+				],
+				[
+					-0.988,
+					0.0275,
+					2.0357
+				],
+				[
+					-1.014,
+					0.0275,
+					2.0507
+				],
+				[
+					-1.003,
+					-0.0075,
+					2.0097
+				],
+				[
+					-1.029,
+					-0.0075,
+					2.0247
+				],
+				[
+					-0.988,
+					-0.0075,
+					2.0357
+				],
+				[
+					-1.014,
+					-0.0075,
+					2.0507
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link",
+			"type": "convex",
+			"points": [
+				[
+					-1.1687,
+					0.205,
+					1.7128
+				],
+				[
+					-1.199,
+					0.205,
+					1.7303
+				],
+				[
+					-0.9987,
+					0.205,
+					2.0072
+				],
+				[
+					-1.029,
+					0.205,
+					2.0247
+				],
+				[
+					-1.1687,
+					0.055,
+					1.7128
+				],
+				[
+					-1.199,
+					0.055,
+					1.7303
+				],
+				[
+					-0.9987,
+					0.055,
+					2.0072
+				],
+				[
+					-1.029,
+					0.055,
+					2.0247
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_grouser",
+			"type": "convex",
+			"points": [
+				[
+					-1.189,
+					0.1225,
+					1.7476
+				],
+				[
+					-1.2081,
+					0.1225,
+					1.7586
+				],
+				[
+					-1.039,
+					0.1225,
+					2.0074
+				],
+				[
+					-1.0581,
+					0.1225,
+					2.0184
+				],
+				[
+					-1.189,
+					0.0875,
+					1.7476
+				],
+				[
+					-1.2081,
+					0.0875,
+					1.7586
+				],
+				[
+					-1.039,
+					0.0875,
+					2.0074
+				],
+				[
+					-1.0581,
+					0.0875,
+					2.0184
+				]
+			],
+			"paint": "rubber",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_horn",
+			"type": "convex",
+			"points": [
+				[
+					-1.1315,
+					0.185,
+					1.8472
+				],
+				[
+					-1.1748,
+					0.185,
+					1.8722
+				],
+				[
+					-1.0965,
+					0.185,
+					1.9078
+				],
+				[
+					-1.1398,
+					0.185,
+					1.9328
+				],
+				[
+					-1.1315,
+					0.115,
+					1.8472
+				],
+				[
+					-1.1748,
+					0.115,
+					1.8722
+				],
+				[
+					-1.0965,
+					0.115,
+					1.9078
+				],
+				[
+					-1.1398,
+					0.115,
+					1.9328
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					-1.188,
+					0.1975,
+					1.6893
+				],
+				[
+					-1.214,
+					0.1975,
+					1.7043
+				],
+				[
+					-1.173,
+					0.1975,
+					1.7153
+				],
+				[
+					-1.199,
+					0.1975,
+					1.7303
+				],
+				[
+					-1.188,
+					0.1625,
+					1.6893
+				],
+				[
+					-1.214,
+					0.1625,
+					1.7043
+				],
+				[
+					-1.173,
+					0.1625,
+					1.7153
+				],
+				[
+					-1.199,
+					0.1625,
+					1.7303
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_pin",
+			"type": "convex",
+			"points": [
+				[
+					-1.003,
+					0.1975,
+					2.0097
+				],
+				[
+					-1.029,
+					0.1975,
+					2.0247
+				],
+				[
+					-0.988,
+					0.1975,
+					2.0357
+				],
+				[
+					-1.014,
+					0.1975,
+					2.0507
+				],
+				[
+					-1.003,
+					0.1625,
+					2.0097
+				],
+				[
+					-1.029,
+					0.1625,
+					2.0247
+				],
+				[
+					-0.988,
+					0.1625,
+					2.0357
+				],
+				[
+					-1.014,
+					0.1625,
+					2.0507
+				]
+			],
+			"paint": "track_steel",
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_bar",
+			"type": "convex",
+			"points": [
+				[
+					-0.9654,
+					0.31,
+					2.0648
+				],
+				[
+					-1.0001,
+					0.31,
+					2.0848
+				],
+				[
+					-0.9479,
+					0.31,
+					2.0952
+				],
+				[
+					-0.9826,
+					0.31,
+					2.1152
+				],
+				[
+					-0.9654,
+					-0.57,
+					2.0648
+				],
+				[
+					-1.0001,
+					-0.57,
+					2.0848
+				],
+				[
+					-0.9479,
+					-0.57,
+					2.0952
+				],
+				[
+					-0.9826,
+					-0.57,
+					2.1152
+				]
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "vision_port",
+			"type": "convex",
+			"points": [
+				[
+					-1.0294,
+					0.75,
+					1.954
+				],
+				[
+					-1.0554,
+					0.75,
+					1.969
+				],
+				[
+					-0.9994,
+					0.75,
+					2.006
+				],
+				[
+					-1.0254,
+					0.75,
+					2.021
+				],
+				[
+					-1.0294,
+					0.57,
+					1.954
+				],
+				[
+					-1.0554,
+					0.57,
+					1.969
+				],
+				[
+					-0.9994,
+					0.57,
+					2.006
+				],
+				[
+					-1.0254,
+					0.57,
+					2.021
+				]
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.006,
+			"edge_wear": false
+		},
+		{
+			"name": "vision_slit",
+			"type": "convex",
+			"points": [
+				[
+					-1.0609,
+					0.72,
+					1.9595
+				],
+				[
+					-1.0713,
+					0.72,
+					1.9655
+				],
+				[
+					-1.0549,
+					0.72,
+					1.9699
+				],
+				[
+					-1.0653,
+					0.72,
+					1.9759
+				],
+				[
+					-1.0609,
+					0.6,
+					1.9595
+				],
+				[
+					-1.0713,
+					0.6,
+					1.9655
+				],
+				[
+					-1.0549,
+					0.6,
+					1.9699
+				],
+				[
+					-1.0653,
+					0.6,
+					1.9759
+				]
+			],
+			"paint": "grille",
+			"edge_wear": false
+		},
+		{
+			"name": "lamp_bracket",
+			"type": "obox",
+			"c": [
+				-1.02,
+				0.95,
+				2.02
+			],
+			"size": [
+				0.2,
+				0.04,
+				0.04
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "lamp",
+			"type": "lathe",
+			"p0": [
+				-1.14,
+				0.95,
+				1.96
+			],
+			"dir": [
+				0,
+				0,
+				1
+			],
+			"segs": 10,
+			"profile": [
+				[
+					0.02,
+					0.0
+				],
+				[
+					0.07,
+					0.02
+				],
+				[
+					0.085,
+					0.08
+				],
+				[
+					0.07,
+					0.14
+				],
+				[
+					0.02,
+					0.16
+				]
+			],
+			"paints": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin",
+			"_doc": "designed by the game (garage-only, ADR 0017 designed part): stowage bin on the superstructure rear (the comet turret bin's language) over the engine deck",
+			"type": "convex",
+			"points": [
+				[
+					-0.7,
+					-0.86,
+					1.7
+				],
+				[
+					0.7,
+					-0.86,
+					1.7
+				],
+				[
+					-0.7,
+					-0.74,
+					2.18
+				],
+				[
+					0.7,
+					-0.74,
+					2.18
+				],
+				[
+					-0.7,
+					-1.36,
+					1.7
+				],
+				[
+					0.7,
+					-1.36,
+					1.7
+				],
+				[
+					-0.7,
+					-1.36,
+					2.16
+				],
+				[
+					0.7,
+					-1.36,
+					2.16
+				]
+			],
+			"bevel": 0.018
+		},
+		{
+			"name": "rear_bin_lid",
+			"type": "obox",
+			"c": [
+				0,
+				-1.363,
+				2.1
+			],
+			"size": [
+				1.4,
+				0.008,
+				0.012
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "bin_hasp",
+			"type": "obox",
+			"c": [
+				-0.2,
+				-1.37,
+				2.05
+			],
+			"size": [
+				0.08,
+				0.025,
+				0.1
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "bin_hasp",
+			"type": "obox",
+			"c": [
+				0.2,
+				-1.37,
+				2.05
+			],
+			"size": [
+				0.08,
+				0.025,
+				0.1
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "bin_canister",
+			"type": "cyl",
+			"p0": [
+				-0.48,
+				-1.42,
+				1.76
+			],
+			"p1": [
+				-0.48,
+				-1.42,
+				2.07
+			],
+			"r": 0.055,
+			"segs": 10,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "bin_canister",
+			"type": "cyl",
+			"p0": [
+				0.48,
+				-1.42,
+				1.76
+			],
+			"p1": [
+				0.48,
+				-1.42,
+				2.07
+			],
+			"r": 0.055,
+			"segs": 10,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "tarp_roll",
+			"_doc": "designed by the game (garage-only, ADR 0017 designed part): rolled canvas tarp strapped on the rear bin",
+			"type": "cyl",
+			"p0": [
+				-0.62,
+				-1.08,
+				2.27
+			],
+			"p1": [
+				0.62,
+				-1.08,
+				2.27
+			],
+			"r": 0.09,
+			"segs": 12,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "tarp_strap",
+			"type": "cyl",
+			"p0": [
+				-0.36,
+				-1.08,
+				2.27
+			],
+			"p1": [
+				-0.32,
+				-1.08,
+				2.27
+			],
+			"r": 0.096,
+			"segs": 12,
+			"paint": "wood_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "tarp_strap",
+			"type": "cyl",
+			"p0": [
+				0.32,
+				-1.08,
+				2.27
+			],
+			"p1": [
+				0.36,
+				-1.08,
+				2.27
+			],
+			"r": 0.096,
+			"segs": 12,
+			"paint": "wood_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin_bracket",
+			"type": "obox",
+			"c": [
+				-0.5,
+				-1.1,
+				1.665
+			],
+			"size": [
+				0.05,
+				0.5,
+				0.07
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin_bracket",
+			"type": "obox",
+			"c": [
+				0.5,
+				-1.1,
+				1.665
+			],
+			"size": [
+				0.05,
+				0.5,
+				0.07
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		}
+	],
+	"gun": {
+		"_doc": "the comet 77 mm block moved to the casemate mount (trunnion y 1.60, axis 1.98): the garage replaces it with the chosen gun",
+		"segs": 14,
+		"cap1": "grille",
+		"profile": [
+			[
+				1.77,
+				0.13
+			],
+			[
+				1.835,
+				0.13
+			],
+			[
+				1.835,
+				0.088
+			],
+			[
+				2.26,
+				0.08
+			],
+			[
+				2.28,
+				0.068
+			],
+			[
+				4.35,
+				0.062
+			],
+			[
+				4.35,
+				0.085
+			],
+			[
+				4.4,
+				0.085
+			],
+			[
+				4.4,
+				0.078
+			],
+			[
+				4.6,
+				0.078
+			],
+			[
+				4.62,
+				0.11
+			],
+			[
+				4.65,
+				0.122
+			],
+			[
+				4.76,
+				0.122
+			],
+			[
+				4.8,
+				0.105
+			],
+			[
+				4.8,
+				0.045
+			]
+		],
+		"paints": [
+			"olive_drab_dark",
+			"olive_drab_dark",
+			"olive_drab",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"grille"
+		],
+		"parts": [
+			{
+				"name": "mantlet",
+				"_doc": "cast mantlet of the 77 mm: a broad block with rounded edges (Bovington front photo; side view front y 1.50-1.56 rounding back top and bottom; front view x +-0.82 z 1.72..2.21); elevates with the gun about the trunnion (y 1.29, z 1.96) and stays ahead of the turret front (y 1.20) from -12 to +20 deg",
+				"type": "convex",
+				"points": [
+					[
+						0.82,
+						1.52,
+						1.7544
+					],
+					[
+						-0.82,
+						1.52,
+						1.7544
+					],
+					[
+						0.82,
+						1.67,
+						1.7544
+					],
+					[
+						-0.82,
+						1.67,
+						1.7544
+					],
+					[
+						0.82,
+						1.7504,
+						1.7779
+					],
+					[
+						-0.82,
+						1.7504,
+						1.7779
+					],
+					[
+						0.82,
+						1.7984,
+						1.8296
+					],
+					[
+						-0.82,
+						1.7984,
+						1.8296
+					],
+					[
+						0.82,
+						1.8176,
+						1.98
+					],
+					[
+						-0.82,
+						1.8176,
+						1.98
+					],
+					[
+						0.82,
+						1.7984,
+						2.1304
+					],
+					[
+						-0.82,
+						1.7984,
+						2.1304
+					],
+					[
+						0.82,
+						1.7504,
+						2.1915
+					],
+					[
+						-0.82,
+						1.7504,
+						2.1915
+					],
+					[
+						0.82,
+						1.67,
+						2.215
+					],
+					[
+						-0.82,
+						1.67,
+						2.215
+					],
+					[
+						0.82,
+						1.52,
+						2.215
+					],
+					[
+						-0.82,
+						1.52,
+						2.215
+					],
+					[
+						0.78,
+						1.52,
+						1.74
+					],
+					[
+						-0.78,
+						1.52,
+						1.74
+					],
+					[
+						0.78,
+						1.67,
+						1.74
+					],
+					[
+						-0.78,
+						1.67,
+						1.74
+					],
+					[
+						0.78,
+						1.76,
+						1.765
+					],
+					[
+						-0.78,
+						1.76,
+						1.765
+					],
+					[
+						0.78,
+						1.81,
+						1.82
+					],
+					[
+						-0.78,
+						1.81,
+						1.82
+					],
+					[
+						0.78,
+						1.83,
+						1.98
+					],
+					[
+						-0.78,
+						1.83,
+						1.98
+					],
+					[
+						0.78,
+						1.81,
+						2.14
+					],
+					[
+						-0.78,
+						1.81,
+						2.14
+					],
+					[
+						0.78,
+						1.76,
+						2.205
+					],
+					[
+						-0.78,
+						1.76,
+						2.205
+					],
+					[
+						0.78,
+						1.67,
+						2.23
+					],
+					[
+						-0.78,
+						1.67,
+						2.23
+					],
+					[
+						0.78,
+						1.52,
+						2.23
+					],
+					[
+						-0.78,
+						1.52,
+						2.23
+					]
+				],
+				"bevel": 0.02,
+				"bevel_segs": 2,
+				"edge_paint": "olive_drab_worn"
+			},
+			{
+				"name": "brake_port",
+				"_doc": "side ports of the double-baffle brake: two round ports a side, d ~0.08-0.09 with a thin web (photos dux_side, IWM BU 3202; round 3, critic-expert backlog 2)",
+				"type": "cyl",
+				"p0": [
+					-0.124,
+					4.665,
+					1.98
+				],
+				"p1": [
+					0.124,
+					4.665,
+					1.98
+				],
+				"r": 0.04,
+				"segs": 10,
+				"paint": "grille",
+				"edge_wear": false
+			},
+			{
+				"name": "brake_port",
+				"type": "cyl",
+				"p0": [
+					-0.124,
+					4.755,
+					1.98
+				],
+				"p1": [
+					0.124,
+					4.755,
+					1.98
+				],
+				"r": 0.04,
+				"segs": 10,
+				"paint": "grille",
+				"edge_wear": false
+			},
+			{
+				"name": "coax_port",
+				"_doc": "coax Besa hole, left of the gun (Bovington front photo; front view x -0.30 z 2.00)",
+				"type": "cyl",
+				"p0": [
+					-0.3,
+					1.79,
+					2.02
+				],
+				"p1": [
+					-0.3,
+					1.835,
+					2.02
+				],
+				"r": 0.04,
+				"segs": 8,
+				"paint": "grille"
+			},
+			{
+				"name": "sight_box",
+				"_doc": "sight aperture box on the mantlet face, right of the gun (Bovington front photo)",
+				"type": "obox",
+				"c": [
+					0.42,
+					1.83,
+					2.02
+				],
+				"size": [
+					0.12,
+					0.06,
+					0.16
+				],
+				"bevel": 0.01,
+				"edge_wear": false
+			},
+			{
+				"name": "sight_slot",
+				"type": "obox",
+				"c": [
+					0.42,
+					1.863,
+					2.06
+				],
+				"size": [
+					0.03,
+					0.01,
+					0.08
+				],
+				"paint": "glass",
+				"edge_wear": false
+			}
+		]
+	},
+	"running_gear": {
+		"_doc": "Christie suspension with return rollers (Comet): five big twin road wheels per side, unevenly spaced (side view centres y 1.902 / 1.047 / 0.083 / -0.886 / -1.740: the outer pairs 0.85 m apart, the inner 0.97; Duxford photo the same pattern), tyre r 0.40 (d 0.80 from the side photos; the drawing draws 0.745, README), centres h 0.468 (tyre bottom on the 0.068 track); four return rollers r 0.157 at h 0.97 (y 1.457 / 0.528 / -0.409 / -1.327), front idler (2.63, 0.63) r 0.28, rear sprocket (-2.58, 0.63, track wrap r 0.30, tips 0.34). Track 0.46 wide (front view x 1.057..1.517; published 18 in), 0.068 thick",
+		"track": {
+			"x": [
+				1.057,
+				1.517
+			],
+			"thickness": 0.068,
+			"link_pitch": 0.112,
+			"points": 132,
+			"sag": 0.0,
+			"faces": [
+				0,
+				1,
+				2
+			],
+			"grouser": {
+				"len": 0.075,
+				"h": [
+					0.035,
+					0.018
+				],
+				"inset": 0.03,
+				"skip_inner_cap": true
+			},
+			"horn": {
+				"x": [],
+				"w": 0.05,
+				"len": 0.08,
+				"h": 0.08,
+				"min_up": 0.85
+			}
+		},
+		"loop_circles": [
+			[
+				2.63,
+				0.63,
+				0.28
+			],
+			[
+				1.457,
+				0.968,
+				0.157
+			],
+			[
+				0.528,
+				0.968,
+				0.157
+			],
+			[
+				-0.409,
+				0.968,
+				0.157
+			],
+			[
+				-1.327,
+				0.968,
+				0.157
+			],
+			[
+				1.902,
+				0.468,
+				0.4
+			],
+			[
+				1.047,
+				0.468,
+				0.4
+			],
+			[
+				0.083,
+				0.468,
+				0.4
+			],
+			[
+				-0.886,
+				0.468,
+				0.4
+			],
+			[
+				-1.74,
+				0.468,
+				0.4
+			],
+			[
+				-2.58,
+				0.63,
+				0.3
+			]
+		],
+		"sprocket": {
+			"y": -2.58,
+			"z": 0.63,
+			"track_r": 0.3,
+			"r": 0.34,
+			"root_r": 0.3,
+			"inner_r": 0.13,
+			"teeth": 16,
+			"ring_x": [
+				1.46,
+				1.12
+			],
+			"ring_w": 0.05,
+			"hub_out": 1.49,
+			"segs": 16,
+			"hub_profile": [
+				[
+					0.07,
+					-0.03
+				],
+				[
+					0.16,
+					0.0
+				],
+				[
+					0.19,
+					0.05
+				],
+				[
+					0.19,
+					0.34
+				]
+			]
+		},
+		"idler": {
+			"y": 2.63,
+			"z": 0.63,
+			"r": 0.28
+		},
+		"return_rollers": {
+			"yz": [],
+			"r": 0.0
+		},
+		"wheels": [
+			{
+				"_doc": "road wheels, outer twin: Christie dished disc with the rubber tyre (r 0.40: the Duxford and 11th Armd Div side photos agree on ~0.80 m with small gaps between the close pairs; the drawing draws 0.745), hub cap, dark inner ring; 18 segments (the face the game camera sees); its inner end is capped flat (the guide-horn gap face)",
+				"x_out": 1.512,
+				"y": [
+					1.902,
+					1.047,
+					0.083,
+					-0.886,
+					-1.74
+				],
+				"z": 0.468,
+				"segs": 18,
+				"profile": [
+					[
+						0.095,
+						-0.06
+					],
+					[
+						0.13,
+						-0.03
+					],
+					[
+						0.24,
+						-0.02
+					],
+					[
+						0.325,
+						-0.008
+					],
+					[
+						0.4,
+						0.01
+					],
+					[
+						0.4,
+						0.16
+					]
+				],
+				"paints": [
+					"olive_drab",
+					"olive_drab",
+					"olive_drab",
+					"olive_drab_dark",
+					"rubber"
+				]
+			},
+			{
+				"_doc": "road wheels, inner twin tyre behind the guide-horn gap: hidden behind the outer twin and the hull at the game camera, so 12 segments and one band (round 2, critic backlog: triangles)",
+				"x_out": 1.512,
+				"y": [
+					1.902,
+					1.047,
+					0.083,
+					-0.886,
+					-1.74
+				],
+				"z": 0.468,
+				"segs": 12,
+				"hub_paint": "rubber",
+				"profile": [
+					[
+						0.4,
+						0.19
+					],
+					[
+						0.4,
+						0.4
+					]
+				],
+				"paints": [
+					"rubber"
+				]
+			},
+			{
+				"_doc": "return rollers: rubber-tyred twin rollers on the hull side (side view r 0.157, h 0.97); 10 segments (small, under the guard; round 2)",
+				"x_out": 1.44,
+				"y": [
+					1.457,
+					0.528,
+					-0.409,
+					-1.327
+				],
+				"z": 0.968,
+				"segs": 10,
+				"profile": [
+					[
+						0.05,
+						-0.03
+					],
+					[
+						0.09,
+						-0.01
+					],
+					[
+						0.12,
+						0.0
+					],
+					[
+						0.157,
+						0.012
+					],
+					[
+						0.157,
+						0.36
+					]
+				],
+				"paints": [
+					"olive_drab",
+					"olive_drab",
+					"olive_drab_dark",
+					"rubber"
+				]
+			},
+			{
+				"_doc": "front idler (side view centre (2.63, 0.63), rim r 0.28)",
+				"x_out": 1.507,
+				"y": [
+					2.63
+				],
+				"z": 0.63,
+				"segs": 18,
+				"profile": [
+					[
+						0.08,
+						-0.04
+					],
+					[
+						0.12,
+						-0.03
+					],
+					[
+						0.17,
+						-0.02
+					],
+					[
+						0.21,
+						-0.02
+					],
+					[
+						0.24,
+						0.0
+					],
+					[
+						0.28,
+						0.015
+					],
+					[
+						0.28,
+						0.42
+					]
+				],
+				"paints": [
+					"olive_drab",
+					"olive_drab",
+					"olive_drab_dark",
+					"olive_drab",
+					"olive_drab",
+					"olive_drab_dark"
+				]
+			}
+		]
+	}
+}
