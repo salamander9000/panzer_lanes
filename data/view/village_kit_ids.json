@@ -1,11 +1,12 @@
 {
   "id": "village_kit_ids",
   "source": "estimated",
-  "note": "The prop ids of the village kit r2 contract (village-kit task, the art contract /data/art/work/panzer_lanes/village_r2/kit_contract.md) that a map obstacle's `prop` may name before the glbs are delivered: the validator accepts them next to `world.json map.kit.props` and the props of the optional manifest `view/village_kit.json`. The view falls back to the look rule for an id whose glb is missing (game/view/village_kit.gd). Add an id here when the contract gains one.",
+  "note": "The prop ids of the village kit r2 contract (village-kit task, the art contract /data/art/work/panzer_lanes/village_r2/kit_contract.md) that a map obstacle's `prop` may name before the glbs are delivered: the validator accepts them next to `world.json map.kit.props` and the props of the optional manifest `view/village_kit.json`. The view falls back to the look rule for an id whose glb is missing (game/view/village_kit.gd). Add an id here when the contract gains one. Round 3 (island-town-crushing): the nine `vt_*` town kit ids (design/specs/destructible_scenery.md, Round 3, Contract: town) are listed before the glbs exist; the manifest part assets/source/world/town/manifest_part.json adds their real entries.",
   "props": [
     "vk_house_stone_cottage", "vk_house_plaster_farm", "vk_house_halftimber", "vk_inn_landmark",
     "vk_barn_stone", "vk_barn_timber", "vk_barn_halftimber", "vk_lean_to", "vk_outbuilding",
     "vk_wall_stone_high", "vk_wall_brick_high", "vk_wall_stone_low", "vk_fence_rail", "vk_fence_paling",
-    "vk_gateposts_stone", "vk_gate_wood", "vk_well", "vk_trough", "vk_woodpile", "vk_cart_farm", "vk_laundry_line"
+    "vk_gateposts_stone", "vk_gate_wood", "vk_well", "vk_trough", "vk_woodpile", "vk_cart_farm", "vk_laundry_line",
+    "vt_church", "vt_town_hall", "vt_shop_a", "vt_shop_b", "vt_workshop", "vt_market_stall", "vt_fountain", "vt_bench", "vt_lamp"
   ]
 }

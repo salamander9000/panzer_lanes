@@ -346,3 +346,22 @@ Files: `sim/world/obstacle_index.gd` (new, `ObstacleIndex`), `crush_class.gd` (n
   through a 2400-tree lattice (3 m spacing) breaks 26 trees and drives 82 m in 20 s at 0.18 ms/tick.
 - **Not done / open:** bots at cruise cannot tell a forest they could crush from one that stalls them (a Tiger in a 3 m lattice averages ~4 m/s, keep 0.35-0.75 per tree); the
   numbers are first guesses. `BotNav` entries for lone large trees are linear lists (hundreds are fine; the converted lanes_03 groups its forests, so only lone trees count).
+
+### As built round 3: map (2026-12-15, coder C)
+
+Files: `tools/maps/lanes_03_trees.py` (new, forests / lone trees -> trunk obstacles, `tree_groups`, `backdrop_forests`), `lanes_03_town.py` (new, the town), `lanes_03_r2.py`
+(town hook, round-3 checks, town routes, all-trees-broken stress state), `lanes_03.py` (`live_map`), `gen_maps.py` (`scale` keeps 0.01, writes the two new top-level keys),
+`render_r3.py`, `tools/route_drive_lib.gd`, `assets/source/world/village/build_manifest.py` (merges `assets/source/world/town/manifest_part.json` when it exists), data
+`data/maps/lanes_03.json`, `data/view/village_kit_ids.json` (+ the nine `vt_*` ids), plan sidecar + numbers, `assets/maps/splat/lanes_03.res`; details in the
+[tools/maps README](../../tools/maps/README.md#lanes_03-round-3-as-built-forests-as-trees-crushing-data-the-market-town).
+
+- **Trees:** no `forest` polygon is left; 5 838 tree obstacles = 4 877 large (trunk 0.9 m) + 961 small (0.5 m): 5 616 in forest blocks (group = block id, 23 outlines in
+  `tree_groups`), 222 lone (belts, orchards, hedgerows, copses, garden trees). Positions are the old view layout (wall row + 5 m lattice), so a block reads as before; the
+  canopy squares (`canopy_m` = the drawn crown) close it for sight and shells (random 15-30 m rays that start inside a block never leave it through the squares). Large trees
+  scale 0.85-1.0, small 0.50-0.62, `height_m` = 10 m x scale. `backdrop_forests`: four 24 m strips beyond the bounds. Walls: 11 `wall_reinforced`, 2 `wall_brick`;
+  fences 6 `fence`. 2.15 MB map file.
+- **Town:** 26 breakable buildings (church hp x2, town hall x1.5, 11 terraced shops, 1 workshop, 12 Normandy houses) round a 40 x 40 m cobbled square at (0, 8) on the
+  middle street; M, the middle street and the outer crossings keep their corridors (nothing moved), cobbled `street` decals run over them through the town. Everything about
+  the layout and its checks is in the README. **Kit:** the `vt_*` glbs and manifest entries exist (town kit round 1); `build_manifest.py` merges `assets/source/world/town/manifest_part.json` (assets keep their own `glb` / `broken` paths in `world/town/`; the manifest's `dir` stays the village one) and leaves `vt_dozer_blade` (`fit: attach`, a tank attachment) out because DataDB's `fit` schema has only stretch / scatter / tile. The remnant boxes come from the manifest (church tower end rd 8 / rh 20, shops rd 2.2 for a 6.5 m strip); the church box is 28 m high (the tower) because a remnant may not be higher than its house (the nave is 13 m).
+- **Verification:** generator checks green (intact, broken, and broken with every forest tree gone: gate coverage, objectives, fairness 10 %); route harness: see the
+  route summary in the task report / `tools/maps/README.md`.

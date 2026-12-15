@@ -276,7 +276,7 @@ func _load_with_prop(prop: String, manifest: Variant = null, drop_ids: bool = fa
 
 func test_every_contract_kit_id_is_accepted_without_a_manifest() -> void:
 	var ids: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/view/village_kit_ids.json"))
-	assert_eq((ids["props"] as Array).size(), 21, "the 14 building / wall ids and the 7 decorative ones")
+	assert_eq((ids["props"] as Array).size(), 30, "the 14 building / wall ids, the 7 decorative ones and the 9 vt_ town kit ids")
 	for id: String in ids["props"]:
 		assert_eq(_load_with_prop(id), PackedStringArray(), id)
 

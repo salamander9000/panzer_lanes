@@ -51,7 +51,7 @@ def jsonable(v):
 	if isinstance(v, (list, tuple)):
 		return [jsonable(x) for x in v]
 	if isinstance(v, dict):
-		return {k: (x if k == "heal_frac_s" else jsonable(x)) for k, x in v.items()}
+		return {k: (x if k == "heal_frac_s" else round(float(x), 2) if k == "scale" and isinstance(x, (int, float)) else jsonable(x)) for k, x in v.items()}  # tree `scale` keeps 0.01
 	raise TypeError(type(v))
 
 
@@ -428,6 +428,12 @@ def serialise(m):
 		for i, o in enumerate(m["dressing"]):
 			out.append("    " + line(o) + ("," if i < len(m["dressing"]) - 1 else ""))
 		out.append("  ],")
+	for key in ("tree_groups", "backdrop_forests"):  # round 3 (lanes_03): outlines of the forest blocks (AI hint) and the view-only forest beyond the bounds
+		if m.get(key):
+			out.append('  "%s": [' % key)
+			for i, o in enumerate(m[key]):
+				out.append("    " + line(o) + ("," if i < len(m[key]) - 1 else ""))
+			out.append("  ],")
 	out.append('  "starts": {')
 	names = list(m["starts"].keys())
 	for si, name in enumerate(names):

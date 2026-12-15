@@ -26,6 +26,7 @@ import gen_maps as gm  # noqa: E402
 import lanes_03 as L  # noqa: E402
 VL = L.VL  # the village module (lanes_03_villages.py: pocket / entries / add_village / checks)
 import lanes_v2_lib as v2  # noqa: E402
+import lanes_03_town as TW  # noqa: E402  (round 3: the central town)
 from lanes_rework_lib import (Grid, noisy_blob, strictify, sample, zflip, pmirror, z_at, dist_to_pts, extra_checks, finish_plan, plan_json, obstacle_polys)  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -64,6 +65,8 @@ ORCHARDS = [("nw", -210.0, -70.0, -182.0, -38.0), ("sw", -212.0, 40.0, -182.0, 6
 # tree belts (polylines of lone trees every 3.6 m with a gate gap every 6th step) beside the roads, west half, mirrored
 BELTS = [("nw_m", [(-212.0, -27.0), (-165.0, -27.0), (-120.0, -33.0)], 7), ("nw_c", [(-19.0, -72.0), (-19.0, -44.0)], 9), ("sw_c", [(-19.0, 24.0), (-19.0, 68.0)], 9)]
 # tree groups (copses of 4-5 lone trees, breakable) beside the roads, in the x-mirrored pairs; centres only, the placement keeps them out of the corridors
+TOWN_ON = True  # round 3: the central town (lanes_03_town.py); `--no-town` builds the round-2 centre (the trees-only file)
+TOWN_DROP = {"masses": ("nw_a", "sw_a"), "fields": ("sw_1",), "belts": ("nw_c", "sw_c")}  # round-2 cover that stands where the town is
 COPSES = [(100.0, -36.0), (135.0, 30.0), (200.0, -32.0), (60.0, -60.0), (62.0, 50.0)]
 
 
@@ -391,6 +394,8 @@ def cover_masses(b, roads):
 	sidecar."""
 	out = []
 	for mid, kw, ke, x, z, rx, rz, rot, amp in MASSES:
+		if TOWN_ON and mid in TOWN_DROP["masses"]:
+			continue
 		for sx, kind in ((1.0, kw), (-1.0, ke)):
 			oid = "%s_%s" % (mid, "w" if sx > 0 else "e")
 			cx = x if sx > 0 else -x
@@ -412,9 +417,13 @@ def cover_masses(b, roads):
 	lines = [(r["pts"], r["width_m"] / 2.0 + 4.0) for r in roads.values()]
 
 	def ok(x, z):
+		if TOWN_ON and TW.TOWN_BOX[0] <= x <= TW.TOWN_BOX[2] and TW.TOWN_BOX[1] <= z <= TW.TOWN_BOX[3]:
+			return False  # the town's streets, yards and strips are its own
 		return all(dist_to_pts((x, z), pts) >= need for pts, need in lines)
 
 	for fid, x0, z0, x1, z1, sides in FIELDS:  # field plots: the decal, then the hedgerows on the listed sides
+		if TOWN_ON and fid in TOWN_DROP["fields"]:
+			continue
 		for sx in (1.0, -1.0):
 			xa, xb = (x0, x1) if sx > 0 else (-x1, -x0)
 			tag = "%s_%s" % (fid, "w" if sx > 0 else "e")
@@ -444,6 +453,8 @@ def cover_masses(b, roads):
 				zc += 9.0
 			out.append({"id": "orchard_" + tag, "kind": "orchard", "pos": [(xa + xb) / 2.0, (z0 + z1) / 2.0], "size": [abs(xb - xa), z1 - z0], "trees": n})
 	for bid, pts, gap in BELTS:
+		if TOWN_ON and bid in TOWN_DROP["belts"]:
+			continue
 		for sx in (1.0, -1.0):
 			tag = "%s_%s" % (bid, "w" if sx > 0 else "e")
 			line = pts if sx > 0 else mirror_pts(pts)
@@ -618,6 +629,10 @@ def generate_r2(verbose=True):
 	look_main = road_main_look()
 	links = {}
 	with b.asym():
+		if TOWN_ON:  # before the cover trees: they keep clear of its buildings
+			town_plan = TW.build_plan(roads)
+			town_info = TW.emit(b, town_plan, roads)
+			b.town_info = town_info
 		masses = cover_masses(b, roads)
 		W["villages"] = {tag: VL.add_village(b, tag) for tag in ("n", "s")}
 		# --- painted roads: every road ends in a swept fillet onto the road or lane it meets (curb returns, radius >= 20 m), no hard ends -------------------
@@ -684,8 +699,10 @@ def generate_r2(verbose=True):
 					join_corners(b, "rd_%s_c" % lid, "road", tr[i2], d, (k2, i2), tracks_s, SECONDARY / 2.0, SECONDARY / 2.0, LINK_FILLET_R)
 				links[lid] = {"pts": pts, "width_m": max(float(e["width_m"]), TWO_TIGERS), "kind": "link", "side": e["side"]}
 				paint(b, "rd_" + lid, "road", paint_pts, SECONDARY, step=6.0, ext=2.0)
+		if TOWN_ON:  # the cobbles go over the painted roads
+			TW.emit_ground(b, roads)
 		L.woods_decals(b)
-	b.dressing = [dict(d) for tag in ("n", "s") for d in W["villages"][tag].get("dressing", [])]  # view-only decorative props of both villages (top-level `dressing` key)
+	b.dressing = [dict(d) for tag in ("n", "s") for d in W["villages"][tag].get("dressing", [])] + (list(town_info["dressing"]) if TOWN_ON else [])  # view-only decorative props of both villages (top-level `dressing` key)
 	L.stage("roads + masses + villages")
 	brk = L.mark_breakables(b)
 	m = b.result()
@@ -809,8 +826,112 @@ def generate_r2(verbose=True):
 		for lid, r in sorted(links.items()):
 			if lid.startswith("link_%s_" % tag):
 				drive.append({"id": "village_%s" % lid, "kind": "lane_entry" if r["side"] == "lane" else "village", "points": pts_out(r["pts"]), "width_m": r["width_m"]})
+	m3 = L.live_map(b)  # round 3: forests, lone trees, walls and fences as the sim will read them
+	e_r3, num_r3 = round3_checks(b, m3, roads)
+	errs += e_r3
+	num["v2"]["round3"] = num_r3
+	b.final_map = m3
+	mb3 = L.broken_state(m3)  # every breakable broken, the forests' trees too (the all-crushed stress state)
+	grid_b3 = Grid(mb3)
+	cov_b3 = gate_coverage_r2(grid_b3, W, mb3, entries, plan)
+	errs += ["broken state (forests too): " + e for e in cov_b3["errors"]]
+	seen_b3 = v2.flood(grid_b3, [tuple(next(o for o in mb3["objectives"] if o["id"] == "spawn_w")["pos"])])
+	for o in mb3["objectives"]:
+		if o["kind"] in ("depot", "spawn", "repair", "hq") and not seen_b3[grid_b3.idx_of(o["pos"])] and not grid_b3.blocked[grid_b3.idx_of(o["pos"])]:
+			errs.append("broken state (forests too): objective %s is not reachable from the west spawn on the drive grid" % o["id"])
+	num_b3 = L.v2_numbers(b, mb3, plan, cfg, grid_b3, entries, [], open_res, cov_b3, [], [], W["sights"], W["track_info"])
+	errs += ["broken state (forests too): " + e for e in num_b3["fairness_errors"]]
+	num["v2"]["breakable"]["all_trees_broken_fairness"] = num_b3["fairness"]
+	num["v2"]["breakable"]["all_trees_broken_gate_coverage"] = cov_b3["teams"]
+	if TOWN_ON:  # round 3: the town (routes through the square, checks, numbers)
+		tr = TW.drive_routes(roads)
+		boxes_t = solid_all(m)
+		for r in tr:
+			d_, p_, oid_ = corridor_clearance(boxes_t, [tuple(q) for q in r["points"]], r["width_m"] / 2.0, 1.0)
+			if d_ < r["width_m"] / 2.0:
+				errs.append("town route %s: %s stands %.1f m from the centre line near (%.0f, %.0f) (needs %.1f m)" % (r["id"], oid_, d_, p_[0], p_[1], r["width_m"] / 2.0))
+		drive += tr
+		e_tw, num_tw = TW.checks(m, town_info, roads)
+		errs += e_tw
+		num["v2"]["town"] = dict(num_tw, houses_solid=town_info["solid"], sheds=len(town_info["sheds"]), garden_trees=len(town_info["trees"]), routes=[r["id"] for r in tr])
+		b.town_numbers = num["v2"]["town"]
 	side = sidecar_r2(b, plan, W, masses, entries, gates, cov, roads, links, drive, junctions)
+	if TOWN_ON:
+		side["town"] = {"square": town_info["square"], "buildings": town_info["pieces"], "houses_breakable": town_info["houses"], "solid": town_info["solid"], "sheds": town_info["sheds"], "walls": town_info["walls"],
+			"streets": {rid: {"road": rid, "from_to": [TW.COBBLE[rid][0], TW.COBBLE[rid][1]], "axis": TW.COBBLE[rid][2], "cobble_m": TW.COBBLE[rid][3]} for rid in sorted(TW.COBBLE)}, "extent": list(TW.TOWN_BOX)}
 	return b, m, plan, side, num, errs
+
+
+def round3_checks(b, m3, roads):
+	"""Round-3 data checks on the converted map `m3` (individual trees): ids unique, everything inside the bounds, trunks keep clear of every other obstacle and of each
+	other, of the lanes (the wave vehicles' paths: 8 m from the centre line) and of every road corridor (large trees are solid in the intact state), class / size / canopy
+	rules, every group id has an outline. Returns (errors, numbers)."""
+	errs, num = [], {}
+	obs = m3["obstacles"]
+	ids = [o["id"] for o in obs]
+	if len(set(ids)) != len(ids):
+		errs.append("round 3: duplicate obstacle ids (%d)" % (len(ids) - len(set(ids))))
+	bx0, bz0, bx1, bz1 = L.BOUNDS[0][0], L.BOUNDS[0][1], L.BOUNDS[1][0], L.BOUNDS[1][1]
+	trees = [o for o in obs if o.get("look") == "tree"]
+	groups = {g["id"].split("_")[0] and g["id"] for g in m3.get("tree_groups", [])}
+	cell = 8.0
+	grid = {}
+	for o in obs:
+		if o.get("terrain") == "water" or o.get("look") == "tree":
+			continue
+		po = gm.poly_of(o)
+		x0, z0, x1, z1 = gm.bbox(po)
+		for cx in range(int((x0 - 2) // cell), int((x1 + 2) // cell) + 1):
+			for cz in range(int((z0 - 2) // cell), int((z1 + 2) // cell) + 1):
+				grid.setdefault((cx, cz), []).append((o["id"], po))
+	tgrid = {}
+	lanes = [[tuple(p) for p in ln["points"]] for ln in m3["lanes"]]
+	lines = [(rid, r["pts"], r["width_m"] / 2.0) for rid, r in roads.items()]
+	cnt = {"tree_small": 0, "tree_large": 0}
+	bad = 0
+	for o in trees:
+		br = o["breakable"]
+		cnt[br["crush"]] += 1
+		x, z = o["center"]
+		t = o["size"][0]
+		if abs(t - (0.5 if br["crush"] == "tree_small" else 0.9)) > 1e-6:
+			errs.append("round 3: %s trunk %.1f m does not fit its class %s" % (o["id"], t, br["crush"]))
+		if br["canopy_m"] < t or br["canopy_m"] > 9.0:
+			errs.append("round 3: %s canopy %.1f m out of range" % (o["id"], br["canopy_m"]))
+		if not (bx0 + 1 <= x <= bx1 - 1 and bz0 + 1 <= z <= bz1 - 1):
+			errs.append("round 3: tree %s stands outside / on the bounds" % o["id"])
+		if br.get("group") and br["group"] not in groups and not any(g.startswith(br["group"]) for g in groups):
+			errs.append("round 3: tree %s names the group %s without an outline" % (o["id"], br["group"]))
+		po = gm.box_poly((x, z), o["size"], 0.0)
+		for oid, pq in grid.get((int(x // cell), int(z // cell)), []):
+			if gm.bbox_gap(po, pq) < 0.2 and gm.poly_dist(po, pq) < 0.2:
+				bad += 1
+				if bad < 12:
+					errs.append("round 3: tree %s trunk is %.2f m from %s" % (o["id"], gm.poly_dist(po, pq), oid))
+		tgrid.setdefault((int(x // 4.0), int(z // 4.0)), []).append((o["id"], x, z, t))
+		if min(dist_to_pts((x, z), ln) for ln in lanes) < 8.0:
+			errs.append("round 3: tree %s stands %.1f m from a lane centre line (wave paths keep >= 8 m)" % (o["id"], min(dist_to_pts((x, z), ln) for ln in lanes)))
+		for rid, pts, half in lines:
+			if abs(x) < 240 and dist_to_pts((x, z), pts) < half - 0.01:
+				errs.append("round 3: tree %s stands inside the corridor of road %s" % (o["id"], rid))
+				break
+	for (cx, cz), lst in tgrid.items():
+		for (i1, x1_, z1_, t1) in lst:
+			for dx in (-1, 0, 1):
+				for dz in (-1, 0, 1):
+					for (i2, x2_, z2_, t2) in tgrid.get((cx + dx, cz + dz), []):
+						if i1 < i2 and max(abs(x1_ - x2_), abs(z1_ - z2_)) < (t1 + t2) / 2.0 + 0.3:
+							errs.append("round 3: trunks of %s and %s are %.2f m apart" % (i1, i2, max(abs(x1_ - x2_), abs(z1_ - z2_)) - (t1 + t2) / 2.0))
+	num["trees"] = cnt
+	num["tree_groups"] = len(m3.get("tree_groups", []))
+	num["backdrop_forests"] = len(m3.get("backdrop_forests", []))
+	num["obstacles"] = len(obs)
+	for o in obs:
+		cr = o.get("breakable", {}).get("crush")
+		if cr:
+			num.setdefault("crush", {}).setdefault(cr, 0)
+			num["crush"][cr] += 1
+	return errs, num
 
 
 def sidecar_r2(b, plan, W, masses, entries, gates, cov, roads, links, drive, junctions):
@@ -856,7 +977,10 @@ def main():
 	ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 	ap.add_argument("--out", default=str(REPO / "out" / "lanes_03"))
 	ap.add_argument("--force", action="store_true")
+	ap.add_argument("--no-town", action="store_true", help="the round-2 centre without the town (the trees-only file)")
 	a = ap.parse_args()
+	global TOWN_ON
+	TOWN_ON = not a.no_town
 	b, m, plan, side, num, errs = generate_r2()
 	print(L.format_numbers(L.ID, num))
 	if errs:
@@ -867,7 +991,7 @@ def main():
 			sys.exit(1)
 	out = Path(a.out)
 	out.mkdir(parents=True, exist_ok=True)
-	(out / (L.ID + ".json")).write_text(gm.serialise(m), encoding="utf-8")
+	(out / (L.ID + ".json")).write_text(gm.serialise(b.final_map), encoding="utf-8")  # the live dialect (round 3: individual trees)
 	(out / (L.ID + ".plan.json")).write_text(json.dumps(side, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 	(out / ("numbers_" + L.ID + ".json")).write_text(json.dumps(num, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 	print("wrote", out)

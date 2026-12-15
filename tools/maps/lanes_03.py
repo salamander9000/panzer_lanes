@@ -2670,6 +2670,17 @@ if __name__ == "__main__":
 # --------------------------------------------------------------------------------------------------------------
 # hosting by gen_maps.py (`build_lanes_03`)
 # --------------------------------------------------------------------------------------------------------------
+def live_map(b, trees=True):
+	"""The builder's map in the live dialect: forest polygons renamed to look `forest`, then (round 3, `trees`) converted to individual trees by
+	`lanes_03_trees.convert` (every forest part, lone tree, wall span and fence; `tree_groups`, `backdrop_forests`). Returns a new dict."""
+	m = dict(b.result())
+	m["obstacles"] = [dict(o, look="forest") if (o.get("look") == "tree" and o["kind"] == "poly") else o for o in m["obstacles"]]
+	if trees:
+		import lanes_03_trees as T
+		m, _ = T.convert(m, b.forests, BOUNDS)
+	return m
+
+
 class Hosted:
 	"""What gen_maps.py sees: the finished builder in the live JSON dialect. Forest blocks are `forest` obstacles (internally `tree` polygons,
 	so that the tree rules and the cover counts keep working), the front pillboxes are labelled "Front pillbox" and carry `gates` (the depot of
@@ -2682,8 +2693,7 @@ class Hosted:
 		self.nudges = b.nudges
 
 	def result(self):
-		m = dict(self.b.result())
-		m["obstacles"] = [dict(o, look="forest") if (o.get("look") == "tree" and o["kind"] == "poly") else o for o in m["obstacles"]]
+		m = live_map(self.b)
 		objs = []
 		for o in m["objectives"]:
 			if o["id"].startswith("pillbox_front_"):
