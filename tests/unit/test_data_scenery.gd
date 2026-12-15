@@ -268,8 +268,9 @@ func _load_with_prop(prop: String, manifest: Variant = null, drop_ids: bool = fa
 	_write(dir + "/maps/lanes_01.json", map)
 	if manifest != null:
 		_write(dir + "/view/village_kit.json", manifest)
-	if drop_ids:
+	if drop_ids:   # neither the contract list nor the (real) manifest
 		DirAccess.remove_absolute(dir + "/view/village_kit_ids.json")
+		DirAccess.remove_absolute(dir + "/view/village_kit.json")
 	return DataDB.new().load_dir(dir)
 
 
@@ -413,3 +414,67 @@ func test_a_dressing_fallback_may_be_pieces_only_or_prop_and_scale_only() -> voi
 	assert_eq(_load_world(func(m: Dictionary) -> void:
 		m["kit"]["dressing"]["fallback"]["vk_well"] = {"prop": "rock_outcrop_s", "scale": 0.6}), PackedStringArray(), "the one-piece form")
 	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["dressing"]["fallback"]["vk_well"] = {"prop": "rock_outcrop_s"}), "vk_well.scale: missing required key")
+
+
+# --- round 2 hierarchy keys and the real village kit manifest -------------------------------------------------------
+
+func _load_manifest(mutate: Callable) -> PackedStringArray:
+	var dir := SimTestUtil.tmp_path("pl_test_manifest_%d" % _tmp_dirs.size())
+	_remove_recursive(dir)
+	_copy_recursive("res://data", dir)
+	_tmp_dirs.append(dir)
+	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/view/village_kit.json"))
+	mutate.call(m)
+	_write(dir + "/view/village_kit.json", m)
+	return DataDB.new().load_dir(dir)
+
+
+func _asset(m: Dictionary, id: String) -> Dictionary:
+	for a: Dictionary in m["assets"]:
+		if a["id"] == id:
+			return a
+	return {}
+
+
+func test_the_real_village_kit_manifest_validates_and_its_ids_are_accepted_as_props() -> void:
+	assert_eq(_load_manifest(func(_m: Dictionary) -> void: pass), PackedStringArray())
+	var ids: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/view/village_kit.json"))
+	assert_gt((ids["assets"] as Array).size(), 20)
+	assert_eq(_load_with_prop("vk_well", {"assets": [{"id": "vk_only_in_the_manifest"}]}), PackedStringArray(), "a contract id")
+	assert_eq(_load_with_prop("vk_only_in_the_manifest", {"assets": [{"id": "vk_only_in_the_manifest"}]}), PackedStringArray(), "an assets[].id")
+
+
+func test_manifest_asset_entries_are_checked_lightly() -> void:
+	_expect(_load_manifest(func(m: Dictionary) -> void: m["assets"][1]["id"] = m["assets"][0]["id"]), "assets[1].id: duplicate asset id")
+	_expect(_load_manifest(func(m: Dictionary) -> void: _asset(m, "vk_house_halftimber")["fit"] = "squash"), "fit: 'squash' is not one of")
+	_expect(_load_manifest(func(m: Dictionary) -> void: _asset(m, "vk_house_halftimber")["blocks"] = "some"), "blocks: 'some' is not one of")
+	_expect(_load_manifest(func(m: Dictionary) -> void: _asset(m, "vk_house_halftimber")["footprint_m"] = [0, 8]), "footprint_m: both sides must be > 0")
+	_expect(_load_manifest(func(m: Dictionary) -> void: _asset(m, "vk_wall_brick_high")["segment_m"] = null), "a tile asset needs its segment length")
+	_expect(_load_manifest(func(m: Dictionary) -> void: _asset(m, "vk_wall_brick_high")["segment_m"] = -2), "segment_m: null or a number > 0")
+	_expect(_load_manifest(func(m: Dictionary) -> void: _asset(m, "vk_house_halftimber")["breakable"] = "castle"), ".breakable: null or one of house, wall, fence, tree")
+	_expect(_load_manifest(func(m: Dictionary) -> void: _asset(m, "vk_house_halftimber")["broken"] = {"xn": "a"}), ".broken: an id, {xn, xp} or {tile}")
+	_expect(_load_manifest(func(m: Dictionary) -> void: _asset(m, "vk_house_halftimber").erase("remnant_box")), "a breakable house needs a remnant_box")
+	_expect(_load_manifest(func(m: Dictionary) -> void: _asset(m, "vk_wall_brick_high")["broken"] = null), "a breakable wall needs {tile}")
+	_expect(_load_manifest(func(m: Dictionary) -> void: _asset(m, "vk_house_halftimber")["remnant_box"]["xn"]["center"] = [-9.0, 0.0]), "remnant_box.xn: the remnant box lies outside the footprint")
+	_expect(_load_manifest(func(m: Dictionary) -> void: _asset(m, "vk_house_halftimber")["remnant_box"]["xn"]["size"] = [0, 7]), "remnant_box.xn.size: both sides must be > 0")
+	_expect(_load_manifest(func(m: Dictionary) -> void: _asset(m, "vk_house_halftimber")["remnant_box"]["xq"] = {}), "remnant_box.xq: only xn and xp")
+	_expect(_load_manifest(func(m: Dictionary) -> void: _asset(m, "vk_house_halftimber")["kit_props_entry"]["range_m"] = -1), "kit_props_entry.range_m: must be >= 0")
+	_expect(_load_manifest(func(m: Dictionary) -> void: m["assets"] = {}), "assets: expected a list")
+	assert_eq(_load_manifest(func(m: Dictionary) -> void: _asset(m, "vk_house_halftimber")["broken"] = {"xn": "a", "xp": "b"}), PackedStringArray())
+
+
+func test_world_road_main_street_additions_track_kinds_and_thin_tile_keys_are_checked() -> void:
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["road"]["main"]["edge_share"] = 2.0), "map.terrain.road.main.edge_share: must be between 0 and 1")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["road"]["main"].erase("verge_dark")), "map.terrain.road.main.verge_dark: missing required key")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["road"]["main"]["tint"] = [0.4, 0.3]), "map.terrain.road.main.tint")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["road"]["street"]["cobble_scale_m"] = 0), "map.terrain.road.street.cobble_scale_m: must be > 0")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["road"]["street"]["tint_mix"] = -0.1), "road.street.tint_mix: must be between 0 and 1")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["splat"]["track"]["kinds"]["road_main"] = 300), "track.kinds.road_main: expected a whole number 0..255")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["splat"]["track"]["kinds"]["tarmac"] = 5), "track.kinds.tarmac: unknown ground look")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["splat"]["track"]["decal_looks"] = ["tarmac"]), "track.decal_looks: unknown ground look 'tarmac'")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["village_kit_defaults"]["thin_tile_depth_m"] = 0), "village_kit_defaults.thin_tile_depth_m: must be > 0")
+	_expect(_load_world(func(m: Dictionary) -> void: m["kit"]["village_kit_defaults"]["thin_tile_max_thickness_m"] = "x"), "village_kit_defaults.thin_tile_max_thickness_m: expected a number")
+	assert_eq(_load_world(func(m: Dictionary) -> void:
+		m["terrain"]["road"].erase("main")
+		m["terrain"]["splat"].erase("track")
+		m["kit"]["village_kit_defaults"].erase("thin_tile_depth_m")), PackedStringArray(), "all optional (frozen fixtures lack them)")

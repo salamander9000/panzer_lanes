@@ -555,6 +555,7 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 			"splat": {
 				"px_per_m": "pos", "max_px": "int+", "edge_soft_m": "pos",
 				"decals": "obj",
+				"track?": {"enabled?": "bool", "decal_looks?": "strs", "kinds?": "obj"},   # the ruts / kerb tracks along decal chains: looks and kind bytes checked in `_check_world_terrain`
 				"obstacle_decals?": "obj",   # obstacle look -> the layer painted under it (ADR 0062: the forest floor): _check_world_terrain
 				"lane": {"margin_m": "nonneg", "margin_layer": "str", "margin_strength": "frac", "road_layer": "str", "road_strength": "frac",
 					"road_frac": "pos", "soft_m": "pos"},
@@ -570,7 +571,8 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 			"outer": {"tint": "color"},
 			"road?": {   # the road look of the terrain shader (round 2): the street edge / kerb and the wobbly road edges; the rut keys are the shader's own
 				"enabled?": "bool",
-				"street?": {"edge_share": "frac", "noise_share": "frac", "kerb_dark": "frac"},
+				"street?": {"edge_share": "frac", "noise_share": "frac", "kerb_dark": "frac", "tint?": "color", "tint_mix?": "frac", "cobble?": "frac", "cobble_scale_m?": "pos"},
+				"main?": {"edge_share": "frac", "noise_share": "frac", "hblend_share": "frac", "rut_share": "frac", "tint": "color", "tint_mix": "frac", "verge_dark": "frac"},
 				"edge?": {"distort_mult": "nonneg", "scale_m": "pos", "amp_m": "nonneg", "breakup_mult": "nonneg"},
 			},
 		},
@@ -593,7 +595,8 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 			"door_minus_z?": "strs",   # kit props whose door is on their -Z side (checked against `props`)
 			"dressing?": {"default": "str", "fallback": "obj"},   # view-only map `dressing` props with no glb: entries `{prop, scale}` (checked against `props`)
 			"village_kit_defaults?": {   # defaults for the props of the village kit manifest (game/view/village_kit.gd): tall threshold, fair / shadows, view range
-				"tall_height_m?": "pos", "fair_tall?": "bool", "fair_low?": "bool", "shadows?": "bool", "range_tall_m?": "nonneg", "range_low_m?": "nonneg"},
+				"tall_height_m?": "pos", "fair_tall?": "bool", "fair_low?": "bool", "shadows?": "bool", "range_tall_m?": "nonneg", "range_low_m?": "nonneg",
+				"thin_tile_depth_m?": "pos", "thin_tile_max_thickness_m?": "pos"},
 			"deck": {"look": "str", "prop": "str", "extra_width_m": "nonneg", "y_scale": "pos"},
 			"cliff_rocks": {
 				"enabled": "bool", "props": "strs", "area_per_rock_m2": "pos", "min": "int0", "max": "int0", "sink_frac": "frac",
@@ -2336,6 +2339,19 @@ func _check_world_terrain(m: Dictionary, rel: String) -> void:
 				_err(rel, "map.terrain.splat.decals." + look, "unknown ground look (one of %s)" % _GROUND_LOOKS.replace("|", ", "))
 	else:
 		_err(rel, "map.terrain.splat.decals", "missing required object (one entry per ground look)")
+	var track: Variant = (splat as Dictionary).get("track")
+	if track is Dictionary:
+		var looks_known := _GROUND_LOOKS.split("|")
+		for look: Variant in (track.get("decal_looks") if track.get("decal_looks") is Array else []):
+			if not looks_known.has(str(look)):
+				_err(rel, "map.terrain.splat.track.decal_looks", "unknown ground look '%s'" % str(look))
+		var kinds: Variant = track.get("kinds")
+		if kinds is Dictionary:
+			for look: String in kinds:
+				if not looks_known.has(look):
+					_err(rel, "map.terrain.splat.track.kinds." + look, "unknown ground look (one of %s)" % _GROUND_LOOKS.replace("|", ", "))
+				elif not _is_num(kinds[look]) or float(kinds[look]) != floorf(float(kinds[look])) or float(kinds[look]) < 0.0 or float(kinds[look]) > 255.0:
+					_err(rel, "map.terrain.splat.track.kinds." + look, "expected a whole number 0..255 (the kind byte), got %s" % _describe(kinds[look]))
 	var odecals: Variant = (splat as Dictionary).get("obstacle_decals")
 	if odecals is Dictionary:
 		for look: String in odecals:
@@ -2766,6 +2782,10 @@ func _check_kit_prop_overrides() -> void:
 	if manifest is Dictionary and (manifest as Dictionary).get("props") is Dictionary:
 		for id: Variant in manifest["props"]:
 			known[id] = true
+	if manifest is Dictionary and (manifest as Dictionary).get("assets") is Array:   # the real manifest: an `assets` list
+		for a: Variant in manifest["assets"]:
+			if a is Dictionary and a.get("id") is String:
+				known[a["id"]] = true
 	for map_id: String in _maps:
 		var dressing: Variant = _maps[map_id].get("dressing")
 		if dressing is Array:
@@ -2782,17 +2802,99 @@ func _check_kit_prop_overrides() -> void:
 				_err("maps/%s.json" % map_id, "obstacles[%d].prop" % i, "unknown world-kit prop '%s' (world.json map.kit.props, view/village_kit_ids.json, view/village_kit.json props)" % o["prop"])
 
 
-## `view/village_kit.json` (the optional village kit manifest): a JSON object; when it has `props` that is an object of prop id -> object. Everything else is the loader's business.
+## `view/village_kit.json` (the village kit manifest, written with the glbs; `game/view/village_kit.gd` reads it): a JSON object, no `id` / `source` header needed. Either the legacy
+## `props` (an object of prop id -> object) or the real **`assets`** list, checked lightly: every entry `{id (unique), glb?, part?, fit? stretch | scatter | tile, footprint_m? [w, d] > 0,
+## height_m? > 0, blocks? high | low | none, segment_m? (null or > 0; a `tile` needs it), front_axis? +Z | -Z, breakable? (null | house | wall | fence | tree), broken? (null, an id, `{xn, xp}`
+## ids or `{tile}` id), remnant_box? (null or `{xn?, xp?}` of `{center [x, z], size [w, d] > 0, height_m > 0}` inside the footprint to 5 cm), kit_props_entry? {fair, shadows, range_m >= 0}}`;
+## a breakable house has `broken` `{xn, xp}` and a `remnant_box`, a breakable wall `broken` `{tile}`.
 func _check_village_manifest(d: Dictionary, rel: String) -> void:
 	var props: Variant = d.get("props")
-	if props == null:
+	if props != null:
+		if not (props is Dictionary):
+			_err(rel, "props", "expected an object (prop id -> entry), got %s" % _describe(props))
+		else:
+			for id: String in props:
+				if not (props[id] is Dictionary):
+					_err(rel, "props." + id, "expected an object, got %s" % _describe(props[id]))
+	var assets: Variant = d.get("assets")
+	if assets == null:
 		return
-	if not (props is Dictionary):
-		_err(rel, "props", "expected an object (prop id -> entry), got %s" % _describe(props))
+	if not (assets is Array):
+		_err(rel, "assets", "expected a list of asset entries, got %s" % _describe(assets))
 		return
-	for id: String in props:
-		if not (props[id] is Dictionary):
-			_err(rel, "props." + id, "expected an object, got %s" % _describe(props[id]))
+	var seen: Dictionary = {}
+	for i in (assets as Array).size():
+		var p := "assets[%d]" % i
+		var a: Variant = assets[i]
+		if not (a is Dictionary):
+			_err(rel, p, "expected an object, got %s" % _describe(a))
+			continue
+		_check_manifest_asset(a, rel, p, seen)
+
+
+func _check_manifest_asset(a: Dictionary, rel: String, p: String, seen: Dictionary) -> void:
+	_check_obj(a, {"id": "str", "glb?": "str", "part?": "str", "fit?": "enum:stretch|scatter|tile", "footprint_m?": "vec2", "height_m?": "pos",
+			"blocks?": "enum:high|low|none", "front_axis?": "enum:+Z|-Z"}, rel, p)
+	if a.get("id") is String:
+		if seen.has(a["id"]):
+			_err(rel, p + ".id", "duplicate asset id '%s'" % a["id"])
+		seen[a["id"]] = true
+	var fp: Variant = a.get("footprint_m")
+	if _is_vec2(fp) and (float(fp[0]) <= 0.0 or float(fp[1]) <= 0.0):
+		_err(rel, p + ".footprint_m", "both sides must be > 0")
+	var seg: Variant = a.get("segment_m")
+	if seg != null and not (_is_num(seg) and float(seg) > 0.0):
+		_err(rel, p + ".segment_m", "null or a number > 0, got %s" % _describe(seg))
+	if a.get("fit") == "tile" and seg == null:
+		_err(rel, p + ".segment_m", "a tile asset needs its segment length")
+	var kind: Variant = a.get("breakable")
+	if kind != null and not (kind is String and ["house", "wall", "fence", "tree"].has(kind)):
+		_err(rel, p + ".breakable", "null or one of house, wall, fence, tree, got %s" % _describe(kind))
+	var broken: Variant = a.get("broken")
+	if broken != null:
+		if broken is Dictionary:
+			var ok := ((broken as Dictionary).has("tile") and (broken as Dictionary).size() == 1) or ((broken as Dictionary).has("xn") and (broken as Dictionary).has("xp") and (broken as Dictionary).size() == 2)
+			if not ok:
+				_err(rel, p + ".broken", "an id, {xn, xp} or {tile}, got keys %s" % str((broken as Dictionary).keys()))
+			for k: String in broken:
+				if not (broken[k] is String):
+					_err(rel, "%s.broken.%s" % [p, k], "expected an asset id (string), got %s" % _describe(broken[k]))
+		elif not (broken is String):
+			_err(rel, p + ".broken", "null, an id, {xn, xp} or {tile}, got %s" % _describe(broken))
+	if kind == "house":
+		if not (broken is Dictionary and (broken as Dictionary).has("xn")):
+			_err(rel, p + ".broken", "a breakable house needs {xn, xp} broken glbs")
+		if not (a.get("remnant_box") is Dictionary):
+			_err(rel, p + ".remnant_box", "a breakable house needs a remnant_box {xn, xp}")
+	elif kind == "wall" and not (broken is Dictionary and (broken as Dictionary).has("tile")):
+		_err(rel, p + ".broken", "a breakable wall needs {tile}")
+	var rb: Variant = a.get("remnant_box")
+	if rb != null:
+		if not (rb is Dictionary):
+			_err(rel, p + ".remnant_box", "null or {xn?, xp?}, got %s" % _describe(rb))
+		else:
+			for side: String in rb:
+				var rp := "%s.remnant_box.%s" % [p, side]
+				if side != "xn" and side != "xp":
+					_err(rel, rp, "only xn and xp")
+					continue
+				if not (rb[side] is Dictionary):
+					_err(rel, rp, "expected {center, size, height_m}, got %s" % _describe(rb[side]))
+					continue
+				_check_obj(rb[side], {"center": "vec2", "size": "vec2", "height_m": "pos"}, rel, rp)
+				var c: Variant = rb[side].get("center")
+				var sz: Variant = rb[side].get("size")
+				if _is_vec2(sz) and (float(sz[0]) <= 0.0 or float(sz[1]) <= 0.0):
+					_err(rel, rp + ".size", "both sides must be > 0")
+				elif _is_vec2(c) and _is_vec2(sz) and _is_vec2(fp) and float(fp[0]) > 0.0 and float(fp[1]) > 0.0:
+					if absf(float(c[0])) + float(sz[0]) * 0.5 > float(fp[0]) * 0.5 + 0.05 or absf(float(c[1])) + float(sz[1]) * 0.5 > float(fp[1]) * 0.5 + 0.05:
+						_err(rel, rp, "the remnant box lies outside the footprint %s" % str(fp))
+	var kpe: Variant = a.get("kit_props_entry")
+	if kpe != null:
+		if kpe is Dictionary:
+			_check_obj(kpe, {"fair": "bool", "shadows": "bool", "range_m": "nonneg"}, rel, p + ".kit_props_entry")
+		else:
+			_err(rel, p + ".kit_props_entry", "expected {fair, shadows, range_m}, got %s" % _describe(kpe))
 
 
 ## One entry of `view/duel.json` `maps`: `{id, label, default_start, camera_margin_m?}` with a known map and one of its starts.
