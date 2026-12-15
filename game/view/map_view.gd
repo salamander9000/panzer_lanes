@@ -52,6 +52,11 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Variant = {}) -> void:
 	_prism_nodes.clear()
 	hidden_instances = 0
 	scenery = null
+	var ov := KitPlan.Overrides.coerce(overrides)   # the raw map's extras: tree draw data, backdrop forests (view-only)
+	var tree_data: Dictionary = ov.trees.duplicate()
+	for ob in map.obstacles:   # the sim's own copy of the draw data wins nothing over the raw file, but covers a caller that handed no raw map
+		if ob.breakable_kind == &"tree" and ob.tree_prop != "" and not tree_data.has(ob.id):
+			tree_data[ob.id] = KitPlan.tree_data_of(ob)
 	for o in map.objectives:
 		if o.kind == &"hq" or o.kind == &"bunker":
 			_structure_ids[o.id] = o
@@ -92,8 +97,11 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Variant = {}) -> void:
 	_add_mesh(flat, false, "Ground")
 	_add_mesh(solid, true, "Solid", _prop_mat)
 	_build_cliffs(cliffs)
-	_build_trees(trees)
-	_build_forest(forests)
+	_build_trees(trees, tree_data)
+	var backdrop: Array[ObstacleDef] = []
+	if kit == null:   # the kit draws the backdrop through KitPlan; without it the greybox cones do
+		backdrop = ov.backdrop
+	_build_forest(forests, backdrop)
 	objectives = ObjectiveView.new()
 	objectives.name = "Objectives"
 	add_child(objectives)
@@ -106,6 +114,7 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Variant = {}) -> void:
 		scenery = SceneryView.new()
 		scenery.name = "Scenery"
 		add_child(scenery)
+		scenery.tree_info = tree_data
 		scenery.setup(map, _cfg, kit, breakables, _hide_obstacle)
 
 
@@ -133,8 +142,9 @@ func _hide_obstacle(id: String) -> bool:
 
 ## The sim broke a destructible obstacle (event `scenery_broken`, [param d] = its data): its drawn parts go and the broken-state dressing
 ## ([SceneryView]) stands there. False on a map without destructible scenery, or an id nobody knows.
-func on_scenery_broken(d: Dictionary) -> bool:
-	return scenery != null and scenery.break_obstacle(d)
+## [param animate] false stands the settled state at once (look shots, tests).
+func on_scenery_broken(d: Dictionary, animate: bool = true) -> bool:
+	return scenery != null and scenery.break_obstacle(d, animate)
 
 
 func _add_mesh(batch: MeshBatch, shadows: bool, node_name: String, prop_mat: Material = null) -> void:
@@ -414,7 +424,7 @@ class GreyTree:
 
 ## One trunk cylinder and one cone canopy per tree obstacle, as two MultiMeshes. With `kit.looks.tree.scale_from` `fixed` a tree has the size of
 ## `map.tree.fixed` (x a hash factor `scale_min` .. `scale_max`), whatever its box: the hit box is the trunk. Otherwise position / size come from the footprint.
-func _build_trees(trees: Array[ObstacleDef]) -> void:
+func _build_trees(trees: Array[ObstacleDef], tree_data: Dictionary = {}) -> void:
 	if trees.is_empty():
 		return
 	var t: Dictionary = _cfg["tree"]
@@ -430,6 +440,8 @@ func _build_trees(trees: Array[ObstacleDef]) -> void:
 			g.id = ob.id
 		if fixed:
 			var k := lerpf(float(rule["scale_min"]), float(rule.get("scale_max", 1.0)), MapMath.hash01(ob.id + "_size"))
+			if tree_data.has(ob.id):
+				k = float((tree_data[ob.id] as Dictionary)["scale"])   # round 3: the generator's own size, as the kit trees
 			var f: Dictionary = t["fixed"]
 			g.total_h = float(f["height_m"]) * k
 			g.trunk_r = float(f["trunk_radius_m"]) * k
@@ -445,8 +457,8 @@ func _build_trees(trees: Array[ObstacleDef]) -> void:
 
 ## The greybox of the `forest` obstacles (the kit is off, or a part got no kit tree): cones of `map.tree.fixed` at the places of [ForestPlan], the
 ## trunk and canopy as the lone greybox trees.
-func _build_forest(forests: Array[ObstacleDef]) -> void:
-	if forests.is_empty():
+func _build_forest(forests: Array[ObstacleDef], backdrop: Array[ObstacleDef] = []) -> void:
+	if forests.is_empty() and backdrop.is_empty():
 		return
 	var rule: Dictionary = (_cfg["kit"] as Dictionary)["looks"].get("forest", {})
 	if rule.is_empty():
@@ -454,9 +466,15 @@ func _build_forest(forests: Array[ObstacleDef]) -> void:
 	var ids: Dictionary = {}
 	for ob in forests:
 		ids[ob.id] = true
+	var parts: Array[ObstacleDef] = _map.obstacles
+	if not backdrop.is_empty():   # `backdrop_forests`: view-only woods outside the bounds
+		parts = _map.obstacles.duplicate()
+		parts.append_array(backdrop)
+		for ob in backdrop:
+			ids[ob.id] = true
 	var f: Dictionary = _cfg["tree"]["fixed"]
 	var list: Array[GreyTree] = []
-	for ft in ForestPlan.plan(_map.id, _map.obstacles, rule):
+	for ft in ForestPlan.plan(_map.id, parts, rule):
 		if not ids.has(ft.source):
 			continue
 		var k := ForestPlan.scale_of(ft, rule)

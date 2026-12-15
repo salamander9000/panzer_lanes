@@ -142,6 +142,94 @@
         "res://assets/audio/explosion/tank_destroyed_02.wav"
       ],
       "volume_db": -4
+    },
+    "scenery_tree_crack": {
+      "files": [
+        "res://assets/audio/scenery/scenery_tree_crack_1.wav",
+        "res://assets/audio/scenery/scenery_tree_crack_2.wav",
+        "res://assets/audio/scenery/scenery_tree_crack_3.wav"
+      ],
+      "volume_db": -4
+    },
+    "scenery_tree_fall": {
+      "files": [
+        "res://assets/audio/scenery/scenery_tree_fall_1.wav",
+        "res://assets/audio/scenery/scenery_tree_fall_2.wav",
+        "res://assets/audio/scenery/scenery_tree_fall_3.wav"
+      ],
+      "volume_db": -4
+    },
+    "scenery_tree_shell": {
+      "files": [
+        "res://assets/audio/scenery/scenery_tree_shell_1.wav",
+        "res://assets/audio/scenery/scenery_tree_shell_2.wav",
+        "res://assets/audio/scenery/scenery_tree_shell_3.wav"
+      ],
+      "volume_db": -4
+    },
+    "scenery_shrub": {
+      "files": [
+        "res://assets/audio/scenery/scenery_shrub_1.wav",
+        "res://assets/audio/scenery/scenery_shrub_2.wav",
+        "res://assets/audio/scenery/scenery_shrub_3.wav"
+      ],
+      "volume_db": -5
+    },
+    "scenery_fence": {
+      "files": [
+        "res://assets/audio/scenery/scenery_fence_1.wav",
+        "res://assets/audio/scenery/scenery_fence_2.wav",
+        "res://assets/audio/scenery/scenery_fence_3.wav"
+      ],
+      "volume_db": -5
+    },
+    "scenery_wall_stone": {
+      "files": [
+        "res://assets/audio/scenery/scenery_wall_stone_1.wav",
+        "res://assets/audio/scenery/scenery_wall_stone_2.wav",
+        "res://assets/audio/scenery/scenery_wall_stone_3.wav"
+      ],
+      "volume_db": -5
+    },
+    "scenery_wall_brick": {
+      "files": [
+        "res://assets/audio/scenery/scenery_wall_brick_1.wav",
+        "res://assets/audio/scenery/scenery_wall_brick_2.wav",
+        "res://assets/audio/scenery/scenery_wall_brick_3.wav"
+      ],
+      "volume_db": -6
+    },
+    "scenery_house_collapse": {
+      "files": [
+        "res://assets/audio/scenery/scenery_house_collapse_1.wav",
+        "res://assets/audio/scenery/scenery_house_collapse_2.wav",
+        "res://assets/audio/scenery/scenery_house_collapse_3.wav"
+      ],
+      "volume_db": -5
+    },
+    "scenery_barn_collapse": {
+      "files": [
+        "res://assets/audio/scenery/scenery_barn_collapse_1.wav",
+        "res://assets/audio/scenery/scenery_barn_collapse_2.wav",
+        "res://assets/audio/scenery/scenery_barn_collapse_3.wav"
+      ],
+      "volume_db": -5
+    },
+    "scenery_ram_thud": {
+      "files": [
+        "res://assets/audio/scenery/scenery_ram_thud_1.wav",
+        "res://assets/audio/scenery/scenery_ram_thud_2.wav",
+        "res://assets/audio/scenery/scenery_ram_thud_3.wav"
+      ],
+      "volume_db": -5
+    },
+    "scenery_debris": {
+      "files": [
+        "res://assets/audio/scenery/scenery_debris_1.wav",
+        "res://assets/audio/scenery/scenery_debris_2.wav",
+        "res://assets/audio/scenery/scenery_debris_3.wav"
+      ],
+      "volume_db": -6
     }
   },
   "structure_step_cue": "reload_done",
@@ -391,5 +479,19 @@
         "drive_db": -16
       }
     }
+  },
+  "scenery": {
+    "note": "Scenery cues (round 3, SceneryView / DuelAudio): files assets/audio/scenery/<cue>_<n>.wav (n = 1..3; a missing file is skipped silently, tests never need them). Fall / collapse cues are timed by the animation (delay_s of SceneryView.cue). Rate limit (SceneryAudio): per window_s at most max_per_cue voices of one cue and max_total in all, the nearest to the listener first; max_voices alive at once; the same cue within dedupe_m metres and dedupe_s seconds of one just played is dropped; a queue longer than max_queue drops the farthest. ram_thud: a `collision` event (tank vs obstacle) with impact_mps >= thud_min_mps, louder by thud_gain_per_mps dB per m/s above it up to thud_gain_max_db. All estimated.",
+    "window_s": 0.2,
+    "max_per_cue": 2,
+    "max_total": 5,
+    "max_voices": 12,
+    "dedupe_m": 4.0,
+    "dedupe_s": 0.25,
+    "max_queue": 48,
+    "max_delay_s": 4.0,
+    "thud_min_mps": 3.0,
+    "thud_gain_per_mps": 0.4,
+    "thud_gain_max_db": 3.0
   }
 }

@@ -67,6 +67,11 @@ var _part_mats: Dictionary = {}
 var _caliber: Dictionary = {}       # tank id -> caliber mm
 var _sight: SightView = null
 var _trails: Dictionary = {}        # tank id -> CPUParticles3D (dust trail, emitting while the tank drives)
+var _clock: float = 0.0
+var _sc_times: Array[float] = []    # when the recent scenery dust bursts started (the per-second budget)
+var _sc_live: Array[Node3D] = []    # scenery dust bursts still alive (the live budget)
+## Scenery dust bursts drawn so far (a test hook).
+var scenery_bursts: int = 0
 ## Optional `func(tank_id: int) -> Vector3`: the world position of a model's muzzle (`Vector3.INF` = none, use the
 ## sim's muzzle point). Set by the duel from the tank views; the muzzle flash and smoke start there.
 var muzzle_provider: Callable = Callable()
@@ -155,6 +160,8 @@ func on_step(events: Array[SimEvent]) -> void:
 				_remove_unit_fx(int(e.data["unit"]))
 			&"scenery_broken":
 				_on_scenery_broken(e.data)
+			&"scenery_damaged":
+				_on_scenery_damaged(e.data)
 
 
 ## Draws the tracers at [param alpha] between the last two ticks. [param px_per_m] (screen pixels per metre near the
@@ -206,6 +213,7 @@ func clear() -> void:
 
 
 func _process(delta: float) -> void:
+	_clock += delta
 	var keep: Array[Timed] = []
 	for t in _timed:
 		t.ttl -= delta
@@ -586,18 +594,39 @@ func _dust(p: Vector2) -> void:
 		ViewUtil.color(g["color"]), float(g["spread_deg"]), float(g["gravity_mps2"]))
 
 
-## A destructible tree / wall span / house broke (event `scenery_broken`): a dust burst where it stood (`effects.json` `scenery_break`), drawn when the
-## team sees the spot. The broken look itself is the [SceneryView]'s.
+## A destructible tree / wall span / house broke (event `scenery_broken`): the player's own ram shakes the camera a little (`effects.json` `shake.scenery_ram_*`, by the
+## impact speed). The dust is drawn where the [SceneryView] animation puts it ([method scenery_dust]); the broken look is its too.
 func _on_scenery_broken(d: Dictionary) -> void:
-	var cfg: Dictionary = (_fx["scenery_break"] as Dictionary).get(String(d.get("kind", "")), {})
+	if String(d.get("cause", "")) == "ram" and int(d.get("by", -1)) == _player_id:
+		var sh: Dictionary = _fx["shake"]
+		shake_requested.emit(minf(float(sh["scenery_ram_min"]) + float(sh["scenery_ram_per_mps"]) * float(d.get("impact_mps", 0.0)), float(sh["scenery_ram_max"])))
+
+
+## Damage that did not break the obstacle (event `scenery_damaged`): a ram by the player's tank nudges the camera.
+func _on_scenery_damaged(d: Dictionary) -> void:
+	if String(d.get("cause", "")) == "ram" and int(d.get("by", -1)) == _player_id:
+		shake_requested.emit(float((_fx["shake"] as Dictionary)["scenery_hit"]))
+
+
+## A puff of dust of the scenery animation ([signal SceneryView.dust]): `effects.json` `scenery_break.<kind>` scaled by [param size], drawn where the team sees the spot, and
+## bounded (`scenery_budget`: bursts per second and alive at once; the extra ones are not drawn). False when nothing was drawn.
+func scenery_dust(kind: StringName, at: Vector2, size: float = 1.0) -> bool:
+	var cfg: Dictionary = (_fx["scenery_break"] as Dictionary).get(String(kind), {})
 	if cfg.is_empty():
-		return
-	var pos_a: Array = d["pos"]
-	var p := Vector2(float(pos_a[0]), float(pos_a[1]))
-	if _sight != null and not _sight.point_seen(_match.state, p):
-		return
-	_burst(ViewUtil.v3(p, float(cfg["height_m"])), Vector3.UP, int(cfg["count"]), float(cfg["lifetime_s"]), float(cfg["size_m"]),
-		float(cfg["speed_mps"]), ViewUtil.color(cfg["color"]), float(cfg["spread_deg"]), float(cfg["gravity_mps2"]))
+		return false
+	if _sight != null and not _sight.point_seen(_match.state, at):
+		return false
+	var b: Dictionary = _fx["scenery_budget"]
+	_sc_times.assign(_sc_times.filter(func(x: float) -> bool: return x > _clock - 1.0))
+	_sc_live.assign(_sc_live.filter(func(n: Variant) -> bool: return is_instance_valid(n)))
+	if _sc_times.size() >= int(b["max_per_s"]) or _sc_live.size() >= int(b["max_live"]):
+		return false
+	var p := _burst(ViewUtil.v3(at, float(cfg["height_m"])), Vector3.UP, maxi(int(round(float(cfg["count"]) * size)), 3), float(cfg["lifetime_s"]),
+		float(cfg["size_m"]) * clampf(size, 0.6, 1.4), float(cfg["speed_mps"]), ViewUtil.color(cfg["color"]), float(cfg["spread_deg"]), float(cfg["gravity_mps2"]))
+	_sc_times.append(_clock)
+	_sc_live.append(p)
+	scenery_bursts += 1
+	return true
 
 
 func _on_destroyed(d: Dictionary) -> void:

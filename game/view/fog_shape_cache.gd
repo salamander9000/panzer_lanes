@@ -159,6 +159,19 @@ func invalidate() -> void:
 		(entries[k] as Entry).dirty = true
 
 
+## An obstacle at [param p] (reaching [param reach_m] from its centre) stopped blocking sight: only the shapes whose sight circle (the viewer's [member Entry.pos], radius its
+## `range_m`) covers it are due again. Returns how many were marked (a break far from every viewer costs nothing and recasts nothing).
+func invalidate_near(p: Vector2, reach_m: float) -> int:
+	var n := 0
+	for k: int in entries:
+		var e: Entry = entries[k]
+		var r := e.range_m + reach_m + CIRCLE_SLACK_M
+		if not e.dirty and e.pos.distance_squared_to(p) <= r * r:
+			e.dirty = true
+			n += 1
+	return n
+
+
 ## The `high` obstacles the cached shapes light, as [method VisionShape.lit_blockers] answers for the same shapes ([param nudge_m] as there),
 ## but a blocker corner is only tested against the shapes whose sight circle (centre = the viewer's [member Viewer.pos], radius its range) it is
 ## in: a shape lies inside its circle, so the polygon test cannot say yes outside it. [param polys] = [method Vision.high_polys].

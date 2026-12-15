@@ -28,6 +28,7 @@ var _caliber: Dictionary = {}
 var _mix: Dictionary = {}              # audio.json `mix` ({} = no buses: everything on Master)
 var _loads: Dictionary = {}            # tank id -> smoothed engine load 0..1
 var _tick_dt: float = 1.0 / 30.0       # seconds per sim tick (set from the match rules in setup)
+var _scenery: SceneryAudio = null      # the voice budget of the scenery sounds (`audio.json` `scenery`; null without it)
 
 
 func setup(match: Match, db: DataDB, audio_cfg: Dictionary, own_id: int, view_seed: int) -> void:
@@ -38,6 +39,7 @@ func setup(match: Match, db: DataDB, audio_cfg: Dictionary, own_id: int, view_se
 	_rng.seed = view_seed
 	_tick_dt = match.rules.dt
 	_mix = _cfg.get("mix", {})
+	_scenery = SceneryAudio.new(_cfg["scenery"]) if _cfg.get("scenery") is Dictionary else null
 	if not _mix.is_empty():
 		AudioMix.setup_buses(_mix)
 	if _streams.is_empty():
@@ -89,6 +91,11 @@ func on_step(events: Array[SimEvent]) -> void:
 				_play("wall" if reason == "obstacle" else "ground", _pt(e.data))
 			&"tank_destroyed":
 				_play("tank_destroyed", _pt(e.data))
+			&"collision":
+				if _scenery != null and String(e.data.get("kind", "")) == "obstacle":   # a hard bump (impact_mps from the sim): a thud, louder the harder it was
+					var g := _scenery.thud_gain(float(e.data.get("impact_mps", 0.0)))
+					if not is_nan(g):
+						scenery_cue("scenery_ram_thud", Vector2(float(e.data["point"][0]), float(e.data["point"][1])), 0.0, g)
 			&"structure_stepped":
 				var su := _match.state.unit(int(e.data["unit"]))
 				if su != null and (step_at == Vector2.INF or su.pos.distance_to(_match.state.tanks[_own_id].pos) < step_at.distance_to(_match.state.tanks[_own_id].pos)):
@@ -107,6 +114,7 @@ func on_step(events: Array[SimEvent]) -> void:
 ## a negative delta jumps to the target). [param sight]: enemy tanks it does not list as seen have silent engines (null = everything is
 ## heard), and their command load is not even looked at.
 func update(views: Array[TankView], sight: SightView = null, delta_s: float = -1.0) -> void:
+	_scenery_tick(maxf(delta_s, 0.0), Vector2(views[_own_id].hull_root.global_position.x, views[_own_id].hull_root.global_position.z))
 	var eng: Dictionary = _cfg["engine"]
 	for t in _match.state.tanks:
 		var pos := views[t.id].hull_root.global_position
@@ -173,6 +181,29 @@ func _unit_caliber(unit_id: int) -> float:
 	return float(((w as Dictionary)["gun"] as Dictionary)["caliber_mm"]) if w is Dictionary else 0.0
 
 
+## A scenery sound ([signal SceneryView.cue]): [param cue] after [param delay_s] s at [param at], through the voice budget ([SceneryAudio]); a cue without files is skipped.
+func scenery_cue(cue: String, at: Vector2, delay_s: float = 0.0, gain_db: float = 0.0, pitch: float = 1.0) -> void:
+	if _scenery == null or not (_cfg["cues"] as Dictionary).has(cue):
+		return
+	_scenery.queue(cue, at, delay_s, gain_db, pitch)
+
+
+## Starts the scenery sounds that are due and may play.
+func _scenery_tick(dt: float, listener: Vector2) -> void:
+	if _scenery == null:
+		return
+	for r in _scenery.drain(dt, listener):
+		var p := _play(String(r["cue"]), r["at"], float(r["gain"]), float(r["pitch"]))
+		if p != null:
+			_scenery.voice_started()
+			p.finished.connect(_scenery.voice_ended)
+
+
+## Scenery voices alive (a test hook).
+func scenery_voices() -> int:
+	return _scenery.voices if _scenery != null else 0
+
+
 func _pt(d: Dictionary) -> Vector2:
 	return Vector2(float(d["point"][0]), float(d["point"][1]))
 
@@ -202,18 +233,19 @@ func _player(db: float, pos: Vector3, bus: String) -> AudioStreamPlayer3D:
 	return p
 
 
-## One-shot cue at a sim plane point.
-func _play(cue: String, at: Vector2) -> void:
+## One-shot cue at a sim plane point ([param gain_db] on top of the cue's volume, [param pitch_mult] on its pitch). The player (null when the cue has no files).
+func _play(cue: String, at: Vector2, gain_db: float = 0.0, pitch_mult: float = 1.0) -> AudioStreamPlayer3D:
 	var list: Array = _streams.get(cue, [])
 	if list.is_empty():
-		return
+		return null
 	var spec: Dictionary = _cfg["cues"][cue]
-	var p := _player(float(spec["volume_db"]), ViewUtil.v3(at, float(_cfg["sound_height_m"])), AudioMix.cue_bus(_mix, cue))
-	p.pitch_scale = float(spec.get("pitch", 1.0))
+	var p := _player(float(spec["volume_db"]) + gain_db, ViewUtil.v3(at, float(_cfg["sound_height_m"])), AudioMix.cue_bus(_mix, cue))
+	p.pitch_scale = float(spec.get("pitch", 1.0)) * pitch_mult
 	p.stream = list[_rng.randi_range(0, list.size() - 1)]
 	add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play()
+	return p
 
 
 ## One-shot cue heard the same everywhere (not positional): the own tank's hit cues. The cue's optional `pitch` shifts its clip.

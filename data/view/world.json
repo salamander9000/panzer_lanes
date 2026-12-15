@@ -381,6 +381,45 @@
         "ruin_mound_w_min": 0.3, "ruin_mound_w_max": 0.5,
         "rubble_prop": "rock_outcrop_s", "slab_prop": "wall_stone_low", "slab_share": 0.4, "per_remnant_m": 1.8, "rubble_min": 3, "rubble_max": 8, "rubble_reach_m": 1.5, "attempts": 8,
         "edge_margin_m": 0.3, "remnant_margin_m": 0.3, "height_m": 0.4, "width_min": 0.3, "width_max": 0.6, "sink_frac": 0.15, "tilt_deg": 9
+      },
+      "anim": {
+        "note": "Animated destruction (round 3, SceneryView): authored timings, all estimated. A visible break plays as an animation; an unseen / offscreen break, or one past max_active, takes the settled state at once. Pools are bounded: max_active animations (a wall or house may use reserve_big more: the big ones are the ones worth seeing), max_debris planks / chunks (a quarter of it roof slabs), max_leaves leaves; no piece lives longer than debris.max_life_s. settled_trees_max: lying trees kept in a long match (the oldest unseen are freed). rubble: fresh rubble that makes a hull rumble.",
+        "enabled": true,
+        "max_active": 24,
+        "reserve_big": 6,
+        "max_debris": 96,
+        "max_leaves": 160,
+        "settled_trees_max": 700,
+        "rubble": {"seconds": 8.0, "pad_m": 0.6, "max": 48},
+        "debris": {
+          "max_life_s": 2.8, "gravity_mps2": 14.0, "leaf_fall_mps": 1.3, "bounce": 0.35, "friction": 0.7, "sink_s": 0.5,
+          "leaf_min_m": 0.22, "leaf_max_m": 0.4, "leaf_life_min_s": 1.4, "leaf_life_max_s": 2.4,
+          "chunk_min_m": 0.28, "chunk_max_m": 0.6, "plank_min_m": 0.6, "plank_max_m": 1.2, "life_min_s": 1.4, "life_max_s": 2.4,
+          "stone_colors": [[0.5, 0.47, 0.42, 1.0], [0.42, 0.4, 0.36, 1.0], [0.58, 0.55, 0.49, 1.0]],
+          "brick_colors": [[0.55, 0.28, 0.2, 1.0], [0.48, 0.24, 0.18, 1.0], [0.6, 0.36, 0.26, 1.0]],
+          "plank_colors": [[0.55, 0.42, 0.28, 1.0], [0.62, 0.5, 0.34, 1.0], [0.42, 0.32, 0.22, 1.0]],
+          "slab_color": [0.42, 0.22, 0.17, 1.0], "slab_life_s": 2.4
+        },
+        "tree": {
+          "fall_s_min": 0.9, "fall_s_max": 1.6, "size_lo": 0.7, "size_hi": 1.1, "ram_time_mult": 0.7, "shell_time_mult": 0.85,
+          "land_frac": 0.78, "ease_pow": 2.2, "shell_ease_pow": 1.5, "bounce": 0.07, "twist_deg": 55, "squash_from": 0.6,
+          "crown_height_frac": 0.6, "leaves": 16, "leaves_ram": 6, "leaves_snap": 10, "splinters": 4,
+          "shell_stump_m": 1.4, "shell_foot_offset_m": 1.4, "shell_kick_m": 0.45, "shell_kick_frac": 0.15
+        },
+        "shrub": {"scale_below": 0.62, "fall_s": 0.45, "land_frac": 0.6, "ease_pow": 1.3, "bounce": 0.12, "stump_m": 0.22, "leaves": 8},
+        "fence": {"tip_s": 0.5, "stagger_s": 0.14, "tip_deg": 80, "squash": 0.8, "planks": 6},
+        "wall": {
+          "tile_s": 0.8, "stagger_s": 0.3, "tilt_deg": 26, "sink_frac": 0.95, "push_m": 0.5, "second_dust_m": 7.0, "chunk_tiles_max": 5,
+          "chunks_per_tile": 2
+        },
+        "house": {
+          "collapse_s": 1.4, "barn_mult": 1.15, "swap_frac": 0.5, "roof_tilt_deg": 16, "beam_deg": 70, "roof_drop_frac": 0.4, "body_squash": 0.3,
+          "body_tilt_deg": 3, "chunks": 12, "slabs": 3, "slab_size_frac": 0.3
+        },
+        "damage": {
+          "shake_s": 0.7, "shake_deg": 3.0, "lean_deg": 3.0, "shake_hz": 9, "ram_boost": 0.8, "leaves": 7, "chunks": 4,
+          "tree_cue_db": -6, "debris_cue_db": -6
+        }
       }
     },
     "objective": {

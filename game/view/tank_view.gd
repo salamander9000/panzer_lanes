@@ -62,6 +62,12 @@ var _last_heading: float = 0.0
 var _last_speed: float = 0.0
 var _accel: float = 0.0
 var _pitch: float = 0.0
+var _blade: Node3D = null               # the dozer blade model, when shown
+var _kick: Vector2 = Vector2.ZERO       # suspension kick spring: pitch, roll (rad)
+var _kick_v: Vector2 = Vector2.ZERO
+var _rumble_phase: float = 0.0
+## 0..1: how hard the ground under the hull rattles (fresh rubble, set by the duel every frame); 0 = smooth.
+var rumble: float = 0.0
 var _bob_phase: float = 0.0
 
 
@@ -130,6 +136,9 @@ func _reset() -> void:
 	_last_speed = 0.0
 	_accel = 0.0
 	_pitch = 0.0
+	_blade = null   # it hung on the old hull_root / body
+	_kick = Vector2.ZERO
+	_kick_v = Vector2.ZERO
 	_bob_phase = 0.0
 	_assembly = {}
 	_outline_mat = null
@@ -365,6 +374,67 @@ func apply_visibility(shown: bool) -> void:
 	visible = shown and not expired
 
 
+## Shows or hides the dozer blade (item `dozer_blade`): the glb `models.json` `dozer_blade.scene` scaled to the hull width and set at the hull's nose, on the model (it rocks with
+## the hull). Nothing happens, and nothing is reported, while the glb is not delivered (`assets/models/world/town/vt_dozer_blade.glb`). True when a blade is shown now.
+func set_dozer_blade(on: bool) -> bool:
+	if on == (_blade != null):
+		return _blade != null
+	if not on:
+		_blade.queue_free()
+		_blade = null
+		return false
+	var cfg: Dictionary = _models_cfg.get("dozer_blade", {})
+	var path := String(cfg.get("scene", ""))
+	if path == "" or _def == null or not ResourceLoader.exists(path):
+		return false
+	var scene := load(path) as PackedScene
+	if scene == null:
+		return false
+	var node := scene.instantiate() as Node3D
+	var box := _aabb_of(node)
+	var width := maxf(box.size.x, 0.001)
+	var k := _def.hull_width_m * float(cfg.get("width_frac", 1.0)) / width
+	node.scale = Vector3(k, k, k)
+	# the glb's front face (+z side of its box) at the hull nose, its lowest point at `y_m`
+	var parent: Node3D = body if body != null else hull_root
+	node.position = Vector3(-box.get_center().x * k, float(cfg.get("y_m", 0.0)) - box.position.y * k,
+		-(_def.hull_length_m * 0.5 + float(cfg.get("nose_offset_m", 0.0))) - (box.position.z + box.size.z) * k)
+	node.name = "DozerBlade"
+	parent.add_child(node)
+	_blade = node
+	return true
+
+
+## The union of the meshes' boxes of [param n] in its own frame.
+static func _aabb_of(n: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	for c in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		var xf := Transform3D.IDENTITY
+		var cur: Node = mi
+		while cur != null and cur != n:
+			xf = (cur as Node3D).transform * xf
+			cur = cur.get_parent()
+		var box := xf * mi.mesh.get_aabb()
+		out = box if first else out.merge(box)
+		first = false
+	return out
+
+
+## A bump (a ram through scenery, a hard hit on an obstacle): the hull rocks on its suspension, peaking at [param pitch_deg] nose-up (negative = nose dips) and
+## [param roll_deg] about the long axis, settling in under a second ([TankMotion.kick_step]). Numbers: `models.json` `motion`.
+func kick(pitch_deg: float, roll_deg: float) -> void:
+	var k := float(_motion.get("kick_stiffness", 220.0))
+	var c := float(_motion.get("kick_damping", 9.0))
+	_kick_v += Vector2(TankMotion.kick_velocity(pitch_deg, k, c), TankMotion.kick_velocity(roll_deg, k, c))
+
+
+## The present kick (pitch, roll in rad): a test hook.
+func kick_state() -> Vector2:
+	return _kick
+
+
 ## A shot of this tank: the gun kicks back ([TankMotion.recoil_offset]).
 func fire() -> void:
 	_recoil_t = 0.0
@@ -515,9 +585,15 @@ func _update_model(pos: Vector2, heading: float, rel_yaw: float, delta: float) -
 		_pitch = TankMotion.smooth(_pitch, TankMotion.pitch_target(_accel, float(_motion["pitch_deg_per_mps2"]),
 			float(_motion["pitch_max_deg"])), delta, float(_motion["pitch_smooth_s"]))
 		_bob_phase = fposmod(_bob_phase + absf(fwd_m) / float(_motion["bob_wavelength_m"]) * TAU, TAU)
-		body.rotation.x = _pitch
+		var sprung := TankMotion.kick_step(_kick, _kick_v, delta, float(_motion.get("kick_stiffness", 220.0)), float(_motion.get("kick_damping", 9.0)))
+		_kick = sprung[0]
+		_kick_v = sprung[1]
+		_rumble_phase = fposmod(_rumble_phase + delta * float(_motion.get("rumble_hz", 14.0)) * TAU, TAU)
+		var rattle := TankMotion.rumble(_rumble_phase, rumble, 1.0) if rumble > 0.0 else 0.0
+		body.rotation.x = _pitch + _kick.x + deg_to_rad(float(_motion.get("rumble_pitch_deg", 0.6))) * rattle
+		body.rotation.z = _kick.y + deg_to_rad(float(_motion.get("rumble_roll_deg", 0.9))) * rattle
 		body.position.y = TankMotion.bob_offset(_bob_phase, absf(speed) / float(_motion["bob_full_speed_mps"]),
-			float(_motion["bob_amplitude_m"]))
+			float(_motion["bob_amplitude_m"])) + float(_motion.get("rumble_amp_m", 0.02)) * rattle
 	_last_pos = pos
 	_last_heading = heading
 	_have_last = true

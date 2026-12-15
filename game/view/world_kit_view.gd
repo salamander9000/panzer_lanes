@@ -29,7 +29,8 @@ var _fair_mats: Dictionary = {}   # source material -> its fade twin
 var _tint_mats: Dictionary = {}   # "source id|tint" -> the tinted copy of a glb material (`kit.props.<id>.tint`)
 var _props: Dictionary = {}       # prop id -> KitProp
 var _kit_cfg: Dictionary = {}     # `map.kit`
-var _slots: Dictionary = {}       # breakable obstacle id -> Array of [MultiMesh, instance index] (what [method hide_obstacle] zeroes)
+var _slots: Dictionary = {}       # breakable obstacle id -> Array of [MultiMesh, instance index, Transform3D] (what [method hide_obstacle] zeroes)
+var _held: Dictionary = {}        # obstacle id -> the slots hidden with `keep` (a shake animation; [method restore_obstacle] puts them back)
 
 
 ## Builds the kit of [param map]; [param map_cfg] = `world.json` `map`, [param overrides] = [method KitPlan.overrides] of the raw map data (forced `prop`s, frames, dressing), or a plain `{obstacle id: prop id}` dictionary.
@@ -112,19 +113,37 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Variant = {}) -> void:
 				if who[i] != "":
 					if not _slots.has(who[i]):
 						_slots[who[i]] = []
-					(_slots[who[i]] as Array).append([mm, i])
+					(_slots[who[i]] as Array).append([mm, i, (groups[key] as Array)[i]])
 
 
 ## Hides everything the kit drew for the destructible obstacle [param obstacle_id] (its instances in the shared MultiMeshes get a zero scale: no
 ## node is added or freed, so a break costs a few `set_instance_transform` calls). Returns the instances hidden (0 = the kit drew nothing for it).
-func hide_obstacle(obstacle_id: String) -> int:
+## With [param keep] the slots stay known, so [method restore_obstacle] can show the obstacle again (a stand-in shakes in its place meanwhile).
+func hide_obstacle(obstacle_id: String, keep: bool = false) -> int:
 	var slots: Array = _slots.get(obstacle_id, [])
 	for s: Array in slots:
 		var mm: MultiMesh = s[0]
 		var at: int = s[1]
-		mm.set_instance_transform(at, Transform3D(Basis.from_scale(Vector3.ZERO), mm.get_instance_transform(at).origin))
+		mm.set_instance_transform(at, Transform3D(Basis.from_scale(Vector3.ZERO), (s[2] as Transform3D).origin))
+	if keep:
+		if not slots.is_empty():
+			_held[obstacle_id] = slots
+	else:
+		_held.erase(obstacle_id)
 	_slots.erase(obstacle_id)
 	return slots.size()
+
+
+## Shows the obstacle [param obstacle_id] again after [method hide_obstacle] with `keep`; false when nothing was kept.
+func restore_obstacle(obstacle_id: String) -> bool:
+	if not _held.has(obstacle_id):
+		return false
+	var slots: Array = _held[obstacle_id]
+	for s: Array in slots:
+		(s[0] as MultiMesh).set_instance_transform(int(s[1]), s[2])
+	_slots[obstacle_id] = slots
+	_held.erase(obstacle_id)
+	return true
 
 
 ## True while [method hide_obstacle] still has instances of [param obstacle_id] to hide.

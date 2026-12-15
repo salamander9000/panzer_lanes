@@ -118,13 +118,23 @@ func setup(p_match: Match, viewer_id: int, cfg: Dictionary, override: int = -1) 
 	updates = 0
 
 
-## A destructible obstacle broke (it no longer blocks sight): every cached shape is cast again and the mask is redrawn on the next update.
-func scenery_changed() -> void:
+## A destructible obstacle broke (it no longer blocks sight): every cached shape is cast again and the mask is redrawn on the next update. With [param at] and
+## [param reach_m] (the obstacle's centre and half size) only the shapes whose sight circle reaches it are cast again: crushing a tree far from every viewer costs nothing.
+## Returns how many shapes were marked due.
+func scenery_changed(at: Vector2 = Vector2.INF, reach_m: float = 0.0) -> int:
 	if not _active:
-		return
-	_cache.invalidate()
+		return 0
+	var n := 0
+	if at == Vector2.INF:
+		_cache.invalidate()
+		n = _cache.entries.size()
+	else:
+		n = _cache.invalidate_near(at, reach_m)
+		if n == 0:
+			return 0
 	_signature = []
 	_since_s = 1.0e9
+	return n
 
 
 ## True when the fog is drawn (on in the data or by `--fog=on`).

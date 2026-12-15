@@ -297,3 +297,50 @@ Prefix `vt_`, glbs in `assets/models/world/town/`, builders in `assets/source/wo
 
 The market square (about 40 x 40 m, cobbled, reserved for a future neutral objective, **no objective rules now**)
 stays open in its middle.
+
+### As built round 3: view (2026-12-15, coder B)
+
+Files: `game/view/scenery_view.gd` (animations), `scenery_anim.gd` (timeline + curves), `scenery_debris.gd` (bounded pool), `world_kit_view.gd` (keep / restore hide), `kit_plan.gd`
+(tree draw data, backdrop forests), `map_view.gd`, `fx_view.gd` (bounded dust, ram shake), `fog_view.gd` + `fog_shape_cache.gd`, `game/ui/minimap.gd`, `game/ui/preview_cull.gd`,
+`tank_view.gd` + `tank_motion.gd` (kick, rumble, dozer blade), `game/audio/scenery_audio.gd` + `duel_audio.gd`, `game/duel/duel.gd` (glue); data `world.json map.scenery.anim`,
+`effects.json` (`scenery_break.*`, `scenery_budget`, `shake.scenery_*`), `audio.json` (`scenery_*` cues, `scenery`), `models.json` (`motion.kick_* / rumble_*`, `dozer_blade`); tools
+`tools/scenery_anim_look.gd`; tests `tests/unit/test_scenery_anim.gd` (44).
+
+- **Play or settle.** `SceneryView.break_obstacle(d, animate)` plays the break when `anim_enabled` (the duel sets it from `anim.enabled`), the pool has room (`anim.max_active` 24, a wall or house may use `reserve_big` 6 more) and
+  `anim_gate(pos)` says the spot is on screen **and** seen (the duel: camera frustum + 6 m margin, `SightView.point_seen`). Otherwise (offscreen, fog, over budget, `--break-scenery`, a
+  plain view / test) the **settled state** is stood at once. An animation ends in exactly the pose of the instant path (test). `stats` counts played / unseen / budget.
+  Nothing feeds back to the sim; no runtime rng (variation = hash of the obstacle id and `dir_deg`).
+- **Trees.** The standing tree's own glb parts are moved by `tree_xf` (rotation about the foot along `dir_deg`, hinge `fall x UP`): `fall_frac` = `(p / land)^ease_pow` ease-in to the landing
+  at `land_frac` (0.78), then two damped bounces (0.07); duration 0.9-1.6 s by scale; ram x0.7 (falls along the hull direction, faster), shell x0.85 with a kick off the stump, a 1.4 m
+  snapped stump and splinters; the crown flattens (`squash`) and each part is lowered onto the ground over the last part of the fall; leaves burst from the crown at the landing, a few
+  shake loose from a ram at once. A **small tree** (`crush == tree_small` or scale < `shrub.scale_below`) bends flat in 0.45 s. Partial damage (`scenery_damaged`): the drawn tree is
+  hidden (`WorldKitView.hide_obstacle(id, keep)`), a stand-in shakes and leans a few degrees (damped sine, 0.7 s), then `restore_obstacle` shows the tree again; a break during a shake
+  cancels it. `settled_trees_max` (700) frees the oldest lying tree **not in sight** in a long match (the stump stays).
+- **Fences** tip their tiles (staggered, `tip_deg`, squash) while planks fly; **walls** collapse tile by tile (tilt toward the hit, slide, sink into the `*_broken` rubble tile that is there
+  from the first frame), chunks fly, dust at both ends of a long span; **houses / barns**: the intact body is a stand-in, the settled gable ruin is hidden until `swap_frac` (0.5) while
+  three dust plumes rise; parts named `roof*` cave in (drop + tilt about the ridge axis), parts named `beam*` fold down about their foot toward the middle, every other part sinks and
+  squashes into the ruin; **a glb without named parts** (every `vk_` house today) takes the generic path plus `slabs` roof pieces falling in. Greybox (kit off) settles at once.
+- **Pools.** `SceneryDebris`: one MultiMesh per piece kind (planks, chunks, leaves, slabs), fixed capacity (`max_debris` 96, a quarter of it slabs, `max_leaves` 160), three draw calls in all,
+  an emit on a full pool is refused, life capped by `debris.max_life_s` (2.8 s), pieces bounce, rest, then sink; never a collider. FxView dust is budgeted too (`scenery_budget`:
+  10 bursts / s, 14 alive). 30 trees in one tick: 24 animate, the rest settle at once (test).
+- **Signals.** `SceneryView.dust(kind, at, size)` (timed to the animation: landing, collapse) -> `FxView.scenery_dust`; `SceneryView.cue(cue, at, delay_s, gain_db, pitch)` ->
+  `DuelAudio.scenery_cue`. The ram shake of the player's camera is `FxView` from `scenery_broken` / `scenery_damaged` with `cause ram` and `by` = the player (`shake.scenery_ram_*`).
+- **Sound.** Cues `scenery_<name>` (`audio.json`, files `assets/audio/scenery/<cue>_<1..3>.wav`; a missing file is skipped silently): crack now (ram pitch 0.92-1.02, contact 1.02-1.12,
+  shell -> `tree_shell`, small tree -> `shrub`), `tree_fall` delayed to the landing, `fence`, `wall_stone` / `wall_brick` (`crush == wall_brick` or a brick prop), `house_collapse` /
+  `barn_collapse` at 0.2 of the collapse, `debris` later, `ram_thud` from a `collision` event with `impact_mps >= scenery.thud_min_mps` (louder per m/s). `SceneryAudio` is the voice
+  budget: per 0.2 s window at most 2 voices of one cue and 5 in all, the nearest to the listener first, 12 alive, repeats within 4 m / 0.25 s dropped, queue 48.
+- **Hull feel.** `TankView.kick(pitch_deg, roll_deg)` sets a spring (`TankMotion.kick_step`, stiffness 220, damping 9; `kick_velocity` gives the start speed for the wanted peak): a ram
+  (`scenery_broken` / `_damaged` with cause ram, by the tank) rocks it nose-up by `impact_mps x 0.35` deg (max 3), a hard `collision` dips it. `SceneryView.rumble_at(pos)` (fresh
+  wall / fence / house rubble, 8 s, 48 entries) drives `TankView.rumble` for a hull moving >= 1 m/s over it.
+- **Trees from data.** `KitPlan.overrides(raw)` reads `breakable.prop / scale / yaw_deg / canopy_m / crush` of the tree obstacles (`Overrides.trees`); `plan` draws that prop at that
+  scale and yaw (`yaw_deg` about +Y), the greybox cones take the scale; a tree without the keys keeps the old hashes. `backdrop_forests` -> `Overrides.backdrop` (ConvexPoly
+  `forest` obstacles that are never in the sim) -> `ForestPlan` items. MultiMesh batching per prop / part / 120 m cell is unchanged; a break is O(1) per instance.
+- **O(local) per break.** Minimap: trees are one texture layer (per-pixel counts; a break takes one dot off, one texture upload per frame; wall / house redraw the static layer, fence
+  nothing). Fog: `FogView.scenery_changed(at, reach)` marks only the shapes whose sight circle reaches the obstacle (`FogShapeCache.invalidate_near`). PreviewCull replays
+  `MapDef.break_log` (no rebuild; falls back to a rebuild when the list and the log disagree) and finds the obstacles near the rays through a 24 m grid (`near_obstacles`, same order as
+  `near_indices`). **Seam for A:** if the sim stops logging tree breaks in `break_log`, `PreviewCull.refresh` rebuilds each time (correct, O(n)); a way to follow breaks without the log
+  (an event list) is all it needs.
+- **Dozer blade.** `TankView.set_dozer_blade(on)` hangs `vt_dozer_blade.glb` on the model, scaled to the hull width, at the nose; skipped silently until the glb exists; the duel sets it
+  from `econ.slot_item` in match mode.
+- **Review tool.** `tools/scenery_anim_look.gd` (frame strips, `--movie=<case>` frames for ffmpeg): `tree_ram, tree_shell, tree_small, fence, wall_stone, wall_brick, house, barn, mass,
+  line`; output in `review/island_town_crushing_2026-12-15/anim/`.
