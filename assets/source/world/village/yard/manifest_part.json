@@ -1,0 +1,406 @@
+{
+  "part": "yard",
+  "contract_version": 1,
+  "material": "world_village_yard",
+  "atlas": "res://assets/textures/world/village/yard/",
+  "assets": [
+    {
+      "id": "vk_wall_stone_high",
+      "glb": "res://assets/models/world/village/vk_wall_stone_high.glb",
+      "part": "yard",
+      "fit": "tile",
+      "footprint_m": [
+        2.0,
+        1.0
+      ],
+      "height_m": 2.5,
+      "blocks": "high",
+      "segment_m": 2.0,
+      "front_axis": "+Z",
+      "breakable": "wall",
+      "broken": {
+        "tile": "vk_wall_stone_high_broken"
+      },
+      "tris": 358,
+      "look_suggested": {
+        "look": "wall",
+        "role": "high",
+        "note": "high garden wall (default)"
+      },
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Rubble limestone garden wall: soil bank at the foot, damp battered base, coping slabs + mortar saddle, an ivy mantle hanging from the coping on the front (+Z) face. Designed for thickness 0.8-1.6 m (the bank takes most of the stretch)."
+    },
+    {
+      "id": "vk_wall_brick_high",
+      "glb": "res://assets/models/world/village/vk_wall_brick_high.glb",
+      "part": "yard",
+      "fit": "tile",
+      "footprint_m": [
+        3.0,
+        1.0
+      ],
+      "height_m": 2.5,
+      "blocks": "high",
+      "segment_m": 3.0,
+      "front_axis": "+Z",
+      "breakable": "wall",
+      "broken": {
+        "tile": "vk_wall_brick_high_broken"
+      },
+      "tris": 220,
+      "look_suggested": {
+        "look": "wall",
+        "role": "high_alt",
+        "note": "brick variant of the high wall; spans of 3 m multiples read best"
+      },
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Brick garden wall on a granite plinth, half a pier at each segment end (a run shows one pier per joint and one at each end), terracotta tile saddle coping, stone pier caps."
+    },
+    {
+      "id": "vk_wall_stone_low",
+      "glb": "res://assets/models/world/village/vk_wall_stone_low.glb",
+      "part": "yard",
+      "fit": "tile",
+      "footprint_m": [
+        2.0,
+        1.0
+      ],
+      "height_m": 1.0,
+      "blocks": "low",
+      "segment_m": 2.0,
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 302,
+      "look_suggested": {
+        "look": "wall",
+        "role": "low"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 480
+      },
+      "notes": "Low dry-stone granite yard wall, battered, a row of rounded mossy cope stones."
+    },
+    {
+      "id": "vk_fence_rail",
+      "glb": "res://assets/models/world/village/vk_fence_rail.glb",
+      "part": "yard",
+      "fit": "tile",
+      "footprint_m": [
+        2.5,
+        0.3
+      ],
+      "height_m": 1.2,
+      "blocks": "low",
+      "segment_m": 2.5,
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 200,
+      "look_suggested": {
+        "look": "wall",
+        "role": "low_alt",
+        "note": "paddock edges; obstacle depth <= ~0.45 m (stretched deeper the posts read as planks)"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 480
+      },
+      "notes": "Post-and-rail paddock fence: half a post at each segment end, three sagging split rails on the front face. Visible depth 0.19 m centred in the 0.3 m box."
+    },
+    {
+      "id": "vk_fence_paling",
+      "glb": "res://assets/models/world/village/vk_fence_paling.glb",
+      "part": "yard",
+      "fit": "tile",
+      "footprint_m": [
+        2.0,
+        0.2
+      ],
+      "height_m": 1.2,
+      "blocks": "low",
+      "segment_m": 2.0,
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 252,
+      "look_suggested": {
+        "look": "wall",
+        "role": "low_alt",
+        "note": "garden fences next to houses; obstacle depth <= ~0.35 m"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 480
+      },
+      "notes": "Paling garden fence: half a post at each segment end, two rails, 13 pointed silver-grey palings of slightly varying height."
+    },
+    {
+      "id": "vk_wall_stone_high_broken",
+      "glb": "res://assets/models/world/village/vk_wall_stone_high_broken.glb",
+      "part": "yard",
+      "fit": "tile",
+      "footprint_m": [
+        2.0,
+        1.0
+      ],
+      "height_m": 2.5,
+      "blocks": "none",
+      "segment_m": 2.0,
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 334,
+      "look_suggested": {
+        "broken_tile_of": "vk_wall_stone_high"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Broken state of vk_wall_stone_high (r2): two ragged stump pieces off-centre (~38 % of the tile, <= 0.42 m), the rest a low sooty debris scatter <= 0.12 m with ground showing through, feathered edges, a tilted fallen coping slab + a broken half slab. Same nominal box as the intact tile (height_m 2.5 so it stretches like the intact piece). Rubble <= 0.45 m; nominal height_m equals the intact tile so it stretches with the same box; non-blocking look (the sim span is gone)."
+    },
+    {
+      "id": "vk_wall_brick_high_broken",
+      "glb": "res://assets/models/world/village/vk_wall_brick_high_broken.glb",
+      "part": "yard",
+      "fit": "tile",
+      "footprint_m": [
+        3.0,
+        1.0
+      ],
+      "height_m": 2.5,
+      "blocks": "none",
+      "segment_m": 3.0,
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 348,
+      "look_suggested": {
+        "broken_tile_of": "vk_wall_brick_high"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Broken state of vk_wall_brick_high (r2): pier stubs <= 0.42 m at the joints (the only tall pieces), one ragged granite plinth stump ~0.3 m, brick-red debris scatter <= 0.12 m with ground showing through, brick lumps, a few fallen coping tiles. Rubble <= 0.45 m; nominal height_m equals the intact tile so it stretches with the same box; non-blocking look (the sim span is gone)."
+    },
+    {
+      "id": "vk_gateposts_stone",
+      "glb": "res://assets/models/world/village/vk_gateposts_stone.glb",
+      "part": "yard",
+      "fit": "scatter",
+      "footprint_m": [
+        5.2,
+        0.7
+      ],
+      "height_m": 2.6,
+      "blocks": "none",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 736,
+      "look_suggested": {
+        "clutter": [
+          "village",
+          "house"
+        ],
+        "note": "place across a 4 m gap of a wall run (piers' outer faces at +-2.6 m meet the wall ends); a vk_gate_wood beside one pier"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 300
+      },
+      "notes": "Two dressed-limestone gate piers on granite plinths, cap slabs and ball finials; 4.0 m clear between the shafts (plinths / caps 3-5 cm proud into the gap), iron pintles on the west pier."
+    },
+    {
+      "id": "vk_gate_wood",
+      "glb": "res://assets/models/world/village/vk_gate_wood.glb",
+      "part": "yard",
+      "fit": "scatter",
+      "footprint_m": [
+        3.5,
+        0.4
+      ],
+      "height_m": 1.3,
+      "blocks": "none",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 228,
+      "look_suggested": {
+        "clutter": [
+          "village",
+          "house"
+        ],
+        "note": "hanging post at local -X: put it next to a gatepost / wall end, leaf lying along the wall (open)"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 300
+      },
+      "notes": "Five-bar farm gate with a diagonal brace and iron hinge straps, swung open (5 deg off the X axis) from its hanging post against a stop post."
+    },
+    {
+      "id": "vk_well",
+      "glb": "res://assets/models/world/village/vk_well.glb",
+      "part": "yard",
+      "fit": "scatter",
+      "footprint_m": [
+        1.8,
+        1.8
+      ],
+      "height_m": 2.6,
+      "blocks": "none",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 624,
+      "look_suggested": {
+        "clutter": [
+          "village",
+          "house"
+        ],
+        "note": "yard centre or a village square, >= 2 m from any drive strip"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 300
+      },
+      "notes": "Round stone well head (damp granite, limestone coping, dark water), two oak uprights and a lintel carrying a small terracotta gable roof, winch drum with an iron crank, rope and a bucket on the rim."
+    },
+    {
+      "id": "vk_trough",
+      "glb": "res://assets/models/world/village/vk_trough.glb",
+      "part": "yard",
+      "fit": "scatter",
+      "footprint_m": [
+        2.2,
+        0.8
+      ],
+      "height_m": 0.6,
+      "blocks": "none",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 262,
+      "look_suggested": {
+        "clutter": [
+          "village",
+          "house"
+        ],
+        "note": "against a barn / wall or next to the well"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": false,
+        "range_m": 300
+      },
+      "notes": "Damp stone trough on two granite blocks, dark water."
+    },
+    {
+      "id": "vk_woodpile",
+      "glb": "res://assets/models/world/village/vk_woodpile.glb",
+      "part": "yard",
+      "fit": "scatter",
+      "footprint_m": [
+        2.5,
+        1.0
+      ],
+      "height_m": 1.3,
+      "blocks": "none",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 487,
+      "look_suggested": {
+        "clutter": [
+          "village",
+          "house"
+        ],
+        "note": "against a house gable or barn side (back = +y/Godot -Z), chopping block at local +X"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 300
+      },
+      "notes": "Free-standing firewood stack between stakes (sawn ends showing), loose logs on top, a chopping block with an axe and split pieces at the east end."
+    },
+    {
+      "id": "vk_cart_farm",
+      "glb": "res://assets/models/world/village/vk_cart_farm.glb",
+      "part": "yard",
+      "fit": "scatter",
+      "footprint_m": [
+        4.0,
+        1.8
+      ],
+      "height_m": 1.6,
+      "blocks": "none",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 1028,
+      "look_suggested": {
+        "clutter": [
+          "village",
+          "house"
+        ],
+        "note": "yard or barn front; shafts at local +X"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 300
+      },
+      "notes": "Intact two-wheel farm cart resting on its shafts (frame tipped 18.7 deg forward about the axle), hay rack sides, spoked wheels with iron tyres, a load of hay and a sack."
+    },
+    {
+      "id": "vk_laundry_line",
+      "glb": "res://assets/models/world/village/vk_laundry_line.glb",
+      "part": "yard",
+      "fit": "scatter",
+      "footprint_m": [
+        6.0,
+        0.4
+      ],
+      "height_m": 2.2,
+      "blocks": "none",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 325,
+      "look_suggested": {
+        "clutter": [
+          "village",
+          "house"
+        ],
+        "note": "behind / beside a house in its garden; thin, keep off through lines"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 300
+      },
+      "notes": "Two posts, a sagging line held up by a clothes prop, two sheets, a smock, a towel and a red kerchief."
+    }
+  ]
+}

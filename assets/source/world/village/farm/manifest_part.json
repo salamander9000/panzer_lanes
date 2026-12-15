@@ -1,0 +1,217 @@
+{
+  "part": "farm",
+  "contract_version": 1,
+  "assets": [
+    {
+      "id": "vk_barn_stone",
+      "glb": "res://assets/models/world/village/vk_barn_stone.glb",
+      "part": "farm",
+      "fit": "stretch",
+      "footprint_m": [
+        16.0,
+        10.0
+      ],
+      "height_m": 8.0,
+      "blocks": "high",
+      "front_axis": "+Z",
+      "breakable": "house",
+      "broken": {
+        "xn": "vk_barn_stone_broken_xn",
+        "xp": "vk_barn_stone_broken_xp"
+      },
+      "remnant_box": {
+        "xn": {
+          "center": [
+            -6.35,
+            0.0
+          ],
+          "size": [
+            3.0,
+            9.7
+          ],
+          "height_m": 3.5
+        },
+        "xp": {
+          "center": [
+            6.35,
+            0.0
+          ],
+          "size": [
+            3.0,
+            9.7
+          ],
+          "height_m": 3.5
+        }
+      },
+      "free_drive_width_m": 12.7,
+      "tris_broken": {
+        "xn": 1661,
+        "xp": 1661
+      },
+      "tris": 1715,
+      "look_suggested": "look 'barn' variant (with vk_barn_stone / vk_barn_timber / vk_barn_halftimber)",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Long Normandy limestone barn (designed from the common Pays d'Auge / Bessin stone barn type: segmental-arch cart doors, buttresses, slit vents, pantile roof). Nominal 16 x 10 x 8 m; walls 15.4 x 9.0 (eave overhang 0.5 m on the long sides covers the buttresses)."
+    },
+    {
+      "id": "vk_barn_timber",
+      "glb": "res://assets/models/world/village/vk_barn_timber.glb",
+      "part": "farm",
+      "fit": "stretch",
+      "footprint_m": [
+        14.0,
+        9.0
+      ],
+      "height_m": 7.5,
+      "blocks": "high",
+      "front_axis": "+Z",
+      "breakable": "house",
+      "broken": {
+        "xn": "vk_barn_timber_broken_xn",
+        "xp": "vk_barn_timber_broken_xp"
+      },
+      "remnant_box": {
+        "xn": {
+          "center": [
+            -5.35,
+            0.0
+          ],
+          "size": [
+            3.0,
+            8.7
+          ],
+          "height_m": 3.0
+        },
+        "xp": {
+          "center": [
+            5.35,
+            0.0
+          ],
+          "size": [
+            3.0,
+            8.7
+          ],
+          "height_m": 3.0
+        }
+      },
+      "free_drive_width_m": 10.7,
+      "tris_broken": {
+        "xn": 1478,
+        "xp": 1478
+      },
+      "tris": 1022,
+      "look_suggested": "look 'barn' variant (with vk_barn_stone / vk_barn_timber / vk_barn_halftimber)",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Grey vertical-boarded barn on a granite plinth with a wall-dormer hay gable (open loft door, hoist beam under the hood), a half-open sliding door, sagging slate-dark tile roof patched with rusty corrugated iron. Nominal 14 x 9 x 7.5 m; walls 13.4 x 8.0, front eave overhang 0.7 m (hood and hoist beam inside the box)."
+    },
+    {
+      "id": "vk_barn_halftimber",
+      "glb": "res://assets/models/world/village/vk_barn_halftimber.glb",
+      "part": "farm",
+      "fit": "stretch",
+      "footprint_m": [
+        15.0,
+        8.5
+      ],
+      "height_m": 7.0,
+      "blocks": "high",
+      "front_axis": "+Z",
+      "breakable": "house",
+      "broken": {
+        "xn": "vk_barn_halftimber_broken_xn",
+        "xp": "vk_barn_halftimber_broken_xp"
+      },
+      "remnant_box": {
+        "xn": {
+          "center": [
+            -5.85,
+            0.0
+          ],
+          "size": [
+            3.0,
+            8.2
+          ],
+          "height_m": 3.0
+        },
+        "xp": {
+          "center": [
+            5.85,
+            0.0
+          ],
+          "size": [
+            3.0,
+            8.2
+          ],
+          "height_m": 3.0
+        }
+      },
+      "free_drive_width_m": 11.7,
+      "tris_broken": {
+        "xn": 2372,
+        "xp": 2372
+      },
+      "tris": 1512,
+      "look_suggested": "look 'barn' variant (with vk_barn_stone / vk_barn_timber / vk_barn_halftimber)",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Pays d'Auge press-house / cart barn: oak colombage with pale daub on a damp stone plinth, one open cart bay (cart and cider barrels inside), plank door and hatch, steep mossy-tile roof hipped at -X and half-hipped at +X. Nominal 15 x 8.5 x 7 m; walls 14.3 x 7.8."
+    },
+    {
+      "id": "vk_lean_to",
+      "glb": "res://assets/models/world/village/vk_lean_to.glb",
+      "part": "farm",
+      "fit": "stretch",
+      "footprint_m": [
+        8.0,
+        4.0
+      ],
+      "height_m": 3.5,
+      "blocks": "high",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 1572,
+      "look_suggested": "solid 'high' obstacle (look barn narrow or prop) or decoration beside a barn",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Open-front lean-to shed (not breakable): boarded back and end walls, oak posts, rusty corrugated mono roof; sacks, barrow, cart wheel, log stack, ladder, tools inside. Nominal 8 x 4 x 3.5 m."
+    },
+    {
+      "id": "vk_outbuilding",
+      "glb": "res://assets/models/world/village/vk_outbuilding.glb",
+      "part": "farm",
+      "fit": "stretch",
+      "footprint_m": [
+        6.0,
+        5.0
+      ],
+      "height_m": 4.5,
+      "blocks": "high",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 824,
+      "look_suggested": "solid 'high' obstacle (look barn variant or prop) or decoration beside a barn",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Small limestone bakehouse (not breakable): old-thatch gable roof with rolled eaves and a dark ridge roll, sooty brick chimney and the bread-oven bulge at the +X gable (inside the box), plank door and shuttered hatch. Nominal 6 x 5 x 4.5 m."
+    }
+  ]
+}

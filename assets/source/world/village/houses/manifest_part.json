@@ -1,0 +1,218 @@
+{
+ "part": "houses",
+ "contract_version": 1,
+ "assets": [
+  {
+   "id": "vk_house_stone_cottage",
+   "glb": "res://assets/models/world/village/vk_house_stone_cottage.glb",
+   "part": "houses",
+   "fit": "stretch",
+   "footprint_m": [
+    11.0,
+    7.5
+   ],
+   "height_m": 7.0,
+   "blocks": "high",
+   "segment_m": null,
+   "front_axis": "+Z",
+   "breakable": "house",
+   "broken": {
+    "xn": "vk_house_stone_cottage_broken_xn",
+    "xp": "vk_house_stone_cottage_broken_xp"
+   },
+   "remnant_box": {
+    "xn": {
+     "center": [
+      -3.85,
+      0.0
+     ],
+     "size": [
+      3.0,
+      7.2
+     ],
+     "height_m": 3.5
+    },
+    "xp": {
+     "center": [
+      3.85,
+      0.0
+     ],
+     "size": [
+      3.0,
+      7.2
+     ],
+     "height_m": 3.5
+    }
+   },
+   "tris": 1398,
+   "tris_broken": 1939,
+   "free_drive_m": 7.7,
+   "look_suggested": "house (variant of the look 'house' with the other vk_house_*)",
+   "kit_props_entry": {
+    "fair": true,
+    "shadows": true,
+    "range_m": 0
+   },
+   "notes": "1.5-storey grey granite rubble cottage (Cotentin), raised stone gable parapets with kneelers and an apex chimney on each, steep blue-grey slate roof (44 deg) between them, two gabled stone dormers, small sage-shuttered windows, oak plank door under a granite lintel, bench by the door. Silhouette: two tall end stacks, dormers breaking the front slope."
+  },
+  {
+   "id": "vk_house_plaster_farm",
+   "glb": "res://assets/models/world/village/vk_house_plaster_farm.glb",
+   "part": "houses",
+   "fit": "stretch",
+   "footprint_m": [
+    13.0,
+    8.5
+   ],
+   "height_m": 8.5,
+   "blocks": "high",
+   "segment_m": null,
+   "front_axis": "+Z",
+   "breakable": "house",
+   "broken": {
+    "xn": "vk_house_plaster_farm_broken_xn",
+    "xp": "vk_house_plaster_farm_broken_xp"
+   },
+   "remnant_box": {
+    "xn": {
+     "center": [
+      -4.75,
+      0.0
+     ],
+     "size": [
+      3.2,
+      8.2
+     ],
+     "height_m": 4.0
+    },
+    "xp": {
+     "center": [
+      4.75,
+      0.0
+     ],
+     "size": [
+      3.2,
+      8.2
+     ],
+     "height_m": 4.0
+    }
+   },
+   "tris": 1962,
+   "tris_broken": 1769,
+   "free_drive_m": 9.5,
+   "look_suggested": "house (variant of the look 'house' with the other vk_house_*)",
+   "kit_props_entry": {
+    "fair": true,
+    "shadows": true,
+    "range_m": 0
+   },
+   "notes": "Two-storey lime-plastered farmhouse (ochre wash), five bays, hipped warm terracotta roof (30 deg) with two ridge chimneys and two hipped 'capucine' dormers, dressed limestone quoins, window surrounds and string course, grey-blue louvred shutters, central door with fanlight, zinc hood and step, damp grey plinth, window boxes. Silhouette: the only hip roof, tallest walls."
+  },
+  {
+   "id": "vk_house_halftimber",
+   "glb": "res://assets/models/world/village/vk_house_halftimber.glb",
+   "part": "houses",
+   "fit": "stretch",
+   "footprint_m": [
+    11.0,
+    8.0
+   ],
+   "height_m": 8.0,
+   "blocks": "high",
+   "segment_m": null,
+   "front_axis": "+Z",
+   "breakable": "house",
+   "broken": {
+    "xn": "vk_house_halftimber_broken_xn",
+    "xp": "vk_house_halftimber_broken_xp"
+   },
+   "remnant_box": {
+    "xn": {
+     "center": [
+      -3.85,
+      0.0
+     ],
+     "size": [
+      3.0,
+      7.7
+     ],
+     "height_m": 3.5
+    },
+    "xp": {
+     "center": [
+      3.85,
+      0.0
+     ],
+     "size": [
+      3.0,
+      7.7
+     ],
+     "height_m": 3.5
+    }
+   },
+   "tris": 1570,
+   "tris_broken": 1814,
+   "free_drive_m": 7.7,
+   "look_suggested": "house (variant of the look 'house' with the other vk_house_*)",
+   "kit_props_entry": {
+    "fair": true,
+    "shadows": true,
+    "range_m": 0
+   },
+   "notes": "Normandy colombage house turned gable-to-street (ridge along Y, the only one): brick ground storey on a damp stone plinth, close-studded dark oak frame with pale daub on the first-floor band and the tall jettied front gable (bressummer, collar rail, braces, St Andrew cross), steep mossy old-tile roof (45 deg) with dark bargeboards and a finial, brick chimney through the west slope, tarred-board woodshed lean-to on the east side, small-paned windows with cream shutters."
+  },
+  {
+   "id": "vk_inn_landmark",
+   "glb": "res://assets/models/world/village/vk_inn_landmark.glb",
+   "part": "houses",
+   "fit": "stretch",
+   "footprint_m": [
+    14.0,
+    10.0
+   ],
+   "height_m": 11.0,
+   "blocks": "high",
+   "segment_m": null,
+   "front_axis": "+Z",
+   "breakable": "house",
+   "broken": {
+    "xn": "vk_inn_landmark_broken_xn",
+    "xp": "vk_inn_landmark_broken_xp"
+   },
+   "remnant_box": {
+    "xn": {
+     "center": [
+      -5.15,
+      0.0
+     ],
+     "size": [
+      3.4,
+      9.7
+     ],
+     "height_m": 4.5
+    },
+    "xp": {
+     "center": [
+      5.15,
+      0.0
+     ],
+     "size": [
+      3.4,
+      9.7
+     ],
+     "height_m": 4.5
+    }
+   },
+   "tris": 2507,
+   "tris_broken": 2154,
+   "free_drive_m": 10.3,
+   "look_suggested": "prop forced on one obstacle per village (the landmark: 'prop': 'vk_inn_landmark')",
+   "kit_props_entry": {
+    "fair": true,
+    "shadows": true,
+    "range_m": 0
+   },
+   "notes": "Village inn, 'Café - Hôtel de la Poste' (generic lettering of our own): pale limestone two-storey block under a tall slate mansard with a zinc top, three front / two rear pedimented dormers, end walls rising as parapets with wide three-flue chimney stacks; ground-floor oxblood timber shopfront with big lit windows, café door, hotel door with fanlight, painted sign band, red-and-cream striped awning on iron brackets, bench; first floor five French windows with iron balconette rails and oxblood louvred shutters. The tallest building and the only mansard: the village centre."
+  }
+ ]
+}

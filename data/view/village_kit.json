@@ -1,0 +1,830 @@
+{
+  "id": "village_kit",
+  "source": "estimated",
+  "note": "Village kit r2 (task village-kit-r2, view-only manifest; no game code reads it yet). Normandy village props built by our own headless Blender builders in assets/source/world/village/<part>/ (README there), glbs in res://assets/models/world/village/. Contract (same as the world kit, assets/source/world/README.md): metres, origin = footprint centre on the ground, X = width / segment length, main facade faces +Z, every intact mesh inside footprint_m x height_m (what you see is what blocks; the sim box is the collider, glbs carry none). fit stretch: scale per axis to the obstacle box (keep within +-15 %); tile: repeat segment_m along X. Breakable houses (breakable house): broken.xn / broken.xp = the broken glb with the remnant strip at the -X / +X gable end, same footprint / height as the intact glb, drawn with the house's transform; remnant_box = the sim remnant in local nominal coordinates (center [x, z], size [x, z], height_m; scale height with the map height_m / height_m). Breakable walls: broken.tile = low rubble tile (<= 0.45 m) on the span's box. kit_props_entry = the entry for world.json map.kit.props; look_suggested = how the asset could join world.json map.kit.looks. Usage: /data/art/work/panzer_lanes/village_r2/kit_contract.md and the README.",
+  "dir": "res://assets/models/world/village/",
+  "contract_version": 1,
+  "assets": [
+    {
+      "id": "vk_house_halftimber",
+      "glb": "res://assets/models/world/village/vk_house_halftimber.glb",
+      "part": "houses",
+      "fit": "stretch",
+      "footprint_m": [
+        11.0,
+        8.0
+      ],
+      "height_m": 8.0,
+      "blocks": "high",
+      "segment_m": null,
+      "front_axis": "+Z",
+      "breakable": "house",
+      "broken": {
+        "xn": "vk_house_halftimber_broken_xn",
+        "xp": "vk_house_halftimber_broken_xp"
+      },
+      "remnant_box": {
+        "xn": {
+          "center": [
+            -3.85,
+            0.0
+          ],
+          "size": [
+            3.0,
+            7.7
+          ],
+          "height_m": 3.5
+        },
+        "xp": {
+          "center": [
+            3.85,
+            0.0
+          ],
+          "size": [
+            3.0,
+            7.7
+          ],
+          "height_m": 3.5
+        }
+      },
+      "tris": 1570,
+      "tris_broken": 1814,
+      "look_suggested": "house (variant of the look 'house' with the other vk_house_*)",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Normandy colombage house turned gable-to-street (ridge along Y, the only one): brick ground storey on a damp stone plinth, close-studded dark oak frame with pale daub on the first-floor band and the tall jettied front gable (bressummer, collar rail, braces, St Andrew cross), steep mossy old-tile roof (45 deg) with dark bargeboards and a finial, brick chimney through the west slope, tarred-board woodshed lean-to on the east side, small-paned windows with cream shutters.",
+      "free_drive_width_m": 7.7
+    },
+    {
+      "id": "vk_house_plaster_farm",
+      "glb": "res://assets/models/world/village/vk_house_plaster_farm.glb",
+      "part": "houses",
+      "fit": "stretch",
+      "footprint_m": [
+        13.0,
+        8.5
+      ],
+      "height_m": 8.5,
+      "blocks": "high",
+      "segment_m": null,
+      "front_axis": "+Z",
+      "breakable": "house",
+      "broken": {
+        "xn": "vk_house_plaster_farm_broken_xn",
+        "xp": "vk_house_plaster_farm_broken_xp"
+      },
+      "remnant_box": {
+        "xn": {
+          "center": [
+            -4.75,
+            0.0
+          ],
+          "size": [
+            3.2,
+            8.2
+          ],
+          "height_m": 4.0
+        },
+        "xp": {
+          "center": [
+            4.75,
+            0.0
+          ],
+          "size": [
+            3.2,
+            8.2
+          ],
+          "height_m": 4.0
+        }
+      },
+      "tris": 1962,
+      "tris_broken": 1769,
+      "look_suggested": "house (variant of the look 'house' with the other vk_house_*)",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Two-storey lime-plastered farmhouse (ochre wash), five bays, hipped warm terracotta roof (30 deg) with two ridge chimneys and two hipped 'capucine' dormers, dressed limestone quoins, window surrounds and string course, grey-blue louvred shutters, central door with fanlight, zinc hood and step, damp grey plinth, window boxes. Silhouette: the only hip roof, tallest walls.",
+      "free_drive_width_m": 9.5
+    },
+    {
+      "id": "vk_house_stone_cottage",
+      "glb": "res://assets/models/world/village/vk_house_stone_cottage.glb",
+      "part": "houses",
+      "fit": "stretch",
+      "footprint_m": [
+        11.0,
+        7.5
+      ],
+      "height_m": 7.0,
+      "blocks": "high",
+      "segment_m": null,
+      "front_axis": "+Z",
+      "breakable": "house",
+      "broken": {
+        "xn": "vk_house_stone_cottage_broken_xn",
+        "xp": "vk_house_stone_cottage_broken_xp"
+      },
+      "remnant_box": {
+        "xn": {
+          "center": [
+            -3.85,
+            0.0
+          ],
+          "size": [
+            3.0,
+            7.2
+          ],
+          "height_m": 3.5
+        },
+        "xp": {
+          "center": [
+            3.85,
+            0.0
+          ],
+          "size": [
+            3.0,
+            7.2
+          ],
+          "height_m": 3.5
+        }
+      },
+      "tris": 1398,
+      "tris_broken": 1939,
+      "look_suggested": "house (variant of the look 'house' with the other vk_house_*)",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "1.5-storey grey granite rubble cottage (Cotentin), raised stone gable parapets with kneelers and an apex chimney on each, steep blue-grey slate roof (44 deg) between them, two gabled stone dormers, small sage-shuttered windows, oak plank door under a granite lintel, bench by the door. Silhouette: two tall end stacks, dormers breaking the front slope.",
+      "free_drive_width_m": 7.7
+    },
+    {
+      "id": "vk_inn_landmark",
+      "glb": "res://assets/models/world/village/vk_inn_landmark.glb",
+      "part": "houses",
+      "fit": "stretch",
+      "footprint_m": [
+        14.0,
+        10.0
+      ],
+      "height_m": 11.0,
+      "blocks": "high",
+      "segment_m": null,
+      "front_axis": "+Z",
+      "breakable": "house",
+      "broken": {
+        "xn": "vk_inn_landmark_broken_xn",
+        "xp": "vk_inn_landmark_broken_xp"
+      },
+      "remnant_box": {
+        "xn": {
+          "center": [
+            -5.15,
+            0.0
+          ],
+          "size": [
+            3.4,
+            9.7
+          ],
+          "height_m": 4.5
+        },
+        "xp": {
+          "center": [
+            5.15,
+            0.0
+          ],
+          "size": [
+            3.4,
+            9.7
+          ],
+          "height_m": 4.5
+        }
+      },
+      "tris": 2507,
+      "tris_broken": 2154,
+      "look_suggested": "prop forced on one obstacle per village (the landmark: 'prop': 'vk_inn_landmark')",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Village inn, 'Café - Hôtel de la Poste' (generic lettering of our own): pale limestone two-storey block under a tall slate mansard with a zinc top, three front / two rear pedimented dormers, end walls rising as parapets with wide three-flue chimney stacks; ground-floor oxblood timber shopfront with big lit windows, café door, hotel door with fanlight, painted sign band, red-and-cream striped awning on iron brackets, bench; first floor five French windows with iron balconette rails and oxblood louvred shutters. The tallest building and the only mansard: the village centre.",
+      "free_drive_width_m": 10.3
+    },
+    {
+      "id": "vk_barn_halftimber",
+      "glb": "res://assets/models/world/village/vk_barn_halftimber.glb",
+      "part": "farm",
+      "fit": "stretch",
+      "footprint_m": [
+        15.0,
+        8.5
+      ],
+      "height_m": 7.0,
+      "blocks": "high",
+      "front_axis": "+Z",
+      "breakable": "house",
+      "broken": {
+        "xn": "vk_barn_halftimber_broken_xn",
+        "xp": "vk_barn_halftimber_broken_xp"
+      },
+      "remnant_box": {
+        "xn": {
+          "center": [
+            -5.85,
+            0.0
+          ],
+          "size": [
+            3.0,
+            8.2
+          ],
+          "height_m": 3.0
+        },
+        "xp": {
+          "center": [
+            5.85,
+            0.0
+          ],
+          "size": [
+            3.0,
+            8.2
+          ],
+          "height_m": 3.0
+        }
+      },
+      "free_drive_width_m": 11.7,
+      "tris_broken": {
+        "xn": 2372,
+        "xp": 2372
+      },
+      "tris": 1512,
+      "look_suggested": "look 'barn' variant (with vk_barn_stone / vk_barn_timber / vk_barn_halftimber)",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Pays d'Auge press-house / cart barn: oak colombage with pale daub on a damp stone plinth, one open cart bay (cart and cider barrels inside), plank door and hatch, steep mossy-tile roof hipped at -X and half-hipped at +X. Nominal 15 x 8.5 x 7 m; walls 14.3 x 7.8."
+    },
+    {
+      "id": "vk_barn_stone",
+      "glb": "res://assets/models/world/village/vk_barn_stone.glb",
+      "part": "farm",
+      "fit": "stretch",
+      "footprint_m": [
+        16.0,
+        10.0
+      ],
+      "height_m": 8.0,
+      "blocks": "high",
+      "front_axis": "+Z",
+      "breakable": "house",
+      "broken": {
+        "xn": "vk_barn_stone_broken_xn",
+        "xp": "vk_barn_stone_broken_xp"
+      },
+      "remnant_box": {
+        "xn": {
+          "center": [
+            -6.35,
+            0.0
+          ],
+          "size": [
+            3.0,
+            9.7
+          ],
+          "height_m": 3.5
+        },
+        "xp": {
+          "center": [
+            6.35,
+            0.0
+          ],
+          "size": [
+            3.0,
+            9.7
+          ],
+          "height_m": 3.5
+        }
+      },
+      "free_drive_width_m": 12.7,
+      "tris_broken": {
+        "xn": 1661,
+        "xp": 1661
+      },
+      "tris": 1715,
+      "look_suggested": "look 'barn' variant (with vk_barn_stone / vk_barn_timber / vk_barn_halftimber)",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Long Normandy limestone barn (designed from the common Pays d'Auge / Bessin stone barn type: segmental-arch cart doors, buttresses, slit vents, pantile roof). Nominal 16 x 10 x 8 m; walls 15.4 x 9.0 (eave overhang 0.5 m on the long sides covers the buttresses)."
+    },
+    {
+      "id": "vk_barn_timber",
+      "glb": "res://assets/models/world/village/vk_barn_timber.glb",
+      "part": "farm",
+      "fit": "stretch",
+      "footprint_m": [
+        14.0,
+        9.0
+      ],
+      "height_m": 7.5,
+      "blocks": "high",
+      "front_axis": "+Z",
+      "breakable": "house",
+      "broken": {
+        "xn": "vk_barn_timber_broken_xn",
+        "xp": "vk_barn_timber_broken_xp"
+      },
+      "remnant_box": {
+        "xn": {
+          "center": [
+            -5.35,
+            0.0
+          ],
+          "size": [
+            3.0,
+            8.7
+          ],
+          "height_m": 3.0
+        },
+        "xp": {
+          "center": [
+            5.35,
+            0.0
+          ],
+          "size": [
+            3.0,
+            8.7
+          ],
+          "height_m": 3.0
+        }
+      },
+      "free_drive_width_m": 10.7,
+      "tris_broken": {
+        "xn": 1478,
+        "xp": 1478
+      },
+      "tris": 1022,
+      "look_suggested": "look 'barn' variant (with vk_barn_stone / vk_barn_timber / vk_barn_halftimber)",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Grey vertical-boarded barn on a granite plinth with a wall-dormer hay gable (open loft door, hoist beam under the hood), a half-open sliding door, sagging slate-dark tile roof patched with rusty corrugated iron. Nominal 14 x 9 x 7.5 m; walls 13.4 x 8.0, front eave overhang 0.7 m (hood and hoist beam inside the box)."
+    },
+    {
+      "id": "vk_lean_to",
+      "glb": "res://assets/models/world/village/vk_lean_to.glb",
+      "part": "farm",
+      "fit": "stretch",
+      "footprint_m": [
+        8.0,
+        4.0
+      ],
+      "height_m": 3.5,
+      "blocks": "high",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 1572,
+      "look_suggested": "solid 'high' obstacle (look barn narrow or prop) or decoration beside a barn",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Open-front lean-to shed (not breakable): boarded back and end walls, oak posts, rusty corrugated mono roof; sacks, barrow, cart wheel, log stack, ladder, tools inside. Nominal 8 x 4 x 3.5 m."
+    },
+    {
+      "id": "vk_outbuilding",
+      "glb": "res://assets/models/world/village/vk_outbuilding.glb",
+      "part": "farm",
+      "fit": "stretch",
+      "footprint_m": [
+        6.0,
+        5.0
+      ],
+      "height_m": 4.5,
+      "blocks": "high",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 824,
+      "look_suggested": "solid 'high' obstacle (look barn variant or prop) or decoration beside a barn",
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Small limestone bakehouse (not breakable): old-thatch gable roof with rolled eaves and a dark ridge roll, sooty brick chimney and the bread-oven bulge at the +X gable (inside the box), plank door and shuttered hatch. Nominal 6 x 5 x 4.5 m."
+    },
+    {
+      "id": "vk_cart_farm",
+      "glb": "res://assets/models/world/village/vk_cart_farm.glb",
+      "part": "yard",
+      "fit": "scatter",
+      "footprint_m": [
+        4.0,
+        1.8
+      ],
+      "height_m": 1.6,
+      "blocks": "none",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 1028,
+      "look_suggested": {
+        "clutter": [
+          "village",
+          "house"
+        ],
+        "note": "yard or barn front; shafts at local +X"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 300
+      },
+      "notes": "Intact two-wheel farm cart resting on its shafts (frame tipped 18.7 deg forward about the axle), hay rack sides, spoked wheels with iron tyres, a load of hay and a sack."
+    },
+    {
+      "id": "vk_fence_paling",
+      "glb": "res://assets/models/world/village/vk_fence_paling.glb",
+      "part": "yard",
+      "fit": "tile",
+      "footprint_m": [
+        2.0,
+        0.2
+      ],
+      "height_m": 1.2,
+      "blocks": "low",
+      "segment_m": 2.0,
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 252,
+      "look_suggested": {
+        "look": "wall",
+        "role": "low_alt",
+        "note": "garden fences next to houses; obstacle depth <= ~0.35 m"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 480
+      },
+      "notes": "Paling garden fence: half a post at each segment end, two rails, 13 pointed silver-grey palings of slightly varying height."
+    },
+    {
+      "id": "vk_fence_rail",
+      "glb": "res://assets/models/world/village/vk_fence_rail.glb",
+      "part": "yard",
+      "fit": "tile",
+      "footprint_m": [
+        2.5,
+        0.3
+      ],
+      "height_m": 1.2,
+      "blocks": "low",
+      "segment_m": 2.5,
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 200,
+      "look_suggested": {
+        "look": "wall",
+        "role": "low_alt",
+        "note": "paddock edges; obstacle depth <= ~0.45 m (stretched deeper the posts read as planks)"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 480
+      },
+      "notes": "Post-and-rail paddock fence: half a post at each segment end, three sagging split rails on the front face. Visible depth 0.19 m centred in the 0.3 m box."
+    },
+    {
+      "id": "vk_gate_wood",
+      "glb": "res://assets/models/world/village/vk_gate_wood.glb",
+      "part": "yard",
+      "fit": "scatter",
+      "footprint_m": [
+        3.5,
+        0.4
+      ],
+      "height_m": 1.3,
+      "blocks": "none",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 228,
+      "look_suggested": {
+        "clutter": [
+          "village",
+          "house"
+        ],
+        "note": "hanging post at local -X: put it next to a gatepost / wall end, leaf lying along the wall (open)"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 300
+      },
+      "notes": "Five-bar farm gate with a diagonal brace and iron hinge straps, swung open (5 deg off the X axis) from its hanging post against a stop post."
+    },
+    {
+      "id": "vk_gateposts_stone",
+      "glb": "res://assets/models/world/village/vk_gateposts_stone.glb",
+      "part": "yard",
+      "fit": "scatter",
+      "footprint_m": [
+        5.2,
+        0.7
+      ],
+      "height_m": 2.6,
+      "blocks": "none",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 736,
+      "look_suggested": {
+        "clutter": [
+          "village",
+          "house"
+        ],
+        "note": "place across a 4 m gap of a wall run (piers' outer faces at +-2.6 m meet the wall ends); a vk_gate_wood beside one pier"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 300
+      },
+      "notes": "Two dressed-limestone gate piers on granite plinths, cap slabs and ball finials; 4.0 m clear between the shafts (plinths / caps 3-5 cm proud into the gap), iron pintles on the west pier."
+    },
+    {
+      "id": "vk_laundry_line",
+      "glb": "res://assets/models/world/village/vk_laundry_line.glb",
+      "part": "yard",
+      "fit": "scatter",
+      "footprint_m": [
+        6.0,
+        0.4
+      ],
+      "height_m": 2.2,
+      "blocks": "none",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 325,
+      "look_suggested": {
+        "clutter": [
+          "village",
+          "house"
+        ],
+        "note": "behind / beside a house in its garden; thin, keep off through lines"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 300
+      },
+      "notes": "Two posts, a sagging line held up by a clothes prop, two sheets, a smock, a towel and a red kerchief."
+    },
+    {
+      "id": "vk_trough",
+      "glb": "res://assets/models/world/village/vk_trough.glb",
+      "part": "yard",
+      "fit": "scatter",
+      "footprint_m": [
+        2.2,
+        0.8
+      ],
+      "height_m": 0.6,
+      "blocks": "none",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 262,
+      "look_suggested": {
+        "clutter": [
+          "village",
+          "house"
+        ],
+        "note": "against a barn / wall or next to the well"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": false,
+        "range_m": 300
+      },
+      "notes": "Damp stone trough on two granite blocks, dark water."
+    },
+    {
+      "id": "vk_wall_brick_high",
+      "glb": "res://assets/models/world/village/vk_wall_brick_high.glb",
+      "part": "yard",
+      "fit": "tile",
+      "footprint_m": [
+        3.0,
+        1.0
+      ],
+      "height_m": 2.5,
+      "blocks": "high",
+      "segment_m": 3.0,
+      "front_axis": "+Z",
+      "breakable": "wall",
+      "broken": {
+        "tile": "vk_wall_brick_high_broken"
+      },
+      "tris": 220,
+      "look_suggested": {
+        "look": "wall",
+        "role": "high_alt",
+        "note": "brick variant of the high wall; spans of 3 m multiples read best"
+      },
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Brick garden wall on a granite plinth, half a pier at each segment end (a run shows one pier per joint and one at each end), terracotta tile saddle coping, stone pier caps."
+    },
+    {
+      "id": "vk_wall_brick_high_broken",
+      "glb": "res://assets/models/world/village/vk_wall_brick_high_broken.glb",
+      "part": "yard",
+      "fit": "tile",
+      "footprint_m": [
+        3.0,
+        1.0
+      ],
+      "height_m": 2.5,
+      "blocks": "none",
+      "segment_m": 3.0,
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 348,
+      "look_suggested": {
+        "broken_tile_of": "vk_wall_brick_high"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Broken state of vk_wall_brick_high (r2): pier stubs <= 0.42 m at the joints (the only tall pieces), one ragged granite plinth stump ~0.3 m, brick-red debris scatter <= 0.12 m with ground showing through, brick lumps, a few fallen coping tiles. Rubble <= 0.45 m; nominal height_m equals the intact tile so it stretches with the same box; non-blocking look (the sim span is gone)."
+    },
+    {
+      "id": "vk_wall_stone_high",
+      "glb": "res://assets/models/world/village/vk_wall_stone_high.glb",
+      "part": "yard",
+      "fit": "tile",
+      "footprint_m": [
+        2.0,
+        1.0
+      ],
+      "height_m": 2.5,
+      "blocks": "high",
+      "segment_m": 2.0,
+      "front_axis": "+Z",
+      "breakable": "wall",
+      "broken": {
+        "tile": "vk_wall_stone_high_broken"
+      },
+      "tris": 358,
+      "look_suggested": {
+        "look": "wall",
+        "role": "high",
+        "note": "high garden wall (default)"
+      },
+      "kit_props_entry": {
+        "fair": true,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Rubble limestone garden wall: soil bank at the foot, damp battered base, coping slabs + mortar saddle, an ivy mantle hanging from the coping on the front (+Z) face. Designed for thickness 0.8-1.6 m (the bank takes most of the stretch)."
+    },
+    {
+      "id": "vk_wall_stone_high_broken",
+      "glb": "res://assets/models/world/village/vk_wall_stone_high_broken.glb",
+      "part": "yard",
+      "fit": "tile",
+      "footprint_m": [
+        2.0,
+        1.0
+      ],
+      "height_m": 2.5,
+      "blocks": "none",
+      "segment_m": 2.0,
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 334,
+      "look_suggested": {
+        "broken_tile_of": "vk_wall_stone_high"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 0
+      },
+      "notes": "Broken state of vk_wall_stone_high (r2): two ragged stump pieces off-centre (~38 % of the tile, <= 0.42 m), the rest a low sooty debris scatter <= 0.12 m with ground showing through, feathered edges, a tilted fallen coping slab + a broken half slab. Same nominal box as the intact tile (height_m 2.5 so it stretches like the intact piece). Rubble <= 0.45 m; nominal height_m equals the intact tile so it stretches with the same box; non-blocking look (the sim span is gone)."
+    },
+    {
+      "id": "vk_wall_stone_low",
+      "glb": "res://assets/models/world/village/vk_wall_stone_low.glb",
+      "part": "yard",
+      "fit": "tile",
+      "footprint_m": [
+        2.0,
+        1.0
+      ],
+      "height_m": 1.0,
+      "blocks": "low",
+      "segment_m": 2.0,
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 302,
+      "look_suggested": {
+        "look": "wall",
+        "role": "low"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 480
+      },
+      "notes": "Low dry-stone granite yard wall, battered, a row of rounded mossy cope stones."
+    },
+    {
+      "id": "vk_well",
+      "glb": "res://assets/models/world/village/vk_well.glb",
+      "part": "yard",
+      "fit": "scatter",
+      "footprint_m": [
+        1.8,
+        1.8
+      ],
+      "height_m": 2.6,
+      "blocks": "none",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 624,
+      "look_suggested": {
+        "clutter": [
+          "village",
+          "house"
+        ],
+        "note": "yard centre or a village square, >= 2 m from any drive strip"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 300
+      },
+      "notes": "Round stone well head (damp granite, limestone coping, dark water), two oak uprights and a lintel carrying a small terracotta gable roof, winch drum with an iron crank, rope and a bucket on the rim."
+    },
+    {
+      "id": "vk_woodpile",
+      "glb": "res://assets/models/world/village/vk_woodpile.glb",
+      "part": "yard",
+      "fit": "scatter",
+      "footprint_m": [
+        2.5,
+        1.0
+      ],
+      "height_m": 1.3,
+      "blocks": "none",
+      "front_axis": "+Z",
+      "breakable": null,
+      "broken": null,
+      "tris": 487,
+      "look_suggested": {
+        "clutter": [
+          "village",
+          "house"
+        ],
+        "note": "against a house gable or barn side (back = +y/Godot -Z), chopping block at local +X"
+      },
+      "kit_props_entry": {
+        "fair": false,
+        "shadows": true,
+        "range_m": 300
+      },
+      "notes": "Free-standing firewood stack between stakes (sawn ends showing), loose logs on top, a chopping block with an axe and split pieces at the east end."
+    }
+  ]
+}

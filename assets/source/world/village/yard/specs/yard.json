@@ -1,0 +1,728 @@
+{
+	"_doc": "Village kit r2, part village_yard (task village-kit-r2): garden walls, fences, broken wall tiles and yard decor. Contract: /data/art/work/panzer_lanes/village_r2/kit_contract.md (ids, nominal sizes, fit, blocks). Blender axes: x = along the prop (tile direction), y = depth (Blender +y = Godot -Z; the front faces Blender -y = Godot +Z), z = up; footprint_m = [x, depth] = Godot [x, z]. Geometry parameters live in build_yard.py per builder type; this file holds the contract numbers, seeds, the atlas texel weight per prop (density, linear) and the bake surfaces.",
+	"atlas": {
+		"size": 2048,
+		"pack_margin": 0.004,
+		"bake_margin_px": 8,
+		"seed": 7,
+		"material": "world_village_yard"
+	},
+	"bake": {
+		"ao_floor": 0.5,
+		"cavity_floor": 0.6,
+		"edge_lift": 0.2,
+		"dust": [
+			104,
+			94,
+			78
+		],
+		"grade": {
+			"sat": 0.92,
+			"value": 0.96,
+			"cool": [
+				0.985,
+				1.0,
+				1.02
+			]
+		}
+	},
+	"props": {
+		"vk_wall_stone_high": {
+			"type": "wall_stone_high",
+			"fit": "tile",
+			"blocks": "high",
+			"footprint_m": [
+				2.0,
+				1.0
+			],
+			"height_m": 2.5,
+			"segment_m": 2.0,
+			"seed": 101,
+			"density": 1.0,
+			"broken": "vk_wall_stone_high_broken",
+			"_doc": "Rubble limestone garden wall: soil bank at the foot, damp battered base, coping slabs + mortar saddle, an ivy mantle hanging from the coping on the front (+Z) face. Designed for thickness 0.8-1.6 m (the bank takes most of the stretch)."
+		},
+		"vk_wall_brick_high": {
+			"type": "wall_brick_high",
+			"fit": "tile",
+			"blocks": "high",
+			"footprint_m": [
+				3.0,
+				1.0
+			],
+			"height_m": 2.5,
+			"segment_m": 3.0,
+			"seed": 102,
+			"density": 1.0,
+			"broken": "vk_wall_brick_high_broken",
+			"_doc": "Brick garden wall on a granite plinth, half a pier at each segment end (a run shows one pier per joint and one at each end), terracotta tile saddle coping, stone pier caps."
+		},
+		"vk_wall_stone_low": {
+			"type": "wall_stone_low",
+			"fit": "tile",
+			"blocks": "low",
+			"footprint_m": [
+				2.0,
+				1.0
+			],
+			"height_m": 1.0,
+			"segment_m": 2.0,
+			"seed": 103,
+			"density": 1.0,
+			"_doc": "Low dry-stone granite yard wall, battered, a row of rounded mossy cope stones."
+		},
+		"vk_fence_rail": {
+			"type": "fence_rail",
+			"fit": "tile",
+			"blocks": "low",
+			"footprint_m": [
+				2.5,
+				0.3
+			],
+			"height_m": 1.2,
+			"segment_m": 2.5,
+			"seed": 104,
+			"density": 1.3,
+			"_doc": "Post-and-rail paddock fence: half a post at each segment end, three sagging split rails on the front face. Visible depth 0.19 m centred in the 0.3 m box."
+		},
+		"vk_fence_paling": {
+			"type": "fence_paling",
+			"fit": "tile",
+			"blocks": "low",
+			"footprint_m": [
+				2.0,
+				0.2
+			],
+			"height_m": 1.2,
+			"segment_m": 2.0,
+			"seed": 105,
+			"density": 1.3,
+			"_doc": "Paling garden fence: half a post at each segment end, two rails, 13 pointed silver-grey palings of slightly varying height."
+		},
+		"vk_wall_stone_high_broken": {
+			"type": "wall_stone_high_broken",
+			"fit": "tile",
+			"blocks": "none",
+			"footprint_m": [
+				2.0,
+				1.0
+			],
+			"height_m": 2.5,
+			"segment_m": 2.0,
+			"seed": 111,
+			"density": 0.8,
+			"broken_of": "vk_wall_stone_high",
+			"rubble_max_m": 0.45,
+			"_doc": "Broken state of vk_wall_stone_high (r2): two ragged stump pieces off-centre (~38 % of the tile, <= 0.42 m), the rest a low sooty debris scatter <= 0.12 m with ground showing through, feathered edges, a tilted fallen coping slab + a broken half slab. Same nominal box as the intact tile (height_m 2.5 so it stretches like the intact piece)."
+		},
+		"vk_wall_brick_high_broken": {
+			"type": "wall_brick_high_broken",
+			"fit": "tile",
+			"blocks": "none",
+			"footprint_m": [
+				3.0,
+				1.0
+			],
+			"height_m": 2.5,
+			"segment_m": 3.0,
+			"seed": 112,
+			"density": 0.8,
+			"broken_of": "vk_wall_brick_high",
+			"rubble_max_m": 0.45,
+			"_doc": "Broken state of vk_wall_brick_high (r2): pier stubs <= 0.42 m at the joints (the only tall pieces), one ragged granite plinth stump ~0.3 m, brick-red debris scatter <= 0.12 m with ground showing through, brick lumps, a few fallen coping tiles."
+		},
+		"vk_gateposts_stone": {
+			"type": "gateposts",
+			"fit": "scatter",
+			"blocks": "none",
+			"footprint_m": [
+				5.2,
+				0.7
+			],
+			"height_m": 2.6,
+			"seed": 121,
+			"density": 1.1,
+			"_doc": "Two dressed-limestone gate piers on granite plinths, cap slabs and ball finials; 4.0 m clear between the shafts (plinths / caps 3-5 cm proud into the gap), iron pintles on the west pier."
+		},
+		"vk_gate_wood": {
+			"type": "gate",
+			"fit": "scatter",
+			"blocks": "none",
+			"footprint_m": [
+				3.5,
+				0.4
+			],
+			"height_m": 1.3,
+			"seed": 122,
+			"density": 1.2,
+			"_doc": "Five-bar farm gate with a diagonal brace and iron hinge straps, swung open (5 deg off the X axis) from its hanging post against a stop post."
+		},
+		"vk_well": {
+			"type": "well",
+			"fit": "scatter",
+			"blocks": "none",
+			"footprint_m": [
+				1.8,
+				1.8
+			],
+			"height_m": 2.6,
+			"seed": 123,
+			"density": 1.2,
+			"_doc": "Round stone well head (damp granite, limestone coping, dark water), two oak uprights and a lintel carrying a small terracotta gable roof, winch drum with an iron crank, rope and a bucket on the rim."
+		},
+		"vk_trough": {
+			"type": "trough",
+			"fit": "scatter",
+			"blocks": "none",
+			"footprint_m": [
+				2.2,
+				0.8
+			],
+			"height_m": 0.6,
+			"seed": 124,
+			"density": 1.2,
+			"_doc": "Damp stone trough on two granite blocks, dark water."
+		},
+		"vk_woodpile": {
+			"type": "woodpile",
+			"fit": "scatter",
+			"blocks": "none",
+			"footprint_m": [
+				2.5,
+				1.0
+			],
+			"height_m": 1.3,
+			"seed": 125,
+			"density": 1.2,
+			"_doc": "Free-standing firewood stack between stakes (sawn ends showing), loose logs on top, a chopping block with an axe and split pieces at the east end."
+		},
+		"vk_cart_farm": {
+			"type": "cart",
+			"fit": "scatter",
+			"blocks": "none",
+			"footprint_m": [
+				4.0,
+				1.8
+			],
+			"height_m": 1.6,
+			"seed": 126,
+			"density": 1.1,
+			"_doc": "Intact two-wheel farm cart resting on its shafts (frame tipped 18.7 deg forward about the axle), hay rack sides, spoked wheels with iron tyres, a load of hay and a sack."
+		},
+		"vk_laundry_line": {
+			"type": "laundry",
+			"fit": "scatter",
+			"blocks": "none",
+			"footprint_m": [
+				6.0,
+				0.4
+			],
+			"height_m": 2.2,
+			"seed": 127,
+			"density": 1.1,
+			"_doc": "Two posts, a sagging line held up by a clothes prop, two sheets, a smock, a towel and a red kerchief."
+		}
+	},
+	"surfaces": {
+		"_doc": "Bake surfaces. vk_* = copied unchanged from assets/source/world/village/palette.json (shared village palette, buildings.json format: tex = Poly Haven id in /data/art/cache/polyhaven/<id>/, size_m, tint, sat, rough, normal, weather, contrast, density). yd_* = yard-only surfaces: either 'base' (a vk_ entry) plus overrides, or own entries; extra keys read by bake_yard.py: tex_path (a non-Poly-Haven CC0 file), moss (green on up-facing faces, 0-1), ivy (painted ivy mantles: hang_m, climb_m, top_m, dark, light), pattern log_ends (Voronoi end grain). A geometry surface name may carry a grain suffix '|x' / '|y' / '|z' (texture v axis along that object axis: wood grain).",
+		"vk_limestone": {
+			"tex": "old_stone_wall",
+			"size_m": 2.2,
+			"tint": [
+				134,
+				124,
+				104
+			],
+			"sat": 0.75,
+			"rough": 0.9,
+			"normal": 1.0,
+			"weather": "wall"
+		},
+		"vk_limestone_pale": {
+			"tex": "old_stone_wall",
+			"size_m": 2.0,
+			"tint": [
+				152,
+				142,
+				122
+			],
+			"sat": 0.65,
+			"rough": 0.9,
+			"normal": 1.0,
+			"weather": "wall",
+			"contrast": 0.8
+		},
+		"vk_granite": {
+			"tex": "castle_wall_varriation",
+			"size_m": 2.2,
+			"tint": [
+				106,
+				106,
+				100
+			],
+			"sat": 0.55,
+			"rough": 0.9,
+			"normal": 1.0,
+			"weather": "wall"
+		},
+		"vk_quoin": {
+			"tex": "old_stone_wall",
+			"size_m": 0.9,
+			"tint": [
+				158,
+				150,
+				132
+			],
+			"sat": 0.55,
+			"rough": 0.85,
+			"normal": 0.7,
+			"weather": "wall",
+			"contrast": 0.45
+		},
+		"vk_stone_damp": {
+			"tex": "castle_wall_varriation",
+			"size_m": 2.2,
+			"tint": [
+				90,
+				96,
+				86
+			],
+			"sat": 0.35,
+			"rough": 0.92,
+			"normal": 1.0,
+			"weather": "wall"
+		},
+		"vk_mortar": {
+			"tex": "concrete_wall_003",
+			"size_m": 1.5,
+			"tint": [
+				138,
+				130,
+				116
+			],
+			"sat": 0.5,
+			"rough": 0.95,
+			"normal": 0.5,
+			"weather": "none",
+			"contrast": 0.4
+		},
+		"vk_brick": {
+			"tex": "red_brick_03",
+			"size_m": 1.4,
+			"tint": [
+				110,
+				68,
+				54
+			],
+			"sat": 0.7,
+			"rough": 0.88,
+			"normal": 1.0,
+			"weather": "wall"
+		},
+		"vk_brick_dull": {
+			"tex": "red_brick_03",
+			"size_m": 1.4,
+			"tint": [
+				104,
+				80,
+				68
+			],
+			"sat": 0.6,
+			"rough": 0.9,
+			"normal": 1.0,
+			"weather": "wall"
+		},
+		"vk_roof_terracotta_a": {
+			"tex": "clay_roof_tiles_03",
+			"size_m": 2.6,
+			"tint": [
+				112,
+				68,
+				52
+			],
+			"sat": 0.65,
+			"rough": 0.8,
+			"normal": 1.0,
+			"weather": "roof"
+		},
+		"vk_roof_terracotta_b": {
+			"tex": "roof_09",
+			"size_m": 3.4,
+			"tint": [
+				118,
+				82,
+				64
+			],
+			"sat": 0.7,
+			"rough": 0.8,
+			"normal": 1.0,
+			"weather": "roof"
+		},
+		"vk_ridge_terracotta_b": {
+			"tex": "roof_09",
+			"size_m": 2.0,
+			"tint": [
+				102,
+				70,
+				56
+			],
+			"sat": 0.65,
+			"rough": 0.8,
+			"normal": 0.8,
+			"weather": "roof"
+		},
+		"vk_oak_frame": {
+			"tex": "weathered_planks",
+			"size_m": 1.6,
+			"tint": [
+				56,
+				46,
+				38
+			],
+			"sat": 0.6,
+			"rough": 0.88,
+			"normal": 0.8,
+			"weather": "wood",
+			"density": 0.7
+		},
+		"vk_boards_grey": {
+			"tex": "weathered_planks",
+			"size_m": 2.2,
+			"tint": [
+				100,
+				96,
+				88
+			],
+			"sat": 0.45,
+			"rough": 0.9,
+			"normal": 1.0,
+			"weather": "wall"
+		},
+		"vk_boards_brown": {
+			"tex": "weathered_brown_planks",
+			"size_m": 2.2,
+			"tint": [
+				94,
+				74,
+				56
+			],
+			"sat": 0.6,
+			"rough": 0.9,
+			"normal": 1.0,
+			"weather": "wall"
+		},
+		"vk_wood_post": {
+			"tex": "dark_planks",
+			"size_m": 1.0,
+			"tint": [
+				92,
+				78,
+				62
+			],
+			"sat": 0.6,
+			"rough": 0.9,
+			"normal": 0.5,
+			"weather": "none",
+			"density": 0.8
+		},
+		"vk_logs": {
+			"tex": "weathered_brown_planks",
+			"size_m": 1.0,
+			"tint": [
+				104,
+				86,
+				64
+			],
+			"sat": 0.7,
+			"rough": 0.9,
+			"normal": 1.0,
+			"weather": "none"
+		},
+		"vk_straw": {
+			"tex": "thatch_roof_angled",
+			"size_m": 0.8,
+			"tint": [
+				158,
+				138,
+				88
+			],
+			"sat": 0.8,
+			"rough": 0.95,
+			"normal": 0.6,
+			"weather": "none"
+		},
+		"vk_iron": {
+			"tex": null,
+			"tint": [
+				46,
+				47,
+				46
+			],
+			"rough": 0.55,
+			"normal": 0.0,
+			"weather": "none",
+			"density": 0.8
+		},
+		"vk_iron_rust": {
+			"tex": null,
+			"tint": [
+				88,
+				58,
+				42
+			],
+			"rough": 0.7,
+			"normal": 0.0,
+			"weather": "none",
+			"density": 0.8
+		},
+		"vk_cloth_white": {
+			"tex": "hessian_230",
+			"size_m": 0.5,
+			"tint": [
+				196,
+				192,
+				180
+			],
+			"sat": 0.1,
+			"rough": 0.95,
+			"normal": 0.3,
+			"weather": "none",
+			"contrast": 0.45
+		},
+		"vk_cloth_blue": {
+			"tex": "hessian_230",
+			"size_m": 0.5,
+			"tint": [
+				88,
+				104,
+				122
+			],
+			"sat": 0.4,
+			"rough": 0.95,
+			"normal": 0.3,
+			"weather": "none",
+			"contrast": 0.5
+		},
+		"vk_cloth_ochre": {
+			"tex": "hessian_230",
+			"size_m": 0.5,
+			"tint": [
+				152,
+				124,
+				76
+			],
+			"sat": 0.5,
+			"rough": 0.95,
+			"normal": 0.3,
+			"weather": "none",
+			"contrast": 0.5
+		},
+		"vk_cloth_red": {
+			"tex": "hessian_230",
+			"size_m": 0.5,
+			"tint": [
+				118,
+				66,
+				58
+			],
+			"sat": 0.5,
+			"rough": 0.95,
+			"normal": 0.3,
+			"weather": "none",
+			"contrast": 0.5
+		},
+		"vk_stone_burnt": {
+			"tex": "castle_wall_varriation",
+			"size_m": 2.4,
+			"tint": [
+				70,
+				66,
+				62
+			],
+			"sat": 0.4,
+			"rough": 0.92,
+			"normal": 1.0,
+			"weather": "burnt",
+			"density": 0.7
+		},
+		"vk_brick_burnt": {
+			"tex": "red_brick_03",
+			"size_m": 1.4,
+			"tint": [
+				66,
+				54,
+				50
+			],
+			"sat": 0.4,
+			"rough": 0.92,
+			"normal": 1.0,
+			"weather": "burnt",
+			"density": 0.7
+		},
+		"vk_rubble_stone": {
+			"tex": "rubble",
+			"size_m": 1.5,
+			"tint": [
+				102,
+				94,
+				84
+			],
+			"sat": 0.5,
+			"rough": 0.95,
+			"normal": 1.0,
+			"weather": "none",
+			"contrast": 1.0,
+			"density": 0.7
+		},
+		"vk_rubble_brick": {
+			"tex": "red_brick_03",
+			"size_m": 1.0,
+			"tint": [
+				108,
+				74,
+				60
+			],
+			"sat": 0.6,
+			"rough": 0.95,
+			"normal": 1.0,
+			"weather": "none",
+			"density": 0.7
+		},
+		"vk_rubble_dust": {
+			"tex": "concrete_debris",
+			"size_m": 2.0,
+			"tint": [
+				118,
+				110,
+				98
+			],
+			"sat": 0.4,
+			"rough": 0.95,
+			"normal": 1.0,
+			"weather": "none",
+			"density": 0.7
+		},
+		"yd_grass_bank": {
+			"tex": null,
+			"tex_path": "/data/art/cache/ambientcg/Grass004/Grass004_1K-JPG_Color.jpg",
+			"size_m": 1.0,
+			"tint": [
+				88,
+				94,
+				60
+			],
+			"sat": 0.5,
+			"rough": 0.95,
+			"normal": 0.5,
+			"weather": "none",
+			"contrast": 0.8,
+			"moss": 0.0,
+			"_doc": "soil / grass bank at the wall foot (ambientCG Grass004, CC0, Lennart Demes)"
+		},
+		"yd_water": {
+			"tex": null,
+			"tint": [
+				36,
+				42,
+				44
+			],
+			"rough": 0.12,
+			"normal": 0.0,
+			"weather": "none",
+			"_doc": "still water in the well / trough"
+		},
+		"yd_coping": {
+			"base": "vk_mortar",
+			"moss": 0.55,
+			"weather": "wall",
+			"_doc": "vk_mortar coping with moss on top"
+		},
+		"yd_granite_moss": {
+			"base": "vk_granite",
+			"moss": 0.6,
+			"_doc": "vk_granite cope stones with moss on top"
+		},
+		"yd_quoin_moss": {
+			"base": "vk_quoin",
+			"moss": 0.45,
+			"_doc": "vk_quoin caps / balls with moss and lichen on top"
+		},
+		"yd_log_ends": {
+			"base": "vk_logs",
+			"pattern": "log_ends",
+			"tint": [
+				132,
+				106,
+				74
+			],
+			"_doc": "sawn log ends of the woodpile (Voronoi cells) and the chopping block top"
+		},
+		"yd_limestone_ivy": {
+			"base": "vk_limestone",
+			"ivy": {
+				"hang_m": 1.5,
+				"climb_m": 1.2,
+				"top_m": 2.22,
+				"hang_lo": 0.42,
+				"hang_hi": 0.68,
+				"climb_lo": 0.52,
+				"climb_hi": 0.68,
+				"dark": [
+					38,
+					50,
+					32
+				],
+				"light": [
+					74,
+					90,
+					52
+				]
+			},
+			"_doc": "vk_limestone with ivy mantles hanging from the coping / climbing from the foot (front face of the high stone wall)"
+		},
+		"vk_ash_floor": {
+			"tex": "concrete_debris",
+			"size_m": 2.0,
+			"tint": [
+				54,
+				50,
+				46
+			],
+			"sat": 0.3,
+			"rough": 0.95,
+			"normal": 1.0,
+			"weather": "burnt",
+			"density": 0.7
+		},
+		"yd_rubble_sooty": {
+			"base": "vk_rubble_stone",
+			"tint": [
+				84,
+				78,
+				70
+			],
+			"weather": "burnt",
+			"_doc": "vk_rubble_stone a value step darker with soot (breach debris, never as pale as vk_wall_stone_low)"
+		},
+		"yd_limestone_sooty": {
+			"base": "vk_limestone",
+			"tint": [
+				104,
+				96,
+				82
+			],
+			"weather": "burnt",
+			"_doc": "vk_limestone stump faces, darkened and sooty"
+		},
+		"yd_brick_rubble": {
+			"base": "vk_rubble_brick",
+			"tint": [
+				100,
+				66,
+				54
+			],
+			"weather": "burnt",
+			"_doc": "brick-red debris layer of the brick wall breach, a little soot"
+		}
+	}
+}
