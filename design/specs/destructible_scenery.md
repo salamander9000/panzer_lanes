@@ -148,3 +148,32 @@ index, `on_scenery_broken`), `fx_view.gd` (dust), `game/duel/duel.gd` (event glu
 - Playtest (sim-stepped on Xvfb): tree contact breaks at 14 m/s with no speed loss and no collider left; a wall span breaks after 5 Stuart hits and is
   drivable; a house after 12 hits, the remnant blocks tank and shell, the freed footprint is drivable. The village street snag and the closed north row
   it found are fixed (round 2). Bots never break scenery on purpose (B377).
+
+## Round 2 (2026-12-14, after David rejected round 1)
+
+David: "village looks terrible, lacks real roads and village character, middle still cramped and unusable, no passing through it." The round-1
+layout and village sections above are **superseded**; the sim / view mechanics stay. Generator: `tools/maps/lanes_03_r2.py` (layout, roads, checks),
+`tools/maps/lanes_03_villages.py` (villages), details in [tools/maps README](../../tools/maps/README.md).
+
+- **Layout:** the interior island web, rock outcrops, clearings, farms, scatter and fill are gone; a few big rounded cover masses and breakable tree groups
+  stand **between** road corridors. A broad bowed **cross-map road** (`road_main`, 16 m painted, 32 m clear, min radius ~280 m) runs west - east through the
+  middle and passes between the inner front pillboxes (gate discs 48 m); forked legs (28 m clear, radius >= 40 m) join the lanes; **three N-S crossings**
+  (x ~ -72, 0, 72; 28 m clear) join the lanes; rounded junction pads (free discs 31-38 m). Flank tracks keep loops and pockets, but the "teeth" are gone
+  (>= 14 m clear corridor everywhere, `flank_checks`). Fairness: west / east mirror-equal (crossing 15.3 / 15.3 s best).
+- **Roads with hierarchy** (view, `TerrainSplat` BAKE_VERSION 3): `road_main` (shoulders, two rut pairs, irregular grass edges) > `road` (secondary, one rut
+  pair) > `street` (village surfaced gravel with a kerb line, no ruts) > `path`; `yard`, `garden` surfaces. Chained decals merge without seams.
+- **Villages** (kit-ready: every piece carries a village-kit `prop` id from the [kit contract](../../data/view/village_kit_ids.json); today's stand-in
+  houses are placed by heading with the door on +Z until the kit glbs land): north **street village** (main street from the lane to a square, the taller inn on
+  the fork, two barn-court farms, frontage rows with fenced gaps, side streets to the flank track), south **bocage hamlet** (bending lane forking at a well on a
+  green, farm courts with hedges and gates, orchards with rail fences). Every lane-to-flank / lane-to-square road is a two-way through street (>= 13 m
+  clear); house remnants sit at a gable end (kit contract) with the drive strip front-to-back. View-only `dressing` (well, trough, woodpile, cart, laundry,
+  gateposts) is a top-level map key.
+- **Fences:** obstacle look `fence` (low box), breakable kind `fence`: yields on tank / vehicle hull contact (no push), shells fly over it, bots steer through.
+- **Validation tool:** `tools/route_drive.sh` drives every `drive_routes` entry of the plan sidecar in real headless matches (Tiger I widest, Churchill
+  longest): forward, reverse, reverse gear, longest hull, both lateral offsets, an **opposing pass of two Tigers** at the declared width, plus the extra
+  `pass_kr` (keep right as far as clear); `--baseline` keeps the original 192-case set (variants never count as passes); `--endpoints-only` plans its own
+  path on a hull-clearance grid (old map comparison).
+- **Result (final map):** 191/192 baseline cases pass; the one miss is `village_s_lane_ne` `pass` (two Tigers at the declared 13 m offsets touch on the fork
+  bend; free width there 16.8 m; `pass_kr` passes); extras 112/112 (flank tracks and loops included). Old vs new, same five endpoints-only routes
+  (west -> east through both inner gates, north lane -> south lane at x 0 / +-70): old 23/25 (two opposing-pass collisions), new 25/25; tightest free width
+  on the N-S routes 7.4-8.2 m -> 38.6-50.6 m.

@@ -44,3 +44,12 @@ and houses destroyed, so cover changes), and lone trees still feel like a big bo
   fail from 30 to 34 m, and lone trees no longer need the 2-6.2 m gap rule (they break on contact). The GDD is updated only
   if David keeps the prototype.
 - Balance not touched (no balancing while building); durability values are first guesses.
+
+## Amendment 2026-12-14 (round 2, David rejected round 1)
+
+David: "village looks terrible, lacks real roads and village character, middle still cramped and unusable, no passing through it." Decided (orchestrator, within his brief):
+- lanes_03 interior rebuilt around a broad cross-map road and three N-S crossings (25-35 m clear, two big hulls pass), road hierarchy painted in the splat
+  (`road_main` > `road` > `street` > `path`), density / sight-line checks off for lanes_03 (they only added blockers), flank tracks without teeth;
+- villages rebuilt as a street village with an inn-and-well square and a bocage hamlet, kit-ready (`prop` ids of the village kit contract), no stand-in churches;
+- new breakable kind `fence` (low, yields on contact), view-only map key `dressing`;
+- acceptance by driving: `tools/route_drive.sh` (both directions, offsets, two opposing Tigers) instead of area percentages.
