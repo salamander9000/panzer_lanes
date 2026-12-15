@@ -1,0 +1,41 @@
+{
+	"_doc": "gx_ax_scout variants: Turret_scout = the base turret (the luchs turret moved to this ring; extras base); Gun_kwk38_l55_20 = the base gun (luchs). Built so the family has the usual pair of glbs; the garage uses the base glb. build_luchs.py --spec specs/gx_ax_scout.json --variants specs/gx_ax_scout_variants.json.",
+	"turrets": {
+		"scout": "base"
+	},
+	"guns": {
+		"kwk38_l55_20": "base"
+	},
+	"gun_turret": {
+		"kwk38_l55_20": "scout"
+	},
+	"data_proposal": {
+		"_doc": "Garage-only model: no data file exists or is wanted. `tank` = the stand-in shape the builder needs (designed values).",
+		"guns": {},
+		"tank": {
+			"shape": {
+				"hull": {
+					"length_m": 6.0,
+					"width_m": 3.13,
+					"height_m": 1.78,
+					"front_inset_from_m": 0.85,
+					"front_top_inset_m": 0.95,
+					"rear_inset_from_m": 0.0,
+					"rear_top_inset_m": 0.0
+				},
+				"turret": {
+					"length_m": 1.6,
+					"width_m": 1.78,
+					"height_m": 0.53,
+					"pivot_offset_m": -0.05,
+					"box_offset_m": -0.01,
+					"ring_height_m": 1.86
+				},
+				"muzzle": {
+					"barrel_length_m": 2.2,
+					"height_m": 2.06
+				}
+			}
+		}
+	}
+}
