@@ -13,6 +13,8 @@ var _tank_contact: Dictionary = {}
 var min_impact_mps: float = 0.0
 ## The share of its forward top speed a bot assumes it arrives with at an obstacle (`crush.bot_cruise_frac`): the bots' steering treats what its own tank breaks at that speed as passable.
 var bot_cruise_frac: float = 0.0
+## A forest group is a steering obstacle for the bots while at least this share of its trees stands (`crush.bot_forest_open_frac`).
+var bot_forest_open_frac: float = 0.0
 ## Class id (StringName) -> [CrushClass]; empty without a `crush` block.
 var crush_classes: Dictionary = {}
 
@@ -29,6 +31,7 @@ static func from_dict(d: Dictionary) -> SceneryRules:
 		var cr: Dictionary = d["crush"]
 		r.min_impact_mps = float(cr["min_impact_mps"])
 		r.bot_cruise_frac = float(cr["bot_cruise_frac"])
+		r.bot_forest_open_frac = float(cr["bot_forest_open_frac"])
 		var classes: Dictionary = cr["classes"]
 		var ids: Array = classes.keys()
 		ids.sort()
