@@ -14,9 +14,10 @@ var covered: Dictionary = {}
 ## The placements drawn (structures included).
 var items: Array[KitPlan.Item] = []
 ## Village kit use on this map ([method village_stats]): the map obstacles / dressing entries drawn from a village kit glb, and the ones drawn by today's stand-in because
-## their `prop` is not in the kit. Printed once per build when there is any.
+## their `prop` is not in the kit, and the dressing entries nothing could stand in for (`skipped`). Printed once per build when there is any.
 var village_drawn: int = 0
 var village_fallback: int = 0
+var village_skipped: int = 0
 ## Number of [MultiMeshInstance3D] nodes made and the instances in them (the draw-call cost of the kit, before culling).
 var multimesh_count: int = 0
 var instance_count: int = 0
@@ -51,7 +52,8 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Variant = {}) -> void:
 		else:
 			props[id] = p
 	_props = props
-	items = KitPlan.plan(map, map_cfg, props, overrides)
+	var plan_stats: Dictionary = {}
+	items = KitPlan.plan(map, map_cfg, props, overrides, plan_stats)
 	var vids: Dictionary = (kit.get("village_kit", {}) as Dictionary).get("ids", {})
 	var drawn: Dictionary = {}
 	var fell: Dictionary = {}
@@ -62,8 +64,9 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Variant = {}) -> void:
 			drawn[it0.source] = true
 	village_drawn = drawn.size()
 	village_fallback = fell.size()
-	if village_drawn + village_fallback > 0:
-		print("kit: village props drawn %d, fallback %d" % [village_drawn, village_fallback])
+	village_skipped = (plan_stats.get("skipped", []) as Array).size()
+	if village_drawn + village_fallback + village_skipped > 0:
+		print("kit: village props drawn %d, fallback %d, skipped %d" % [village_drawn, village_fallback, village_skipped])
 	var look_of: Dictionary = {}
 	var breakable: Dictionary = {}   # ids of the destructible obstacles (a map without any pays nothing below)
 	for ob in map.obstacles:
@@ -188,13 +191,22 @@ func _add_multimesh(key: String, prop: KitProp, part: Dictionary, cfg: Dictionar
 ## The glb's [param src] material, or its shared fade twin when [param fair].
 ## [param tint] (`kit.props.<id>.tint`, an rgb multiplier, may exceed 1) gives a low prop a lighter / different colour than the shared glb material (a copy per source and tint).
 func _material(fair: bool, src: Material, tint: Array = []) -> Material:
-	if not tint.is_empty() and src is BaseMaterial3D and not fair:
-		var key := "%d|%s" % [src.get_instance_id(), str(tint)]
-		if not _tint_mats.has(key):
-			var m := (src as BaseMaterial3D).duplicate() as BaseMaterial3D
-			m.albedo_color = Color(float(tint[0]), float(tint[1]), float(tint[2]), 1.0) * m.albedo_color
-			_tint_mats[key] = m
-		return _tint_mats[key]
+	var base := _plain_material(fair, src)
+	if tint.is_empty() or not (src is BaseMaterial3D):
+		return base
+	var key := "%d|%s|%s" % [src.get_instance_id(), fair, str(tint)]
+	if not _tint_mats.has(key):
+		var c := Color(float(tint[0]), float(tint[1]), float(tint[2]), 1.0) * (src as BaseMaterial3D).albedo_color
+		var m := base.duplicate()
+		if m is ShaderMaterial:   # the fade twin of a tall prop: its own tint parameter
+			(m as ShaderMaterial).set_shader_parameter("albedo_tint", c)
+		else:
+			(m as BaseMaterial3D).albedo_color = c
+		_tint_mats[key] = m
+	return _tint_mats[key]
+
+
+func _plain_material(fair: bool, src: Material) -> Material:
 	if not fair or not (src is BaseMaterial3D):
 		return src
 	if not _fair_mats.has(src):

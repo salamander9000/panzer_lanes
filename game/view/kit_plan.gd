@@ -25,6 +25,14 @@ class Item:
 	var fallback: bool = false
 
 
+## A remainder of a village wall / fence span shorter than this share of a segment lengthens the last whole piece (so a piece is at most 1.25 segments); a longer one is a
+## shorter piece of its own.
+const TILE_EXTEND_REMAINDER_FRAC: float = 0.25
+## A remainder under this length (m) is dropped (nothing to draw).
+const TILE_MIN_PIECE_M: float = 0.02
+## Tolerance (m) when counting whole segments.
+const TILE_EPS_M: float = 1.0e-6
+
 ## What the view takes from the raw map file besides the obstacles ([method overrides]): the forced kit props, the boxes' frames and the dressing list. Three separate
 ## things, not one dictionary that shares its keys with obstacle ids. A plain `{obstacle id: prop id}` dictionary is accepted wherever one is expected ([method coerce]).
 class Overrides:
@@ -50,7 +58,7 @@ class Overrides:
 ## -> forced prop id (`prop` key of the map file). Returns the items in a stable order (obstacles in file order, then the deck, the cliff
 ## rocks, the clutter). A `stretch` / `scatter` item per obstacle, `tile` items per segment; an obstacle the kit cannot draw (a look
 ## without a rule, a polygon with other than 4 points) is not in the list and stays a prism.
-static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides_in: Variant = {}) -> Array[Item]:
+static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides_in: Variant = {}, stats: Dictionary = {}) -> Array[Item]:
 	var overrides := Overrides.coerce(overrides_in)
 	var out: Array[Item] = []
 	var kit: Dictionary = map_cfg["kit"]
@@ -73,7 +81,7 @@ static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides_
 		if (props[prop_id] as KitProp).fit == "tile":
 			var pcfg: Dictionary = (kit["props"] as Dictionary).get(prop_id, {})
 			var tiles: Array[Item]
-			if (props[prop_id] as KitProp).front_axis == "+Z" and (frames.get(ob.id, []) as Array).size() == 3:   # the village kit: whole segments along the box's own axis
+			if (props[prop_id] as KitProp).is_village() and (frames.get(ob.id, []) as Array).size() == 3:   # the village kit: whole segments along the box's own axis
 				tiles = village_tile_items(ob, props[prop_id], frames[ob.id], float(pcfg.get("min_thickness_m", 0.0)), float(pcfg.get("max_thickness_m", 0.0)))
 			else:
 				tiles = tile_items(ob, props[prop_id], centre, float(pcfg.get("min_thickness_m", 0.0)), float(pcfg.get("max_thickness_m", 0.0)))
@@ -98,7 +106,9 @@ static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides_
 				out.append_array(cliff_dressing(ob, kit, map_cfg["cliff"], props))
 	if bool((kit["clutter"] as Dictionary)["enabled"]):
 		out.append_array(clutter(map, kit, props))
-	out.append_array(dressing_items(overrides.dressing, kit, props))
+	var skipped: Array[String] = []
+	out.append_array(dressing_items(overrides.dressing, kit, props, skipped))
+	stats["skipped"] = skipped   # dressing entries nothing could stand in for (neither the glb, nor a fallback, nor the default piece)
 	return out
 
 
@@ -180,7 +190,7 @@ static func place_obstacle(ob: ObstacleDef, prop: KitProp, centre: Vector2, kit:
 			if ob.poly.points.size() != 4:
 				return null
 			it.role = "stretch"
-			if (prop.front_axis == "+Z" or door_front) and frame.size() == 3:   # the village kit: facade on local +Z, the map's own heading orients it (see [method heading_xf])
+			if (prop.is_village() or door_front) and frame.size() == 3:   # the village kit: facade on local +Z, the map's own heading orients it (see [method heading_xf])
 				it.xf = heading_xf(ob.poly.centroid, float(frame[0]), float(frame[1]), float(frame[2]), prop, ob.height_m)
 				if door_front and (kit.get("door_minus_z", []) as Array).has(prop.id):   # an old glb standing in for a kit prop (door_front): its door is on -Z, turn it round
 					it.xf.basis = it.xf.basis * Basis(Vector3.UP, PI)
@@ -208,7 +218,7 @@ static func heading_xf(centre: Vector2, heading_deg: float, width: float, depth:
 ## obstacle. The prop is the kit glb `prop` when it is loaded (the village kit); otherwise `kit.dressing.fallback.<prop>` = `{prop, scale}` or `{pieces: [{prop, offset,
 ## yaw_deg, scale}]}` (existing pieces of a similar role: a well becomes a short ring of low stone wall pieces), else `kit.dressing.default`. A prop with `front_axis` `+Z` is turned by the heading (and fitted to `size` when given), any other
 ## one is rotated by the heading and scaled uniformly (`fit_frac`: its footprint fills `size`).
-static func dressing_items(list: Array, kit: Dictionary, props: Dictionary) -> Array[Item]:
+static func dressing_items(list: Array, kit: Dictionary, props: Dictionary, skipped: Array[String] = []) -> Array[Item]:
 	var out: Array[Item] = []
 	var cfg: Dictionary = kit.get("dressing", {})
 	for e: Variant in list:
@@ -226,7 +236,7 @@ static func dressing_items(list: Array, kit: Dictionary, props: Dictionary) -> A
 			it.source = String(d.get("id", "dressing"))
 			it.role = "dressing"
 			it.radius = 0.5 * prop.footprint.length()
-			if prop.front_axis == "+Z":
+			if prop.is_village():
 				var sz: Array = d.get("size", [prop.footprint.x, prop.footprint.y])
 				it.xf = heading_xf(centre, heading, float(sz[0]), float(sz[1]), prop, prop.height * float(sz[0]) / prop.footprint.x)
 			else:
@@ -237,10 +247,12 @@ static func dressing_items(list: Array, kit: Dictionary, props: Dictionary) -> A
 		var fb: Dictionary = (cfg.get("fallback", {}) as Dictionary).get(prop_id, {"prop": cfg.get("default", ""), "scale": 1.0})
 		var pieces: Array = fb["pieces"] if fb.has("pieces") else [{"prop": fb.get("prop", ""), "offset": [0.0, 0.0], "yaw_deg": 0.0, "scale": [fb.get("scale", 1.0), fb.get("scale", 1.0), fb.get("scale", 1.0)]}]
 		var rot := Basis(Vector3.UP, -deg_to_rad(heading))
+		var placed := 0
 		for piece: Dictionary in pieces:
 			var pid := String(piece["prop"])
 			if pid == "" or not props.has(pid):
 				continue
+			placed += 1
 			var off: Array = piece["offset"]
 			var sc: Array = piece["scale"]
 			var it2 := Item.new()
@@ -253,11 +265,13 @@ static func dressing_items(list: Array, kit: Dictionary, props: Dictionary) -> A
 			it2.xf = Transform3D(rot * Basis(Vector3.UP, -deg_to_rad(float(piece["yaw_deg"]))) * Basis.from_scale(Vector3(float(sc[0]), float(sc[1]), float(sc[2]))),
 				Vector3(centre.x + at.x, 0.0, centre.y + at.z))
 			out.append(it2)
+		if placed == 0:
+			skipped.append(String(d.get("id", prop_id)))   # nothing to draw for it: counted, not silently dropped
 	return out
 
 
-## The tiles of a village kit wall / fence on the box of the map file ([param frame] = `[heading_deg, width, depth]`): whole `segment_m` pieces along the box's right axis,
-## never a stretched one: a remainder under a quarter segment lengthens the last piece (at most 1.25x), a bigger one is a shorter last piece. The depth is the box's, capped
+## The tiles of a village kit wall / fence on the box of the map file ([param frame] = `[heading_deg, width, depth]`): whole `segment_m` pieces along the box's right axis; only
+## the last piece is fitted: a remainder under [constant TILE_EXTEND_REMAINDER_FRAC] of a segment lengthens it (at most 1.25 segments), a bigger one is a shorter piece of its own. The depth is the box's, capped
 ## to `max_thickness_m` (a fence is never plank-like) and at least `min_thickness_m`; the height is the box's `height_m`; the run stays centred in its box.
 static func village_tile_items(ob: ObstacleDef, prop: KitProp, frame: Array, min_thickness_m: float = 0.0, max_thickness_m: float = 0.0) -> Array[Item]:
 	var out: Array[Item] = []
@@ -270,15 +284,15 @@ static func village_tile_items(ob: ObstacleDef, prop: KitProp, frame: Array, min
 		thick = minf(thick, max_thickness_m)
 	var seg := prop.segment_m if prop.segment_m > 0.0 else prop.footprint.x
 	var lens: Array[float] = []
-	var n_full := int(floor(length / seg + 1.0e-6))
+	var n_full := int(floor(length / seg + TILE_EPS_M))
 	for i in n_full:
 		lens.append(seg)
 	var rem := length - float(n_full) * seg
 	if n_full == 0:
 		lens.append(length)
-	elif rem < 0.25 * seg:
+	elif rem < TILE_EXTEND_REMAINDER_FRAC * seg:
 		lens[n_full - 1] += rem
-	elif rem > 0.02:
+	elif rem > TILE_MIN_PIECE_M:
 		lens.append(rem)
 	var at := -length * 0.5
 	for l in lens:

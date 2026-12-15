@@ -22,7 +22,7 @@ const RULE_KEYS: PackedStringArray = ["prop", "props", "variants", "low", "low_a
 static var manifest_path: String = DEFAULT_PATH
 
 
-## The manifest as a dictionary; `{}` when the file is missing or not a JSON object.
+## The manifest as a dictionary in the form [method normalise] gives; `{}` when the file is missing or not a JSON object.
 static func load_manifest(path: String = "") -> Dictionary:
 	var p := manifest_path if path == "" else path
 	if not FileAccess.file_exists(p):
@@ -31,7 +31,7 @@ static func load_manifest(path: String = "") -> Dictionary:
 	if f == null:
 		return {}
 	var parsed: Variant = JSON.parse_string(f.get_as_text())
-	return parsed if parsed is Dictionary else {}
+	return normalise(parsed) if parsed is Dictionary else {}   # the one place the real schema is converted: everything else reads the normalised form
 
 
 ## The manifest in the shape [method apply] reads: `{dir, props: {id: {fair, shadows, range_m, dir, height_m, broken, remnant_box}}, looks_suggested}`. The real manifest
@@ -64,16 +64,14 @@ static func normalise(manifest: Dictionary) -> Dictionary:
 
 ## True when [param manifest] has props to merge (then [method apply] returns a copy, otherwise the very same dictionary).
 static func is_active(manifest: Dictionary) -> bool:
-	var m := normalise(manifest)
-	return not m.is_empty() and m.get("props") is Dictionary
+	return not manifest.is_empty() and manifest.get("props") is Dictionary
 
 
 ## [param kit] (= `world.json map.kit`) with the manifest merged in: a deep copy (the data dictionary is never touched); [param kit] itself when the manifest is not
 ## [method is_active].
-static func apply(kit: Dictionary, manifest_in: Dictionary) -> Dictionary:
-	if not is_active(manifest_in):
+static func apply(kit: Dictionary, manifest: Dictionary) -> Dictionary:
+	if not is_active(manifest):
 		return kit
-	var manifest := normalise(manifest_in)
 	var out: Dictionary = kit.duplicate(true)
 	var props: Dictionary = out["props"]
 	var dir := String(manifest.get("dir", DEFAULT_DIR))
@@ -97,6 +95,8 @@ static func apply(kit: Dictionary, manifest_in: Dictionary) -> Dictionary:
 		var tall := float(e.get("height_m", 0.0)) >= float(defaults["tall_height_m"])
 		props[id] = {"fair": bool(e.get("fair", defaults["fair_tall"] if tall else defaults["fair_low"])), "shadows": bool(e.get("shadows", defaults["shadows"])),
 			"range_m": float(e.get("range_m", defaults["range_tall_m"] if tall else defaults["range_low_m"])), "dir": pdir}
+		if id.ends_with("_broken") and String(e.get("fit", "")) == "tile":   # the rubble tile of a wall: a lighter, warmer stone so the breach reads at the play camera
+			props[id]["tint"] = defaults["broken_tile_tint"]
 		if thin_tile:   # a fence: drawn at most this deep whatever its box (no plank-like posts)
 			props[id]["max_thickness_m"] = float(defaults["thin_tile_max_thickness_m"])
 		added[id] = e
@@ -106,9 +106,11 @@ static func apply(kit: Dictionary, manifest_in: Dictionary) -> Dictionary:
 			remnants[id] = ee["remnant_box"]
 		added[id] = ee
 	for id: String in added:   # a broken glb the manifest names but does not list as a prop of its own is loaded too
+		var bdir := String((added[id] as Dictionary).get("dir", dir))   # the broken glbs live next to the intact one
 		for b in broken_ids(added[id]):
-			if not props.has(b) and ResourceLoader.exists(dir + b + ".glb"):
-				props[b] = {"fair": bool(defaults["fair_tall"]), "shadows": bool(defaults["shadows"]), "range_m": float(defaults["range_tall_m"]), "dir": dir}
+			if not props.has(b) and ResourceLoader.exists(bdir + b + ".glb"):
+				props[b] = {"fair": bool(defaults["fair_tall"]), "shadows": bool(defaults["shadows"]), "range_m": float(defaults["range_tall_m"]), "dir": bdir,
+					"tint": _broken_house_tint(b, defaults)}   # a charred ruin is lifted a little so it does not read as a black slab
 	var looks: Dictionary = out["looks"]
 	var suggested: Dictionary = manifest.get("looks_suggested", {}) if manifest.get("looks_suggested") is Dictionary else {}
 	for look: String in suggested:
@@ -136,6 +138,16 @@ static func broken_ids(entry: Variant) -> Array[String]:
 		for k: String in b:
 			out.append(String(b[k]))
 	return out
+
+
+## The tint of the broken glb [param id]: `village_kit_defaults.broken_house_tint`, or the entry of `broken_house_tint_by_prop` whose key the id starts with (a barn whose charred
+## frame is darker than the rest).
+static func _broken_house_tint(id: String, defaults: Dictionary) -> Array:
+	var by_prop: Dictionary = defaults.get("broken_house_tint_by_prop", {})
+	for k: String in by_prop:
+		if id.begins_with(k):
+			return by_prop[k]
+	return defaults["broken_house_tint"]
 
 
 ## `{prop id: broken value}` of the manifest (the value as written: a glb id or `{xn, xp}`).

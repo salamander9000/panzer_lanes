@@ -210,6 +210,9 @@ func _new_world() -> Dictionary:
 	(m["terrain"]["splat"]["track"] as Dictionary).erase("kinds")
 	(m["terrain"]["road"] as Dictionary).erase("street")
 	(m["terrain"]["road"] as Dictionary).erase("main")
+	(m["terrain"]["road"] as Dictionary).erase("lane")   # lanes: a defined edge (round 3); the splat's own `lane` values (margin, softness) go back too
+	var expected_lane: Dictionary = LookPresets.apply(_old_world(), PackedStringArray(["cliffs_a", "ground_c"]), OLD_PRESETS)["map"]["terrain"]["splat"]["lane"]
+	m["terrain"]["splat"]["lane"] = expected_lane
 	(m["terrain"]["road"] as Dictionary).erase("edge")
 	(m["kit"] as Dictionary).erase("dressing")   # view-only map dressing fallbacks (fence tint / thickness below too)
 	(m["kit"] as Dictionary).erase("door_minus_z")

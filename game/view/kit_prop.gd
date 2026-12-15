@@ -17,6 +17,12 @@ var fit: String = "scatter"
 var blocks: String = "none"
 ## Tile props: length along X that one piece covers.
 var segment_m: float = 0.0
+## True for a village kit prop: it declares its facade on local `+Z` (`front_axis`), so the map's `heading_deg` orients it ([method KitPlan.heading_xf]) and its walls / fences
+## tile whole segments. The old kit's glbs say `-Z`.
+func is_village() -> bool:
+	return front_axis == "+Z"
+
+
 ## The side of the glb the main facade (door) is on: `-Z` (the default and what the old kit's extras say, whatever the model really shows: the 78e0f7f
 ## buildings have it on +Z, see design/specs/art_style.md) or `+Z` (`front_axis` of the village kit glbs: the map's heading orients them, [method KitPlan.heading_xf]).
 var front_axis: String = "-Z"

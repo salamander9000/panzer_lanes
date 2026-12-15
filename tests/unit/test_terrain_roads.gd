@@ -100,8 +100,8 @@ func test_a_junction_of_two_roads_has_no_seam_or_blob() -> void:
 
 func test_street_is_packed_ground_with_a_narrow_kerb_and_no_ruts() -> void:
 	var s := _splat([_box("st_1", "street", 0, 0, 60, 5)])
-	assert_gt(s.weight_at("rock", Vector2(0, 0)), 0.5, "grey stone (the rock layer) with a packed-gravel mix")
-	assert_gt(s.weight_at("village", Vector2(0, 0)), 0.1)
+	assert_gt(s.weight_at("rock", Vector2(0, 0)), 0.1, "grey stone (the rock layer) with a packed-gravel mix")
+	assert_gt(s.weight_at("village", Vector2(0, 0)), 0.5)
 	assert_lt(s.weight_at("road", Vector2(0, 0)), 0.05, "not the brown dirt of a road")
 	assert_gt(s.weight_at("dirt", Vector2(0, 2.9)), 0.08, "the kerb tint just outside")
 	assert_lt(s.weight_at("dirt", Vector2(0, 4.2)), 0.05, "0.8 m wide")

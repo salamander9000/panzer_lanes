@@ -13,6 +13,9 @@ func before_all() -> void:
 	# the numbers of these tests (soft edges, scree width, cliff heights) are those of the look before 2026-12-08: preset `today`
 	_cfg = LookPresets.apply(_db.view("world"), PackedStringArray(["today"]))
 	_terrain = _cfg["map"]["terrain"]
+	# round 3 gave the wave lanes a narrow margin (defined edge); these tests are about the earlier wide margin of the same lane code
+	_terrain["splat"]["lane"]["margin_m"] = 4.5
+	_terrain["splat"]["lane"]["margin_strength"] = 0.5
 
 
 func _rules() -> SimRules:

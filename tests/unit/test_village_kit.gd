@@ -380,3 +380,89 @@ func test_an_obstacle_without_a_prop_keeps_the_old_placement() -> void:
 	var without := KitPlan.plan(map, _world["map"], props, {})
 	for i in with_frames.size():
 		assert_eq(with_frames[i].xf, without[i].xf, "no `prop` key: `fit_box` as before, the frame is ignored")
+
+
+# --- village_tile_items on synthetic boxes, broken_for tile ----------------------------------------------------------------
+
+func _tile_prop(seg: float = 2.0) -> KitProp:
+	var p := KitProp.new()
+	p.id = "vk_t"
+	p.fit = "tile"
+	p.front_axis = "+Z"
+	p.footprint = Vector2(seg, 0.3)
+	p.height = 1.2
+	p.segment_m = seg
+	return p
+
+
+func _tile_ob(length: float, depth: float) -> ObstacleDef:
+	var ob := ObstacleDef.new()
+	ob.id = "t"
+	ob.height_m = 1.2
+	ob.poly = ConvexPoly.from_points(PackedVector2Array([Vector2(-length * 0.5, -depth * 0.5), Vector2(length * 0.5, -depth * 0.5), Vector2(length * 0.5, depth * 0.5), Vector2(-length * 0.5, depth * 0.5)]))
+	return ob
+
+
+func _lens(tiles: Array[KitPlan.Item], p: KitProp) -> Array[float]:
+	var out: Array[float] = []
+	for t in tiles:
+		out.append(t.xf.basis.x.length() * p.footprint.x)
+	return out
+
+
+func test_village_tiles_shorter_than_one_segment_is_one_fitted_piece() -> void:
+	var p := _tile_prop()
+	var tiles := KitPlan.village_tile_items(_tile_ob(1.3, 0.3), p, [0.0, 1.3, 0.3])
+	assert_eq(tiles.size(), 1)
+	assert_almost_eq(_lens(tiles, p)[0], 1.3, 1e-4, "the box length, not a stretched segment")
+
+
+func test_village_tiles_a_remainder_of_exactly_a_quarter_segment_is_a_piece_of_its_own() -> void:
+	var p := _tile_prop()
+	var tiles := KitPlan.village_tile_items(_tile_ob(4.5, 0.3), p, [0.0, 4.5, 0.3])   # 2 whole + 0.5 = exactly 0.25 of a segment
+	assert_eq(_lens(tiles, p), [2.0, 2.0, 0.5])
+	var under := KitPlan.village_tile_items(_tile_ob(4.49, 0.3), p, [0.0, 4.49, 0.3])   # just under: the last whole piece is lengthened instead
+	var l := _lens(under, p)
+	assert_eq(l.size(), 2)
+	assert_almost_eq(l[1], 2.49, 1e-4)
+	assert_lte(l[1], 2.0 * 1.25 + 1e-6, "never more than 1.25 segments")
+
+
+func test_village_tiles_a_tiny_remainder_is_absorbed_or_dropped() -> void:
+	var p := _tile_prop()
+	var tiles := KitPlan.village_tile_items(_tile_ob(4.01, 0.3), p, [0.0, 4.01, 0.3])
+	var l := _lens(tiles, p)
+	assert_eq(l.size(), 2, "a 1 cm remainder: no third piece")
+	assert_almost_eq(l[0] + l[1], 4.01, 1e-4, "the run still covers its box")
+	var exact := KitPlan.village_tile_items(_tile_ob(6.0, 0.3), p, [0.0, 6.0, 0.3])
+	assert_eq(_lens(exact, p), [2.0, 2.0, 2.0], "whole segments exactly")
+
+
+func test_village_tiles_depth_is_the_box_s_capped_and_at_least_the_minimum() -> void:
+	var p := _tile_prop()
+	var thick := func(frame_depth: float, mn: float, mx: float) -> float:
+		var tiles := KitPlan.village_tile_items(_tile_ob(4.0, frame_depth), p, [0.0, 4.0, frame_depth], mn, mx)
+		return tiles[0].xf.basis.z.length() * p.footprint.y
+	assert_almost_eq(thick.call(0.1, 0.3, 0.45), 0.3, 1e-4, "thinner than the minimum: the minimum")
+	assert_almost_eq(thick.call(0.2, 0.0, 0.45), 0.2, 1e-4, "no minimum: the box's")
+	assert_almost_eq(thick.call(1.0, 0.0, 0.45), 0.45, 1e-4, "deeper than the cap: the cap")
+	assert_almost_eq(thick.call(1.0, 0.0, 0.0), 1.0, 1e-4, "no cap: the box's")
+
+
+func test_broken_for_a_tile_dictionary_gives_the_rubble_tile() -> void:
+	var props := {"vk_w_broken": 1}
+	var w := KitProp.new()
+	w.id = "vk_w"
+	var kit := {"village_kit": {"broken": {"vk_w": {"tile": "vk_w_broken"}}}}
+	assert_eq(VillageKit.broken_for(kit, w, 0.0, props), "vk_w_broken")
+	assert_eq(VillageKit.broken_for(kit, w, -3.0, props), "vk_w_broken", "the side does not matter for a tile")
+	assert_eq(VillageKit.broken_for({"village_kit": {"broken": {"vk_w": {"tile": "missing"}}}}, w, 0.0, props), "")
+
+
+func test_a_dressing_entry_nothing_can_stand_in_for_is_counted_as_skipped() -> void:
+	var kit: Dictionary = (_world["map"]["kit"] as Dictionary).duplicate(true)
+	kit["dressing"] = {"default": "", "fallback": {}}
+	var skipped: Array[String] = []
+	var items := KitPlan.dressing_items([{"id": "x1", "prop": "vk_nothing", "center": [0.0, 0.0], "heading_deg": 0}], kit, _props(), skipped)
+	assert_eq(items.size(), 0)
+	assert_eq(skipped, ["x1"])

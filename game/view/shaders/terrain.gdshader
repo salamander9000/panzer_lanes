@@ -27,6 +27,7 @@ uniform sampler2D splat_a : filter_linear, repeat_disable;
 uniform sampler2D splat_b : filter_linear, repeat_disable;
 uniform vec4 splat_rect = vec4(-100.0, -100.0, 200.0, 200.0);   // origin x, z and size x, z (metres) of the splat
 uniform vec2 water_shore = vec2(0.07, 0.2);                       // water depth where the shore starts / is fully water
+uniform sampler2D splat_c_kind : filter_nearest, repeat_disable;   // picture C unfiltered: the kind byte (A) and whether there is a road (R) must not be interpolated, or the border between two kinds shows the kind in between as a thin line
 uniform sampler2D splat_c : filter_linear, repeat_disable;       // road centre line: R = 1 - distance / max (0 = none), GB = away direction, A = lane
 
 uniform sampler2D alb_0 : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -75,7 +76,10 @@ uniform vec4 main_cfg = vec4(0.0, 0.35, 0.25, 0.3);        // the main road (pic
 uniform vec4 main_misc = vec4(0.3, 0.55, 0.25, 0.0);       // rut strength share (subtle tracks), tint mix (pale compacted gravel), darker verge line at the edge
 uniform vec3 main_tint = vec3(0.8, 0.74, 0.6);             // pale ochre-grey of the main road (linear multiplier of the layer's luminance)
 uniform vec3 street_tint = vec3(0.5, 0.52, 0.55);          // dark grey stone of village streets
-uniform vec4 street_misc = vec4(0.6, 0.25, 0.5, 0.0);      // tint mix, cobble contrast, cobble scale (m)
+uniform vec4 street_misc = vec4(0.6, 0.25, 0.5, 0.5);      // tint mix, cobble contrast, cobble scale (m), share of the layer's own mottle that stays
+uniform vec4 kind_cuts = vec4(0.2, 0.55, 0.85, 0.0);      // picture-C kind byte / 255 between road | street, street | main road, main road | lane (midpoints of `splat.track.kinds`)
+uniform vec4 lane_cfg = vec4(0.8, 0.6, 0.6, 0.25);         // wave lanes (kind 255): share of the border distortion / noise break-up / height blend that stays, darker verge line at the edge
+uniform float lane_on = 0.0;                               // 1 = lanes get that treatment (off: they are plain road)
 uniform vec4 road_edge = vec4(1.0, 7.0, 0.0, 1.0);        // road borders (not streets): border distortion multiplier, scale (m) and amplitude (m) of a finer wobble, noise break-up multiplier: a road edge is not ruler-straight
 uniform vec4 road_f = vec4(0.0, 11.0, 0.15, 0.0);       // rut gauge variation (m), its scale (m), the least rut strength where the noise breaks them up
 uniform vec3 rut_tint = vec3(0.62, 0.55, 0.47);         // rut colour multiplier (linear)
@@ -161,16 +165,18 @@ void fragment() {
 	vec2 uv0 = (p - splat_rect.xy) / splat_rect.zw;
 	float street = 0.0;   // a village street (kind byte ~100 of picture C): a crisp-ish edge, no ruts, a kerb, dark stone
 	float mainr = 0.0;    // the main road (kind ~180): pale gravel, clean edge, subtle tracks
+	float lanek = 0.0;    // a wave lane (kind 255): a road with a defined edge, still the brown road tier
 	float roadk = 0.0;    // near a lane / road decal that is neither: a more irregular border (verge noise, grass creeping in)
 	if (road_a.x > 0.5) {
-		vec4 tc0 = texture(splat_c, uv0);
+		vec4 tc0 = texture(splat_c_kind, uv0);
 		float has_road = step(0.02, tc0.r);
-		street = has_road * step(0.3, tc0.a) * (1.0 - step(0.55, tc0.a)) * step(0.5, street_cfg.x);
-		mainr = has_road * step(0.55, tc0.a) * (1.0 - step(0.9, tc0.a)) * step(0.5, main_cfg.x);
-		roadk = has_road * (1.0 - street) * (1.0 - mainr);
+		street = has_road * step(kind_cuts.x, tc0.a) * (1.0 - step(kind_cuts.y, tc0.a)) * step(0.5, street_cfg.x);
+		mainr = has_road * step(kind_cuts.y, tc0.a) * (1.0 - step(kind_cuts.z, tc0.a)) * step(0.5, main_cfg.x);
+		lanek = has_road * step(kind_cuts.z, tc0.a) * step(0.5, lane_on);
+		roadk = has_road * (1.0 - street) * (1.0 - mainr) * (1.0 - lanek);
 	}
-	float ef = mix(mix(mix(1.0, street_cfg.y, street), main_cfg.y, mainr), road_edge.x, roadk);   // border distortion share
-	float nf = mix(mix(mix(1.0, street_cfg.z, street), main_cfg.z, mainr), road_edge.w, roadk);   // noise break-up share
+	float ef = mix(mix(mix(mix(1.0, street_cfg.y, street), main_cfg.y, mainr), road_edge.x, roadk), lane_cfg.x, lanek);   // border distortion share
+	float nf = mix(mix(mix(mix(1.0, street_cfg.z, street), main_cfg.z, mainr), road_edge.w, roadk), lane_cfg.y, lanek);   // noise break-up share
 	vec2 wob = vec2(texture(macro_tex, p / road_edge.y + vec2(0.13, 0.41)).r - 0.5, texture(macro_tex, p / road_edge.y + vec2(0.62, 0.27)).r - 0.5) * (macro_gain * 2.0 * road_edge.z);
 	vec2 uv = (p + off * ef + wob * roadk - splat_rect.xy) / splat_rect.zw;
 	bool inside = uv0.x >= 0.0 && uv0.y >= 0.0 && uv0.x <= 1.0 && uv0.y <= 1.0;
@@ -203,7 +209,7 @@ void fragment() {
 	float patch_t = smoothstep(patches.y, patches.y + patches.z, texture(macro_tex, p / patches.x + vec2(0.81, 0.29)).r);
 	float patch_w = grass * patch_t * patches.w;
 
-	float hbm = mix(mix(1.0, street_cfg.z, street), main_cfg.w, mainr);   // height blend: tufts poke into a road, much less into a street
+	float hbm = mix(mix(mix(1.0, street_cfg.z, street), main_cfg.w, mainr), lane_cfg.z, lanek);   // height blend: tufts poke into a road, much less into a street
 	vec3 col = vec3(0.0);
 	vec2 nxy = vec2(0.0);
 	float rough = 0.0;
@@ -270,10 +276,13 @@ void fragment() {
 		col = mix(col, main_tint * (0.55 + 0.9 * lm), main_misc.y * smoothstep(0.3, 0.7, cov));
 		col *= 1.0 - main_misc.z * smoothstep(0.1, 0.35, cov) * (1.0 - smoothstep(0.45, 0.75, cov));
 	}
+	if (lanek > 0.5) {   // a wave lane: a thin darker verge line where the road's coverage falls off, so the road has an edge
+		col *= 1.0 - lane_cfg.w * smoothstep(0.1, 0.35, wa.w) * (1.0 - smoothstep(0.45, 0.75, wa.w));
+	}
 	if (street > 0.5) {   // village street: dark grey stone with a cobble mottle and a crisp kerb line where the coverage falls off
 		float cov = wa.w + wb.y + wb.z;
 		float ls = dot(col, vec3(0.2126, 0.7152, 0.0722));
-		col = mix(col, street_tint * (0.5 + 1.0 * ls), street_misc.x * smoothstep(0.3, 0.7, cov));
+		col = mix(col, street_tint * (0.55 + mix(0.3, ls, street_misc.w)), street_misc.x * smoothstep(0.3, 0.7, cov));   // street_misc.w: how much of the layer's own mottle stays
 		float cn = texture(macro_tex, p / street_misc.z).r - 0.5;
 		col *= 1.0 + street_misc.y * cn * macro_gain * smoothstep(0.4, 0.8, cov);
 		col *= 1.0 - street_cfg.w * smoothstep(0.2, 0.5, cov) * (1.0 - smoothstep(0.6, 0.9, cov));

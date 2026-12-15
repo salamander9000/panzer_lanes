@@ -69,7 +69,9 @@ static func make_material(splat: TerrainSplat, cfg: Dictionary, water: Dictionar
 	m.set_shader_parameter("splat_b", ImageTexture.create_from_image(splat.image_b()))
 	var img_c := splat.image_c()
 	if img_c != null:
-		m.set_shader_parameter("splat_c", ImageTexture.create_from_image(img_c))
+		var tex_c := ImageTexture.create_from_image(img_c)
+		m.set_shader_parameter("splat_c", tex_c)
+		m.set_shader_parameter("splat_c_kind", tex_c)   # the same picture again, read without filtering for the kind byte
 	m.set_shader_parameter("splat_rect", Vector4(splat.origin.x, splat.origin.y, splat.extent.x, splat.extent.y))
 	var sc: Dictionary = cfg["splat"]["water"]
 	var shore := float(sc["shore_m"]) / float(sc["deep_m"])   # the water depth value at the edge of a water obstacle
@@ -160,11 +162,11 @@ static func _set_road(m: ShaderMaterial, cfg: Dictionary, has_track: bool) -> vo
 	m.set_shader_parameter("road_d", Vector4(float(r["rut_darken"]), float(r["dust"]), float(r["dust_scale_m"]), 0.0))
 	m.set_shader_parameter("road_e", Vector4(float(r["fade_near_m"]), float(r["fade_far_m"]), float(r["fade_min"]), float(r["width_var"])))
 	m.set_shader_parameter("road_f", Vector4(float(r["gauge_var_m"]), float(r["gauge_scale_m"]), float(r["break_floor"]), 0.0))
-	if r.has("street"):   # village streets: crisp-ish edge, no ruts, a kerb (the whole effect is off without the `street` object)
-		var st: Dictionary = r["street"]
+	var st: Dictionary = r.get("street", {})   # village streets: crisp-ish edge, no ruts, a kerb, dark stone; off unless the object has all of its keys
+	if _has_all(st, ["edge_share", "noise_share", "kerb_dark", "tint", "tint_mix", "cobble", "cobble_scale_m", "mottle_keep"]):
 		m.set_shader_parameter("street_cfg", Vector4(1.0 if has_track else 0.0, float(st["edge_share"]), float(st["noise_share"]), float(st["kerb_dark"])))
 		m.set_shader_parameter("street_tint", _v3(st["tint"]))
-		m.set_shader_parameter("street_misc", Vector4(float(st["tint_mix"]), float(st["cobble"]), maxf(float(st["cobble_scale_m"]), 0.05), 0.0))
+		m.set_shader_parameter("street_misc", Vector4(float(st["tint_mix"]), float(st["cobble"]), maxf(float(st["cobble_scale_m"]), 0.05), float(st["mottle_keep"])))
 	else:
 		m.set_shader_parameter("street_cfg", Vector4(0.0, 1.0, 1.0, 0.0))
 	if r.has("main"):   # the main road: pale gravel, clean edges, subtle tracks (off without the `main` object)
@@ -174,6 +176,19 @@ static func _set_road(m: ShaderMaterial, cfg: Dictionary, has_track: bool) -> vo
 		m.set_shader_parameter("main_tint", _v3(mn["tint"]))
 	else:
 		m.set_shader_parameter("main_cfg", Vector4(0.0, 1.0, 1.0, 1.0))
+	var ln: Dictionary = r.get("lane", {})   # wave lanes: a defined edge and a verge line (off unless the object has all of its keys)
+	if _has_all(ln, ["edge_share", "noise_share", "hblend_share", "verge_dark"]):
+		m.set_shader_parameter("lane_cfg", Vector4(float(ln["edge_share"]), float(ln["noise_share"]), float(ln["hblend_share"]), float(ln["verge_dark"])))
+		m.set_shader_parameter("lane_on", 1.0 if has_track else 0.0)
+	else:
+		m.set_shader_parameter("lane_on", 0.0)
+	# the kind-byte split points: midpoints between the kinds of road (0), street, main road and lane (`splat.track.kinds`, `TerrainSplat.LANE_KIND`)
+	var kinds: Dictionary = cfg["splat"]["track"].get("kinds", {})
+	var k_street := float(kinds.get("street", 100))
+	var k_main := float(kinds.get("road_main", 180))
+	if not (0.0 < k_street and k_street < k_main and k_main < float(TerrainSplat.LANE_KIND)):
+		push_error("TerrainView: splat.track.kinds must order road (0) < street < road_main < lane (%d)" % TerrainSplat.LANE_KIND)
+	m.set_shader_parameter("kind_cuts", Vector4(k_street * 0.5, (k_street + k_main) * 0.5, (k_main + float(TerrainSplat.LANE_KIND)) * 0.5, 0.0) / 255.0)
 	if r.has("edge"):   # irregular road borders (off without the `edge` object)
 		var re: Dictionary = r["edge"]
 		m.set_shader_parameter("road_edge", Vector4(float(re["distort_mult"]), maxf(float(re["scale_m"]), 0.1), float(re["amp_m"]), float(re["breakup_mult"])))
@@ -181,6 +196,13 @@ static func _set_road(m: ShaderMaterial, cfg: Dictionary, has_track: bool) -> vo
 		m.set_shader_parameter("road_edge", Vector4(1.0, 7.0, 0.0, 1.0))
 	m.set_shader_parameter("rut_tint", _v3(r["rut_tint"]))
 	m.set_shader_parameter("centre_tint", _v3(r["centre_tint"]))
+
+
+static func _has_all(d: Dictionary, keys: Array) -> bool:
+	for k: String in keys:
+		if not d.has(k):
+			return false
+	return true
 
 
 static func _v3(a: Array) -> Vector3:

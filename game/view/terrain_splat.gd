@@ -29,7 +29,10 @@ extends RefCounted
 ## [method rasterise] changes for the same map and config** (a painting rule, a constant, the pixel layout): every shipped bake is then stale
 ## until `tools/bake_splat.sh` is run (the test `test_every_shipped_bake_is_fresh` says so). `test_baked_splat_equals_a_fresh_rasterise`
 ## compares a bake of a small map with a fresh run and catches a change that forgot the bump.
-const BAKE_VERSION: int = 3
+const BAKE_VERSION: int = 4
+
+## The picture-C kind byte of a wave lane (`track.kinds` gives the other roads'): the shader tells the road tiers apart by it.
+const LANE_KIND: int = 255
 
 ## Layer ids in shader order (index 0 = grass, the remainder). Splat channel k of the seven painted ones is `LAYERS[k + 1]`.
 const LAYERS: PackedStringArray = ["grass", "field", "dirt", "mud", "road", "forest", "village", "rock"]
@@ -87,7 +90,12 @@ static func rasterise(map: MapDef, terrain_cfg: Dictionary) -> TerrainSplat:
 		s._track_reach = float(track["reach_m"])
 		s._track_fillet = float(track.get("fillet_m", 0.0))
 		s.c.resize(s.size.x * s.size.y * 4)
-		s.c.fill(0)   # R = 0: no road near
+		# R = 0: no road near; G, B = 128: the zero direction, so that the texture filter fades a road's direction out to nothing at the edge of the data (a plain 0 there is the
+		# direction (-1, -1), and the pixels between "no data" and a centre line got a wild rut bump: thin white lines at the ends of a road)
+		s.c.fill(0)
+		var neutral := 0x00808000   # little endian bytes R 0, G 128, B 128, A 0
+		for i in s.size.x * s.size.y:
+			s.c.encode_u32(i * 4, neutral)
 	var soft := float(cfg["edge_soft_m"])
 	var decals: Dictionary = cfg["decals"]
 	var look_order: Array = decals.keys()
@@ -545,7 +553,7 @@ func _paint_lanes(map: MapDef, lane_cfg: Dictionary, soft: float) -> void:
 						edge[i] = e
 	if _track_on:   # the rut centre lines: the lane's polyline with its corners rounded
 		for lane in map.lanes:
-			_track_path(fillet(lane.points, _track_fillet), lane.width_m * 0.5 * road_frac + _track_reach, 255)
+			_track_path(fillet(lane.points, _track_fillet), lane.width_m * 0.5 * road_frac + _track_reach, LANE_KIND)
 	var margin_ch := LAYERS.find(String(lane_cfg["margin_layer"])) - 1
 	var road_ch := LAYERS.find(String(lane_cfg["road_layer"])) - 1
 	var margin_k := float(lane_cfg["margin_strength"])

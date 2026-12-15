@@ -82,13 +82,24 @@ func test_the_art_remnant_box_lies_on_the_sims_remnant_within_20_cm() -> void:
 	for ob in _map.obstacles:
 		if ob.breakable_kind != &"house" or ob.remnants.is_empty() or not _mv.kit.breakable_items.has(ob.id):
 			continue
+		var forced := String(_raw_of(ob.id).get("prop", ""))
+		if not forced.begins_with("vk_"):
+			continue   # an old-kit house of another part of the map
 		var it: KitPlan.Item = (_mv.kit.breakable_items[ob.id] as Array)[0]
+		assert_true(table.has(it.prop), "%s (%s): the manifest has a remnant_box for every breakable house kit prop" % [ob.id, it.prop])
 		if not table.has(it.prop):
 			continue
 		var rem := ob.remnants[0]
 		var side_x := (it.xf.affine_inverse() * Vector3(rem.poly.centroid.x, 0.0, rem.poly.centroid.y)).x
 		var side := "xn" if side_x < 0.0 else "xp"
 		var box: Dictionary = table[it.prop][side]
+		var raw_rem: Dictionary = (_raw_of(ob.id)["breakable"]["remnant"] as Array)[0]
+		var prop := _mv.kit.prop(it.prop)
+		var sz: Array = box["size"]
+		assert_lt(absf(float(sz[0]) * it.xf.basis.x.length() - float(raw_rem["size"][0])), 0.2, "%s remnant depth" % ob.id)
+		assert_lt(absf(float(sz[1]) * it.xf.basis.z.length() - float(raw_rem["size"][1])), 0.2, "%s remnant length" % ob.id)
+		assert_lt(absf(float(box["height_m"]) * it.xf.basis.y.length() - float(raw_rem["height_m"])), 0.2, "%s remnant height" % ob.id)
+		assert_not_null(prop)
 		var c: Array = box["center"]
 		var world := it.xf * Vector3(float(c[0]), 0.0, float(c[1]))
 		assert_lt(Vector2(world.x, world.z).distance_to(rem.poly.centroid), 0.2, "%s remnant (%s) %s" % [ob.id, side, it.prop])
@@ -157,3 +168,25 @@ func test_breaking_everything_swaps_houses_and_walls_for_the_kits_broken_glbs() 
 			walls += 1
 	assert_gt(houses, 15)
 	assert_gt(walls, 0)
+
+
+func test_broken_wall_tiles_and_ruins_are_tinted_so_they_read_at_the_play_camera() -> void:
+	var kit := _mv.kit.config()
+	var defaults: Dictionary = kit["village_kit_defaults"]
+	for id in ["vk_wall_stone_high_broken", "vk_wall_brick_high_broken"]:
+		assert_eq(kit["props"][id]["tint"], defaults["broken_tile_tint"], id)
+	assert_eq(kit["props"]["vk_house_stone_cottage_broken_xn"]["tint"], defaults["broken_house_tint"])
+	assert_eq(kit["props"]["vk_barn_timber_broken_xp"]["tint"], defaults["broken_house_tint_by_prop"]["vk_barn_timber"], "the charred timber barn gets its own lift")
+	var wv: WorldView = WorldView.new()
+	wv.build(_map, _world, KitPlan.overrides(_raw))
+	add_child(wv)
+	var mv := wv.map_view
+	for ob in _map.obstacles.duplicate():
+		if ob.breakable_kind == &"wall" and String(_raw_of(ob.id).get("prop", "")).begins_with("vk_"):
+			mv.on_scenery_broken({"id": ob.id, "dir_deg": 0.0})
+			var mi := mv.scenery.holder_of(ob.id).get_child(0) as MeshInstance3D
+			var src := mi.mesh.surface_get_material(0) as BaseMaterial3D
+			var used := (mi.material_override as BaseMaterial3D)
+			assert_gt(used.albedo_color.r, src.albedo_color.r * 1.2, "lighter than the atlas")
+			break
+	wv.free()
