@@ -188,6 +188,27 @@ func spawn_prop(prop_id: String, xf: Transform3D, parent: Node3D, part_post: Dic
 	return out
 
 
+## The material the kit draws part [param part] of prop [param prop_id] with (the fade twin of a tall prop, the glb's own for a low one), for the settled pools.
+func part_material(prop_id: String, part: Dictionary) -> Material:
+	var cfg: Dictionary = (_kit_cfg["props"] as Dictionary)[prop_id]
+	return _material(bool(cfg["fair"]), (part["mesh"] as Mesh).surface_get_material(0), cfg.get("tint", []))
+
+
+## True when prop [param prop_id] casts shadows (`kit.props.<id>.shadows`).
+func prop_shadows(prop_id: String) -> bool:
+	return bool(((_kit_cfg["props"] as Dictionary)[prop_id] as Dictionary)["shadows"])
+
+
+## The visibility range (m, 0 = none) of prop [param prop_id] (`kit.props.<id>.range_m`).
+func prop_range_m(prop_id: String) -> float:
+	return float(((_kit_cfg["props"] as Dictionary)[prop_id] as Dictionary)["range_m"])
+
+
+## The MultiMesh cell size (m) of the kit (`kit.cell_m`).
+func cell_m() -> float:
+	return float(_kit_cfg["cell_m"])
+
+
 func _add_multimesh(key: String, prop: KitProp, part: Dictionary, cfg: Dictionary, xfs: Array) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

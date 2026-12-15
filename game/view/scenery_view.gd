@@ -52,7 +52,8 @@ var _puppets: Node3D = null            # the stand-in nodes of running animation
 var _damage: Dictionary = {}           # id -> SceneryAnim (a shake of a hit, not broken obstacle)
 var _clock: float = 0.0
 var _rubble: Array[Dictionary] = []    # recent rubble `{pos, r, until}` the tanks rumble over
-var _fallen: Array[Array] = []         # settled lying trees `[pos, Array[MeshInstance3D]]`, oldest first (the cap frees the unseen ones)
+var _settled: SettledPool = null       # the stumps and lying trees that stay (MultiMesh chunks per cell, O(1) per tree)
+var _tree_marker: Node3D = null        # what [method holder_of] answers for a tree that settled into the pool (it has no nodes of its own)
 
 
 ## [param map] = the match's [MapDef], [param cfg] = `world.json` `map`, [param kit] = the [WorldKitView] (null when the kit is off),
@@ -65,6 +66,12 @@ func setup(map: MapDef, cfg: Dictionary, kit: WorldKitView, breakables: Array[Ob
 	_hide = hide_fn
 	for ob in breakables:
 		_defs[ob.id] = ob
+	_settled = SettledPool.new()
+	_settled.name = "Settled"
+	add_child(_settled)
+	_tree_marker = Node3D.new()
+	_tree_marker.name = "SettledTrees"
+	add_child(_tree_marker)
 	_anim_cfg = _scn.get("anim", {})
 	if not _anim_cfg.is_empty():
 		_puppets = Node3D.new()
@@ -98,9 +105,11 @@ func break_obstacle(d: Dictionary, animate: bool = true) -> bool:
 	var play := _may_play(animate, at, ob.breakable_kind == &"wall" or ob.breakable_kind == &"house")
 	if _hide.is_valid():
 		_hide.call(id)
-	var holder := Node3D.new()
-	holder.name = "Broken_" + id
-	add_child(holder)
+	var holder: Node3D = _tree_marker if _tree_in_pool(ob) else null   # a kit tree settles into the pool: no nodes of its own
+	if holder == null:
+		holder = Node3D.new()
+		holder.name = "Broken_" + id
+		add_child(holder)
 	_holders[id] = holder
 	broken_count += 1
 	match ob.breakable_kind:
@@ -359,7 +368,7 @@ static func tree_xf(foot: Vector3, fall: Vector3, side: Vector3, th: float, yaw:
 	return Transform3D(b, foot + fall * push + Vector3(0.0, lift, 0.0))
 
 
-func _dress_tree(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) -> void:
+func _dress_tree(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) -> void:   # [param holder] is only used by the greybox tree
 	var t: Dictionary = _scn["tree"]
 	var cause := String(d.get("cause", "debug"))
 	var shell := cause == "shell"
@@ -378,7 +387,7 @@ func _dress_tree(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) -> 
 		stump_h = _num("shrub", "stump_m", -1.0)
 	elif shell:
 		stump_h = _num("tree", "shell_stump_m", -1.0)
-	_add_stump(holder, foot, k, t, stump_h)
+	_add_stump(foot, k, t, stump_h)
 	var fall := float(d.get("dir_deg", 0.0)) + (_unit(ob.id + "_fall") - 0.5) * 2.0 * float(t["yaw_jitter_deg"])
 	var along := SimMath.dir(deg_to_rad(fall))
 	var fall3 := Vector3(along.x, 0.0, along.y)            # the way the crown falls
@@ -401,7 +410,7 @@ func _dress_tree(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) -> 
 	var crown_at := foot + along * (kp.height * s_end * _num("tree", "crown_height_frac", 0.6) if kp != null else 4.0)
 	if not shrub:
 		_cue("tree_fall", crown_at, land * dur if play else 0.25, 0.0, lerpf(0.94, 1.06, _unit(key + "q")))
-	if kp == null or item == null:   # kit off / no glb: the greybox tree lies down at once
+	if kp == null or item == null:   # kit off / no glb: the greybox tree lies down at once (its own nodes)
 		var xf := tree_xf(foot3, fall3, side, 1.0, yaw0 + twist, s_end, foot_off, 0.0)
 		_add_greybox_fallen_tree(holder, xf, s_end, ob)
 		_dust(&"tree", crown_at, 1.0)
@@ -421,33 +430,43 @@ func _dress_tree(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) -> 
 		var low := ((flat * xf_end * (part["xform"] as Transform3D)) * (part["mesh"] as Mesh).get_aabb()).position.y
 		squash_of.append(sq)
 		lift_of.append(float(t["ground_gap_m"]) - low)
-	var start_xf := tree_xf(foot3, fall3, side, 0.0, yaw0, k, 0.0, 0.0)
-	var mis := _kit.spawn_prop(item.prop, start_xf, holder)
 	var sq_from := _num("tree", "squash_from", 0.6)
 	var ease_pow := _num(sec, "shell_ease_pow", _num(sec, "ease_pow", 2.0)) if shell else _num(sec, "ease_pow", 2.0)
 	var bounce := _num(sec, "bounce", 0.07)
 	var kick_m := _num("tree", "shell_kick_m", 0.0) if shell and not shrub else 0.0
 	var kick_frac := _num("tree", "shell_kick_frac", 0.15)
-	var pose := func(th: float, p: float) -> void:
+	var part_xfs := func(th: float, p: float) -> Array[Transform3D]:
 		var thc := clampf(th, 0.0, 1.0)
 		var e := SceneryAnim.smooth(thc, 0.0, 1.0)
 		var lift_kick := kick_m * sin(PI * clampf(p / kick_frac, 0.0, 1.0)) if kick_m > 0.0 else 0.0
 		var xf := tree_xf(foot3, fall3, side, th, yaw0 + twist * e, lerpf(k, s_end, e), foot_off * e, lift_kick)
-		for i in mis.size():
+		var out: Array[Transform3D] = []
+		for i in parts.size():
 			var post := Transform3D(Basis.from_scale(Vector3(1.0, lerpf(1.0, squash_of[i], SceneryAnim.smooth(thc, sq_from, 1.0)), 1.0)),
 				Vector3(0.0, lift_of[i] * thc * thc, 0.0))
-			mis[i].transform = post * xf * (parts[i]["xform"] as Transform3D)
-	_register_fallen(foot, mis)
-	if not play:
-		pose.call(1.0, 1.0)
+			out.append(post * xf * (parts[i]["xform"] as Transform3D))
+		return out
+	if not play:   # the settled pose goes straight into the pool: no node
+		_settle_tree(item.prop, parts, part_xfs.call(1.0, 1.0))
 		_dust(&"tree", crown_at, 1.0)
 		return
+	# falling: stand-in nodes, handed over to the pool slot when it has landed
+	var root := Node3D.new()
+	root.name = "Fall_" + ob.id
+	_puppets.add_child(root)
+	var mis := _kit.spawn_prop(item.prop, tree_xf(foot3, fall3, side, 0.0, yaw0, k, 0.0, 0.0), root)
 	var a := SceneryAnim.new()
 	a.id = ob.id
 	a.kind = &"shrub" if shrub else &"tree"
 	a.duration = dur
 	a.on_update = func(_ts: float, p: float) -> void:
-		pose.call(SceneryAnim.fall_frac(p, land, ease_pow, bounce), p)
+		var xfs: Array[Transform3D] = part_xfs.call(SceneryAnim.fall_frac(p, land, ease_pow, bounce), p)
+		for i in mis.size():
+			mis[i].transform = xfs[i]
+	a.on_done = func() -> void:
+		_settle_tree(item.prop, parts, part_xfs.call(1.0, 1.0))
+		if is_instance_valid(root):
+			root.queue_free()
 	var leaves_land := int(_num(sec, "leaves", _num("tree", "leaves_land", 14.0)))
 	a.mark(land * dur, func() -> void:
 		_dust(&"shrub" if shrub else &"tree", crown_at, 0.7 if shrub else 1.0)
@@ -460,22 +479,24 @@ func _dress_tree(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) -> 
 	_start(a)
 
 
-## Registers the lying tree's nodes so a long match can free the oldest unseen ones (`anim.settled_trees_max`): thousands of trees may be crushed in one match.
-func _register_fallen(at: Vector2, mis: Array[MeshInstance3D]) -> void:
-	if _anim_cfg.is_empty():
-		return
-	_fallen.append([at, mis])
-	var cap := int(_anim_cfg["settled_trees_max"])
-	var tries := 4
-	while _fallen.size() > cap and tries > 0:
-		tries -= 1
-		var old: Array = _fallen[0]
-		if anim_gate.is_valid() and bool(anim_gate.call(old[0])):
-			break   # the oldest is still in sight: keep it
-		_fallen.pop_front()
-		for mi: MeshInstance3D in old[1]:
-			if is_instance_valid(mi):
-				mi.queue_free()
+## True when the broken tree [param ob] settles into the [SettledPool]: it is drawn by a kit prop (the greybox tree keeps its own nodes).
+func _tree_in_pool(ob: ObstacleDef) -> bool:
+	if ob.breakable_kind != &"tree" or _kit == null or not _kit.breakable_items.has(ob.id):
+		return false
+	return _kit.prop(((_kit.breakable_items[ob.id] as Array)[0] as KitPlan.Item).prop) != null
+
+
+## One slot of the pool per part of the settled tree ([param xfs] = the part transforms in the world): O(1) whatever lies there already.
+func _settle_tree(prop_id: String, parts: Array[Dictionary], xfs: Array[Transform3D]) -> void:
+	var cell := _kit.cell_m()
+	for i in parts.size():
+		_settled.add("%s|%s" % [prop_id, parts[i]["name"]], parts[i]["mesh"], _kit.part_material(prop_id, parts[i]), _kit.prop_shadows(prop_id),
+			_kit.prop_range_m(prop_id), xfs[i], cell)
+
+
+## The settled pool (stumps and lying trees).
+func settled() -> SettledPool:
+	return _settled
 
 
 ## A hit that left the tree standing: it shakes about its foot and leans a few degrees away from the hit, a puff of leaves, then it is the standing tree again.
@@ -521,8 +542,8 @@ func _play_shake(ob: ObstacleDef, dir_deg: float, ram: bool, impact_mps: float) 
 	_start(a)
 
 
-## The cut stump: a short cylinder of the trunk's colour with a pale top.
-func _add_stump(holder: Node3D, foot: Vector2, k: float, t: Dictionary, height_m: float = -1.0) -> void:
+## The cut stump: a short cylinder of the trunk's colour with a pale top, two slots of the [SettledPool].
+func _add_stump(foot: Vector2, k: float, t: Dictionary, height_m: float = -1.0) -> void:
 	if _stump_mesh == null:
 		var tree: Dictionary = _cfg["tree"]
 		var segs := int(tree["trunk_segments"]) + int(t["stump_extra_segments"])
@@ -542,19 +563,11 @@ func _add_stump(holder: Node3D, foot: Vector2, k: float, t: Dictionary, height_m
 		_cut_mat = ViewUtil.lit(ViewUtil.color(t["cut_color"]))
 	var r := float((_cfg["tree"]["fixed"] as Dictionary)["trunk_radius_m"]) * k * float(t["stump_radius_frac"])
 	var h := float(t["stump_height_m"]) if height_m < 0.0 else height_m
-	var body := MeshInstance3D.new()
-	body.mesh = _stump_mesh
-	body.material_override = _stump_mat
-	body.scale = Vector3(r, h, r)
-	body.position = Vector3(foot.x, h * 0.5, foot.y)
-	holder.add_child(body)
-	var cut := MeshInstance3D.new()
-	cut.mesh = _cut_mesh
-	cut.material_override = _cut_mat
-	cut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cut.scale = Vector3(r * float(t["cut_radius_frac"]), float(t["cut_thickness_m"]), r * float(t["cut_radius_frac"]))
-	cut.position = Vector3(foot.x, h + float(t["cut_lift_m"]), foot.y)
-	holder.add_child(cut)
+	var cell := float(_cfg["kit"]["cell_m"])
+	_settled.add("stump", _stump_mesh, _stump_mat, true, 0.0, Transform3D(Basis.from_scale(Vector3(r, h, r)), Vector3(foot.x, h * 0.5, foot.y)), cell)
+	var rc := r * float(t["cut_radius_frac"])
+	_settled.add("stump_cut", _cut_mesh, _cut_mat, false, 0.0,
+		Transform3D(Basis.from_scale(Vector3(rc, float(t["cut_thickness_m"]), rc)), Vector3(foot.x, h + float(t["cut_lift_m"]), foot.y)), cell)
 
 
 ## Kit off: the fallen greybox tree is a cylinder trunk and a cone canopy lying along the way it fell.
@@ -896,8 +909,12 @@ func _dress_house(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) ->
 	a.id = ob.id
 	a.kind = &"house"
 	a.duration = dur
-	a.on_update = func(_ts: float, p: float) -> void:
+	var rise_from := float(hc["ruin_rise_from"])
+	var rise_s := float(hc["ruin_rise_s"])
+	a.on_update = func(ts: float, p: float) -> void:
 		var q := p * p
+		if ts >= swap * dur:   # the ruin rises out of the squashed body instead of popping in
+			holder.scale.y = lerpf(rise_from, 1.0, SceneryAnim.smooth(ts, swap * dur, swap * dur + rise_s))
 		for i in mis.size():
 			var base: Transform3D = item.xf * (parts[i]["xform"] as Transform3D)
 			var xf := base
@@ -923,6 +940,7 @@ func _dress_house(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) ->
 		if is_instance_valid(root):
 			root.queue_free()
 		holder.visible = true
+		holder.scale.y = 1.0
 	var spot := ViewUtil.v3(at, 1.5)
 	var wide := Vector2(item.xf.basis.x.x, item.xf.basis.x.z).normalized() * kp.footprint.x * item.xf.basis.x.length() * 0.3   # along the width: the plume rises on both ends and the middle
 	a.mark(0.06 * dur, func() -> void:
@@ -943,11 +961,12 @@ func _dress_house(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) ->
 				_debris.emit(SceneryDebris.Kind.SLAB, ctr + off, vel, Vector3(_unit(h + "r") - 0.5, 0.3, _unit(h + "s") - 0.5) * 3.0,
 					minf(fp.x, fp.y) * float(hc["slab_size_frac"]), float(dc["slab_life_s"]), ViewUtil.color(dc["slab_color"])))
 	a.mark(swap * dur, func() -> void:
-		holder.visible = true   # the gable ruin stands; the dust hides the swap
+		holder.visible = true   # the gable ruin rises while the dust hides the body going
+		_dust(&"house", at, 0.8))
+	a.mark(swap * dur + float(hc["puppet_hide_delay_s"]), func() -> void:
 		for i in mis.size():
 			if kinds[i] == 0:
-				mis[i].visible = false
-		_dust(&"house", at, 0.8))
+				mis[i].visible = false)
 	_start(a)
 
 

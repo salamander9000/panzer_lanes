@@ -300,11 +300,11 @@ stays open in its middle.
 
 ### As built round 3: view (2026-12-15, coder B)
 
-Files: `game/view/scenery_view.gd` (animations), `scenery_anim.gd` (timeline + curves), `scenery_debris.gd` (bounded pool), `world_kit_view.gd` (keep / restore hide), `kit_plan.gd`
+Files: `game/view/scenery_view.gd` (animations), `scenery_anim.gd` (timeline + curves), `scenery_debris.gd` (bounded transient pool), `settled_pool.gd` (permanent stumps and lying trees), `world_kit_view.gd` (keep / restore hide), `kit_plan.gd`
 (tree draw data, backdrop forests), `map_view.gd`, `fx_view.gd` (bounded dust, ram shake), `fog_view.gd` + `fog_shape_cache.gd`, `game/ui/minimap.gd`, `game/ui/preview_cull.gd`,
 `tank_view.gd` + `tank_motion.gd` (kick, rumble, dozer blade), `game/audio/scenery_audio.gd` + `duel_audio.gd`, `game/duel/duel.gd` (glue); data `world.json map.scenery.anim`,
 `effects.json` (`scenery_break.*`, `scenery_budget`, `shake.scenery_*`), `audio.json` (`scenery_*` cues, `scenery`), `models.json` (`motion.kick_* / rumble_*`, `dozer_blade`); tools
-`tools/scenery_anim_look.gd`; tests `tests/unit/test_scenery_anim.gd` (44).
+`tools/scenery_anim_look.gd`; tests `tests/unit/test_scenery_anim.gd` (50).
 
 - **Play or settle.** `SceneryView.break_obstacle(d, animate)` plays the break when `anim_enabled` (the duel sets it from `anim.enabled`), the pool has room (`anim.max_active` 24, a wall or house may use `reserve_big` 6 more) and
   `anim_gate(pos)` says the spot is on screen **and** seen (the duel: camera frustum + 6 m margin, `SightView.point_seen`). Otherwise (offscreen, fog, over budget, `--break-scenery`, a
@@ -315,11 +315,16 @@ Files: `game/view/scenery_view.gd` (animations), `scenery_anim.gd` (timeline + c
   snapped stump and splinters; the crown flattens (`squash`) and each part is lowered onto the ground over the last part of the fall; leaves burst from the crown at the landing, a few
   shake loose from a ram at once. A **small tree** (`crush == tree_small` or scale < `shrub.scale_below`) bends flat in 0.45 s. Partial damage (`scenery_damaged`): the drawn tree is
   hidden (`WorldKitView.hide_obstacle(id, keep)`), a stand-in shakes and leans a few degrees (damped sine, 0.7 s), then `restore_obstacle` shows the tree again; a break during a shake
-  cancels it. `settled_trees_max` (700) frees the oldest lying tree **not in sight** in a long match (the stump stays).
+  cancels it.
+- **Settled trees and stumps = `SettledPool`** (`settled_pool.gd`). A falling tree is stand-in nodes (`Puppets/Fall_<id>`) only while it falls; at the landing (or at once for a break that is
+  not played) every part is **one slot** of a MultiMesh chunk keyed by (prop|part, 120 m cell) and the nodes are freed; the stump is two slots (`stump`, `stump_cut`) from the first frame.
+  A chunk holds 32, 64, 128, then 256 slots (a new one when the last is full), `visible_instance_count` hides the unused ones, `custom_aabb` is the cell's box; adding is O(1) (one
+  `set_instance_transform`), a CPU copy of each transform is kept (a headless run cannot read a MultiMesh back; tests use `entries()` / `transforms_of`). **No cap**: settled trees are
+  bounded by the map's tree count (a few thousand; memory about 200 bytes each), so no old fallen tree ever vanishes. The kit-off greybox tree still lies in its own nodes (stump in the pool).
 - **Fences** tip their tiles (staggered, `tip_deg`, squash) while planks fly; **walls** collapse tile by tile (tilt toward the hit, slide, sink into the `*_broken` rubble tile that is there
   from the first frame), chunks fly, dust at both ends of a long span; **houses / barns**: the intact body is a stand-in, the settled gable ruin is hidden until `swap_frac` (0.5) while
   three dust plumes rise; parts named `roof*` cave in (drop + tilt about the ridge axis), parts named `beam*` fold down about their foot toward the middle, every other part sinks and
-  squashes into the ruin; **a glb without named parts** (every `vk_` house today) takes the generic path plus `slabs` roof pieces falling in. Greybox (kit off) settles at once.
+  squashes into the ruin (`swap_frac` 0.4: the settled ruin then **rises** from `ruin_rise_from` 0.5 to full height over `ruin_rise_s` while the squashed body is hidden 0.15 s later, under the plumes, so there is no pop); **a glb without named parts** (every `vk_` house today) takes the generic path plus `slabs` roof pieces falling in. Greybox (kit off) settles at once.
 - **Pools.** `SceneryDebris`: one MultiMesh per piece kind (planks, chunks, leaves, slabs), fixed capacity (`max_debris` 96, a quarter of it slabs, `max_leaves` 160), three draw calls in all,
   an emit on a full pool is refused, life capped by `debris.max_life_s` (2.8 s), pieces bounce, rest, then sink; never a collider. FxView dust is budgeted too (`scenery_budget`:
   10 bursts / s, 14 alive). 30 trees in one tick: 24 animate, the rest settle at once (test).

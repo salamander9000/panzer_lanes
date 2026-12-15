@@ -58,6 +58,20 @@ func _meshes(n: Node) -> Array[MeshInstance3D]:
 	return out
 
 
+## The lying-tree entries `{piece, mesh, xf}` of the settled pool (everything but the stumps).
+func _lying(mv: MapView) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for e in mv.scenery.settled().entries():
+		if not String(e["piece"]).begins_with("stump"):
+			out.append(e)
+	return out
+
+
+func _puppet_meshes(mv: MapView, id: String) -> Array[MeshInstance3D]:
+	var root := mv.scenery.get_node_or_null("Puppets/Fall_" + id)
+	return _meshes(root) if root != null else ([] as Array[MeshInstance3D])
+
+
 func _break(mv: MapView, id: String, extra: Dictionary = {}) -> void:
 	var d := {"id": id, "dir_deg": 90.0, "cause": "ram", "pos": [0.0, 0.0]}
 	d.merge(extra, true)
@@ -187,26 +201,74 @@ func test_a_ram_tree_falls_over_time_and_settles_like_the_instant_path() -> void
 	var a := sv.anim_of("t0")
 	assert_not_null(a)
 	assert_eq(a.kind, &"tree")
-	var holder := sv.holder_of("t0")
-	var parts := _meshes(holder).filter(func(m: MeshInstance3D) -> bool: return m.mesh is ArrayMesh)
-	assert_gt(parts.size(), 0)
-	var trunk_up_start: Vector3 = (parts[0] as MeshInstance3D).transform.basis.y.normalized()
-	assert_gt(trunk_up_start.y, 0.99, "at the start the tree still stands")
+	var parts := _puppet_meshes(mv, "t0")
+	assert_gt(parts.size(), 0, "the falling tree is made of stand-in nodes")
+	assert_eq(_lying(mv).size(), 0, "nothing of it is in the pool yet")
+	var up_start: Vector3 = parts[0].transform.basis.y.normalized()
+	assert_gt(up_start.y, 0.99, "at the start the tree still stands")
 	sv.advance(a.duration * 0.5)
-	var mid: Vector3 = (parts[0] as MeshInstance3D).transform.basis.y.normalized()
+	var mid: Vector3 = parts[0].transform.basis.y.normalized()
 	assert_lt(mid.y, 0.99, "it is falling")
 	assert_gt(mid.y, 0.2, "but not down yet at half the time (ease-in)")
 	sv.advance(a.duration)
 	assert_eq(sv.active_animations(), 0, "settled")
-	var end: Vector3 = (parts[0] as MeshInstance3D).transform.basis.y.normalized()
-	assert_lt(absf(end.y), 0.05, "lying")
+	var lying := _lying(mv)
+	assert_eq(lying.size(), parts.size(), "handed over to the pool: one slot per part")
+	for e in lying:
+		assert_lt(absf((e["xf"] as Transform3D).basis.y.normalized().y), 0.05, "lying")
 	# the instant path ends in the same pose
 	var mv2 := _view()
 	mv2.on_scenery_broken({"id": "t0", "dir_deg": 90.0, "cause": "ram", "pos": [0.0, 0.0]}, false)
-	var inst := _meshes(mv2.scenery.holder_of("t0")).filter(func(m: MeshInstance3D) -> bool: return m.mesh is ArrayMesh)
-	assert_eq(inst.size(), parts.size())
-	for i in parts.size():
-		assert_true((parts[i] as MeshInstance3D).transform.is_equal_approx((inst[i] as MeshInstance3D).transform), "part %d settles where the instant path puts it" % i)
+	var inst := _lying(mv2)
+	assert_eq(inst.size(), lying.size())
+	for i in lying.size():
+		assert_true((lying[i]["xf"] as Transform3D).is_equal_approx(inst[i]["xf"]), "part %d settles where the instant path puts it" % i)
+
+
+func test_a_falling_tree_hands_over_to_one_pool_slot_per_part_and_frees_its_nodes() -> void:
+	var mv := _view()
+	var sv := mv.scenery
+	var pool := sv.settled()
+	_break(mv, "t0")
+	var stumps := pool.count
+	assert_eq(stumps, 2, "the stump (body + cut) is in the pool from the first frame")
+	sv.advance(sv.anim_of("t0").duration * 0.9)
+	assert_eq(pool.count, stumps, "no lying tree in the pool while it falls")
+	var root := sv.get_node("Puppets/Fall_t0")
+	sv.advance(2.0)
+	assert_eq(pool.count, stumps + 2, "trunk + canopy: one slot each")
+	assert_true(root.is_queued_for_deletion(), "the stand-in nodes are freed")
+	assert_eq(mv.hidden_instances, 2, "and the intact tree stays hidden")
+
+
+func test_two_thousand_settled_trees_cost_a_slot_each_and_a_bounded_number_of_nodes() -> void:
+	var n := 2000
+	var d := _dict(0)
+	d["bounds"] = {"min": [-300, -300], "max": [300, 300]}
+	for i in n:
+		(d["obstacles"] as Array).append(_tree("s%d" % i, -280.0 + float(i % 100) * 5.6, -280.0 + float(i / 100) * 5.6, {"prop": ["tree_oak", "tree_pine", "tree_poplar"][i % 3],
+			"scale": 0.9, "yaw_deg": float(i) * 13.0, "crush": "tree_large"}))
+	var mv := _view(0, _world, d)
+	var sv := mv.scenery
+	var pool := sv.settled()
+	var nodes_before := pool.get_child_count()
+	var first := 0
+	var last := 0
+	for i in n:
+		var t0 := Time.get_ticks_usec()
+		mv.on_scenery_broken({"id": "s%d" % i, "dir_deg": float(i) * 7.0, "cause": "ram", "pos": [0.0, 0.0]}, false)
+		var dt := Time.get_ticks_usec() - t0
+		if i < n / 4:
+			first += dt
+		elif i >= n - n / 4:
+			last += dt
+	assert_eq(sv.broken_count, n)
+	assert_eq(pool.count, n * 4, "stump (2) + trunk + canopy for every tree, one slot each, nothing capped")
+	assert_eq(sv.active_animations(), 0)
+	assert_eq(_lying(mv).size(), n * 2)
+	var nodes := pool.get_child_count() - nodes_before
+	assert_lt(nodes, 400, "a few hundred MultiMesh chunks, not thousands of nodes (%d)" % nodes)
+	assert_lt(float(last) / maxf(float(first), 1.0), 6.0, "the last break costs about what the first did (%d vs %d us)" % [last, first])
 
 
 func test_the_break_hides_the_intact_tree_at_once_and_animation_adds_no_hidden_instances() -> void:
@@ -236,9 +298,9 @@ func test_a_shell_snap_leaves_a_taller_stump() -> void:
 	var mv := _view(2)
 	_break(mv, "t0", {"cause": "ram"})
 	_break(mv, "t1", {"cause": "shell"})
-	var stump0 := _meshes(mv.scenery.holder_of("t0"))[0].scale.y
-	var stump1 := _meshes(mv.scenery.holder_of("t1"))[0].scale.y
-	assert_gt(stump1, stump0 * 1.5, "snapped high up")
+	var stumps := mv.scenery.settled().transforms_of("stump")
+	assert_eq(stumps.size(), 2)
+	assert_gt(stumps[1].basis.y.length(), stumps[0].basis.y.length() * 1.5, "snapped high up")
 
 
 func test_leaves_burst_when_the_crown_lands_and_stay_bounded() -> void:
@@ -302,8 +364,10 @@ func test_unseen_break_takes_the_end_state_at_once() -> void:
 	assert_eq(asked.size(), 1)
 	assert_eq(sv.stats["unseen"], 1)
 	assert_eq(sv.debris().active_count, 0, "and no debris")
-	var lying := _meshes(sv.holder_of("t0")).filter(func(m: MeshInstance3D) -> bool: return m.mesh is ArrayMesh)
-	assert_lt(absf((lying[0] as MeshInstance3D).transform.basis.y.normalized().y), 0.05, "settled")
+	assert_null(sv.get_node_or_null("Puppets/Fall_t0"), "no stand-in either")
+	var lying := _lying(mv)
+	assert_gt(lying.size(), 0)
+	assert_lt(absf((lying[0]["xf"] as Transform3D).basis.y.normalized().y), 0.05, "settled")
 
 
 func test_a_look_shot_or_a_view_without_anim_enabled_settles_at_once() -> void:
@@ -480,13 +544,16 @@ func test_greybox_without_the_kit_breaks_without_animation_errors() -> void:
 
 func test_the_same_break_animates_the_same_every_time() -> void:
 	var poses: Array = []
+	var finals: Array = []
 	for run in 2:
 		var mv := _view()
 		_break(mv, "t0")
 		mv.scenery.advance(0.8)
-		var m := _meshes(mv.scenery.holder_of("t0")).filter(func(x: MeshInstance3D) -> bool: return x.mesh is ArrayMesh)
-		poses.append((m[0] as MeshInstance3D).transform)
+		poses.append(_puppet_meshes(mv, "t0")[0].transform)
+		mv.scenery.advance(3.0)
+		finals.append(_lying(mv)[0]["xf"])
 	assert_eq(poses[0], poses[1])
+	assert_eq(finals[0], finals[1])
 
 
 # --- trees from the map's own data -----------------------------------------------------------------------------------------------------
