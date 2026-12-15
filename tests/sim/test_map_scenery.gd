@@ -78,7 +78,7 @@ func test_breakable_walls_are_single_spans_of_at_least_6_2_m() -> void:
 				assert_gte(longest, 6.5 - 0.01, "%s: village wall span 6.5-8 m" % o["id"])
 				assert_lte(longest, 8.0 + 0.01, "%s: village wall span 6.5-8 m" % o["id"])
 	assert_gt(n, 3, "walls are breakable")
-	assert_gte(village_walls, 0, "village wall spans (if any) are breakable")
+	assert_gte(village_walls, 8, "both villages have breakable wall spans of 6.5-8 m")
 
 
 func test_breakable_houses_keep_the_remnant_inside_and_a_drive_strip_of_6_2_m() -> void:
@@ -164,6 +164,7 @@ func test_two_villages_with_buildings_fences_and_different_layouts() -> void:
 			assert_ne(look, "ruin", "%s: no ruin boxes dressed up as churches or chapels (David 2026-12-14)" % o["id"])
 		assert_between(buildings, 7, 16, "village %s has 7-16 buildings (houses, barns, sheds)" % tag)
 		centres[tag] = sum / float(maxi(1, buildings))
+		assert_gte(walls, 4, "village %s has at least 4 breakable high wall spans (court / garden walls)" % tag)
 		if tag == "n":
 			assert_gte(fences, 2, "the street village has fence runs closing the frontage gaps")
 			assert_gte(buildings, 10, "the street village has terraces on both sides of the main street")

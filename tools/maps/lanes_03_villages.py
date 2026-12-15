@@ -415,6 +415,7 @@ class Plan:
 		self.entries = []  # dict(id, side, point, dir, width)
 		self.routes = []  # dict(id, pts (control points of the drive line), width)
 		self.centre = (0.0, -128.0)  # the middle of the village (the square / the fork): the old checks drive to it
+		self.posts = []
 		self.dressing = []  # (prop, c, heading): decoration the view adds (wells, carts, troughs, woodpiles); never a collider
 		self.n = 0
 
@@ -501,6 +502,53 @@ class Plan:
 			self.runs.append(dict(id="%s_%d" % (prefix, k + 1), role=role, kind=kind, c=c, size=(round(ln, 1), r.get("t", WALL_T)), h=norm_deg(direction - 90.0), height_m=r["h"]))
 			s_ += ln + 0.2
 		return n
+
+	def wall_fit(self, prefix, p0, p1, end_gap=0.3, gate=None, role="wall"):
+		"""A breakable high wall (spans of 6.5-8 m, 0.2 m joints) from p0 to p1, stopping `end_gap` m short at both ends (it ends on a house / barn face or corner). `gate` = (w0, w1)
+		distances from p0 that the opening must cover (a barn's drive strip): the smallest opening >= 7.2 m (tank gate) that leaves fitting spans on both sides is used. Returns the
+		number of spans (0 = no fit)."""
+		r = ROLES[role]
+		L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+		d = ((p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L)
+		a, b = end_gap, L - end_gap
+
+		def fit(l):
+			if l < 0.3:
+				return []
+			for n in range(1, 8):
+				ln = (l - 0.2 * (n - 1)) / n
+				if WALL_LEN[0] <= ln <= WALL_LEN[1]:
+					return [ln] * n
+			return None
+		segs = None
+		if gate is None:
+			f = fit(b - a)
+			segs = [(a, f)] if f else None
+		else:
+			best = None
+			g0 = a
+			while g0 <= gate[0] + 1e-6:
+				g1 = max(gate[1], g0 + 7.2)
+				while g1 <= b + 1e-6:
+					f0, f1 = fit(g0 - a), fit(b - g1)
+					if f0 is not None and f1 is not None and f0 and f1 and (best is None or g1 - g0 < best[0]):
+						best = (g1 - g0, g0, g1, f0, f1)
+					g1 += 0.1
+				g0 += 0.1
+			if best:
+				segs = [(a, best[3]), (best[2], best[4])]
+		if not segs:
+			return 0
+		direction = compass(d[0], d[1])
+		k = 0
+		for start, lens in segs:
+			s_ = start
+			for ln in lens:
+				k += 1
+				c = (p0[0] + d[0] * (s_ + ln / 2.0), p0[1] + d[1] * (s_ + ln / 2.0))
+				self.runs.append(dict(id="%s_%d" % (prefix, k), role=role, kind="wall", c=c, size=(round(ln, 1), r.get("t", WALL_T)), h=norm_deg(direction - 90.0), height_m=r["h"]))
+				s_ += ln + 0.2
+		return k
 
 	def corner_near(self, pid, target):
 		"""The corner of building `pid` nearest to `target` (frame coordinates)."""
@@ -649,6 +697,10 @@ class Plan:
 	def tree(self, x, z):
 		self.trees.append((x, z))
 
+	def post(self, c, h=0.0):
+		"""A pair of gateposts (decoration) closing a wall end: `c` = centre on the wall's end line, `h` = compass-90 heading of the wall."""
+		self.posts.append(("vk_gateposts_stone", c, h))
+
 	def prop(self, prop, c, h=0.0):
 		"""A decorative kit prop (no collider). `c` = a centre or a list of candidate centres (the first free one is used)."""
 		self.dressing.append((prop, c, h))
@@ -712,17 +764,23 @@ def layout_north():
 	# --- the square: inn at the head, a house either side with its door to the square, the well at the edge ---
 	p.piece("inn", "inn", (0.0, -154.0), 180.0, rem=1)
 	p.piece("sq_w", "cottage", (-21.2, -143.0), 90.0)
-	p.piece("sq_e", "farmhouse", (22.5, -143.5), 270.0)
+	p.piece("sq_e", "farmhouse", (21.5, -143.5), 270.0)
 	p.prop("vk_well", (-11.0, -150.0))
 	# --- terraces north of the main street (doors south), west and east of the square; south of it, west and east of the rue_sud ---
 	p.row("tn_w", "main", 30.0, -1, 8.5, ["timber"])
 	p.row("tn_e", "main", 116.0, -1, 8.5, ["timber"])
 	p.row("ts_w", "main", 39.7, 1, 8.5, ["cottage", "cottage"])
 	p.row("ts_e", "main", 99.0, 1, 8.5, ["timber", "cottage"])
+	# --- breakable high walls: plot walls from a house back face to its barn, garden walls between the square houses and the inn ---
+	p.wall_fit("wall_pw", (-36.5, -145.3), (-36.5, -153.3), 0.3)
+	p.post((-36.5, -153.9), 90.0)
+	p.wall_fit("wall_pe", (36.9, -145.2), (36.9, -153.2), 0.3)
+	p.post((36.9, -154.1), 90.0)
+	p.wall_fit("wall_sw", (-17.1, -149.5), (-7.5, -149.5), 0.8)
+	p.wall_fit("wall_se", (16.9, -150.8), (7.5, -150.8), 0.7)
 	# --- farm buildings behind the terraces (barn on the back of each plot, a lean-to against it) ---
-	p.piece("tn_w_barn", "barn_timber", (-50.0, -157.5), 180.0)
-	p.piece("tn_e_barn", "barn", (50.0, -159.2), 180.0)
-	p.piece("tn_e_shed", "lean_to", (37.6, -160.0), 180.0)
+	p.piece("tn_w_barn", "barn_timber", (-51.2, -157.5), 180.0)
+	p.piece("tn_e_barn", "barn_timber", (51.5, -159.2), 180.0)
 	# --- the back plots: straight fences from house corner to barn corner, closed on the sides ---
 	pf = "fence_paling"
 	nb = p.corner_near("tn_w_barn", (-64.0, -150.0))
@@ -784,17 +842,16 @@ def layout_south():
 	p.prop("vk_well", (-31.0, -148.5))
 	p.decal("green", "garden", (-30.0, -147.0), (20.0, 14.0), 0.0)
 	# --- Farm 1 (south of the bend): barn on the south, house on the east, lean-to on the west; hedge to the lane with a gate ---
-	p.piece("f1_barn", "barn_ht", (-24.0, -108.5), 0.0)
+	p.piece("f1_barn", "barn_ht", (-22.5, -108.5), 0.0)
 	p.piece("f1_house", "farmhouse", (-2.0, -112.8), 270.0)
-	p.piece("f1_shed", "lean_to", (-34.0, -116.0), 90.0)
+	p.piece("f1_shed", "lean_to", (-32.2, -116.0), 90.0)
 	p.decal("f1_court", "yard", (-20.0, -118.0), (30.0, 16.0), 0.0)
-	p.run("hedge", "hedge_f1_n", (-36.0, -121.6), 90.0, [5.4, ("gap", 11.6), 12.0])
+	p.run("wall", "wall_f1", (-33.9, -120.8), 90.0, [6.5, ("gap", 12.6), 7.9])
 	# --- Farm 2 (east of the north-east branch): house on the north, barn on the east, lean-to on the south, hedge + gate to the road ---
 	p.piece("f2_house", "timber", (59.2, -160.0), 180.0)
 	p.piece("f2_barn", "barn_timber", (65.0, -139.5), 270.0)
 	p.decal("f2_court", "yard", (58.0, -146.0), (16.0, 28.0), 0.0)
-	p.run("hedge", "hedge_f2_w", (51.8, -163.0), 180.0, [16.8, ("gap", 11.0)])
-	p.link("hedge", "hedge_f2_s", (53.2, -132.4), (59.8, -132.6), end_gap=0.2)
+	p.run("wall", "wall_f2", (52.4, -162.7), 180.0, [6.5, 8.0, ("gap", 10.6), 6.6])
 	# --- cottages front the lane on its north side, a hedged orchard behind the bend, plot hedge beside the fork farm ---
 	p.piece("f2_shed", "outbuilding", (68.5, -160.0), 180.0)
 	p.rect_hedge("hedge_fw", -77.5, -158.0, -62.0, -143.0, gates={"e": [(4.0, 8.0)]})
@@ -1027,7 +1084,7 @@ def realise(tag):
 	ent = [dict(id=e["id"], side=e["side"], point=list(_wpt(tag, e["point"])), dir_deg=gm.r1((e["dir"] + (180.0 if LAYOUTS[tag] else 0.0)) % 360.0), width_m=e["width"]) for e in plan.entries]
 	streets = [dict(id=s["id"], kind=s["kind"], width_m=s["width"], clear_m=STREET_REQ[s["kind"]], points=[list(_wpt(tag, q)) for q in s["line"]]) for s in plan.streets]
 	routes = [dict(id=r["id"], kind="village", **{"pass": r["pass_"]}, width_m=r["width"], points=[list(_wpt(tag, q)) for q in fillet(r["pts"], ROUTE_R, 2.0)]) for r in plan.routes]
-	dressing = [dict(id="vil_%s_dr_%d" % (tag, k + 1), prop=pr, center=list(_wpt(tag, c)), heading_deg=gm.r1(th(tag, h)), size=list(KIT[pr]["footprint_m"]) if pr in KIT else None) for k, (pr, c, h) in enumerate(_resolve_dressing(plan, {o["id"]: o for o in obs}, tag))]
+	dressing = [dict(id="vil_%s_dr_%d" % (tag, k + 1), prop=pr, center=list(_wpt(tag, c)), heading_deg=gm.r1(th(tag, h)), size=list(KIT[pr]["footprint_m"]) if pr in KIT else None) for k, (pr, c, h) in enumerate(_resolve_dressing(plan, {o["id"]: o for o in obs}, tag) + list(plan.posts))]
 	info.update(trees_spec=trees, entries=ent, streets=streets, drive_routes=routes, dressing=dressing)
 	return dict(obstacles=obs, grounds=gr, info=info)
 
@@ -1326,7 +1383,7 @@ def checks(m, tags=("n", "s")):
 			sz = dr.get("size") or (2.0, 2.0)
 			dp = gm.box_poly(q, (sz[0], max(sz[1], 1.0)) if dr["prop"] != "vk_gateposts_stone" else (2.0, 2.0), math.radians(0) + 0.0 if False else dr["heading_deg"])
 			for oid, p2 in others:
-				if oid.startswith(pre) and gm.poly_dist(dp, p2) < 0.3:
+				if oid.startswith(pre) and dr["prop"] != "vk_gateposts_stone" and gm.poly_dist(dp, p2) < 0.3:
 					errs.append("village %s: %s at (%.0f, %.0f) is inside / against %s" % (tag, dr["prop"], q[0], q[1], oid))
 			for o in mine:
 				if o.get("breakable", {}).get("kind") == "house":
