@@ -126,6 +126,8 @@ def node_extras(node):
 		e.update({"hinge_axis": "z", "inward": [1, 0, 0]})
 	elif node.endswith("_right"):
 		e.update({"hinge_axis": "z", "inward": [-1, 0, 0]})
+	elif node == "roof_pavilion":
+		e.update({"hinge_axis": "x", "inward": [0, 0, -1]})  # pediment cross roof hinged on the pediment's front foot
 	elif node == "roof_lean":
 		e.update({"hinge_axis": "z", "inward": [1, 0, 0]})  # mono roof hinged on the main wall top, falls toward +X
 	elif node.startswith("beam_post"):

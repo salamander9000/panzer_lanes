@@ -323,8 +323,12 @@ def town_hall(spec, p):
 	pa = p["pediment_h"]
 	yback = yf + (pa + 0.4) / kk
 	prof = [(-ax - 0.1, eave - 0.05), (ax + 0.1, eave - 0.05), (0.0, eave + pa)]
-	m.prism(prof, (0, ya - 0.08, 0), (1, 0, 0), (0, 0, 1), (0, yback - ya + 0.08, 0), R["wall"], cap0=R["wall"],
+	old_t = m.tag("roof_pavilion")  # the pediment's cross roof: falls with the main roof
+	m.prism(prof, (0, ya - 0.08, 0), (1, 0, 0), (0, 0, 1), (0, yback - ya + 0.08, 0), R["wall"], cap0=None,
 			cap1=None, edge_surfs=[R["wall"], R["roof"], R["roof"]])
+	m.pivots["roof_pavilion"] = (0.0, ya - 0.08, eave - 0.05)
+	m.tag(old_t)
+	m.face([(x, ya - 0.08, z) for x, z in prof], R["wall"])  # the pediment's stone front stays (Body)
 	for sg in (-1, 1):  # raking coping on the pediment's front edges
 		a = (sg * (ax + 0.18), ya - 0.16, eave - 0.06)
 		b = (0.0, ya - 0.16, eave + pa + 0.1)

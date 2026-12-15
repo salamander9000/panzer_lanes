@@ -136,7 +136,7 @@ def church_plan(p):
 	return tw, nv, ch
 
 
-def church_ground(m, p, R, c, x_lo, x_hi, seed, skip_tower=False):
+def church_ground(m, p, R, c, x_lo, x_hi, seed, skip_tower=False, floor_from=None):
 	"""Low ground of a church ruin between x_lo and x_hi (the free side): floors (nave, chancel, apse, tower), broken
 	footings of every wall line in that range, buttress stubs, ash, low mounds and the debris recipe."""
 	tw, nv, ch = church_plan(p)
@@ -148,21 +148,21 @@ def church_ground(m, p, R, c, x_lo, x_hi, seed, skip_tower=False):
 	ax, ahw = ch["apse_x"], ch["apse_hw"]
 	floor = R[c.get("floor", "floor")] if c.get("floor", "floor") in R else c["floor"]
 	fl = []
-	a0 = max(x_lo, nx0 + nt)
-	a1 = min(x_hi, nx1)
+	a0 = max(x_lo if floor_from is None else floor_from, nx0 + nt)
+	a1 = min(x_hi, nx1 + 0.2)
 	if a1 - a0 > 0.5:
-		fl.append([(a0, -nh + nt), (a1, -nh + nt), (a1, nh - nt), (a0, nh - nt)])
-	a0 = max(x_lo, cx0 - 0.2)
-	a1 = min(x_hi, cx1)
+		fl.append(([(a0, -nh + nt), (a1, -nh + nt), (a1, nh - nt), (a0, nh - nt)], 0.02))
+	a0 = max(x_lo, cx0 - 0.9)  # overlaps the nave floor (a step higher): no gap at the chancel arch
+	a1 = min(x_hi, cx1 + 0.4)
 	if a1 - a0 > 0.5:
-		fl.append([(a0, -chw + ct), (a1, -chw + ct), (a1, chw - ct), (a0, chw - ct)])
+		fl.append(([(a0, -chw + ct), (a1, -chw + ct), (a1, chw - ct), (a0, chw - ct)], 0.028))
 	if x_hi > cx1 + 0.5:
-		fl.append([(cx1, -chw + ct), (ax - ct, -ahw + 0.3), (ax - ct, ahw - 0.3), (cx1, chw - ct)])
+		fl.append(([(cx1 - 0.3, -chw + ct), (ax - ct, -ahw + 0.3), (ax - ct, ahw - 0.3), (cx1 - 0.3, chw - ct)], 0.036))
 	if not skip_tower and x_lo < tw["x1"] - 0.5:
-		fl.append([(tw["x0"] + 0.9, -tw["hw"] + 0.9), (tw["x1"] - 0.9, -tw["hw"] + 0.9), (tw["x1"] - 0.9, tw["hw"] - 0.9),
-				   (tw["x0"] + 0.9, tw["hw"] - 0.9)])
-	for poly in fl:
-		ragged(m, poly, 0.02, floor, Rf)
+		fl.append(([(tw["x0"] + 0.9, -tw["hw"] + 0.9), (tw["x1"] - 0.9, -tw["hw"] + 0.9), (tw["x1"] - 0.9, tw["hw"] - 0.9),
+					(tw["x0"] + 0.9, tw["hw"] - 0.9)], 0.02))
+	for poly, z in fl:
+		ragged(m, poly, z, floor, Rf)
 	# footings (clipped to x_lo .. x_hi)
 	sd = seed + 40
 	lines = []  # (a, b, thickness, outward normal)
@@ -313,7 +313,7 @@ def church_xn(spec, p, R):
 	for (a, b) in c["rafters"]:
 		V.beam(m, tuple(a), tuple(b), (0.2, 0.2), R["char"])
 	# ---- the rest
-	church_ground(m, p, R, c, xr1 + 0.1, fx / 2 - 0.15, sd + 100, skip_tower=True)
+	church_ground(m, p, R, c, xr1 + 0.1, fx / 2 - 0.15, sd + 100, skip_tower=True, floor_from=nx0 + 1.0)
 	return m
 
 

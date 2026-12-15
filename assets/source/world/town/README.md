@@ -45,6 +45,7 @@ house cannot keep a 3 m remnant and a 7.7 m strip.
 |---|---|---|
 | `roof_front`, `roof_back` | gable / hip slopes facing +Z / -Z (dormers included) | the slope's eave line, centred along it |
 | `roof_left`, `roof_right` | hip ends (town hall) | the hip's eave line |
+| `roof_pavilion` | the town hall's cross roof over the pediment (the pediment's stone front stays in `Body`) | the pediment's front foot at eave height (`hinge_axis x`) |
 | `roof_nave_front/back`, `roof_chancel_front/back` | the church's two roofs | eave lines |
 | `roof_apse` | the church apse's three-sided roof | its apex foot (centre of the chancel end, eave height) |
 | `roof_spire` | the church spire with its broaches and cross | base centre on the tower top (18 m) |

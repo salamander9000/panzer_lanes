@@ -33,4 +33,13 @@ broken xn / xp, game camera), `21-25_<id>_broken` (remnant boxes and drive strip
 
 ## Critique log
 
-- Round 1: built, baked, rendered; critic pending.
+- **Round 1 critic** (fix round): the town hall's cross roof over the pediment stayed when the roof nodes were hidden
+  and the trusses ran into it (S3); a bright blue flag scrap on the town hall ruin floor read as a team mark (S4);
+  cheap ones: a gap in the church ruin floor between nave and chancel, a loose rubble lump at the tower's south foot.
+- **Round 2 changes**: the pediment's cross roof is its own node `roof_pavilion` (hinged on the pediment's front foot,
+  `hinge_axis x`), its stone front stays in `Body`; the hall's trusses moved out of the avant-corps width
+  (x = +-3.0 / +-3.8); the flag scrap became two grey-blue shutter boards; the church ruin floors overlap (nave, chancel
+  a step higher, apse; the xn floor now reaches the west wings); the tower-foot heaps sit against the tower walls.
+  Sheets 11, 12, 21, 22, 31 refreshed.
+- **Left for David** (taste): the spire broaches (read as separate spikes), church ruin debris density, shop B's
+  pantile tint, the plain workshop, the uniform slate roofs.
