@@ -655,7 +655,7 @@
   "flank_exits": 2,
   "breakable": {
    "trees": 271,
-   "walls": 2,
+   "walls": 11,
    "houses": 12,
    "barns": 4,
    "farm_houses_solid": 0,
@@ -829,11 +829,11 @@
     },
     "link_n_F1": {
      "width_m": 13.0,
-     "clear_half_m": 10.2
+     "clear_half_m": 9.9
     },
     "link_n_F2": {
      "width_m": 13.0,
-     "clear_half_m": 10.0
+     "clear_half_m": 10.1
     },
     "link_n_L1": {
      "width_m": 14.0,

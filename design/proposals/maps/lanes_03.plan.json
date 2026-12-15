@@ -24591,7 +24591,56 @@
      ]
     ]
    },
-   "walls": [],
+   "walls": [
+    {
+     "id": "vil_n_wall_pw_1",
+     "center": [
+      -36.5,
+      -149.3
+     ],
+     "size": [
+      7.4,
+      1.0
+     ],
+     "heading_deg": -90.0
+    },
+    {
+     "id": "vil_n_wall_pe_1",
+     "center": [
+      36.9,
+      -149.2
+     ],
+     "size": [
+      7.4,
+      1.0
+     ],
+     "heading_deg": -90.0
+    },
+    {
+     "id": "vil_n_wall_sw_1",
+     "center": [
+      -12.3,
+      -149.5
+     ],
+     "size": [
+      8.0,
+      1.0
+     ],
+     "heading_deg": 0.0
+    },
+    {
+     "id": "vil_n_wall_se_1",
+     "center": [
+      12.2,
+      -150.8
+     ],
+     "size": [
+      8.0,
+      1.0
+     ],
+     "heading_deg": -180.0
+    }
+   ],
    "houses": [
     {
      "id": "vil_n_inn",
@@ -24651,7 +24700,7 @@
      "id": "vil_n_sq_e",
      "look": "house",
      "center": [
-      22.5,
+      21.5,
       -143.5
      ],
      "size": [
@@ -24662,7 +24711,7 @@
      "remnant": [
       {
        "center": [
-        22.5,
+        21.5,
         -138.6
        ],
        "size": [
@@ -24840,7 +24889,7 @@
      "id": "vil_n_tn_w_barn",
      "look": "barn",
      "center": [
-      -50.0,
+      -51.2,
       -157.5
      ],
      "size": [
@@ -24851,7 +24900,7 @@
      "remnant": [
       {
        "center": [
-        -44.6,
+        -45.9,
         -157.5
        ],
        "size": [
@@ -24867,26 +24916,26 @@
      "id": "vil_n_tn_e_barn",
      "look": "barn",
      "center": [
-      50.0,
+      51.5,
       -159.2
      ],
      "size": [
-      16.0,
-      9.6
+      14.0,
+      8.6
      ],
      "heading_deg": 0.0,
      "remnant": [
       {
        "center": [
-        56.4,
+        56.9,
         -159.2
        ],
        "size": [
         3.0,
-        9.3
+        8.3
        ],
        "heading_deg": 0.0,
-       "height_m": 3.4
+       "height_m": 2.9
       }
      ]
     }
@@ -25295,7 +25344,68 @@
      ]
     ]
    },
-   "walls": [],
+   "walls": [
+    {
+     "id": "vil_s_wall_f1_1",
+     "center": [
+      30.6,
+      120.8
+     ],
+     "size": [
+      6.5,
+      1.0
+     ],
+     "heading_deg": 180.0
+    },
+    {
+     "id": "vil_s_wall_f1_2",
+     "center": [
+      10.6,
+      120.8
+     ],
+     "size": [
+      7.9,
+      1.0
+     ],
+     "heading_deg": 180.0
+    },
+    {
+     "id": "vil_s_wall_f2_1",
+     "center": [
+      -52.4,
+      159.4
+     ],
+     "size": [
+      6.5,
+      1.0
+     ],
+     "heading_deg": 270.0
+    },
+    {
+     "id": "vil_s_wall_f2_2",
+     "center": [
+      -52.4,
+      152.0
+     ],
+     "size": [
+      8.0,
+      1.0
+     ],
+     "heading_deg": 270.0
+    },
+    {
+     "id": "vil_s_wall_f2_3",
+     "center": [
+      -52.4,
+      133.9
+     ],
+     "size": [
+      6.6,
+      1.0
+     ],
+     "heading_deg": 270.0
+    }
+   ],
    "houses": [
     {
      "id": "vil_s_fork_farm",
@@ -25328,7 +25438,7 @@
      "id": "vil_s_f1_barn",
      "look": "barn",
      "center": [
-      24.0,
+      22.5,
       108.5
      ],
      "size": [
@@ -25339,7 +25449,7 @@
      "remnant": [
       {
        "center": [
-        29.6,
+        28.1,
         108.5
        ],
        "size": [
