@@ -2,7 +2,8 @@ extends SceneTree
 ## Headless check of the village houses (kit r2, part village_houses). Run `godot --headless --path . --import` first:
 ##   godot --headless --path . --script res://assets/source/world/village/houses/check_houses.gd [-- <id> ...]
 ## For every house of assets/source/world/village/houses/specs/houses.json (or the ids given) and its two broken glbs:
-## - nodes: exactly one Body (no TeamMarker / Wreck);
+## - nodes: exactly one Body (no TeamMarker / Wreck); intact houses also roof_* / beam_* animation nodes (extras anim /
+##   hinge_axis, root extras anim_nodes); triangles counted over all nodes;
 ## - glb root extras (raw GLB JSON): prop_id, fit stretch, footprint_m / height_m = the spec, front_axis +Z, kit
 ##   village_r2, tris; intact: broken {xn, xp}; broken: broken_of, remnant_side, remnant_box (centre, size, height = rh);
 ## - bounds: every mesh inside the nominal footprint box and between the ground and height_m (2 cm); broken: under rh,
@@ -96,12 +97,23 @@ func _check(id: String, p: Dictionary, side: String) -> void:
 		_fail(id, "expected exactly one Body, found %d" % bodies.size())
 		root.free()
 		return
-	var body := bodies[0] as Node3D
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(node.name)
+		if nm == "Body":
+			continue
+		if (nm.begins_with("roof") or nm.begins_with("beam")) and side == "":
+			var ne: Dictionary = node.get_meta("extras", {})
+			if not ne.has("anim") or not ne.has("hinge_axis"):
+				_fail(id, "node %s without anim extras: %s" % [nm, ne])
+		else:
+			_fail(id, "unexpected mesh node %s" % nm)
+	if side == "" and (ex.get("anim_nodes", []) as Array).is_empty():
+		_fail(id, "extras.anim_nodes empty")
 	var tris := 0
 	var aabb := AABB()
 	var first := true
 	var z_out := 0.0
-	var stack: Array[Node] = [body]
+	var stack: Array[Node] = [root]  # Body and its roof_* / beam_* siblings: triangles counted over all
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
 		stack.append_array(cur.get_children())

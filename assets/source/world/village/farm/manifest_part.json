@@ -48,7 +48,79 @@
         "xn": 1661,
         "xp": 1661
       },
-      "tris": 1715,
+      "anim_nodes": {
+        "roof_front": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            -1
+          ],
+          "pivot": [
+            0.0,
+            3.7467,
+            5.0
+          ],
+          "tris": 151
+        },
+        "roof_back": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            1
+          ],
+          "pivot": [
+            0.0,
+            3.7467,
+            -5.0
+          ],
+          "tris": 144
+        },
+        "beam_0": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            -6.7,
+            4.1,
+            4.1
+          ],
+          "tris": 44
+        },
+        "beam_1": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            -2.2333,
+            4.1,
+            4.1
+          ],
+          "tris": 44
+        },
+        "beam_2": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            2.2333,
+            4.1,
+            4.1
+          ],
+          "tris": 44
+        },
+        "beam_3": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            6.7,
+            4.1,
+            4.1
+          ],
+          "tris": 44
+        }
+      },
+      "tris": 1927,
       "look_suggested": "look 'barn' variant (with vk_barn_stone / vk_barn_timber / vk_barn_halftimber)",
       "kit_props_entry": {
         "fair": true,
@@ -103,7 +175,79 @@
         "xn": 1478,
         "xp": 1478
       },
-      "tris": 1022,
+      "anim_nodes": {
+        "roof_front": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            -1
+          ],
+          "pivot": [
+            0.0,
+            2.6702,
+            4.5
+          ],
+          "tris": 267
+        },
+        "roof_back": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            1
+          ],
+          "pivot": [
+            0.0,
+            2.6702,
+            -4.5
+          ],
+          "tris": 216
+        },
+        "beam_0": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            -5.7,
+            3.3,
+            3.4
+          ],
+          "tris": 44
+        },
+        "beam_1": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            -1.9,
+            3.3,
+            3.4
+          ],
+          "tris": 44
+        },
+        "beam_2": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            1.9,
+            3.3,
+            3.4
+          ],
+          "tris": 44
+        },
+        "beam_3": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            5.7,
+            3.3,
+            3.4
+          ],
+          "tris": 44
+        }
+      },
+      "tris": 1278,
       "look_suggested": "look 'barn' variant (with vk_barn_stone / vk_barn_timber / vk_barn_halftimber)",
       "kit_props_entry": {
         "fair": true,
@@ -158,7 +302,99 @@
         "xn": 2372,
         "xp": 2372
       },
-      "tris": 1512,
+      "anim_nodes": {
+        "roof_front": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            -1
+          ],
+          "pivot": [
+            0.0,
+            2.5626,
+            4.25
+          ],
+          "tris": 15
+        },
+        "roof_back": {
+          "anim": "roof",
+          "hinge_axis": "x",
+          "inward": [
+            0,
+            0,
+            1
+          ],
+          "pivot": [
+            0.0,
+            2.5626,
+            -4.25
+          ],
+          "tris": 15
+        },
+        "roof_left": {
+          "anim": "roof",
+          "hinge_axis": "z",
+          "inward": [
+            1,
+            0,
+            0
+          ],
+          "pivot": [
+            -7.5,
+            2.5626,
+            -0.0
+          ],
+          "tris": 7
+        },
+        "roof_right": {
+          "anim": "roof",
+          "hinge_axis": "z",
+          "inward": [
+            -1,
+            0,
+            0
+          ],
+          "pivot": [
+            7.5,
+            2.5626,
+            -0.0
+          ],
+          "tris": 13
+        },
+        "beam_0": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            -4.3481,
+            2.8,
+            3.5
+          ],
+          "tris": 44
+        },
+        "beam_1": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            1.0836,
+            2.8,
+            3.5
+          ],
+          "tris": 44
+        },
+        "beam_2": {
+          "anim": "beam",
+          "hinge_axis": "x",
+          "pivot": [
+            6.5154,
+            2.8,
+            3.5
+          ],
+          "tris": 44
+        }
+      },
+      "tris": 1706,
       "look_suggested": "look 'barn' variant (with vk_barn_stone / vk_barn_timber / vk_barn_halftimber)",
       "kit_props_entry": {
         "fair": true,

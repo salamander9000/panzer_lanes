@@ -2,7 +2,8 @@ extends SceneTree
 ## Headless check of the village farm part (run `godot --headless --path . --import` first):
 ##   godot --headless --path . --script res://assets/source/world/village/farm/check_farm.gd [-- <id> ...]
 ## For every farm glb of assets/source/world/village/farm/specs/farm.json (intact + _broken_xn / _broken_xp):
-## - nodes: exactly one MeshInstance3D named Body, nothing else with a mesh;
+## - nodes: exactly one MeshInstance3D named Body; intact breakable barns also roof_* / beam_* animation nodes (with
+##   extras anim / hinge_axis, root extras anim_nodes), nothing else with a mesh; triangles counted over all nodes;
 ## - glb root extras (raw GLB JSON): prop_id = glb id, fit = stretch, footprint_m / height_m = the spec,
 ##   front_axis +Z, kit village_r2, tris; intact breakables carry broken {xn, xp} and remnant_box; broken glbs
 ##   broken_of, remnant_side, remnant_box (center / size / height_m as in the contract);
@@ -101,8 +102,21 @@ func _check(gid: String, pid: String, p: Dictionary, side: String) -> void:
 		return
 	var root := packed.instantiate() as Node3D
 	var meshes := root.find_children("*", "MeshInstance3D", true, false)
-	if meshes.size() != 1 or meshes[0].name != "Body":
+	var bodies := 0
+	for node: Node in meshes:
+		var nm := String(node.name)
+		if nm == "Body":
+			bodies += 1
+		elif (nm.begins_with("roof") or nm.begins_with("beam")) and side == "" and p.has("breakable"):
+			var ne: Dictionary = node.get_meta("extras", {})
+			if not ne.has("anim") or not ne.has("hinge_axis"):
+				_fail(gid, "node %s without anim extras: %s" % [nm, ne])
+		else:
+			_fail(gid, "unexpected mesh node %s" % nm)
+	if bodies != 1:
 		_fail(gid, "expected one MeshInstance3D Body, found %s" % [meshes.map(func(x: Node) -> String: return x.name)])
+	if side == "" and p.has("breakable") and (ex.get("anim_nodes", []) as Array).is_empty():
+		_fail(gid, "extras.anim_nodes empty")
 	var tris := 0
 	var aabb := AABB()
 	var first := true

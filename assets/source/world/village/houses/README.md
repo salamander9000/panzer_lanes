@@ -53,7 +53,8 @@ Any geometry change moves the atlas UVs: rebuild AND rebake. Two builds give byt
 - Root node `<id>` with extras `prop_id`, `fit: stretch`, `footprint_m`, `height_m`, `blocks: high`, `tris`, `kit:
   village_r2`, `part`, `front_axis: +Z`, `origin: footprint_center_ground`, `units`; intact: `broken {xn, xp}`,
   `remnant_box {xn, xp}`; broken: `variant: broken`, `broken_of`, `remnant_side`, `remnant_box {center [x, z], size
-  [rd, D - 0.3], height_m: rh}`, `blocks: remnant`. One child `Body`, material `world_village_houses`.
+  [rd, D - 0.3], height_m: rh}`, `blocks: remnant`. Children: `Body` and, on the intact glbs, the animation nodes (`roof_*`, `beam_*`, see [../README.md](../README.md)), all
+  with material `world_village_houses`.
 - Intact: every vertex inside the footprint box and under `height_m` (walls 0.3 m inside the box on the eave sides,
   0.15 m on the parapet / end-wall gables). Broken: same footprint / height extras; the ruin stays under `rh`, its
   standing parts (> 0.35 m) only inside the remnant box; elsewhere a dusty floor with burnt patches, broken footings

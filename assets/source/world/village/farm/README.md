@@ -38,7 +38,7 @@ W - rd - 0.3: 12.7 / 10.7 / 11.7 m.
 | `build_farm.py` | Blender entry: builds, CHECK / TRIS, atlas UVs (buildings `atlas.py`), glbs, `manifest_part.json` |
 | `bake_farm.py` | Cycles bake of the shared atlas (shader and pass code imported from `../../buildings/bake_buildings.py`) |
 | `write_imports.py` | `.glb.import` (material -> shared `.tres`, tangents, LODs) and the three texture `.import` files |
-| `check_farm.gd` | Godot check of the imported scenes (one Body, extras, bounds, tris, single material, UVs) |
+| `check_farm.gd` | Godot check of the imported scenes (one Body + the intact barns' `roof_*` / `beam_*` animation nodes ([../README.md](../README.md)), extras, bounds, tris over all nodes, single material, UVs) |
 | `render_farm.py`, `compose_farm.py` | review renders (3/4, rear, game camera crop with screen-space footprint / remnant / drive polygons, ortho silhouettes, lineup) and sheets |
 | `manifest_part.json` | this part's assets for `data/view/village_kit.json` (`../build_manifest.py` merges) |
 

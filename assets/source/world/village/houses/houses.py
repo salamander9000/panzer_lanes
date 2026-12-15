@@ -7,7 +7,11 @@ The main facade faces Blender -Y = Godot +Z (kit contract v1). Every intact mesh
 under height_m (the walls stand inside the box so roof overhangs end at its edge).
 """
 import math
+import os
+import sys
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import anim_nodes as AN  # noqa: E402  (animation-node marks: they add no faces)
 import geom as G
 import parts as P
 import vk_parts as V
@@ -90,8 +94,10 @@ def cottage(spec, p):
 	xi = hx - tg
 	eave, ridge = p["eave"], p["ridge_top"]
 	tr = 0.2
+	AN.mark(m, "roof", ("gable_x", 0.0))
 	top, bot, Y0 = P.gable_roof(m, 2 * xi, 2 * hy, eave, ridge, 0.0, fy / 2 - hy - 0.02, R["roof"], R["verge"],
 								R["soffit"], tr=tr, ridge=R["ridge"], ends=(False, False))
+	AN.mark(m, "Body")
 	# long walls between the parapet gables
 	rect_walls(m, -xi, xi, -hy, hy, 0.0, eave, R["wall"], sides=("front", "back"))
 	# parapet gables (thick), coping on the sloped top, kneelers at the eave
@@ -118,6 +124,7 @@ def cottage(spec, p):
 		facade(m, wall, conv, p.get(side, []), R)
 	# gabled stone dormers on the front slope
 	k = (ridge - eave - tr) / hy
+	AN.mark(m, "roof_front")
 	for d in p.get("dormers", []):
 		yf = -hy + d.get("setback", 0.3)
 		zb = top(yf) - 0.25
@@ -127,7 +134,14 @@ def cottage(spec, p):
 		y_back = -(ridge - zr - 0.08) / k
 		V.gable_dormer(m, d["x"], d["w"], yf, zb, zt, y_back, R, kd=kd, win_w=d.get("win_w", 0.66),
 					   win_h=d.get("win_h", 0.78), face="dormer_face", cheek="dormer_cheek")
+	AN.mark(m, "Body")
 	bench(m, *p["bench_x"], -hy, R)
+	# hidden extras for the destruction animation (inner shell, attic trusses; cut off before the atlas layout)
+	AN.begin_extras(m)
+	AN.shell(m, -xi, xi, -hy, hy, 0.45, eave, lambda x, y: eave, R["interior"], R["rubble"], R["ash"],
+			 sides=("front", "back"))
+	for i, x in enumerate((-xi + 1.2, 0.0, xi - 1.2)):
+		AN.truss(m, "beam_%d" % i, (x, -hy + 0.45), (x, hy - 0.45), eave - 0.1, bot(0) - 0.1, R["verge"])
 	return m
 
 
@@ -145,21 +159,26 @@ def farmhouse(spec, p):
 	kk = math.tan(math.radians(p["pitch_deg"]))
 	ridge_top = eave + kk * hy
 	rect_walls(m, -hx, hx, -hy, hy, 0.0, eave, R["wall"])
+	AN.mark(m, "roof", ("hip", -max(0.05, hx - hy), max(0.05, hx - hy), 0.0))
 	top, ze = P.hip_roof(m, 2 * hx, 2 * hy, eave, ridge_top, ov, R["roof"], R["verge"], fascia_h=0.18,
 						 ridge=R["ridge"])
+	AN.mark(m, "Body")
 	plinth(m, -hx, hx, -hy, hy, 0.55, R["plinth"])
 	P.quoins(m, 2 * hx, 2 * hy, 0.55, eave - 0.3, R["quoin"], course=0.36, long=0.6, short=0.34)
 	P.cornice(m, 2 * hx, 2 * hy, eave - 0.05, R["cornice"], sides=("-y", "+y"), h=0.2, proud=0.1)
 	# first-floor band (string course) on the front
 	m.box((0, -hy - 0.03, p["band_z"]), (2 * hx - 0.6, 0.06, 0.14), R["cornice"], skip=("+y",))
 	zr = ze + kk * (hy + ov)
-	for c in p["chimneys"]:
+	for i, c in enumerate(p["chimneys"]):  # ridge stacks: they fall with the roof (own nodes)
+		AN.mark(m, "roof_chimney_%d" % i)
 		V.chimney(m, c["x"], c.get("y", 0.0), zr - 0.5, H, 0.62, 0.75, R["chimney"], R["chimney_cap"], R["pot"],
 				  pots=2, band=R["chimney_cap"])
+	AN.mark(m, "Body")
 	W = walls_of(-hx, hx, -hy, hy)
 	for side in ("front", "back", "left", "right"):
 		wall, conv = W[side]
 		facade(m, wall, conv, p.get(side, []), R)
+	AN.mark(m, "roof_front")
 	for d in p.get("dormers", []):
 		yf = -hy + d.get("setback", 0.95)
 		zs = zr - kk * abs(yf)
@@ -170,9 +189,15 @@ def farmhouse(spec, p):
 		y_back = -(zr - zrd - 0.1) / kk
 		V.hipped_dormer(m, d["x"], d["w"], yf, zb, zt, y_back, R, kd=kd, win_w=d.get("win_w", 0.66),
 						win_h=d.get("win_h", 0.72))
+	AN.mark(m, "Body")
 	# downpipes at the front corners
 	for sx in (-1, 1):
 		m.box((sx * (hx - 0.2), -hy - 0.06, (eave - 0.1) / 2), (0.08, 0.08, eave - 0.1), R["gutter"])
+	AN.begin_extras(m)
+	AN.shell(m, -hx, hx, -hy, hy, 0.5, eave, lambda x, y: eave, R["interior"], R["rubble"], R["ash"])
+	xr = max(0.05, hx - hy)
+	for i, x in enumerate((-xr, 0.0, xr)):
+		AN.truss(m, "beam_%d" % i, (x, -hy + 0.5), (x, hy - 0.5), eave - 0.1, zr - 0.45, R["verge"])
 	return m
 
 
@@ -200,10 +225,12 @@ def halftimber(spec, p):
 		return ridge - tr - k * abs(x - cx)
 
 	# roof (ridge along Y): gable_roof in a frame rotated so its local X runs along world Y
+	AN.mark(m, "roof", ("gable_y", cx))
 	old = m.push(P.place(cx, 0.0, 90))
 	P.gable_roof(m, 2 * ly, 2 * hw, eave, ridge, fy / 2 - ly, 0.3, R["roof"], R["verge"], R["soffit"], tr=tr,
 				 ridge=R["ridge"])
 	m.pop(old)
+	AN.mark(m, "Body")
 	# walls: brick ground storey, daub above
 	rect_walls(m, x0, x1, -ly, ly, 0.0, gz, R["brick"], sides=("front", "back", "left", "right"))
 	rect_walls(m, x0, x1, -ly, ly, gz, eave, R["daub"], sides=("front", "back", "left", "right"))
@@ -316,16 +343,22 @@ def halftimber(spec, p):
 	m.face([(lx1, ly0, 0), (lx1, ly1, 0), (lx1, ly1, und(lx1)), (lx1, ly0, und(lx1))], R["boards"])
 	m.face([(lx0, ly0, 0), (lx1, ly0, 0), (lx1, ly0, und(lx1)), (lx0, ly0, und(lx0))], R["boards"])
 	m.face([(lx1, ly1, 0), (lx0, ly1, 0), (lx0, ly1, und(lx0)), (lx1, ly1, und(lx1))], R["boards"])
+	AN.mark(m, "roof_lean")
 	old = m.push(P.place(0, 0, -90))
 	P.mono_roof(m, -(ly1 + 0.25), -(ly0 - 0.25), xe, lx0 - 0.05, z_lo, z_hi, R["roof_lean"], R["verge"], R["soffit"],
 				tr=0.14, ov=xe - lx1)
 	m.pop(old)
+	AN.mark(m, "Body")
+	AN.pivot(m, "roof_lean", (lx0 - 0.05, (ly0 + ly1) / 2, z_hi), "z")
 	# lean-to plank door and a window on the front
 	lw = P.Wall((lx0, ly0, 0), (0, -1, 0))
 	V.door(m, lw, lt["door_s"], 1.0, 1.85, R, step=False, lintel=False, leaf="door_shed")
 	# corner posts of the lean-to
-	for y in (ly0, ly1):
+	for i, y in enumerate((ly0, ly1)):
+		AN.mark(m, "beam_post_%d" % i)
 		m.box((lx1 - 0.06, y, und(lx1) / 2), (0.14, 0.14, und(lx1)), R["timber"])
+		AN.pivot(m, "beam_post_%d" % i, (lx1 - 0.06, y, 0.0))
+	AN.mark(m, "Body")
 	# ---- openings
 	W = walls_of(x0, x1, -ly, ly)
 	for side in ("front", "back", "left"):
@@ -334,11 +367,18 @@ def halftimber(spec, p):
 	facade(m, gw, lambda c: c - x0, p["gable_windows"], R)
 	# chimney through the west slope, finial on the front apex
 	c = p["chimney"]
+	AN.mark(m, "roof_chimney_0")  # a slope stack: falls with the roof
 	V.chimney(m, c["x"], c["y"], under(c["x"]) - 0.1, H, 0.62, 0.8, R["chimney"], R["chimney_cap"], R["pot"],
 			  pots=2, axis="y", band=R["chimney_cap"])
+	AN.mark(m, "roof_left")  # the finial on the ridge end
 	yfin = -fy / 2 + 0.25
 	m.box((cx, yfin, ridge + 0.06), (0.2, 0.2, 0.2), R["finial"], bevel=0.03)
 	m.box((cx, yfin, ridge + 0.26), (0.1, 0.1, H - ridge - 0.28), R["finial"])
+	AN.mark(m, "Body")
+	AN.begin_extras(m)
+	AN.shell(m, x0, x1, -ly, ly, 0.4, eave, lambda x, y: under(x) - 0.03, R["interior"], R["rubble"], R["ash"])
+	for i, y in enumerate((-ly + 1.4, 0.0, ly - 1.4)):
+		AN.truss(m, "beam_%d" % i, (x0 + 0.4, y), (x1 - 0.4, y), eave - 0.1, under(cx) - 0.1, R["timber"], hinge="z")
 	return m
 
 
@@ -384,12 +424,14 @@ def inn(spec, p):
 	poly = [(-Y0, z_e - tr), (-Yb, z_b - tr), (0.0, z_r - tr), (Yb, z_b - tr), (Y0, z_e - tr),
 			(Y0, z_e), (Yb, z_b), (0.0, z_r), (-Yb, z_b), (-Y0, z_e)]
 	es = [R["soffit"]] * 4 + [R["verge"], R["roof"], R["roof_top"], R["roof_top"], R["roof"], R["verge"]]
+	AN.mark(m, "roof", ("gable_x", cy))
 	m.prism(poly, (-xi, cy, 0), (0, 1, 0), (0, 0, 1), (2 * xi, 0, 0), R["roof"], cap0=R["verge"], cap1=R["verge"],
 			edge_surfs=es, skip_edges=(1, 2))
 	# zinc roll at the break and on the ridge
 	for sy in (-1, 1):
 		m.box((0, cy + sy * Yb, z_b + 0.02), (2 * xi, 0.12, 0.08), R["ridge"])
 	m.box((0, cy, z_r + 0.02), (2 * xi, 0.14, 0.08), R["ridge"])
+	AN.mark(m, "Body")
 	for y, sg in ((yf, -1), (yb, 1)):
 		m.box((0, y + sg * 0.09, eave - 0.05), (2 * hx + 0.04, 0.2, 0.3), R["coping"], skip=("+y" if sg < 0 else "-y",))
 	old = m.push(G.translate((0, cy, 0)))
@@ -474,11 +516,18 @@ def inn(spec, p):
 		yback = a - 0.3
 		while yback > 0.2 and mtop(yback) < zr + 0.06:
 			yback -= 0.02
+		AN.mark(m, "roof_back" if rear else "roof_front")
 		old = m.push(G.translate((0, cy, 0)) @ (G.rotate((0, 0, 1), 180) if rear else G.IDENTITY))
 		V.gable_dormer(m, d["x"] * (-1 if rear else 1), d["w"], -a, zs - 0.3, zt, -yback, R, kd=kd,
 					   win_w=d.get("win_w", 0.72), win_h=d.get("win_h", 0.95), panes=(2, 3), face="dormer_face",
 					   cheek="dormer_cheek")
 		m.pop(old)
+		AN.mark(m, "Body")
+	AN.begin_extras(m)
+	AN.shell(m, -xi, xi, yf, yb, 0.5, eave, lambda x, y: eave, R["interior"], R["rubble"], R["ash"],
+			 sides=("front", "back"))
+	for i, x in enumerate((-xi + 1.5, 0.0, xi - 1.5)):
+		AN.truss(m, "beam_%d" % i, (x, yf + 0.5), (x, yb - 0.5), eave - 0.1, z_r - 0.45, R["soffit"])
 	return m
 
 

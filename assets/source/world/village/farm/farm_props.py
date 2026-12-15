@@ -7,10 +7,15 @@ ground. The main facade (cart doors, door) faces Blender -Y = Godot +Z, toward t
 return the `_broken_xn` mesh (remnant strip at the -X gable end); `_broken_xp` is its mirror (build_farm.py).
 """
 import math
+import os
+import sys
 
 import farm_ruins
 from farm_geo import G, P, F, ext, beam, xbox, linspace, long_wall, gable_wall, niche, SagRoof, arch_door, slit, \
 	plank_door, ash_floor, debris, stub_line, spill, patch_poly
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import anim_nodes as AN  # noqa: E402  (../anim_nodes.py: animation-node marks, they add no faces)
 
 
 def roles(spec, p):
@@ -41,6 +46,18 @@ def clamp_poly(poly, zmax):
 
 
 # ================================================================================================ stone barn
+def anim_extras(m, R, hx, y0, y1, eave, under, yr, n, xr=None, open_x=()):
+	"""Hidden extras of an intact barn for the destruction animation (../anim_nodes.py): inner faces of the walls up
+	to the roof underside, wall tops, n attic trusses (beam_<n>: the barn's roof timbers that fold down). No floor
+	(the open bays have their own). Cut off before the atlas layout; UVs borrowed from the part's atlas."""
+	AN.begin_extras(m)
+	AN.shell(m, -hx, hx, y0, y1, 0.4, eave, under, R["wall"], R["rubble"], None, open_x=open_x)
+	a, b = xr if xr else (-hx + 1.0, hx - 1.0)
+	for i in range(n):
+		x = a + (b - a) * i / max(1, n - 1)
+		AN.truss(m, "beam_%d" % i, (x, y0 + 0.4), (x, y1 - 0.4), eave - 0.1, under(x, yr) - 0.08, R["oak"])
+
+
 def barn_stone(spec, p):
 	"""Long Normandy limestone barn: two segmental-arch cart doors with plank leaves (one leaf open), dressed jambs
 	and voussoirs, two buttresses, slit vents, quoins, a damp footing, a pitching door in the +X gable, a long pantile
@@ -58,6 +75,7 @@ def barn_stone(spec, p):
 	ovy = fy / 2 - hy
 	zF = eave + tr - k * ovy
 	roof = SagRoof(-fx / 2, fx / 2, -fy / 2, fy / 2, 0.0, zr, zF, zF, tr, sag=p.get("sag", 0.14), nx=8, ywF=-hy, ywB=hy)
+	AN.mark(m, "roof", ("gable_x", 0.0))  # the roof, its verge copings and moss patches
 	roof.build(m, R["roof"], R["verge"], R["verge"], ridge=R["ridge"], ends=(False, False))
 	# dressed-stone gable copings over both verges (light lines framing the roof from above), kneelers at the eaves
 	cw, ch_ = 0.5, 0.12
@@ -79,6 +97,7 @@ def barn_stone(spec, p):
 				  (xi, y, roof.top(xi, y) - tr - 0.06)], R["coping"], (0, sy, 0))
 	for k_, (cx_, cy_, rx_, ry_) in enumerate(p.get("moss", [])):
 		roof.blob(m, cx_, cy_, rx_, ry_, R["roof_moss"], 300 + k_)
+	AN.mark(m, "Body")
 	W = R["wall"]
 	long_wall(m, -hx, hx, -hy, 0.0, eave, W, -1)
 	long_wall(m, -hx, hx, hy, 0.0, eave, W, 1)
@@ -116,6 +135,7 @@ def barn_stone(spec, p):
 	m.box((hy, -0.01, eave + 1.3), (0.32, 0.02, 0.32), R["dark"], skip=("+y",))
 	m.box((hy, -0.03, eave + 1.06), (0.6, 0.06, 0.12), R["quoin"], skip=("+y",))
 	m.pop(old)
+	anim_extras(m, R, hx, -hy, hy, eave, lambda x, y: roof.top(x, y) - tr - 0.04, 0.0, 4)
 	return {"Body": m}
 
 
@@ -145,9 +165,11 @@ def barn_timber(spec, p):
 	xc, wd, kg = hg["x"], hg["w"], hg["pitch"]
 	wr = wd / 2 + 0.22
 	roof = SagRoof(-fx / 2, fx / 2, yF, yB, cy, zr, zF, zB, tr, sag=p.get("sag", 0.2), nx=8, ywF=ywF, ywB=ywB)
+	AN.mark(m, "roof", ("gable_x", cy))  # the roof and its corrugated patches
 	roof.build(m, R["roof"], R["verge"], R["verge"], ridge=R["ridge"], front_gap=(xc - wr, xc + wr), end_walls=(-hx, hx))
 	for (xa, xb, ya, yb, skew) in p.get("iron_patches", []):
 		roof.corrugated(m, xa, xb, ya, yb, [R["roof_iron"], R["roof_iron_rust"]], R["iron"], skew=skew)
+	AN.mark(m, "Body")
 	W = R["wall"]
 	ph = p["plinth_h"]
 	sd = p["slide_door"]
@@ -217,6 +239,7 @@ def barn_timber(spec, p):
 	for x in (lx0 - 0.06, lx1 + 0.06):
 		m.box((x, ywF - 0.3, (ld[1] + ld[2]) / 2), (0.04, ld[0] / 2, ld[2] - ld[1] - 0.05), R["loft_door"])
 	# its roof: two slopes from the front edge back into the main roof, verge fascia, ridge cap
+	AN.mark(m, "roof_front")  # the hay gable's hood falls with the front slope
 	yfr = yF + 0.01
 	ybk = ymeet
 	ztr = lambda x: zc - kg * abs(x - xc)
@@ -232,12 +255,15 @@ def barn_timber(spec, p):
 		F(m, [(xc, yfr, zc + 0.1), (xc + sx * 0.18, yfr, zc - 0.18 * kg), (xc + sx * 0.18, ybk, zc - 0.18 * kg),
 			  (xc, ybk, zc + 0.1)], R["ridge"], (sx, 0, 1))
 	F(m, [(xc - 0.18, yfr, zc - 0.18 * kg), (xc + 0.18, yfr, zc - 0.18 * kg), (xc, yfr, zc + 0.1)], R["ridge"], (0, -1, 0))
+	AN.mark(m, "Body")
 	# hoist beam under the hood, pulley block, rope and hook
 	zb = ld[2] + 0.28
 	beam(m, (xc, ywF + 0.3, zb), (xc, yF + 0.05, zb), 0.2, 0.2, R["oak"])
 	m.box((xc, yF + 0.3, zb - 0.22), (0.14, 0.2, 0.24), R["oak"])
 	m.box((xc, yF + 0.3, (zb - 0.34 + ld[1] + 0.3) / 2), (0.035, 0.035, zb - 0.34 - ld[1] - 0.3), R["rope"])
 	m.box((xc, yF + 0.3, ld[1] + 0.25), (0.08, 0.05, 0.12), R["iron"])
+	anim_extras(m, R, hx, ywF, ywB, eave, lambda x, y: roof.top(x, y) - tr - 0.04, cy, 4,
+				open_x=[(da - 0.3, dm + 0.3), (lx0 - 0.3, lx1 + 0.3)])
 	return {"Body": m}
 
 
@@ -350,7 +376,9 @@ def barn_halftimber(spec, p):
 	k = (zr - eave - tr) / hy
 	ze = eave + tr - k * (Y0 - hy)
 	roof = HipHalfRoof(X0, Y0, ze, zr, p["zh"], k, p["k_end"], tr)
+	AN.mark(m, "roof", ("hip", roof.xr0, roof.xr1, 0.0))
 	roof.build(m, R["roof"], R["verge"], R["ridge"], hx, hy)
+	AN.mark(m, "Body")
 	W = R["wall"]
 	bay = p["bay"]  # [x0, x1, h]
 	bx0, bx1, bh = bay
@@ -403,6 +431,8 @@ def barn_halftimber(spec, p):
 	for d in p.get("doors", []):
 		plank_door(m, w["front"], d["x"] + hx, d["w"], d["h"] if isinstance(d["h"], float) else tuple(d["h"]), S,
 				   surf=R.get(d.get("surf", "door"), R["door"]), step=R["quoin"] if d.get("step") else None)
+	anim_extras(m, R, hx, -hy, hy, eave, lambda x, y: roof.top(x, y) - tr - 0.04, 0.0, 3, xr=(roof.xr0, roof.xr1),
+				open_x=[(bx0 - 0.3, bx1 + 0.3)])
 	return {"Body": m}
 
 

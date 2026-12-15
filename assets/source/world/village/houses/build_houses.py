@@ -26,6 +26,7 @@ sys.path.insert(0, HERE)
 
 import atlas  # noqa: E402
 import houses  # noqa: E402
+import anim_nodes as AN  # noqa: E402,I100  (../anim_nodes.py, put on sys.path by houses.py)
 import vk_parts as V  # noqa: E402
 
 sys.path.insert(0, os.path.join(REPO, "assets", "source", "tanks"))
@@ -62,7 +63,7 @@ def build_meshes(spec):
 	for pid in prop_ids(spec):
 		p = spec["props"][pid]
 		R = houses.roles(spec, p)
-		body = houses.BUILDERS[p["builder"]](spec, p)
+		body = AN.strip(houses.BUILDERS[p["builder"]](spec, p))  # extras (shell, trusses) ride along, not laid out
 		body.name = "Body"
 		out.append((pid, "intact", pid, body))
 		xn = houses.ruin(spec, p, R)
@@ -87,7 +88,7 @@ def check(spec, built):
 		line = ("CHECK %s footprint %.2f x %.2f h %.2f | mesh x [%.3f, %.3f] y [%.3f, %.3f] z [%.3f, %.3f] | fill %.2f %.2f %.2f"
 				% (aid, fx, fy, H, lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], fill[0], fill[1], fill[2]))
 		good = inside
-		tris = m.tris()
+		tris = getattr(m, "full", m).tris()
 		budget = BUDGET["intact" if kind == "intact" else "broken"]
 		if kind != "intact":
 			rb = remnant(p, kind)
@@ -142,7 +143,7 @@ def extras(spec, aid, kind, pid, m):
 		"footprint_m": [float(p["footprint_m"][0]), float(p["footprint_m"][1])],
 		"height_m": float(p["height_m"]),
 		"blocks": "high",
-		"tris": m.tris(),
+		"tris": getattr(m, "full", m).tris(),
 		"kit": "village_r2",
 		"part": "village_houses",
 		"front_axis": "+Z",
@@ -152,6 +153,8 @@ def extras(spec, aid, kind, pid, m):
 	if kind == "intact":
 		e["broken"] = {"xn": pid + "_broken_xn", "xp": pid + "_broken_xp"}
 		e["remnant_box"] = {s: remnant(p, s) for s in ("xn", "xp")}
+		if getattr(m, "fin", None):
+			e["anim_nodes"] = sorted(AN.anim_manifest(m.fin).keys())
 	else:
 		e["variant"] = "broken"
 		e["broken_of"] = pid
@@ -207,8 +210,11 @@ def export_all(spec, built, uv, out_dir, only=None):
 		bpy.context.scene.collection.objects.link(root)
 		for k, v in extras(spec, aid, kind, pid, m).items():
 			root[k] = v
-		ob = to_object(bpy, "Body", m, uv[i], materials=[mat])
-		ob.parent = root
+		if getattr(m, "fin", None):  # Body + roof_* / beam_* nodes
+			AN.export_nodes(bpy, root, m.fin, mat)
+		else:
+			ob = to_object(bpy, "Body", m, uv[i], materials=[mat])
+			ob.parent = root
 		path = os.path.join(out_dir, aid + ".glb")
 		props_ = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
 		kw = dict(filepath=path, export_format="GLB", use_selection=False, export_apply=False, export_yup=True,
@@ -238,7 +244,8 @@ def manifest(spec, built):
 			"footprint_m": p["footprint_m"], "height_m": p["height_m"], "blocks": "high", "segment_m": None,
 			"front_axis": "+Z", "breakable": "house",
 			"broken": {"xn": pid + "_broken_xn", "xp": pid + "_broken_xp"},
-			"remnant_box": rem, "tris": m.tris(), "tris_broken": mb["xn"].tris(),
+			"remnant_box": rem, "tris": getattr(m, "full", m).tris(), "tris_broken": mb["xn"].tris(),
+			"anim_nodes": AN.anim_manifest(m.fin) if getattr(m, "fin", None) else {},
 			"free_drive_m": round(p["footprint_m"][0] - p["rd"] - 0.3, 3),
 			"look_suggested": ("prop forced on one obstacle per village (the landmark: 'prop': '%s')" % pid) if look == "inn"
 			else "house (variant of the look 'house' with the other vk_house_*)",
@@ -246,6 +253,15 @@ def manifest(spec, built):
 			"notes": p["_doc"],
 		})
 	return {"part": "houses", "contract_version": 1, "assets": items}
+
+
+def attach_nodes(built, uv):
+	"""Intact houses: full mesh (with the hidden extras, UVs borrowed from the part's atlas), node tags, pivots."""
+	src = [i for i, b in enumerate(built) if b[1] != "xp"]
+	rects = AN.donor_rects([built[i][3] for i in src], [uv[i] for i in src])
+	for i, (aid, kind, pid, m) in enumerate(built):
+		if kind == "intact":
+			m.fin = AN.finalize(m, uv[i], rects, {})
 
 
 def parse_args():
@@ -262,8 +278,9 @@ def main():
 	args = parse_args()
 	spec = load_spec(args.spec)
 	built = build_meshes(spec)
-	ok = check(spec, built)
 	d, uv, tile = layout(spec, built)
+	attach_nodes(built, uv)
+	ok = check(spec, built)
 	if not args.no_export:
 		export_all(spec, built, uv, args.out, [s for s in args.only.split(",") if s] or None)
 	with open(os.path.join(HERE, "manifest_part.json"), "w") as f:

@@ -13,6 +13,7 @@ Not wired into the game yet: a layout / view team uses the manifest below. Revie
 | `houses/` | 4 houses + 8 broken glbs: specs, builder, baker, Godot check, renders ([README](houses/README.md)) |
 | `farm/` | 3 barns + 6 broken glbs, lean-to, outbuilding ([README](farm/README.md)) |
 | `yard/` | walls, fences, broken wall tiles, gateposts, gate, well, trough, woodpile, cart, laundry ([README](yard/README.md)) |
+| `anim_nodes.py` | animation-node marks, hidden extras (shell, trusses), node split / pivots / extras, export helper (houses + farm) |
 | `build_manifest.py` | merges `<part>/manifest_part.json` into `data/view/village_kit.json` (view-only manifest) |
 | `../../../models/world/village/` | the glbs (`vk_*.glb`, LFS) |
 | `../../../textures/world/village/<part>/` | one baked atlas (albedo / normal / ORM) + one material `world_village_<part>.tres` per part |
@@ -33,6 +34,16 @@ Then `python3 assets/source/world/village/build_manifest.py`. Builds are determi
 - glb root extras: `prop_id`, `fit`, `footprint_m`, `height_m`, `blocks`, `tris`, `front_axis`, `origin`, `kit`,
   plus `segment_m` (tile), `broken`, `remnant_box` (broken glbs).
 - One material per part (`world_village_houses`, `world_village_farm`, `world_village_yard`), so MultiMesh batches.
+- **Animation nodes** (the seven breakable houses and barns, intact glbs only; task `island-town-crushing`): besides
+  `Body` they carry the town kit's named mesh nodes (`roof_front/_back/_left/_right`, `roof_lean`, `roof_chimney_<n>`
+  for ridge / slope stacks, `beam_<n>` attic trusses, `beam_post_<n>`), same material and atlas, each with its origin
+  at its hinge and extras `{anim, hinge_axis, inward}`; root extras `anim_nodes`, manifest `anim_nodes` (pivot in Godot
+  axes, tris). Convention: [../town/README.md](../town/README.md#contract-same-as-the-village-kit-plus-animation-nodes).
+  Built by [anim_nodes.py](anim_nodes.py): the builders only mark which faces belong to which node (no geometry
+  change), and the hidden extras (inner shell, trusses) are cut off before the atlas layout and get UVs borrowed from
+  existing islands, so the atlases were not rebaked and the intact look is unchanged (before / after game-camera
+  renders: max difference 4 / 255 on a single pixel, 1-2 pixels > 1 per building, the rest within the 1 / 255 noise
+  of two renders of the same glb). Broken glbs, the lean-to and the bakehouse keep one `Body`.
 
 ### Broken houses and barns (`breakable: {kind: "house", remnant: [...]}`)
 

@@ -24,6 +24,7 @@ sys.path.insert(0, HERE)
 import farm_geo  # noqa: E402,F401  (puts the buildings kit on sys.path)
 import atlas  # noqa: E402
 import farm_props  # noqa: E402
+import anim_nodes as AN  # noqa: E402,I100  (../anim_nodes.py, put on sys.path by farm_props.py)
 from farm_geo import mirror_x  # noqa: E402
 
 TOL = 0.02
@@ -55,7 +56,7 @@ def build_meshes(spec):
 	out = []
 	for pid in prop_ids(spec):
 		p = spec["props"][pid]
-		m = farm_props.BUILDERS[p["builder"]](spec, p)["Body"]
+		m = AN.strip(farm_props.BUILDERS[p["builder"]](spec, p)["Body"])  # extras ride along, not laid out
 		m.name = "Body"
 		out.append({"gid": pid, "pid": pid, "state": "intact", "side": 0, "mesh": m, "src": None})
 		if p.get("breakable"):
@@ -98,11 +99,12 @@ def check(spec, built):
 			extra = " | remnant x [%.2f, %.2f] max z %.2f (rh %.2f) | outside max z %.2f (<= %.2f) %s" % (
 				x0, x1, worst_in, rh, worst_out, DEBRIS_H, "ok" if zone_ok else "FAIL")
 		budget = BUDGET[e["state"]]
-		tris_ok = m.tris() <= budget
+		tris = getattr(m, "full", m).tris()
+		tris_ok = tris <= budget
 		print("CHECK %s footprint %.2f x %.2f h %.2f | mesh x [%.3f, %.3f] y [%.3f, %.3f] z [%.3f, %.3f] | fill %.2f %.2f %.2f %s%s"
 			  % (e["gid"], fx, fy, H, lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], fill[0], fill[1], fill[2],
 				 "ok" if inside else "FAIL", extra))
-		print("TRIS %s %d (budget %d) %s" % (e["gid"], m.tris(), budget, "ok" if tris_ok else "OVER"))
+		print("TRIS %s %d (budget %d) %s" % (e["gid"], tris, budget, "ok" if tris_ok else "OVER"))
 		ok = ok and inside and zone_ok and tris_ok
 	return ok
 
@@ -148,7 +150,7 @@ def extras(spec, e):
 		"footprint_m": [float(p["footprint_m"][0]), float(p["footprint_m"][1])],
 		"height_m": float(p["height_m"]),
 		"blocks": "high" if e["state"] == "intact" else "remnant",
-		"tris": e["mesh"].tris(),
+		"tris": getattr(e["mesh"], "full", e["mesh"]).tris(),
 		"kit": "village_r2",
 		"part": "village_farm",
 		"front_axis": "+Z",
@@ -159,6 +161,8 @@ def extras(spec, e):
 		if e["state"] == "intact":
 			ex["broken"] = {"xn": e["pid"] + "_broken_xn", "xp": e["pid"] + "_broken_xp"}
 			ex["remnant_box"] = {"xn": remnant_box_godot(p, -1), "xp": remnant_box_godot(p, 1)}
+			if getattr(e["mesh"], "fin", None):
+				ex["anim_nodes"] = sorted(AN.anim_manifest(e["mesh"].fin).keys())
 		else:
 			k = "xn" if e["side"] < 0 else "xp"
 			ex["state"] = "broken"
@@ -214,8 +218,11 @@ def export_all(spec, built, uv, out_dir, only=None):
 		bpy.context.scene.collection.objects.link(root)
 		for k, v in extras(spec, e).items():
 			root[k] = v
-		ob = to_object(bpy, "Body", e["mesh"], uv[i], materials=[mat])
-		ob.parent = root
+		if getattr(e["mesh"], "fin", None):  # Body + roof_* / beam_* nodes
+			AN.export_nodes(bpy, root, e["mesh"].fin, mat)
+		else:
+			ob = to_object(bpy, "Body", e["mesh"], uv[i], materials=[mat])
+			ob.parent = root
 		path = os.path.join(out_dir, e["gid"] + ".glb")
 		props_ = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
 		kw = dict(filepath=path, export_format="GLB", use_selection=False, export_apply=False, export_yup=True,
@@ -231,7 +238,7 @@ def manifest(spec, built):
 	looks = {"barn": "look 'barn' variant (with vk_barn_stone / vk_barn_timber / vk_barn_halftimber)",
 			 "vk_lean_to": "solid 'high' obstacle (look barn narrow or prop) or decoration beside a barn",
 			 "vk_outbuilding": "solid 'high' obstacle (look barn variant or prop) or decoration beside a barn"}
-	tris = {e["gid"]: e["mesh"].tris() for e in built}
+	tris = {e["gid"]: getattr(e["mesh"], "full", e["mesh"]).tris() for e in built}
 	assets = []
 	for pid in prop_ids(spec):
 		p = spec["props"][pid]
@@ -252,6 +259,8 @@ def manifest(spec, built):
 			a["remnant_box"] = {"xn": remnant_box_godot(p, -1), "xp": remnant_box_godot(p, 1)}
 			a["free_drive_width_m"] = round(p["footprint_m"][0] - br["rd"] - 0.3, 3)
 			a["tris_broken"] = {"xn": tris[pid + "_broken_xn"], "xp": tris[pid + "_broken_xp"]}
+			m0 = next(e["mesh"] for e in built if e["gid"] == pid)
+			a["anim_nodes"] = AN.anim_manifest(m0.fin) if getattr(m0, "fin", None) else {}
 		a["tris"] = tris[pid]
 		a["look_suggested"] = looks.get(pid, looks["barn"])
 		a["kit_props_entry"] = {"fair": True, "shadows": True, "range_m": 0}
@@ -262,6 +271,15 @@ def manifest(spec, built):
 		json.dump({"part": PART, "contract_version": 1, "assets": assets}, f, indent=2)
 		f.write("\n")
 	print("WROTE", path)
+
+
+def attach_nodes(built, uv):
+	"""Intact breakable barns: full mesh (hidden extras with UVs borrowed from the part's atlas), node tags, pivots."""
+	src = [i for i, e in enumerate(built) if e["src"] is None]
+	rects = AN.donor_rects([built[i]["mesh"] for i in src], [uv[i] for i in src])
+	for i, e in enumerate(built):
+		if e["state"] == "intact" and getattr(e["mesh"], "full", None) is not None:
+			e["mesh"].fin = AN.finalize(e["mesh"], uv[i], rects, {})
 
 
 def parse_args():
@@ -278,8 +296,9 @@ def main():
 	args = parse_args()
 	spec = load_spec(args.spec)
 	built = build_meshes(spec)
-	ok = check(spec, built)
 	d, uv, tile = layout(spec, built)
+	attach_nodes(built, uv)
+	ok = check(spec, built)
 	if not args.no_export:
 		export_all(spec, built, uv, args.out, [s for s in args.only.split(",") if s] or None)
 		manifest(spec, built)
