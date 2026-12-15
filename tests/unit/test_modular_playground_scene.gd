@@ -139,7 +139,11 @@ func test_casemate_removes_the_turret_and_shows_the_proxy() -> void:
 	assert_eq(s.model_ids()["hull"], "stug3", "the real casemate replaces the hull")
 	assert_eq(s.art_ids()["casemate"], "stug3")
 	assert_true(s.caption_text().contains("StuG III"), s.caption_text())
-	s.select_option("hull", "heavy", 1)   # no casemate art on heavy hulls: the wedge proxy
+	s.select_option("hull", "heavy", 1)   # the early heavy casemate is a garage-only game-design model
+	assert_eq(s.art_ids()["casemate"], "gx_ax_heavy1_cm")
+	assert_null(s.tank_model().find_child("Casemate", true, false), "real art, no wedge")
+	assert_true(s.caption_text().contains("Early heavy casemate (game design)"), s.caption_text())
+	s.select_option("hull", "heavy", 4)   # T4-T5 have no casemate art: the wedge proxy
 	assert_null(s.tank_model().find_child("Turret", true, false), "no turret with the casemate")
 	assert_not_null(s.tank_model().find_child("Casemate", true, false))
 	assert_not_null(s.tank_model().find_child("Gun", true, false))
@@ -178,7 +182,7 @@ func test_save_recall_delete_round_trip() -> void:
 	assert_ne(s.playground().pending(), saved)
 	s.recall(0)
 	assert_eq(s.playground().pending(), saved)
-	assert_eq(s.model_ids()["hull"], "tiger1")
+	assert_eq(s.model_ids()["hull"], "gx_ax_heavy2")
 	s.delete_save(0)
 	assert_eq(s.saves_rows(), 1)
 	assert_eq(s.playground().saves()[0]["name"], "Brawler")
@@ -198,8 +202,11 @@ func test_engine_and_radio_have_no_visual_part() -> void:
 func test_stand_in_labels_are_shown() -> void:
 	var s := _scene()   # axis light T0 starter: the Panzer II itself
 	assert_false(s.slot_info("hull").contains("(stand-in"), s.slot_info("hull"))
-	s.select_option("hull", "light", 1)   # T1 light develops the starter with the same model
-	assert_true(s.slot_info("hull").contains("(stand-in: Patrol look not built)"), s.slot_info("hull"))
+	s.select_option("hull", "light", 1)   # T1 light has its own (game design) model now
+	assert_false(s.slot_info("hull").contains("(stand-in"), s.slot_info("hull"))
+	assert_true(s.slot_info("hull").contains("Panzer II Patrol (game design)"), s.slot_info("hull"))
+	s.select_option("hull", "light", 4)   # T4-T5 keep the placeholders
+	assert_true(s.slot_info("hull").contains("(stand-in: later tier, art not built)"), s.slot_info("hull"))
 	s.select_option("hull", "medium", 1)
 	assert_false(s.slot_info("hull").contains("(stand-in"), s.slot_info("hull"))
 	s.select_option("hull", "medium", 4)
@@ -211,6 +218,7 @@ func test_view_data_never_uses_pz4h_and_every_entry_resolves_to_real_nodes() -> 
 	assert_false(text.contains("pz4h"), "pz4h must not be used")
 	var v := _view()
 	var models: Dictionary = {}
+	var named: Dictionary = {}
 	for fid: String in v["factions"]:
 		var fac: Dictionary = v["factions"][fid]
 		assert_false(fac.has("families"), "the legacy per-family block is gone")
@@ -223,13 +231,15 @@ func test_view_data_never_uses_pz4h_and_every_entry_resolves_to_real_nodes() -> 
 				for e: Variant in fac[slot][family]:
 					if e is Dictionary:
 						models[str((e as Dictionary)["model"])] = true
+						if (e as Dictionary).has("name"):
+							named[str((e as Dictionary)["model"])] = true   # a garage-only model names itself on its entry
 						var part := str((e as Dictionary).get("part", ""))
 						if part != "":
 							assert_false(GarageBuilder.part_of(str(e["model"]), part, slot).is_empty(), "%s: %s of %s is a %s mesh" % [e.get("art_id"), part, e["model"], slot])
 	for id: String in models:
 		assert_true(ResourceLoader.exists(GarageBuilder.scene_path(id)), id + " exists")
 		assert_true(GarageBuilder.has_parts(id), id + " has Hull / Turret / Gun")
-		assert_true((v["names"] as Dictionary).has(id), id + " has a display name")
+		assert_true((v["names"] as Dictionary).has(id) or named.has(id), id + " has a display name")
 
 
 func test_old_garage_scene_still_loads() -> void:
@@ -491,9 +501,10 @@ func test_new_family_models_are_stand_ins_per_faction_and_the_faction_toggle_kee
 	var s := _scene()
 	s.select_option("turret", "light", 0)
 	s.select_option("gun", "autocannon", 1)
-	assert_eq(s.model_ids()["gun"], "pz2")
-	assert_true(s.slot_info("gun").contains("(repeat of starter)"), s.slot_info("gun"))
-	assert_true(s.caption_text().contains("Panzer II model (repeat of starter)"), s.caption_text())
+	assert_eq(s.model_ids()["gun"], "gx_pz2_patrol")   # autocannon T1: the patrol model's own gun part
+	assert_eq(s.art_ids()["gun"], "gx_pz2_patrol.G_ax1")
+	assert_false(s.slot_info("gun").contains("(repeat of starter)"), s.slot_info("gun"))
+	assert_true(s.caption_text().contains("Light autocannon (game design) model"), s.caption_text())
 	var before := s.playground().pending()
 	s.set_faction("allies")
 	assert_eq(s.playground().pending(), before, "the faction changes models only")

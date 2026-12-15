@@ -89,13 +89,16 @@ func test_tables_follow_the_proposals() -> void:
 	assert_eq(_art.entry("allies", "gun", "medium", 3)["part"], "Gun_m1a1_76")
 	assert_eq(_art.entry("allies", "gun", "heavy", 1)["part"], "Gun_m7_3in")
 	assert_eq(_art.entry("allies", "gun", "howitzer", 3)["part"], "Gun_m4_105")
-	assert_eq(_art.entry("axis", "gun", "autocannon", 1)["label"], "repeat of starter")
-	assert_true(bool(_art.entry("axis", "hull", "light", 1)["stand_in"]))
+	assert_eq(_art.entry("axis", "gun", "autocannon", 1)["part"], "Gun_gx_ac_ax1")
+	assert_eq(_art.entry("axis", "hull", "light", 1)["model"], "gx_pz2_patrol")
+	assert_false(bool(_art.entry("axis", "hull", "light", 1)["stand_in"]), "T1-T3 have no placeholders left")
 	assert_eq(_art.entry("axis", "hull", "light", 2)["model"], "luchs")
-	assert_eq(_art.entry("axis", "hull", "heavy", 1)["label"], "proxy: early heavy not built")
+	assert_eq(_art.entry("axis", "hull", "heavy", 1)["name"], "Early heavy (game design)")
 	assert_eq(_art.entry("axis", "casemate", "medium", 2)["name"], "Jagdpanzer IV")
-	assert_true(bool(_art.entry("allies", "casemate", "heavy", 2)["proxy"]))
-	assert_eq(_art.entry("allies", "casemate", "heavy", 2)["label"], "Casemate: proxy, no casemate model")
+	assert_false(bool(_art.entry("allies", "casemate", "heavy", 2)["proxy"]))
+	assert_eq(_art.entry("allies", "casemate", "heavy", 2)["art_id"], "gx_churchill_cm")
+	assert_true(bool(_art.entry("allies", "casemate", "heavy", 4)["proxy"]), "T4-T5 casemates keep the wedge")
+	assert_eq(_art.entry("allies", "casemate", "heavy", 4)["label"], "Casemate: proxy, no casemate model")
 
 
 func test_every_variant_part_exists_in_its_glb_with_the_expected_slot() -> void:
@@ -144,6 +147,8 @@ func test_hull_turret_gun_parts_of_the_known_audit_ids() -> void:
 		"panther.H01": ["panther", "Hull_jagdpanther", "hull"], "panther.T02": ["panther", "Turret_jagdpanther", "turret"],
 		"panther.G02": ["panther", "Gun_pak43_3_l71_jagdpanther", "gun"], "pz3.G01": ["pz3", "Gun_kwk37_l24", "gun"],
 		"stug3.G03": ["stug3", "Gun_stuh42_105", "gun"], "crusader.G01": ["crusader", "Gun_qf3in_how", "gun"],
+		"gx_pz2_patrol.G_ax1": ["gx_pz2_patrol", "Gun_gx_ac_ax1", "gun"], "gx_pz2_patrol.G_ax3": ["gx_pz2_patrol", "Gun_gx_ac_ax3", "gun"],
+		"gx_stuart_patrol.G_al2": ["gx_stuart_patrol", "Gun_gx_ac_al2", "gun"], "gx_stuart_patrol.G_al3": ["gx_stuart_patrol", "Gun_gx_ac_al3", "gun"],
 		"churchill.G02": ["churchill", "Gun_qf95_how", "gun"], "stuart.G01": ["stuart", "Gun_m2hb_twin", "gun"],
 	}
 	var in_view := {}
@@ -256,8 +261,8 @@ func test_casemate_gun_posed_for_the_variant_when_no_other_choice() -> void:
 	tank.free()
 
 
-func test_wedge_proxy_for_allies_and_heavy_axis() -> void:
-	for spec: Array in [["allies", "heavy", 2, "churchill"], ["allies", "medium", 3, "comet"], ["axis", "heavy", 3, "tiger1"], ["axis", "medium", 4, "panther"]]:
+func test_wedge_proxy_for_the_t4_t5_casemates() -> void:
+	for spec: Array in [["allies", "heavy", 4, "pershing"], ["allies", "medium", 4, "comet"], ["axis", "heavy", 4, "tiger1"], ["axis", "medium", 4, "panther"]]:
 		var tank := _art.build(spec[0], _b([spec[1], spec[2]], [spec[1], spec[2]], ["light", 2], true))
 		assert_not_null(tank, str(spec))
 		assert_not_null(_node(tank, "Casemate"), "wedge on %s" % str(spec))
@@ -266,12 +271,12 @@ func test_wedge_proxy_for_allies_and_heavy_axis() -> void:
 		assert_true(bool(tank.get_meta("casemate")))
 		assert_eq((tank.get_meta("art_ids") as Dictionary)["casemate"], "proxy")
 		tank.free()
-	var al := _art.build("allies", _b(["heavy", 2], ["heavy", 2], ["light", 2], true))
+	var al := _art.build("allies", _b(["heavy", 4], ["heavy", 4], ["light", 2], true))
 	var wedge := _node(al, "Casemate") as MeshInstance3D
 	var col := (wedge.material_override as StandardMaterial3D).albedo_color
 	assert_true(col.is_equal_approx(Color.html(str(_art.view()["allied_paint"]["proxy_color"]))), "Allied wedge in the olive colour")
 	al.free()
-	var ax := _art.build("axis", _b(["heavy", 3], ["heavy", 3], ["light", 2], true))
+	var ax := _art.build("axis", _b(["heavy", 4], ["heavy", 4], ["light", 2], true))
 	assert_false(((_node(ax, "Casemate") as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.is_equal_approx(col), "Axis wedge keeps its own colour")
 	ax.free()
 
@@ -331,12 +336,14 @@ func test_every_turret_gun_pair_has_the_gun_in_the_mantlet_and_pointing_forward(
 func test_caption_lines_name_the_art_and_mark_placeholders() -> void:
 	var lines := _art.caption_lines("axis", _b(["light", 1], ["light", 1], ["autocannon", 1]))
 	assert_eq(lines.size(), 3)
-	assert_eq(lines[0], "Hull: Panzer II (stand-in: Patrol look not built)")
+	assert_eq(lines[0], "Hull: Panzer II Patrol (game design)")
 	assert_eq(lines[1], "Turret: Panzer II Patrol")
-	assert_eq(lines[2], "Gun: Panzer II (repeat of starter)")
+	assert_eq(lines[2], "Gun: Light autocannon (game design)")
+	var ph := _art.caption_lines("axis", _b(["heavy", 4], ["heavy", 4], ["light", 1]))   # a T4 placeholder keeps its mark
+	assert_eq(ph[0], "Hull: Tiger I (stand-in: later tier, art not built)")
 	var cm := _art.caption_lines("axis", _b(["medium", 2], ["medium", 2], ["medium", 2], true))
 	assert_eq(cm[1], "Casemate: Jagdpanzer IV")
-	var px := _art.caption_lines("allies", _b(["heavy", 1], ["heavy", 1], ["medium", 1], true))
+	var px := _art.caption_lines("allies", _b(["heavy", 4], ["heavy", 4], ["medium", 1], true))
 	assert_eq(px[1], "Casemate: Casemate proxy (Casemate: proxy, no casemate model)")
 
 
@@ -405,8 +412,8 @@ func test_allied_olive_is_a_duplicate_override_and_the_shared_material_is_untouc
 
 
 func test_allied_olive_applies_to_variant_parts_and_wedge_hulls() -> void:
-	var art := GarageArt.new(_olive_view(["m4_75", "churchill"], true))
-	var tank := art.build("allies", _b(["heavy", 2], ["light", 3], ["medium", 3], true))   # churchill wedge, gun Gun_m1a1_76 (m4_75)
+	var art := GarageArt.new(_olive_view(["m4_75", "comet"], true))
+	var tank := art.build("allies", _b(["medium", 4], ["light", 3], ["medium", 3], true))   # comet wedge (T4-T5 keep the proxy), gun Gun_m1a1_76 (m4_75)
 	assert_not_null(tank)
 	assert_not_null((_node(tank, "Hull") as MeshInstance3D).get_surface_override_material(0))
 	assert_not_null((_node(tank, "Gun") as MeshInstance3D).get_surface_override_material(0), "variant gun part of an olive model")

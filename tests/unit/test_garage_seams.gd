@@ -741,7 +741,7 @@ func test_the_same_combination_is_fitted_once() -> void:
 	assert_eq(C.node(a, "Turret").transform, C.node(b, "Turret").transform)
 	assert_not_same(a.get_meta("garage_fit"), b.get_meta("garage_fit"), "each tank has its own record")
 	# a wedge is a new mesh every build but the same size: it is remembered too
-	var wedge := C.build_dict({"family": "heavy", "tier": 3}, {"family": "light", "tier": 0}, {"family": "light", "tier": 1}, true)
+	var wedge := C.build_dict({"family": "heavy", "tier": 4}, {"family": "light", "tier": 0}, {"family": "light", "tier": 1}, true)   # T4-T5 keep the wedge proxy
 	var w1 := _art.build("axis", wedge)
 	var memo_n := GarageFit._memo.size()
 	var w2 := _art.build("axis", wedge)

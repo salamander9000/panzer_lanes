@@ -270,23 +270,30 @@ both casemate families have T0 `null` and branch at T1; engine and radio keep th
   family's T1, at T1+ keeps the tier), `family_for_tier`, `missing_part_text`.
 - UI: the T0 button of every tiered slot reads "Starter" and always selects the starter; a non-starter T0 never looks free or buyable.
 
-**Live component art (view, `GarageArt` + `data/view/garage_playground.json`).** Each slot uses its own art, independent of the
-others; entries name a base model or a part of `<model>_variants.glb` (`part` = the node name, `art_id` = the
-December 14 audit (local `review/modular_asset_audit/scripts/labels.json`) id). `*` = labelled placeholder (the UI and caption say
-"stand-in: ...", "repeat of starter" or "proxy: ..."); T4-T5 keep the Phase A placeholders; no new models.
+**Live component art (view, `GarageArt` + `data/view/garage_playground.json`; T1-T3 complete, task `garage-art-complete`).** Each slot uses
+its own art, independent of the others; entries name a base model or a part of `<model>_variants.glb` (`part` = the node name, `art_id` =
+the December 14 audit (local `review/modular_asset_audit/scripts/labels.json`) id). `gx_*` = **garage-only game-design models**
+(`assets/models/tanks/gx_*.glb`, built for the garage, not in the match, no `data/tanks` file; their names end "(game design)"; `gx_*_cm` =
+a whole casemate tank, hull + superstructure in one glb): every T1-T3 entry of both factions is real art, no `stand_in` / `label` /
+wedge proxy and no tier repeats another (`tests/unit/test_garage_art_complete.gd`). T4-T5 keep the Phase A placeholders (labelled
+"stand-in: ...", "proxy: ..."; the casemate wedge look block stays for them).
 
 | Faction | Slot | Starter | Light T1-T3 | Medium T1-T3 | Heavy T1-T3 | Autocannon T1-T3 | Howitzer T1-T3 |
 |---|---|---|---|---|---|---|---|
-| Axis | hull | pz2 | pz2*, luchs, luchs* | pz3, pz4g, panther | tiger1*, tiger1*, tiger1 | - | - |
-| Axis | turret | pz2 | pz2.T02, luchs, luchs.T02 | pz3, pz4g, panther | tiger1*, tiger1*, tiger1 | - | - |
-| Axis | gun | pz2 | pz2.G01, pz3, luchs.G02 | pz4g.G02, pz4g, panther | stug3, tiger1, panther.G02 | pz2*, luchs, luchs* | pz3.G01, stug3.G03, pz4g.G05 |
-| Allies | hull | stuart | stuart*, m24, m24* | crusader, m4_75, comet | matilda2, churchill, pershing | - | - |
-| Allies | turret | stuart | stuart*, m24, m4_75.T02 | crusader, m4_75, comet | matilda2, churchill, pershing | - | - |
-| Allies | gun | stuart | matilda2, crusader, m24 | m4_75, comet, m4_75.G01 | m4_75.G05, pershing, m4_75.G03 | stuart.G01, stuart.G01*, stuart.G01* | crusader.G01, churchill.G02, m4_75.G04 |
+| Axis | hull | pz2 | gx_pz2_patrol, luchs, gx_ax_scout | pz3, pz4g, panther | gx_ax_heavy1, gx_ax_heavy2, tiger1 | - | - |
+| Axis | turret | pz2 | pz2.T02, luchs, luchs.T02 | pz3, pz4g, panther | gx_ax_heavy1, gx_ax_heavy2, tiger1 | - | - |
+| Axis | gun | pz2 | pz2.G01, pz3, luchs.G02 | pz4g.G02, pz4g, panther | stug3, tiger1, panther.G02 | gx_pz2_patrol.G_ax1, luchs, gx_pz2_patrol.G_ax3 | pz3.G01, stug3.G03, pz4g.G05 |
+| Axis | casemate (hull family) | - | - | stug3, jagdpanzer_iv (`pz4g` parts), jagdpanther (`panther` parts) | gx_ax_heavy1_cm, gx_ax_heavy2_cm, gx_tiger1_cm | - | - |
+| Allies | hull | stuart | gx_stuart_patrol, m24, gx_al_scout | crusader, m4_75, comet | matilda2, churchill, pershing | - | - |
+| Allies | turret | stuart | gx_stuart_patrol, m24, m4_75.T02 | crusader, m4_75, comet | matilda2, churchill, pershing | - | - |
+| Allies | gun | stuart | matilda2, crusader, m24 | m4_75, comet, m4_75.G01 | m4_75.G05, pershing, m4_75.G03 | stuart.G01, gx_stuart_patrol.G_al2, gx_stuart_patrol.G_al3 | crusader.G01, churchill.G02, m4_75.G04 |
+| Allies | casemate (hull family) | - | - | gx_crusader_cm, gx_m4_75_cm, gx_comet_cm | gx_matilda2_cm, gx_churchill_cm, gx_pershing_cm | - | - |
 
-Integrated casemates follow the hull: Axis medium T1 StuG III (the whole `stug3`, its casemate is its hull mesh), T2 Jagdpanzer IV
-(`pz4g` `Hull_jagdpanzer_iv` + `Turret_jagdpanzer_iv`), T3 Jagdpanther (`panther` `Hull_jagdpanther` + `Turret_jagdpanther`), each with the
-chosen gun on the conversion's own mount; every other casemate (Axis heavy, Allied, T4-T5) keeps the labelled wedge proxy.
+The autocannon guns of the patrol models are the variants-glb parts `Gun_gx_ac_ax1` / `Gun_gx_ac_ax3` of `gx_pz2_patrol` and `Gun_gx_ac_al2` /
+`Gun_gx_ac_al3` of `gx_stuart_patrol`. A casemate follows the hull (family + tier) and replaces hull and turret with one real model, the chosen
+gun on its own mount: Axis medium T1 StuG III (the whole `stug3`), T2 Jagdpanzer IV (`pz4g` `Hull_jagdpanzer_iv` + `Turret_jagdpanzer_iv`), T3
+Jagdpanther (`panther` `Hull_jagdpanther` + `Turret_jagdpanther`); every other T1-T3 casemate is its `gx_*_cm` model. Only the T4-T5
+casemates keep the labelled wedge proxy. The garage-only models carry no kits (`GarageKits` finds no tank data for them).
 
 Mounting: a turret (base or variant) sits on the chosen hull's turret ring; the gun goes on the chosen turret's mount (the gun part
 posed for that turret variant, else the base `Gun` node) with its own muzzle; the matched conversion superstructures keep their own
@@ -338,8 +345,9 @@ in front, no capped move. Evidence and the 509-row report:
 
 ### Limitations and open points
 
-- Tiers T4-T5 and most T0 / T1 slots are stand-ins; the model only changes when the stand-in model changes.
-- The casemate proxy is crude (tall on Allied hulls). Engine and radio have no visual part.
+- T1-T3 are complete; tiers T4-T5 are still stand-ins (the model only changes when the stand-in model changes). The `gx_*` models are
+  garage-only game-design art, not yet the match's models.
+- The casemate proxy (T4-T5 only now) is crude (tall on Allied hulls). Engine and radio have no visual part.
 - Gun, engine and radio are provisional placeholders (no family design); no combat meaning of any stat. The compatibility table of the
   gun families is experimental (David's request 2026-12-14); the autocannon / howitzer numbers are first guesses.
 - Open for the architect / David: whether the casemate's turret fallback on apply (above) is the wanted rule.
