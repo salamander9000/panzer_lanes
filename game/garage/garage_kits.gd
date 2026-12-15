@@ -34,7 +34,9 @@ static func attach(root: Node3D, hull_spec: Dictionary, turret_spec: Dictionary,
 
 ## The `Kit_*` node names that belong on [param attach_node] ("Hull" / "Turret") of a part of [param model] shown as [param part] ("" = the base
 ## model's own part, else a `Hull_*` / `Turret_*` node name of its variants glb), in the order of the tank data's `model_parts`. Empty when the
-## model has no variants glb or no kit fits.
+## model has no variants glb or no kit fits. Unlike the match ([method VariantAssembly.assemble] skips a kit when the hull *or* the turret variant
+## in use lists it in `no_kit_parts`), only the variant of the shown part itself is checked: the garage mixes parts of different models, so a
+## hull kit does not depend on whichever turret sits on it (and the turret's kit not on the hull).
 static func kit_nodes(model: String, part: String, attach_node: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	var parts := VariantAssembly.load_parts(VariantAssembly.variants_path(GarageBuilder.scene_path(model)))
@@ -145,6 +147,7 @@ static func _all_steps() -> Array:
 
 
 static func _add_tank_steps(t: Dictionary, model: String) -> void:
+	var seen := {}   # (hull, turret, parts) already added for this tank: several configurations often draw the same step
 	for cfg: Dictionary in TankConfigs.list(t):
 		if TankConfigs.is_planned(cfg):
 			continue
@@ -156,12 +159,13 @@ static func _add_tank_steps(t: Dictionary, model: String) -> void:
 			var kit_parts: Array[String] = []
 			for p: Variant in step["model_parts"]:
 				kit_parts.append(str(p))
-			_steps.append({
-				"model": model,
-				"hull": str(sm.get("hull", cm.get("hull", ""))),
-				"turret": str(sm.get("turret", cm.get("turret", ""))),
-				"parts": kit_parts,
-			})
+			var hull_v := str(sm.get("hull", cm.get("hull", "")))
+			var turret_v := str(sm.get("turret", cm.get("turret", "")))
+			var key := "%s|%s|%s" % [hull_v, turret_v, ",".join(kit_parts)]
+			if seen.has(key):
+				continue
+			seen[key] = true
+			_steps.append({"model": model, "hull": hull_v, "turret": turret_v, "parts": kit_parts})
 
 
 static func _read_json(path: String) -> Dictionary:

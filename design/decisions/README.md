@@ -95,3 +95,4 @@ game is; the ADRs say *why* and who decided.
 | [0064](0064-modular-progression-playground.md) | Modular progression playground: own multiple builds, equip within hull capacity, cosmetic factions | Accepted (experiment) | David |
 | [0065](0065-modular-visual-progression.md) | One modular starter per side, common Allied paint, T1–T5 hull progression and T3 production cutoff | Accepted (experiment) | David |
 | [0066](0066-garage-visual-joins.md) | Modular garage parts are joined by actual mesh contact (turret drops onto the hull, gun slides onto the turret face); overwide mantlets narrowed at the wings only, no uniform scaling | Accepted | orchestrator |
+| [0067](0067-garage-only-game-design-models.md) | Garage-only `gx_*` game-design models (own glb, textures, spec; casemates as whole models) fill all 22 T1-T3 garage placeholders; fictional names end "(game design)"; no match / sim use; T4-T5 deferred | Accepted | David / orchestrator |

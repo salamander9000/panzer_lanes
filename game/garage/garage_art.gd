@@ -106,8 +106,13 @@ func build(faction: String, build_dict: Dictionary) -> Node3D:
 	root.set_meta("casemate", wants_casemate)
 	root.set_meta("art_ids", art)
 	var real_cm := wants_casemate and not bool(ce.get("proxy", false))   # kits of what is shown (GarageKits); the wedge proxy has no turret part
-	GarageKits.attach(root, _spec(ce["hull"] if real_cm else h), {} if wants_casemate and not real_cm else _spec(ce["turret"] if real_cm else t),
-		_view.get("kits", {}))
+	var hull_spec := _spec(ce["hull"] if real_cm else h)
+	var turret_spec := {}
+	if real_cm:
+		turret_spec = _spec(ce["turret"])
+	elif not wants_casemate:
+		turret_spec = _spec(t)
+	GarageKits.attach(root, hull_spec, turret_spec, _view.get("kits", {}))
 	if faction == "allies":
 		apply_paint(root, faction)
 	return root

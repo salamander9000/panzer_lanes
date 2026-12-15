@@ -305,8 +305,9 @@ draws *on the shown variant of the same model*: from `data/tanks` it takes, for 
 of the `model_parts` of its hull steps per (model, hull variant) and (model, turret variant) (the variant a step draws = its `model.hull` /
 `model.turret`, else its configuration's, else the base one). A kit attaches to the garage's `Hull` / `Turret` with its glb transform only when
 its extras `for` and `attach` match the shown variant of the model that node comes from (a Pz IV skirt never lands on a Tiger hull; a Pz IV
-turret on a Tiger hull brings its turret skirt) and the hull / turret part has no `no_kit_parts` entry for it (the Jagdpanzer IV casemate has
-its hull skirt, no turret skirt). Kit nodes carry `garage_source` (model id), `garage_art_id` and `garage_kit`, so the Allied olive pass
+turret on a Tiger hull brings its turret skirt) and the shown hull / turret part has no `no_kit_parts` entry for it (the Jagdpanzer IV casemate has
+its hull skirt, no turret skirt). Only the part the kit sits on is checked, unlike the match, which skips a kit when the hull *or* the
+turret variant lists it: the garage mixes parts of different models, so a kit never depends on the part on the other node. Kit nodes carry `garage_source` (model id), `garage_art_id` and `garage_kit`, so the Allied olive pass
 repaints them; a wedge proxy keeps the hull's kits, a model without a variants glb or kits changes nothing. `kits.enabled` in
 `data/view/garage_playground.json` switches it off. Today: pz4g base (track links, front plates, hull skirt + turret skirt), the Jagdpanzer IV
 hull skirt, pz3 hull + turret skirts, Panther / StuG III hull skirts, Luchs front plates (turret plate per turret variant), Sherman side plates (+ track links on
