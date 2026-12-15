@@ -75,8 +75,8 @@ static func _shape_at(state: MatchState, centre: Vector2, pivot: Vector2, r: flo
 	ctx.pivot = pivot
 	ctx.refine_tol_m = refine_tol_m
 	var reach := r + 1.0
-	for poly in Vision.high_polys(state):
-		if poly != skip and _near(poly, centre, reach):
+	for poly in Vision.sight_polys_in(state, centre.x - reach, centre.y - reach, centre.x + reach, centre.y + reach):   # the map's spatial index: the few near the circle
+		if poly != skip:
 			ctx.blockers.append(poly)
 	ctx.inside_m = state.ability_rules.smoke_inside_sight_m if state.ability_rules != null else 0.0
 	for sm in state.smokes:
@@ -177,7 +177,8 @@ static func lit_blockers(state: MatchState, shapes: Array[PackedVector2Array], n
 	var out: Array[ConvexPoly] = []
 	if shapes.is_empty():
 		return out
-	for poly in Vision.high_polys(state):
+	var cands := _blockers_near_shapes(state, shapes)
+	for poly in cands:
 		var lit := false
 		for v in poly.points:
 			var dir := v - poly.centroid
@@ -190,6 +191,31 @@ static func lit_blockers(state: MatchState, shapes: Array[PackedVector2Array], n
 				break
 		if lit:
 			out.append(poly)
+	return out
+
+
+## The sight polygons that touch the box of at least one of [param shapes] (grown by a metre), in map order, each once: the only ones a shape can light. Straight from the
+## map's spatial index, so the cost follows the area the shapes cover, not the number of trees.
+static func _blockers_near_shapes(state: MatchState, shapes: Array[PackedVector2Array]) -> Array[ConvexPoly]:
+	var found: Dictionary = {}   # order key -> polygon
+	if state.map == null:
+		return []
+	var index := state.map.obstacle_index()
+	for s in shapes:
+		if s.is_empty():
+			continue
+		var lo := s[0]
+		var hi := s[0]
+		for v in s:
+			lo = Vector2(minf(lo.x, v.x), minf(lo.y, v.y))
+			hi = Vector2(maxf(hi.x, v.x), maxf(hi.y, v.y))
+		for ob in state.map.sight_blockers_near(lo - Vector2.ONE, hi + Vector2.ONE):
+			found[index.order_of(ob)] = ob.sight()
+	var keys: Array = found.keys()
+	keys.sort()
+	var out: Array[ConvexPoly] = []
+	for k: int in keys:
+		out.append(found[k])
 	return out
 
 
@@ -351,7 +377,3 @@ static func _dedupe(pts: PackedVector2Array) -> PackedVector2Array:
 
 static func _wrap(a: float) -> float:
 	return wrapf(a, -PI, PI)
-
-
-static func _near(poly: ConvexPoly, c: Vector2, reach: float) -> bool:
-	return poly.max_pt.x >= c.x - reach and poly.min_pt.x <= c.x + reach and poly.max_pt.y >= c.y - reach and poly.min_pt.y <= c.y + reach

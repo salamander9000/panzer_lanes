@@ -33,6 +33,9 @@ var scenery_rules: SceneryRules = null
 ## Hit points left of every destructible obstacle by obstacle id (a broken one keeps its entry), and the ids that are broken. Hashed (sorted by id).
 var scenery_hp: Dictionary = {}
 var scenery_broken: Dictionary = {}
+## The ids whose hit points or broken flag ever changed (shells, rams, breaks): the **only** obstacles the state hash looks at (the others are at their full hit points by
+## construction), so hashing never walks thousands of untouched trees. Hashed through [member scenery_hp] / [member scenery_broken], sorted by id.
+var scenery_touched: Dictionary = {}
 ## Scratch of the collision phase (always empty between ticks, not hashed): the trees a hull touched this tick, `{ob, by, dir_deg, point}` each.
 var scenery_contacts: Array[Dictionary] = []
 
@@ -107,8 +110,8 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_int(contacts.size())
 	for c in contacts:
 		ctx.put_string(c)
-	if not scenery_hp.is_empty():
-		var ids: Array = scenery_hp.keys()
+	if not scenery_touched.is_empty():
+		var ids: Array = scenery_touched.keys()
 		ids.sort()
 		ctx.put_int(ids.size())
 		for id: String in ids:

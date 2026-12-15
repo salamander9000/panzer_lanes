@@ -84,13 +84,11 @@ static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEve
 	var map := state.map
 	var hulls: Array[ConvexPoly] = []
 	hulls.resize(tanks.size())
-	var obstacles := map.obstacles
-	var obstacle_bounds := map.obstacle_bounds()
 	var waters := map.water
 	var water_bounds := map.water_bounds()
 	var near_base: Array[Vector2] = []   # per tank: where its near lists were made
 	near_base.resize(tanks.size())
-	var near_obstacles: Array[PackedInt32Array] = []
+	var near_obstacles: Array = []   # per tank: the obstacles near its hull, [Array][ObstacleDef] in map order (the spatial index of the map)
 	near_obstacles.resize(tanks.size())
 	var near_water: Array[PackedInt32Array] = []
 	near_water.resize(tanks.size())
@@ -106,14 +104,14 @@ static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEve
 			if iter == 0 or absf(t.pos.x - near_base[t.id].x) > NEAR_SLACK_M or absf(t.pos.y - near_base[t.id].y) > NEAR_SLACK_M:
 				# the obstacles near the hull (grown by the margin), valid while the tank stays within NEAR_SLACK_M of where they were found
 				near_base[t.id] = t.pos
-				near_obstacles[t.id] = _near_boxes(obstacle_bounds, hull)
+				near_obstacles[t.id] = _near_obstacles(map, hull)
 				near_water[t.id] = _near_boxes(water_bounds, hull)
-			if _tank_vs_list(t, hulls, obstacles, obstacle_bounds, near_obstacles[t.id], near_base[t.id], state, rules, previous, now, events):
+			if _tank_vs_obstacles(t, hulls, near_obstacles, near_base[t.id], state, rules, previous, now, events):
 				moved = true
 			hull = hulls[t.id]
 			if absf(t.pos.x - near_base[t.id].x) > NEAR_SLACK_M or absf(t.pos.y - near_base[t.id].y) > NEAR_SLACK_M:
 				near_base[t.id] = t.pos   # the obstacles pushed it out of the range of the lists: make them again
-				near_obstacles[t.id] = _near_boxes(obstacle_bounds, hull)
+				near_obstacles[t.id] = _near_obstacles(map, hull)
 				near_water[t.id] = _near_boxes(water_bounds, hull)
 			if _tank_vs_list(t, hulls, waters, water_bounds, near_water[t.id], near_base[t.id], state, rules, previous, now, events):   # no crossing water (shells and sight do)
 				moved = true
@@ -156,29 +154,22 @@ static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEve
 	state.contacts = keys
 
 
-## Every active wave vehicle (by id) whose hull overlaps a standing lone tree notes it for [method Scenery.apply_contacts] (tanks noted theirs first).
+## Every active wave vehicle (by id) whose hull overlaps a standing tree or fence (`unit_break`: whatever its crush class; a wall never) notes it for [method Scenery.apply_contacts]
+## (tanks noted theirs first). The candidates come from the map's spatial index (the cells under the unit's bounding circle), never from a scan of every tree.
 static func _units_touch_trees(state: MatchState) -> void:
-	var grid := state.map.contact_tree_grid()
-	if grid.is_empty():
-		return
+	var map := state.map
 	for u in state.units:
 		if not u.is_active() or u.is_structure():
 			continue
-		var r := u.def.bound_radius_m   # the cells under the unit's bounding circle (the grid of the trees: no scan of all of them)
+		var r := u.def.bound_radius_m
 		var poly: ConvexPoly = null
-		for cx in range(floori((u.pos.x - r) / MapDef.TREE_CELL_M), floori((u.pos.x + r) / MapDef.TREE_CELL_M) + 1):
-			for cy in range(floori((u.pos.y - r) / MapDef.TREE_CELL_M), floori((u.pos.y + r) / MapDef.TREE_CELL_M) + 1):
-				var cell: Variant = grid.get(MapDef.tree_cell_key(cx, cy))
-				if cell == null:
-					continue
-				for ob: ObstacleDef in cell:
-					var tp := ob.poly
-					if tp.max_pt.x < u.pos.x - r or tp.min_pt.x > u.pos.x + r or tp.max_pt.y < u.pos.y - r or tp.min_pt.y > u.pos.y + r:
-						continue
-					if poly == null:
-						poly = u.hull_obb().to_poly()
-					if sat(poly, tp)["hit"]:
-						Scenery.note_unit_contact(state, ob, u)
+		for ob in map.obstacles_near(Vector2(u.pos.x - r, u.pos.y - r), Vector2(u.pos.x + r, u.pos.y + r)):
+			if not ob.unit_break and not ob.contact_break:
+				continue
+			if poly == null:
+				poly = u.hull_obb().to_poly()
+			if sat(poly, ob.poly)["hit"]:
+				Scenery.note_unit_contact(state, ob, u)
 
 
 ## Match mode: every active wave vehicle that overlaps a living tank's hull is pushed out of it (the unit takes all of the
@@ -234,22 +225,16 @@ static func unit_hull_clear(state: MatchState, poly: ConvexPoly) -> bool:
 	var map := state.map
 	if poly.min_pt.x < map.bounds_min.x or poly.min_pt.y < map.bounds_min.y or poly.max_pt.x > map.bounds_max.x or poly.max_pt.y > map.bounds_max.y:
 		return false
-	# the box test of `sat` inline over the map's cached packed boxes: the wave brain asks this dozens of times a tick (corridor look-ahead) and a lane map
-	# has hundreds of obstacles, almost all far from the hull (same answer as `sat` on every polygon: it starts with the same box test)
+	# only the obstacles whose box meets the hull's (the map's spatial index, in map order; the same answer as a test of every obstacle: `sat` starts with the same box test)
+	for ob in map.obstacles_near(poly.min_pt, poly.max_pt):
+		if ob.unit_break or ob.contact_break:
+			continue   # a tree or fence yields to a vehicle too (it breaks on contact, [method _units_touch_trees])
+		if sat(poly, ob.poly)["hit"]:
+			return false
 	var lo_x := poly.min_pt.x
 	var lo_y := poly.min_pt.y
 	var hi_x := poly.max_pt.x
 	var hi_y := poly.max_pt.y
-	var bounds := map.obstacle_bounds()
-	for i in bounds.size() >> 2:
-		var o := i * 4
-		if bounds[o + 2] < lo_x or bounds[o] > hi_x or bounds[o + 3] < lo_y or bounds[o + 1] > hi_y:
-			continue
-		var ob := map.obstacles[i]
-		if ob.contact_break:
-			continue   # a lone tree yields to a vehicle too (it breaks on contact, [method _units_touch_trees])
-		if sat(poly, ob.poly)["hit"]:
-			return false
 	var water := map.water_bounds()
 	for i in water.size() >> 2:
 		var o := i * 4
@@ -301,8 +286,59 @@ static func _near_boxes(bounds: PackedFloat64Array, hull: ConvexPoly) -> PackedI
 	return out
 
 
-## Tank [param t] against the obstacles of [param list] (in order) whose index is in [param near] (made at [param base], see
-## [constant NEAR_MARGIN_M]); true when it was pushed. Leaving the slack mid-way finishes the list with every remaining index.
+## The standing obstacles near [param hull] (its box grown by [constant NEAR_MARGIN_M]), in map order: what the tank's collision tests this tick (valid while it stays within
+## [constant NEAR_SLACK_M] of where the list was made). From the map's spatial index.
+static func _near_obstacles(map: MapDef, hull: ConvexPoly) -> Array[ObstacleDef]:
+	return map.obstacles_near(hull.min_pt - Vector2(NEAR_MARGIN_M, NEAR_MARGIN_M), hull.max_pt + Vector2(NEAR_MARGIN_M, NEAR_MARGIN_M))
+
+
+## Tank [param t] against the obstacles of its near list (`near_store[t.id]`, made at [param base], in map order); true when it was pushed. A tree or fence that yields to any hull
+## breaks at the end of the phase and does not push or slow the tank; an obstacle with a crush class is tested by [method Scenery.resolve_ram] at the first tick of the contact (the
+## hull drives through it or is stopped as by any obstacle); everything else pushes and slows. Pushed out of the range of the list: the list is made again and the walk goes on
+## after the obstacle that did it (the same obstacles in the same order as a scan of all).
+static func _tank_vs_obstacles(t: TankState, hulls: Array[ConvexPoly], near_store: Array, base: Vector2, state: MatchState, rules: SimRules,
+		previous: Dictionary, now: Dictionary, events: Array[SimEvent]) -> bool:
+	var moved := false
+	var near: Array[ObstacleDef] = near_store[t.id]
+	var k := 0
+	while k < near.size():
+		var ob := near[k]
+		k += 1
+		var hull := hulls[t.id]
+		var p := ob.poly   # the box test of `sat` inline: most pairs are far apart
+		if p.max_pt.x < hull.min_pt.x or hull.max_pt.x < p.min_pt.x or p.max_pt.y < hull.min_pt.y or hull.max_pt.y < p.min_pt.y:
+			continue
+		if ob.pending:
+			continue   # being broken at the end of this phase (noted by a hull this tick): it holds nobody any more
+		if ob.contact_break:   # yields to the hull: it breaks (at the end of the phase) and does not push or slow the tank (a class gives a keep)
+			var r := sat(hull, p)
+			if r["hit"]:
+				Scenery.note_contact(state, ob, t, r["normal"])
+			continue
+		if ob.crush_rule != null:
+			var key := "o:%d:%s" % [t.id, ob.id]
+			if not previous.has(key) and not now.has(key):   # the first tick of a contact: momentum decides
+				var r := sat(hull, p)
+				if not r["hit"]:
+					continue
+				if Scenery.resolve_ram(state, ob, t, r["normal"], rules.speed_keep_mult, events):
+					continue
+		if _tank_vs_poly(t, hulls, p, ob.id, state, rules, previous, now, events):
+			moved = true
+			if absf(t.pos.x - base.x) > NEAR_SLACK_M or absf(t.pos.y - base.y) > NEAR_SLACK_M:
+				base = t.pos   # pushed out of the guaranteed range: the list is made again here, the walk goes on after this obstacle
+				near = _near_obstacles(state.map, hulls[t.id])
+				near_store[t.id] = near
+				k = 0
+				var index := state.map.obstacle_index()
+				var here := index.order_of(ob)
+				while k < near.size() and index.order_of(near[k]) <= here:
+					k += 1
+	return moved
+
+
+## Tank [param t] against the boxes of [param list] (water) whose index is in [param near] (made at [param base], see [constant NEAR_MARGIN_M]); true when it was pushed.
+## Leaving the slack mid-way finishes the list with every remaining index.
 static func _tank_vs_list(t: TankState, hulls: Array[ConvexPoly], list: Array[ObstacleDef], bounds: PackedFloat64Array,
 		near: PackedInt32Array, base: Vector2, state: MatchState, rules: SimRules, previous: Dictionary, now: Dictionary,
 		events: Array[SimEvent]) -> bool:
@@ -318,10 +354,6 @@ static func _tank_vs_list(t: TankState, hulls: Array[ConvexPoly], list: Array[Ob
 		if bounds[o + 2] < hull.min_pt.x or hull.max_pt.x < bounds[o] or bounds[o + 3] < hull.min_pt.y or hull.max_pt.y < bounds[o + 1]:
 			continue
 		var ob := list[i]
-		if ob.contact_break:   # a lone tree yields to the hull: it breaks (at the end of the phase) and does not push or slow the tank
-			if sat(hulls[t.id], ob.poly)["hit"]:
-				Scenery.note_contact(state, ob, t)
-			continue
 		if _tank_vs_poly(t, hulls, ob.poly, ob.id, state, rules, previous, now, events):
 			moved = true
 			hull = hulls[t.id]
@@ -349,10 +381,11 @@ static func _tank_vs_poly(t: TankState, hulls: Array[ConvexPoly], poly: ConvexPo
 	hulls[t.id] = t.hull_obb().to_poly()
 	var key := "o:%d:%s" % [t.id, obstacle_id]
 	if _touch(key, now):
+		var impact := Scenery.approach_speed(t, r["normal"])   # (before the slowdown: the bump the view shows)
 		t.speed *= rules.speed_keep_mult
 		if not previous.has(key):
 			events.append(SimEvent.new(state.tick, &"collision", {
-				"a": t.id, "b": -1, "obstacle": obstacle_id, "kind": "obstacle", "point": SimEvent.vec(r["point"]),
+				"a": t.id, "b": -1, "obstacle": obstacle_id, "kind": "obstacle", "point": SimEvent.vec(r["point"]), "impact_mps": impact,
 			}))
 	return true
 

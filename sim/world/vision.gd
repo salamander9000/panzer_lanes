@@ -71,7 +71,6 @@ static func reveal_shooter(state: MatchState, shooter: TankState, shell: ShellSt
 ## The line part of [method can_see] (range already checked): the same segments in the same order, always from the lower id's point to the
 ## higher id's.
 static func _lines_clear(state: MatchState, me: TankState, e: TankState) -> bool:
-	var high := high_polys(state)
 	# the line test does not depend on who looks: the same segments, always drawn from the lower id's point to the higher
 	# id's, so that with equal ranges "A sees B" is exactly "B sees A"
 	var lo := me if me.id < e.id else e
@@ -99,10 +98,7 @@ static func _lines_clear(state: MatchState, me: TankState, e: TankState) -> bool
 		lo_y = minf(lo_y, c.y)
 		hi_x = maxf(hi_x, c.x)
 		hi_y = maxf(hi_y, c.y)
-	var near: Array[ConvexPoly] = []
-	for p in high:
-		if not (p.max_pt.x < lo_x or p.min_pt.x > hi_x or p.max_pt.y < lo_y or p.min_pt.y > hi_y):
-			near.append(p)
+	var near := _sight_polys_in(state, lo_x, lo_y, hi_x, hi_y)   # the map's spatial index: the sight polygons whose box meets the box of the lines
 	if not _blocked(state, lo_pivot, hi_pivot, near):
 		return true
 	if not _blocked(state, lo.pos, hi.pos, near):
@@ -133,9 +129,6 @@ static func visible_enemies(state: MatchState, viewer_id: int) -> Array[int]:
 static func team_visible_enemies(state: MatchState, team: int) -> Array[int]:
 	var out: Array[int] = []
 	var viewers := unit_viewers(state, team)   # match mode: wave units and structures see too (empty otherwise)
-	var high: Array[ConvexPoly] = []
-	if not viewers.is_empty():
-		high = high_polys(state)
 	var own: Array[TankState] = []   # the team's living tanks and their sight ranges (the same for every target)
 	var own_ranges := PackedFloat64Array()
 	for v in state.tanks:
@@ -182,7 +175,7 @@ static func team_visible_enemies(state: MatchState, team: int) -> Array[int]:
 				if not have_corners:
 					corners = t.hull_obb().corners()
 					have_corners = true
-				if _line_seen(state, v.pos, v.own_poly, t.pos, corners, null, high):
+				if _line_seen(state, v.pos, v.own_poly, t.pos, corners, null):
 					seen = true
 					break
 		if seen:
@@ -215,16 +208,15 @@ static func visible_enemies_for(state: MatchState, viewer_id: int) -> Array[int]
 ## structure of the team has it within its `sight_m` with a clear line from its centre ([method unit_sees_point]). For things that
 ## are not tanks, e.g. a shell.
 static func team_sees_point(state: MatchState, team: int, point: Vector2) -> bool:
-	var high := high_polys(state)
 	for v in state.tanks:
 		if v.team != team or not v.alive:
 			continue
 		if v.pos.distance_to(point) > own_range(state, v):
 			continue
-		if not _blocked(state, v.pivot(), point, high):
+		if not _blocked_line(state, v.pivot(), point):
 			return true
 	for v in unit_viewers(state, team):
-		if unit_sees_point(state, v, point, high):
+		if unit_sees_point(state, v, point):
 			return true
 	return false
 
@@ -269,7 +261,7 @@ static func smoke_blocked(state: MatchState, a: Vector2, b: Vector2) -> bool:
 ## True when the line between the turret pivots of [param a] and [param b] is clear of `high` obstacles and smoke
 ## (Repair Aura's line of sight).
 static func line_clear(state: MatchState, a: TankState, b: TankState) -> bool:
-	return not _blocked(state, a.pivot(), b.pivot(), high_polys(state))
+	return not _blocked_line(state, a.pivot(), b.pivot())
 
 
 ## The sight line test: `high` obstacles and smoke; wrecks never block sight (David 2026-12-01: a wreck blocks movement only,
@@ -281,11 +273,23 @@ static func _blocked(state: MatchState, a: Vector2, b: Vector2, polys: Array[Con
 const _NO_WRECKS: Array[WreckState] = []
 
 
-## The `high` obstacle polygons of the state's map, in map order.
+## The `high` obstacle polygons of the state's map, in map order (the canopy square of a standing crush tree, none for a broken one). Cached on the map and **complete**: use it
+## for a one-off look at all of them; a per-tick test asks [method sight_polys_in] / [method MapDef.sight_polys_along] for the few near it (a map has thousands of trees).
 static func high_polys(state: MatchState) -> Array[ConvexPoly]:
 	if state.map == null:
 		return []
 	return state.map.high_polys()   # cached on the map: callers must not change the array
+
+
+## The sight polygons (standing `high` obstacles, canopies for trees) whose box meets the box `lo .. hi`, in map order: the few that can block a line inside it.
+static func sight_polys_in(state: MatchState, lo_x: float, lo_y: float, hi_x: float, hi_y: float) -> Array[ConvexPoly]:
+	return _sight_polys_in(state, lo_x, lo_y, hi_x, hi_y)
+
+
+static func _sight_polys_in(state: MatchState, lo_x: float, lo_y: float, hi_x: float, hi_y: float) -> Array[ConvexPoly]:
+	if state.map == null:
+		return []
+	return state.map.sight_polys_near(Vector2(lo_x, lo_y), Vector2(hi_x, hi_y))
 
 
 ## True when the segment `a -> b` crosses any of [param polys] or a wreck hull of [param wrecks]. Sight passes no wrecks and neither
@@ -327,20 +331,19 @@ static func unit_viewers(state: MatchState, team: int) -> Array[UnitState]:
 
 
 ## True when the unit / structure [param v] sees the ground point [param point] (range from its centre, clear line).
-## [param high] = [method high_polys] when the caller has it.
-static func unit_sees_point(state: MatchState, v: UnitState, point: Vector2, high: Array[ConvexPoly] = []) -> bool:
+## [param high] is not used any more (the sight polygons come from the map's spatial index); kept so old callers compile.
+static func unit_sees_point(state: MatchState, v: UnitState, point: Vector2, _high: Array[ConvexPoly] = []) -> bool:
 	if v.pos.distance_to(point) > v.def.sight_m:
 		return false
-	var polys := high if not high.is_empty() else high_polys(state)
-	return not _blocked_skip(state, v.pos, point, polys, v.own_poly, null)
+	return not _blocked_skip(state, v.pos, point, v.own_poly, null)
 
 
 ## True when the unit / structure [param v] sees tank [param t] (alive): the ambush cap applies.
 static func unit_sees_tank(state: MatchState, v: UnitState, t: TankState) -> bool:
-	return _unit_sees_tank(state, v, t, high_polys(state))
+	return _unit_sees_tank(state, v, t)
 
 
-static func _unit_sees_tank(state: MatchState, v: UnitState, t: TankState, high: Array[ConvexPoly]) -> bool:
+static func _unit_sees_tank(state: MatchState, v: UnitState, t: TankState) -> bool:
 	if is_revealed(state, t):
 		return true
 	var r := v.def.sight_m
@@ -348,7 +351,7 @@ static func _unit_sees_tank(state: MatchState, v: UnitState, t: TankState, high:
 		r = minf(r, state.ability_rules.ambush_sight_cap_m)
 	if v.pos.distance_to(t.pos) > r:
 		return false
-	return _line_seen(state, v.pos, v.own_poly, t.pos, t.hull_obb().corners(), null, high)
+	return _line_seen(state, v.pos, v.own_poly, t.pos, t.hull_obb().corners(), null)
 
 
 ## True when the unit / structure [param v] sees the unit / structure [param u] (a vehicle by centre or hull corner, a structure
@@ -356,14 +359,14 @@ static func _unit_sees_tank(state: MatchState, v: UnitState, t: TankState, high:
 static func unit_sees_unit(state: MatchState, v: UnitState, u: UnitState) -> bool:
 	if v.pos.distance_to(u.pos) > v.def.sight_m:
 		return false
-	return _line_seen(state, v.pos, v.own_poly, u.pos, _corners_of(u), u.own_poly, high_polys(state))
+	return _line_seen(state, v.pos, v.own_poly, u.pos, _corners_of(u), u.own_poly)
 
 
 ## True when tank [param v] (alive) sees the unit / structure [param u] (its own sight range, line from its turret pivot).
 static func tank_sees_unit(state: MatchState, v: TankState, u: UnitState) -> bool:
 	if not v.alive or v.pos.distance_to(u.pos) > own_range(state, v):
 		return false
-	return _line_seen(state, v.pivot(), null, u.pos, _corners_of(u), u.own_poly, high_polys(state))
+	return _line_seen(state, v.pivot(), null, u.pos, _corners_of(u), u.own_poly)
 
 
 ## True when [param team] sees the active unit / structure [param u] of another team: one of its living tanks or one of its
@@ -398,7 +401,6 @@ static func team_visible_units(state: MatchState, team: int) -> Array[int]:
 		viewer_xyr.append(v.pos.x)
 		viewer_xyr.append(v.pos.y)
 		viewer_xyr.append(v.def.sight_m)
-	var high := high_polys(state)
 	for u in state.units:
 		if not u.is_active() or u.team == team:
 			continue
@@ -412,7 +414,7 @@ static func team_visible_units(state: MatchState, team: int) -> Array[int]:
 				if not have_corners:
 					corners = _corners_of(u)
 					have_corners = true
-				if _line_seen(state, v.pivot(), null, upos, corners, u.own_poly, high):
+				if _line_seen(state, v.pivot(), null, upos, corners, u.own_poly):
 					seen = true
 					break
 		if not seen:
@@ -427,7 +429,7 @@ static func team_visible_units(state: MatchState, team: int) -> Array[int]:
 					if not have_corners:
 						corners = _corners_of(u)
 						have_corners = true
-					if _line_seen(state, v.pos, v.own_poly, upos, corners, u.own_poly, high):
+					if _line_seen(state, v.pos, v.own_poly, upos, corners, u.own_poly):
 						seen = true
 						break
 		if seen:
@@ -445,25 +447,30 @@ static func _corners_of(u: UnitState) -> PackedVector2Array:
 ## A clear line `from -> centre`, else `from -> a corner`: [param skip_a] / [param skip_b] are polygons that do not block
 ## (the viewer's and the target's own obstacle).
 static func _line_seen(state: MatchState, from: Vector2, skip_a: ConvexPoly, centre: Vector2, corners: PackedVector2Array,
-		skip_b: ConvexPoly, high: Array[ConvexPoly]) -> bool:
-	if not _blocked_skip(state, from, centre, high, skip_a, skip_b):
+		skip_b: ConvexPoly) -> bool:
+	if not _blocked_skip(state, from, centre, skip_a, skip_b):
 		return true
 	for c in corners:
-		if not _blocked_skip(state, from, c, high, skip_a, skip_b):
+		if not _blocked_skip(state, from, c, skip_a, skip_b):
 			return true
 	return false
 
 
-static func _blocked_skip(state: MatchState, a: Vector2, b: Vector2, polys: Array[ConvexPoly],
-		skip_a: ConvexPoly, skip_b: ConvexPoly) -> bool:
-	if skip_a == null and skip_b == null:
-		return _blocked(state, a, b, polys)
+## [method _blocked] for the line `a -> b` against the sight polygons the map's spatial index finds along it.
+static func _blocked_line(state: MatchState, a: Vector2, b: Vector2) -> bool:
+	return _blocked(state, a, b, _sight_polys_in(state, minf(a.x, b.x), minf(a.y, b.y), maxf(a.x, b.x), maxf(a.y, b.y)))
+
+
+static func _blocked_skip(state: MatchState, a: Vector2, b: Vector2, skip_a: ConvexPoly, skip_b: ConvexPoly) -> bool:
 	var lo_x := minf(a.x, b.x)
 	var lo_y := minf(a.y, b.y)
 	var hi_x := maxf(a.x, b.x)
 	var hi_y := maxf(a.y, b.y)
+	var polys := _sight_polys_in(state, lo_x, lo_y, hi_x, hi_y)
+	if skip_a == null and skip_b == null:
+		return _blocked(state, a, b, polys)
 	for p in polys:
-		if p == skip_a or p == skip_b or p.max_pt.x < lo_x or p.min_pt.x > hi_x or p.max_pt.y < lo_y or p.min_pt.y > hi_y:
+		if p == skip_a or p == skip_b:
 			continue
 		if Sweep.segment_vs_poly(a, b, p)["hit"]:
 			return true

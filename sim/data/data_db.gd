@@ -5086,7 +5086,7 @@ const _SCENERY_RULES_SCHEMA: Dictionary = {
 	"fence": {"hp": "pos", "he_mult": "pos", "tank_contact?": "bool"},
 	"wall": {"hp": "pos", "he_mult": "pos"},
 	"house": {"hp": "pos", "he_mult": "pos"},
-	"crush?": {"min_impact_mps": "pos", "classes": "obj"},   # round 3 (ADR 0070): the classes are checked by _check_scenery_rules
+	"crush?": {"min_impact_mps": "pos", "bot_cruise_frac": "pos", "bot_forest_open_frac": "frac", "classes": "obj"},   # round 3 (ADR 0070): the classes are checked by _check_scenery_rules
 }
 ## Keys of a crush class of `rules/scenery.json`: a class that yields to any hull (`break_momentum` 0) has `keep`, one that needs momentum has `chip_momentum`,
 ## `keep_min` and `keep_max`.

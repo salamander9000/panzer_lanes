@@ -238,19 +238,16 @@ func test_a_shell_flies_over_a_low_fence_and_leaves_it_standing() -> void:
 	assert_eq(m.state.map.obstacles.size(), 1)
 
 
-func test_fences_are_no_blockers_for_bots_and_are_in_the_contact_grid() -> void:
+func test_fences_are_no_blockers_for_bots_and_are_in_the_spatial_index() -> void:
 	var m := _match([_fence("fence_a", Vector2(0, 0)), _fence("fence_solid", Vector2(30, 0), 8.0, false)])
 	var nav := _nav(m)
 	assert_true(nav.point_free(Vector2(0, 0)), "the breakable fence is no nav blocker")
 	assert_eq(nav.first_block(Vector2(0, 10), Vector2(0, -10)), -1)
 	assert_false(nav.point_free(Vector2(30, 0)), "an unbreakable one is")
-	var grid := m.state.map.contact_tree_grid()
-	var found := false
-	for key: int in grid:
-		for ob: ObstacleDef in grid[key]:
-			found = found or ob.id == "fence_a"
-			assert_ne(ob.id, "fence_solid")
-	assert_true(found, "the grid indexes the breakable fence")
+	var near := m.state.map.obstacles_near(Vector2(-5, -5), Vector2(5, 5))
+	assert_eq(near.size(), 1)
+	assert_eq(near[0].id, "fence_a", "the spatial index finds the breakable fence (and only it) there")
+	assert_eq(m.state.map.obstacles_near(Vector2(25, -5), Vector2(35, 5))[0].id, "fence_solid")
 	var poly := Obb.make(Vector2(0, 0), 0.0, 4.0, 2.0).to_poly()
 	assert_true(Collision.unit_hull_clear(m.state, poly), "a wave vehicle is let into it")
 
@@ -548,13 +545,15 @@ func test_the_duel_bot_follows_the_map_version_and_keeps_lone_trees_out_of_its_c
 	var bot := DuelBot.new(_db, m, 0, "normal")
 	assert_eq(bot.errors.size(), 0)
 	assert_eq(bot._high.size(), 2, "the house and the wall, not the lone tree")
-	assert_eq(bot._sight.size(), 3, "but the flat-line checks still see the tree stop a shot")
+	assert_true(bot._sight_crossed(Vector2(0, 5), Vector2(0, -5)), "but the flat-line checks still see the tree stop a shot")
 	var map := m.state.map
 	map.break_obstacle(map.obstacle_by_id(WALL))
 	map.break_obstacle(map.obstacle_by_id(HOUSE))
 	bot.command_for_tick(m)
 	assert_eq(bot._high.size(), 1, "only the remnant is cover now")
-	assert_eq(bot._sight.size(), 2, "the tree and the remnant")
+	assert_true(bot._sight_crossed(Vector2(0, 5), Vector2(0, -5)), "the tree still stops a shot")
+	assert_true(bot._sight_crossed(Vector2(25, 5), Vector2(25, -5)), "and the remnant")
+	assert_false(bot._sight_crossed(Vector2(-30, 5), Vector2(-30, -5)), "the broken wall does not")
 	assert_eq(bot._nav._version, map.version)
 
 
@@ -698,9 +697,12 @@ func test_hp_and_broken_flags_are_part_of_the_hash() -> void:
 	var m := _match([_wall(WALL, Vector2(0, 0))])
 	var h0 := m.state_hash()
 	m.state.scenery_hp[WALL] = 100.0
+	m.state.scenery_touched[WALL] = true   # (only an obstacle whose state ever changed is hashed: the sim marks it when it changes one)
 	assert_ne(m.state_hash(), h0, "hit points")
 	m.state.scenery_hp[WALL] = 250.0
+	m.state.scenery_touched.erase(WALL)
 	assert_eq(m.state_hash(), h0)
+	m.state.scenery_touched[WALL] = true
 	m.state.scenery_broken[WALL] = true
 	assert_ne(m.state_hash(), h0, "the broken flag")
 
