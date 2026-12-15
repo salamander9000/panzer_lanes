@@ -13,7 +13,8 @@
     "brake_mps2": 7.0,
     "turn_dps": 58,
     "turn_dps_moving": 48,
-    "mass_class": "medium"
+    "mass_class": "medium",
+    "weight_t": 22.5
   },
   "shape": {
     "hull": {
@@ -255,6 +256,7 @@
     "data/tanks/germany/pz4g.json (same HL 120 TRM, ring and hit-box conventions)"
   ],
   "estimated": [
+    "mobility.weight_t",
     "hp",
     "price",
     "mobility",

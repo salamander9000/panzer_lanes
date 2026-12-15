@@ -35,8 +35,14 @@ static func setup(state: MatchState, db: DataDB) -> void:
 				return
 			rules = SceneryRules.from_dict(db.rules("scenery"))
 			state.scenery_rules = rules
-		state.scenery_hp[ob.id] = rules.hp_of(ob.breakable_kind)
-		ob.contact_break = rules.tank_contact_of(ob.breakable_kind)
+		state.scenery_hp[ob.id] = rules.hp_of(ob.breakable_kind) * ob.hp_mult
+		if ob.crush_class != &"":   # round 3: the class decides (a class that yields to any hull acts as the round-2 contact trees, with its keep)
+			ob.crush_rule = rules.crush_class_of(ob.crush_class)
+			assert(ob.crush_rule != null, "obstacle %s names the unknown crush class %s" % [ob.id, ob.crush_class])
+			ob.contact_break = ob.crush_rule != null and ob.crush_rule.yields()
+		else:
+			ob.contact_break = rules.tank_contact_of(ob.breakable_kind)
+		ob.unit_break = ob.breakable_kind == &"tree" or ob.breakable_kind == &"fence"
 
 
 ## True when the obstacle [param obstacle_id] is a destructible one that still stands.

@@ -13,7 +13,8 @@
     "brake_mps2": 5.0,
     "turn_dps": 40,
     "turn_dps_moving": 32,
-    "mass_class": "heavy"
+    "mass_class": "heavy",
+    "weight_t": 26.9
   },
   "shape": {
     "hull": {
@@ -232,6 +233,7 @@
     "Wikipedia 'Ordnance QF 3-inch howitzer' (Matilda II Mk IV CS)"
   ],
   "estimated": [
+    "mobility.weight_t",
     "hp",
     "price",
     "mobility.max_fwd_mps",

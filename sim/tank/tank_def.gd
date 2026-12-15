@@ -16,6 +16,13 @@ var brake_mps2: float = 1.0
 var turn_rad_s: float = 1.0
 var turn_moving_rad_s: float = 1.0
 var mass_class: String = "medium"
+## Game weight (t, data `mobility.weight_t`, a hull step may replace it): the momentum of a hull that rams scenery ([Scenery], ADR 0070) and the
+## `min_weight_t` of the crush classes read it. 0 when the data has none (a test tank): such a tank only breaks what yields to any hull.
+var weight_t: float = 0.0
+## Crush stats of the stat items ([StatMods]): `crush` multiplies the momentum by `1 + crush`, `crush_keep` is the share of the speed lost to broken
+## scenery that is given back. 0 = none.
+var crush: float = 0.0
+var crush_keep: float = 0.0
 var reverse_steer_inverted: bool = false
 var hull_length_m: float = 1.0
 var hull_width_m: float = 1.0
@@ -112,6 +119,7 @@ static func from_dicts(tank_id: String, t: Dictionary, g: GunDef, rules: SimRule
 	d.turn_rad_s = deg_to_rad(float(m["turn_dps"]))
 	d.turn_moving_rad_s = deg_to_rad(float(m["turn_dps_moving"]))
 	d.mass_class = m["mass_class"]
+	d.weight_t = float(m.get("weight_t", 0.0))
 	d.reverse_steer_inverted = bool(m.get("reverse_steer_inverted", rules.reverse_steer_inverted_default))
 	var hull: Dictionary = t["shape"]["hull"]
 	d.hull_length_m = float(hull["length_m"])
@@ -189,7 +197,7 @@ static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> P
 ##   several mounts; precedence configuration > gun file > tank `shape.muzzle`);
 ## - **hull step** (`hull`, else step 1 of the tank's `hulls`; progression overhaul, a tree tank): a step **replaces** the family's
 ##   values for the keys it sets and **falls back to the family (step 1), never to the step before** (steps are absolute): `armour` (the whole block),
-##   `hp`, `mobility` (multipliers on the family's mobility, as a configuration's), `shape` (partial overrides of `shape.hull` / `turret` / `muzzle`, as
+##   `hp`, `mobility` (multipliers on the family's mobility, as a configuration's, and an absolute `weight_t`), `shape` (partial overrides of `shape.hull` / `turret` / `muzzle`, as
 ##   a configuration's), `model.hull` / `model.turret` and `model_parts`. A tank without `hulls` skips this layer;
 ## - **reload share**: the configuration's `reload_mult`, else the family's, else 1, multiplies the gun's `reload_s` (the magazine reload of a magazine gun);
 ## - **ammunition** (`ammo`, a round id of the fitted gun): becomes the gun's `default_ammo`, the loaded round (the deployed gun takes it only when it has the round);
@@ -317,7 +325,7 @@ static func _hull_step(t: Dictionary, hull_id: String) -> Dictionary:
 
 
 ## Lays hull step [param hull] over the writable tank dictionary [param t]: its `armour` block replaces the whole armour set, `hp` replaces the hp,
-## `mobility` multiplies the mobility. Keys the step does not set stay what the family (and the configuration) made them: steps are absolute. The
+## `mobility` multiplies the mobility (its `weight_t`, if any, replaces the family's weight). Keys the step does not set stay what the family (and the configuration) made them: steps are absolute. The
 ## `shape`, `model` and `model_parts` of the step are applied by [method compose].
 static func _apply_hull_step(t: Dictionary, hull: Dictionary) -> void:
 	if hull.get("armour") is Dictionary:
@@ -326,6 +334,8 @@ static func _apply_hull_step(t: Dictionary, hull: Dictionary) -> void:
 		t["hp"] = int(hull["hp"])
 	if hull.get("mobility") is Dictionary:
 		_apply_mobility(t, hull["mobility"])
+		if (hull["mobility"] as Dictionary).has("weight_t"):   # absolute, like the step's armour and hp (a heavier hull weighs more)
+			(t["mobility"] as Dictionary)["weight_t"] = float(hull["mobility"]["weight_t"])
 
 
 ## Applies the crew skills [param ranks] (skill id -> rank, validated by the caller) of `crew.json` to [param d]; each rank

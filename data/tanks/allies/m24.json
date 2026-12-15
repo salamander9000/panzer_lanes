@@ -13,7 +13,8 @@
     "brake_mps2": 8.0,
     "turn_dps": 70,
     "turn_dps_moving": 58,
-    "mass_class": "light"
+    "mass_class": "light",
+    "weight_t": 18.4
   },
   "shape": {
     "hull": {
@@ -188,6 +189,7 @@
     "Wikipedia '75 mm gun M2-M6' via data/guns/m3_75.json (M6 = same ballistics as the M3)"
   ],
   "estimated": [
+    "mobility.weight_t",
     "hp",
     "price",
     "mobility.max_fwd_mps",

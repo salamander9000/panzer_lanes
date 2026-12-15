@@ -13,7 +13,8 @@
     "brake_mps2": 7.5,
     "turn_dps": 60,
     "turn_dps_moving": 50,
-    "mass_class": "medium"
+    "mass_class": "medium",
+    "weight_t": 29.0
   },
   "shape": {
     "hull": {
@@ -196,6 +197,7 @@
     "data/guns/m3_90.json (gun refs)"
   ],
   "estimated": [
+    "mobility.weight_t",
     "hp",
     "price",
     "mobility.max_fwd_mps",

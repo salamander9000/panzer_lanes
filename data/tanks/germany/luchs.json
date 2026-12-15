@@ -13,7 +13,8 @@
     "brake_mps2": 8.5,
     "turn_dps": 80,
     "turn_dps_moving": 65,
-    "mass_class": "light"
+    "mass_class": "light",
+    "weight_t": 11.8
   },
   "shape": {
     "hull": {
@@ -242,6 +243,7 @@
     "tankhistoria.com 'Luchs' (cited by design/ROSTER_PROPOSAL.md): development overview with the proposed 50 mm armament (page not retrievable, not re-checked)"
   ],
   "estimated": [
+    "mobility.weight_t",
     "hp",
     "price",
     "mobility",

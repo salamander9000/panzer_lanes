@@ -22,14 +22,20 @@ extends RefCounted
 ## **The two ricochet stats are the exception to the cap rule** ([constant ABSOLUTE]): the tank's own value is 0, so their cap is an **absolute**
 ## amount of points, not relative to the base: `new = clamp(base + flat, 0, cap)` (`caps.ricochet_own` 0.15 = at most 15 points). The overall
 ## maximum chance (`rules/armour.json` `ricochet_chance_max`) and the floor still apply where the chance is drawn ([method Armour.ricochet_chance]).
+##
+## **The two crush stats** (ADR 0070, `rules/scenery.json crush`) are pct only and start at 0 on a tank: `crush` (the tank's momentum against scenery is
+## multiplied by `1 + crush`, [member TankDef.crush]) and `crush_keep` (the share of the speed lost to broken scenery that is given back,
+## [member TankDef.crush_keep]). The value is the **sum** of the carried pct, limited by an absolute cap (`caps.crush` 1.0 = at most +100 %): [method summed].
 
 ## The stats an item may change.
 const STATS: Array[String] = ["armour", "hp", "pen", "damage", "speed", "traverse", "hull_turn", "reload", "shell_speed", "damage_taken",
-		"ricochet_own", "ricochet_target"]
+		"ricochet_own", "ricochet_target", "crush", "crush_keep"]
 ## Stats with a flat bonus only (a `pct` on them is a validator error): `damage_taken` is pct only (see the validator), these two flat only.
 const FLAT_ONLY: Array[String] = ["ricochet_own", "ricochet_target"]
+## Stats with a pct only (a `flat` is a validator error), summed from 0 and capped by an absolute number ([method summed]): `crush`, `crush_keep`.
+const PCT_SUM: Array[String] = ["crush", "crush_keep"]
 ## Stats whose cap is an absolute amount (points), not a change relative to the tank's own value.
-const ABSOLUTE: Array[String] = ["ricochet_own", "ricochet_target"]
+const ABSOLUTE: Array[String] = ["ricochet_own", "ricochet_target", "crush", "crush_keep"]
 ## Stats whose cap is a negative number (less is better): `reload`, `damage_taken`.
 const NEGATIVE: Array[String] = ["reload", "damage_taken"]
 
@@ -91,6 +97,14 @@ func modified(stat: String, base: float, flat_scale: float = 1.0) -> float:
 	return maxf(v, 0.0)
 
 
+## The summed pct of a [constant PCT_SUM] stat (0 when no carried item has it), limited by its absolute cap.
+func summed(stat: String) -> float:
+	var v := float(pct.get(stat, 0.0))
+	if caps.has(stat):
+		v = minf(v, float(caps[stat]))
+	return maxf(v, 0.0)
+
+
 ## Applies the layer to [param d] (a def [method TankDef.compose] has just built: its plates, its gun and its numbers are its own). Does nothing when
 ## [method is_empty].
 func apply(d: TankDef) -> void:
@@ -119,6 +133,10 @@ func apply(d: TankDef) -> void:
 		d.damage_taken_mult = modified("damage_taken", d.damage_taken_mult)
 	if has("ricochet_own"):
 		d.ricochet_add = modified("ricochet_own", d.ricochet_add)
+	if has("crush"):
+		d.crush = summed("crush")
+	if has("crush_keep"):
+		d.crush_keep = summed("crush_keep")
 	var g := d.gun
 	if g == null:
 		return

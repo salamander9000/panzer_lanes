@@ -13,7 +13,8 @@
     "brake_mps2": 7.0,
     "turn_dps": 55,
     "turn_dps_moving": 45,
-    "mass_class": "medium"
+    "mass_class": "medium",
+    "weight_t": 25.0
   },
   "shape": {
     "hull": {
@@ -143,6 +144,7 @@
     "/data/hotf/data/units/ger/ger_pz4_h.json (legacy sheet: 80/30/20 hull, turret front listed 80 incl. appliqué; 25 t, 300 hp)"
   ],
   "estimated": [
+    "mobility.weight_t",
     "shape.hull.front_inset_from_m",
     "shape.hull.front_top_inset_m",
     "hp",

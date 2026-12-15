@@ -7,7 +7,7 @@
     "items",
     "caps"
   ],
-  "note": "Inventory items of match mode (ADR 0036, ADR 0040, design/specs/progression.md 'Inventory items' and progression_overhaul.md section 5; sim/economy/items.gd, sim/tank/stat_mods.gd). slots: inventory slots per tank (keys 1-6). sell_frac: an item sells at the HQ for floor(full price * sell_frac) each. items: id -> item; kind picks the behaviour (repair_kit, binoculars, stat); name and line (one-line description) are for the UI; price in gold; max_stack: how many of the item fit in one slot; passive: works while carried and cannot be used (the slot refuses it). repair_kit: consumable (one is used up per use), heals heal_frac of the tank's max hp evenly over duration_s, ends early when the tank takes damage, and cooldown_s must pass after a use before the next one. binoculars: after the tank has stood still (speed below still_speed_mps, the turret may turn) for still_delay_s seconds its sight grows by sight_add_m until it moves. stat (passive): changes numbers of the carried tank, stats = {stat: {flat?, pct?}}, stat one of armour (every face plate and the roof, mm), hp (max hp), pen (penetration of every round of the gun, mm), damage (gun damage per hit, before the round's multiplier), speed (top speed forwards / backwards and acceleration, m/s), traverse (turret traverse, deg/s), hull_turn (hull turn rate, deg/s), reload (reload seconds; pct negative = faster), shell_speed (m/s), damage_taken (multiplier on the damage the tank takes, pct only, negative = less). Flat bonuses add first, then the percentages (summed per stat) multiply, then the cap limits the result: caps = {stat: number}, the largest relative change against the tank's own value (+0.30 = at most 30 % more, reload and damage_taken negative: -0.20 = at most 20 % less). Three forms of a stat item: a component has price; a combined item has components (two item ids) and recipe_price, its full price is recipe_price + the full prices of its components; a level item has from (the lower level), level (2 or 3) and level_price, its full price is level_price + the full price of the lower level (the lower level may name next). Buying a combined or level item consumes the parts the tank holds and pays only the missing ones. A stat item is carried at most once. Ricochet stats (ricochet_own: points added to the tank's own ricochet chance on front hits; ricochet_target: points removed from the chance of the tank this gun hits; fractions, 0.04 = 4 points) are flat only (a pct is refused) and their cap is the one exception: an **absolute** number of points (caps.ricochet_own 0.15 = at most 15 points in total), not a change relative to the tank's own value, which is 0; the overall maximum chance stays in rules/armour.json.",
+  "note": "Inventory items of match mode (ADR 0036, ADR 0040, design/specs/progression.md 'Inventory items' and progression_overhaul.md section 5; sim/economy/items.gd, sim/tank/stat_mods.gd). slots: inventory slots per tank (keys 1-6). sell_frac: an item sells at the HQ for floor(full price * sell_frac) each. items: id -> item; kind picks the behaviour (repair_kit, binoculars, stat); name and line (one-line description) are for the UI; price in gold; max_stack: how many of the item fit in one slot; passive: works while carried and cannot be used (the slot refuses it). repair_kit: consumable (one is used up per use), heals heal_frac of the tank's max hp evenly over duration_s, ends early when the tank takes damage, and cooldown_s must pass after a use before the next one. binoculars: after the tank has stood still (speed below still_speed_mps, the turret may turn) for still_delay_s seconds its sight grows by sight_add_m until it moves. stat (passive): changes numbers of the carried tank, stats = {stat: {flat?, pct?}}, stat one of armour (every face plate and the roof, mm), hp (max hp), pen (penetration of every round of the gun, mm), damage (gun damage per hit, before the round's multiplier), speed (top speed forwards / backwards and acceleration, m/s), traverse (turret traverse, deg/s), hull_turn (hull turn rate, deg/s), reload (reload seconds; pct negative = faster), shell_speed (m/s), damage_taken (multiplier on the damage the tank takes, pct only, negative = less). Flat bonuses add first, then the percentages (summed per stat) multiply, then the cap limits the result: caps = {stat: number}, the largest relative change against the tank's own value (+0.30 = at most 30 % more, reload and damage_taken negative: -0.20 = at most 20 % less). Three forms of a stat item: a component has price; a combined item has components (two item ids) and recipe_price, its full price is recipe_price + the full prices of its components; a level item has from (the lower level), level (2 or 3) and level_price, its full price is level_price + the full price of the lower level (the lower level may name next). Buying a combined or level item consumes the parts the tank holds and pays only the missing ones. A stat item is carried at most once. Ricochet stats (ricochet_own: points added to the tank's own ricochet chance on front hits; ricochet_target: points removed from the chance of the tank this gun hits; fractions, 0.04 = 4 points) are flat only (a pct is refused) and their cap is the one exception: an **absolute** number of points (caps.ricochet_own 0.15 = at most 15 points in total), not a change relative to the tank's own value, which is 0; the overall maximum chance stays in rules/armour.json. Crush stats (ADR 0070, rules/scenery.json `crush`): `crush` (pct only: the tank's momentum against scenery is multiplied by 1 + the summed pct) and `crush_keep` (pct only: the share of the speed lost when the hull breaks scenery that is given back, 0.5 = half the loss); both start at 0 on a tank, so their caps are absolute (caps.crush 1.0 = at most +100 % momentum, caps.crush_keep 0.8 = at most 80 % of the loss removed).",
   "slots": 6,
   "sell_frac": 0.5,
   "caps": {
@@ -22,7 +22,9 @@
     "reload": -0.2,
     "damage_taken": -0.3,
     "ricochet_own": 0.15,
-    "ricochet_target": 0.1
+    "ricochet_target": 0.1,
+    "crush": 1.0,
+    "crush_keep": 0.8
   },
   "items": {
     "repair_kit": {
@@ -161,6 +163,25 @@
       "stats": {
         "speed": {
           "pct": 0.06
+        }
+      }
+    },
+    "dozer_blade": {
+      "kind": "stat",
+      "name": "Dozer blade",
+      "line": "+50% crushing power, half the slowdown when you flatten trees and walls, -4% speed.",
+      "price": 350,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "crush": {
+          "pct": 0.5
+        },
+        "crush_keep": {
+          "pct": 0.5
+        },
+        "speed": {
+          "pct": -0.04
         }
       }
     },

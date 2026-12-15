@@ -13,7 +13,8 @@
     "brake_mps2": 7.5,
     "turn_dps": 58,
     "turn_dps_moving": 48,
-    "mass_class": "medium"
+    "mass_class": "medium",
+    "weight_t": 35.6
   },
   "shape": {
     "hull": {
@@ -198,6 +199,7 @@
     "Wikipedia 'Ordnance QF 17-pounder' and data/guns/qf77_hv.json (gun refs)"
   ],
   "estimated": [
+    "mobility.weight_t",
     "hp",
     "price",
     "mobility",

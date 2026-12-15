@@ -13,7 +13,8 @@
     "brake_mps2": 7.5,
     "turn_dps": 60,
     "turn_dps_moving": 50,
-    "mass_class": "medium"
+    "mass_class": "medium",
+    "weight_t": 29.6
   },
   "shape": {
     "hull": {
@@ -199,6 +200,7 @@
     "ww2armor.org 'M10 GMC' (about-m10): 29.6 t, 22 ft 5 in long, 10 ft wide, 9 ft 6 in tall, 54 rounds"
   ],
   "estimated": [
+    "mobility.weight_t",
     "price",
     "hp",
     "armour",

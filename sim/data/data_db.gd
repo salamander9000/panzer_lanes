@@ -127,6 +127,7 @@ const _TANK_SCHEMA: Dictionary = {
 		"turn_dps": "pos",
 		"turn_dps_moving": "pos",
 		"mass_class": "enum:light|medium|heavy",
+		"weight_t?": "pos",   # game weight in tonnes (ADR 0070): crushing momentum and class minimum; tanks of the game data all have it
 		"reverse_steer_inverted?": "bool",
 	},
 	"shape": {
@@ -286,6 +287,8 @@ const _MAP_SCHEMA: Dictionary = {
 	"starts": {},         # scenario -> seats, checked separately
 	"ground?": "arr",     # view-only decals, checked separately
 	"dressing?": "arr",   # view-only decorative props, checked separately (`_check_dressing`, `_check_kit_prop_overrides`)
+	"tree_groups?": "arr",       # forest outlines `{id, points}`: the bots' steering hint, never a collider (ADR 0070, `_check_outlines`)
+	"backdrop_forests?": "arr",  # forest polygons beyond the bounds, drawn only (ADR 0070, `_check_outlines`); the sim ignores them
 	"lanes?": "arr",
 	"objectives?": "arr",
 	"team_size?": "int+",   # seats per team the map is made for (the shop's caps table is chosen by it)
@@ -3247,6 +3250,8 @@ func _check_map(d: Dictionary, rel: String) -> void:
 				_err(rel, path, "expected an object, got %s" % _describe(o))
 				continue
 			_check_obstacle(o, rel, path, seen)
+	_check_outlines(d.get("tree_groups"), "tree_groups", rel)
+	_check_outlines(d.get("backdrop_forests"), "backdrop_forests", rel)
 	var dressing: Variant = d.get("dressing")
 	if dressing is Array:
 		var seen_dressing := {}
@@ -3359,12 +3364,15 @@ func _check_obstacle(o: Dictionary, rel: String, path: String, seen: Dictionary)
 func _check_breakable(o: Dictionary, rel: String, path: String, seen: Dictionary) -> void:
 	var bp := path + ".breakable"
 	var b: Dictionary = o["breakable"]
-	_check_obj(b, {"kind": "enum:" + "|".join(_SCENERY_KINDS), "remnant?": "arr"}, rel, bp)
+	_check_obj(b, {"kind": "enum:" + "|".join(_SCENERY_KINDS), "remnant?": "arr", "crush?": "str", "canopy_m?": "pos", "prop?": "str", "scale?": "pos",
+			"yaw_deg?": "float", "group?": "str", "hp_mult?": "pos"}, rel, bp)
+	_check_known_keys(b, _BREAKABLE_KEYS, rel, bp)
 	var kind: Variant = b.get("kind")
 	if not (kind is String) or not _SCENERY_KINDS.has(kind):
 		return
 	if not _rules.has("scenery"):
 		_err(rel, bp, "a breakable obstacle needs rules/scenery.json (hit points per kind)")
+	_check_breakable_round3(o, b, kind, rel, bp)
 	var looks: Dictionary = {"tree": ["tree"], "wall": ["wall"], "house": ["house", "barn"], "fence": ["fence"]}
 	if o.get("kind") != "box":
 		_err(rel, bp, "a breakable obstacle must be a box, got kind '%s'" % str(o.get("kind")))
@@ -3385,6 +3393,8 @@ func _check_breakable(o: Dictionary, rel: String, path: String, seen: Dictionary
 	if not (remnants is Array) or (remnants as Array).is_empty():
 		_err(rel, bp + ".remnant", "a breakable house needs at least one remnant box {center, size, heading_deg?, height_m}")
 		return
+	if (remnants as Array).size() > _MAX_REMNANTS:
+		_err(rel, bp + ".remnant", "at most %d remnant boxes, got %d" % [_MAX_REMNANTS, (remnants as Array).size()])
 	var house_poly: ConvexPoly = null
 	if o.get("kind") == "box" and _is_vec2(o.get("center")) and _is_vec2(o.get("size")) and float(o["size"][0]) > 0.0 and float(o["size"][1]) > 0.0:
 		house_poly = MapDef._shape_from(o).poly
@@ -3413,6 +3423,65 @@ func _check_breakable(o: Dictionary, rel: String, path: String, seen: Dictionary
 					"heading_deg": r.get("heading_deg", 0.0)}).poly.points:
 				if not _inside_convex(house_poly, corner, 0.01):
 					_err(rel, rp, "the remnant box lies outside the house footprint (corner [%.2f, %.2f])" % [corner.x, corner.y])
+					break
+
+
+## The round-3 keys of a `breakable` (ADR 0070): `crush` (a class of `rules/scenery.json crush.classes` whose id fits the kind: tree -> `tree_*`, wall -> `wall_*`, fence ->
+## `fence`; never on a house), the tree-only `canopy_m` (side of the sight / shell square, at least the trunk box), `prop`, `scale`, `yaw_deg` and `group`, and `hp_mult`
+## (any kind: scales the hit points of the kind's rules).
+func _check_breakable_round3(o: Dictionary, b: Dictionary, kind: String, rel: String, bp: String) -> void:
+	for key in ["canopy_m", "prop", "scale", "yaw_deg", "group"]:
+		if b.has(key) and kind != "tree":
+			_err(rel, "%s.%s" % [bp, key], "only a tree has %s" % key)
+	if _is_num(b.get("canopy_m")) and _is_vec2(o.get("size")):
+		var trunk := maxf(float(o["size"][0]), float(o["size"][1]))
+		if float(b["canopy_m"]) < trunk:
+			_err(rel, bp + ".canopy_m", "the canopy square (%s m) must not be smaller than the trunk box (%s m)" % [str(b["canopy_m"]), str(trunk)])
+	if not b.has("crush"):
+		return
+	if not _CRUSH_CLASS_PREFIX.has(kind):
+		_err(rel, bp + ".crush", "a %s has no crush class (houses and barns are solid to rams)" % kind)
+		return
+	if not (b["crush"] is String):
+		return
+	var crush: String = b["crush"]
+	var prefix: String = _CRUSH_CLASS_PREFIX[kind]
+	if not (crush == prefix or crush.begins_with(prefix)):
+		_err(rel, bp + ".crush", "a %s uses a class named %s, got '%s'" % [kind, prefix + ("" if prefix == "fence" else "*"), crush])
+	var rules: Variant = _rules.get("scenery")
+	if rules is Dictionary and (rules as Dictionary).get("crush") is Dictionary:
+		var classes: Variant = ((rules as Dictionary)["crush"] as Dictionary).get("classes")
+		if classes is Dictionary and not (classes as Dictionary).has(crush):
+			_err(rel, bp + ".crush", "unknown crush class '%s' (rules/scenery.json crush.classes: %s)" % [crush, ", ".join((classes as Dictionary).keys())])
+	elif rules is Dictionary:
+		_err(rel, bp + ".crush", "needs the `crush` block of rules/scenery.json")
+
+
+## `tree_groups` / `backdrop_forests` of a map (ADR 0070): `[{id (unique among the list), points: [[x, z], ...] (3 or more)}]`. Outlines only: `tree_groups` is the bots' steering
+## hint for a forest block, `backdrop_forests` the view's forest beyond the bounds; the sim reads neither as a collider, sight or shell blocker.
+func _check_outlines(list: Variant, key: String, rel: String) -> void:
+	if not (list is Array):
+		return
+	var seen: Dictionary = {}
+	for i in (list as Array).size():
+		var path := "%s[%d]" % [key, i]
+		var e: Variant = list[i]
+		if not (e is Dictionary):
+			_err(rel, path, "expected an object {id, points}, got %s" % _describe(e))
+			continue
+		_check_obj(e, {"id": "str", "points": "arr"}, rel, path)
+		_check_known_keys(e, ["id", "points"], rel, path)
+		if e.get("id") is String:
+			if seen.has(e["id"]):
+				_err(rel, path + ".id", "duplicate id '%s'" % e["id"])
+			seen[e["id"]] = true
+		if e.get("points") is Array:
+			var pts: Array = e["points"]
+			if pts.size() < 3:
+				_err(rel, path + ".points", "needs at least 3 points, got %d" % pts.size())
+			for k in pts.size():
+				if not _is_vec2(pts[k]):
+					_err(rel, "%s.points[%d]" % [path, k], "expected [x, z] (two numbers), got %s" % _describe(pts[k]))
 					break
 
 
@@ -3961,7 +4030,7 @@ func _check_configuration(c: Dictionary, rel: String, path: String, tree: bool =
 
 ## Keys a hull step may have besides the checked ones (free text).
 const _HULL_STEP_FREE_KEYS: Array[String] = ["note", "refs", "source", "estimated", "historical"]
-const _HULL_MOBILITY_KEYS: Array[String] = ["speed_mult", "accel_mult", "turn_mult", "traverse_mult"]
+const _HULL_MOBILITY_KEYS: Array[String] = ["speed_mult", "accel_mult", "turn_mult", "traverse_mult", "weight_t"]
 ## Extra keys of a gun-line entry (the cost keys are checked together by [method _check_unlock_keys]).
 const _GUN_LINE_EXTRA: Dictionary = {"xp?": "int+", "fee?": "int0", "slot?": "enum:stock|upgrade|option", "tag?": _TAG_SPEC, "ammo?": "arr"}
 
@@ -4038,7 +4107,7 @@ func _check_hull_steps(d: Dictionary, rel: String) -> void:
 			continue
 		var s: Dictionary = steps[i]
 		var schema: Dictionary = {"id": "str", "name": "str", "tag": _TAG_SPEC, "armour?": _ARMOUR_BLOCK, "hp?": "int+",
-			"mobility?": {"speed_mult?": "pos", "accel_mult?": "pos", "turn_mult?": "pos", "traverse_mult?": "pos"},
+			"mobility?": {"speed_mult?": "pos", "accel_mult?": "pos", "turn_mult?": "pos", "traverse_mult?": "pos", "weight_t?": "pos"},
 			"shape?": _CONFIG_SCHEMA["shape?"], "model?": "obj", "model_parts?": "strs"}
 		if i > 0:
 			schema["xp"] = "int+"
@@ -5017,7 +5086,16 @@ const _SCENERY_RULES_SCHEMA: Dictionary = {
 	"fence": {"hp": "pos", "he_mult": "pos", "tank_contact?": "bool"},
 	"wall": {"hp": "pos", "he_mult": "pos"},
 	"house": {"hp": "pos", "he_mult": "pos"},
+	"crush?": {"min_impact_mps": "pos", "classes": "obj"},   # round 3 (ADR 0070): the classes are checked by _check_scenery_rules
 }
+## Keys of a crush class of `rules/scenery.json`: a class that yields to any hull (`break_momentum` 0) has `keep`, one that needs momentum has `chip_momentum`,
+## `keep_min` and `keep_max`.
+const _CRUSH_CLASS_KEYS: Array[String] = ["min_weight_t", "break_momentum", "keep", "chip_momentum", "keep_min", "keep_max"]
+## Breakable kind -> the name rule of the crush classes it may use (`breakable.crush`): the class is `fence`, or starts with `tree_` / `wall_`. A house has none.
+const _CRUSH_CLASS_PREFIX: Dictionary = {"tree": "tree_", "wall": "wall_", "fence": "fence"}
+const _BREAKABLE_KEYS: Array[String] = ["kind", "remnant", "crush", "canopy_m", "prop", "scale", "yaw_deg", "group", "hp_mult"]
+## The remnant boxes of one house: more would not fit the sort key of the obstacle index ([ObstacleIndex.ORDER_STRIDE]).
+const _MAX_REMNANTS: int = 32
 const _SKIRMISH_RULES_SCHEMA: Dictionary = {
 	"features": {"waves": "bool", "economy": "bool"},
 	"respawn_s": "pos",
@@ -5142,6 +5220,49 @@ func _check_scenery_rules(d: Dictionary, rel: String) -> void:
 	for kind: String in ["wall", "house"]:
 		if d.get(kind) is Dictionary and (d[kind] as Dictionary).has("tank_contact"):
 			_err(rel, kind + ".tank_contact", "only a tree or a fence breaks on tank contact; remove the key")
+	if d.get("crush") is Dictionary and (d["crush"] as Dictionary).get("classes") is Dictionary:
+		_check_crush_classes((d["crush"] as Dictionary)["classes"], rel)
+	elif d.has("crush"):
+		_err(rel, "crush.classes", "missing required key (class id -> {min_weight_t, break_momentum, ...})")
+
+
+## `crush.classes` of `rules/scenery.json` (ADR 0070): each class id is `fence` or starts with `tree_` / `wall_` (what the kind of the obstacle that names it needs),
+## has `min_weight_t` >= 0 and `break_momentum` >= 0; `break_momentum` 0 = yields to any hull and then has `keep` in (0, 1] (and none of the chip keys), else it has
+## `chip_momentum` (>= 0, below `break_momentum`) and `keep_min` <= `keep_max`, both in (0, 1] (and no `keep`). Any other key is an error.
+func _check_crush_classes(classes: Dictionary, rel: String) -> void:
+	if classes.is_empty():
+		_err(rel, "crush.classes", "needs at least one class")
+	for id: String in classes:
+		var path := "crush.classes." + id
+		var c: Variant = classes[id]
+		if not _is_snake_id(id) or not (id == "fence" or id.begins_with("tree_") or id.begins_with("wall_")):
+			_err(rel, path, "a class id is `fence` or starts with `tree_` / `wall_` (lowercase snake case)")
+		if not (c is Dictionary):
+			_err(rel, path, "expected an object, got %s" % _describe(c))
+			continue
+		_check_known_keys(c, _CRUSH_CLASS_KEYS, rel, path)
+		_check_obj(c, {"min_weight_t": "nonneg", "break_momentum": "nonneg", "keep?": "float", "chip_momentum?": "nonneg", "keep_min?": "float", "keep_max?": "float"}, rel, path)
+		if not _is_num(c.get("break_momentum")):
+			continue
+		if float(c["break_momentum"]) == 0.0:
+			if not _is_num(c.get("keep")):
+				_err(rel, path + ".keep", "a class that yields to any hull (break_momentum 0) needs keep (the fixed speed factor, 0 < keep <= 1)")
+			for key in ["chip_momentum", "keep_min", "keep_max"]:
+				if c.has(key):
+					_err(rel, "%s.%s" % [path, key], "a class that yields to any hull (break_momentum 0) has only keep")
+		else:
+			for key in ["chip_momentum", "keep_min", "keep_max"]:
+				if not c.has(key):
+					_err(rel, "%s.%s" % [path, key], "missing required key (a class that needs momentum has chip_momentum, keep_min and keep_max)")
+			if c.has("keep"):
+				_err(rel, path + ".keep", "only a class that yields to any hull (break_momentum 0) has keep; this one has keep_min and keep_max")
+			if _is_num(c.get("chip_momentum")) and float(c["chip_momentum"]) >= float(c["break_momentum"]):
+				_err(rel, path + ".chip_momentum", "must be below break_momentum (%s), got %s" % [str(c["break_momentum"]), str(c["chip_momentum"])])
+			if _is_num(c.get("keep_min")) and _is_num(c.get("keep_max")) and float(c["keep_min"]) > float(c["keep_max"]):
+				_err(rel, path + ".keep_min", "must not be above keep_max (%s), got %s" % [str(c["keep_max"]), str(c["keep_min"])])
+		for key in ["keep", "keep_min", "keep_max"]:
+			if _is_num(c.get(key)) and (float(c[key]) <= 0.0 or float(c[key]) > 1.0):
+				_err(rel, "%s.%s" % [path, key], "must be in (0, 1], got %s" % str(c[key]))
 
 
 ## `rules/skirmish.json`: `kill_score` maps a team size (whole number >= 1, as a string key) to the kills to win (whole number >= 1), at least one entry.
@@ -5748,6 +5869,10 @@ func _check_stat_item(it: Dictionary, all: Dictionary, caps: Variant, rel: Strin
 				_err(rel, spath + ".flat", "damage_taken has no flat bonus (it is a multiplier: use pct)")
 			if StatMods.FLAT_ONLY.has(stat) and e.has("pct"):
 				_err(rel, spath + ".pct", "%s has no pct (flat points only: 0.04 = 4 points)" % stat)
+			if StatMods.PCT_SUM.has(stat) and e.has("flat"):
+				_err(rel, spath + ".flat", "%s has no flat bonus (pct only: 0.5 = +50 %%)" % stat)
+			if StatMods.PCT_SUM.has(stat) and _is_num(e.get("pct")) and float(e["pct"]) <= 0.0:
+				_err(rel, spath + ".pct", "%s needs a pct above 0, got %s" % [stat, str(e["pct"])])
 			if StatMods.FLAT_ONLY.has(stat) and e.get("flat") is float and float(e["flat"]) <= 0.0:
 				_err(rel, spath + ".flat", "%s needs a flat above 0 (points, 0.04 = 4 points)" % stat)
 			if not (caps is Dictionary) or not (caps as Dictionary).has(stat):

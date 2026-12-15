@@ -661,7 +661,7 @@
       "sections": {"recipes": "Recipes", "recipes_sub": "two parts make a kit (a held part is used up), then upgrade it", "parts": "Parts", "chains": "Upgrade chain", "consumables": "Consumables"},
       "from": "from", "act": {"buy": "Buy", "sell": "Sell"},
       "cell_h_px": 48, "inv_h_px": 50, "name_size": 15, "text_size": 14, "pad_px": 8, "gap_px": 6, "row_gap_px": 4, "section_gap_px": 10, "indent_px": 26, "inv_columns": 3,
-      "stat_order": ["armour", "hp", "damage_taken", "ricochet_own", "ricochet_target", "pen", "damage", "reload", "shell_speed", "speed", "hull_turn", "traverse"],
+      "stat_order": ["armour", "hp", "damage_taken", "ricochet_own", "ricochet_target", "pen", "damage", "reload", "shell_speed", "speed", "hull_turn", "traverse", "crush", "crush_keep"],
       "join": ", ",
       "effects": {
         "armour": {"flat": "{v} mm armour", "pct": "{v} % armour"},
@@ -675,7 +675,9 @@
         "shell_speed": {"flat": "{v} m/s shell speed", "pct": "{v} % shell speed"},
         "damage_taken": {"flat": "{v} damage taken", "pct": "{v} % damage taken"},
         "ricochet_own": {"flat": "{v} % own bounce", "flat_scale": 100},
-        "ricochet_target": {"flat": "{v} % target bounce", "flat_scale": -100}
+        "ricochet_target": {"flat": "{v} % target bounce", "flat_scale": -100},
+        "crush": {"pct": "{v} % crush"},
+        "crush_keep": {"pct": "{v} % less crush slowdown"}
       },
       "texts": {"held": "in slot %d", "held_unknown": "owned", "higher": "higher level owned", "price": "%d gold", "uses": "%d gold, uses %s", "uses_n": "%d gold, uses %d parts", "have": "%d gold, have %d", "gold": "need %d more", "tip_uses": "Uses %s from your slots.", "tip_full": "From scratch: %d gold."}
     }

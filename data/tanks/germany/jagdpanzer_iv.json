@@ -13,7 +13,8 @@
     "brake_mps2": 7.0,
     "turn_dps": 55,
     "turn_dps_moving": 45,
-    "mass_class": "medium"
+    "mass_class": "medium",
+    "weight_t": 24.0
   },
   "shape": {
     "hull": {
@@ -175,6 +176,7 @@
     "wehrmacht-history.com 'Jagdpanzer IV': 6.85 m, 79 rounds, 25 t"
   ],
   "estimated": [
+    "mobility.weight_t",
     "hp",
     "price",
     "gun_arc_deg",

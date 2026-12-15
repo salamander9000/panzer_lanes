@@ -1,10 +1,21 @@
 {
   "id": "scenery",
   "source": "estimated",
-  "note": "Durability of destructible scenery (design/specs/destructible_scenery.md, ADR 0068; sim/world/scenery.gd). Only an obstacle with a `breakable` object in the map data uses it (today lanes_03). hp: the damage a shell that stops on the obstacle must deal in total (tank gun damage is 40-200 per round, so a tree falls to any hit, a wall span to a few, a house to a handful). he_mult: factor on the damage of an HE round (blast shatters masonry; AP just punches through). tank_contact (trees and fences): a tank or wave vehicle hull touching it breaks it and drives on, not pushed or slowed (a fence is a low obstacle: shells never touch it, contact is what breaks it). Splash never damages scenery; one state change per obstacle, no stages.",
-  "estimated": ["tree", "wall", "house", "fence"],
+  "note": "Durability of destructible scenery (design/specs/destructible_scenery.md, ADR 0068; sim/world/scenery.gd). Only an obstacle with a `breakable` object in the map data uses it (today lanes_03). hp: the damage a shell that stops on the obstacle must deal in total (tank gun damage is 40-200 per round, so a tree falls to any hit, a wall span to a few, a house to a handful). he_mult: factor on the damage of an HE round (blast shatters masonry; AP just punches through). tank_contact (trees and fences): a tank or wave vehicle hull touching it breaks it and drives on, not pushed or slowed (a fence is a low obstacle: shells never touch it, contact is what breaks it). Splash never damages scenery; one state change per obstacle, no stages. Round 3 (ADR 0070, design/specs/destructible_scenery.md 'Round 3'): `crush` = how a tank hull flattens scenery by weight and speed. A breakable obstacle names a class of `crush.classes` (`breakable.crush` in the map). At the first tick of a contact the hull's approach speed v_n into the obstacle (m/s: its speed along the heading projected on the push normal, reversing counts) gives the momentum M = weight_t x v_n x (1 + the tank's crush stat). v_n < min_impact_mps or weight below min_weight_t: solid, no damage. M >= break_momentum: it breaks and the hull drives on with speed x keep (keep lerps keep_min -> keep_max as M goes from break_momentum to twice that; the tank's crush_keep stat removes part of the loss). chip_momentum <= M < break_momentum: the obstacle loses hp x M / break_momentum of its shared hit points (shells and rams add up) and the hull is stopped as by any obstacle. Resting or grinding contact never deals damage (fresh contacts only). break_momentum 0 = it yields to any hull with the fixed keep (fence, tree_small). A tank never loses hit points from ramming scenery. A map obstacle's breakable.hp_mult scales its kind's hp (landmark buildings). All first guesses (estimated), to be tuned by play.",
+  "estimated": ["tree", "wall", "house", "fence", "crush"],
   "tree": {"hp": 1, "he_mult": 1, "tank_contact": true},
   "fence": {"hp": 1, "he_mult": 1, "tank_contact": true},
   "wall": {"hp": 250, "he_mult": 1.5},
-  "house": {"hp": 600, "he_mult": 1.5}
+  "house": {"hp": 600, "he_mult": 1.5},
+  "crush": {
+    "min_impact_mps": 2.0,
+    "classes": {
+      "fence":           {"min_weight_t": 0,  "break_momentum": 0,   "keep": 0.97},
+      "tree_small":      {"min_weight_t": 0,  "break_momentum": 0,   "keep": 0.92},
+      "tree_large":      {"min_weight_t": 20, "break_momentum": 180, "chip_momentum": 60,  "keep_min": 0.35, "keep_max": 0.75},
+      "wall_low":        {"min_weight_t": 20, "break_momentum": 220, "chip_momentum": 80,  "keep_min": 0.30, "keep_max": 0.70},
+      "wall_brick":      {"min_weight_t": 20, "break_momentum": 380, "chip_momentum": 120, "keep_min": 0.25, "keep_max": 0.65},
+      "wall_reinforced": {"min_weight_t": 38, "break_momentum": 400, "chip_momentum": 180, "keep_min": 0.20, "keep_max": 0.55}
+    }
+  }
 }

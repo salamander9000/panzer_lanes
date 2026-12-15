@@ -13,7 +13,8 @@
     "brake_mps2": 7.0,
     "turn_dps": 52,
     "turn_dps_moving": 42,
-    "mass_class": "heavy"
+    "mass_class": "heavy",
+    "weight_t": 45.5
   },
   "shape": {
     "hull": {
@@ -182,6 +183,7 @@
     "Wikipedia '8.8 cm Pak 43' and data/guns/pak43_3_l71.json (gun refs)"
   ],
   "estimated": [
+    "mobility.weight_t",
     "hp",
     "price",
     "mobility",

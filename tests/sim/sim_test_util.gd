@@ -60,7 +60,7 @@ static func base_tank(id: String, side: String) -> Dictionary:
 		"nation": "germany" if side == "germany" else "usa", "role": "medium", "tier": 1, "hp": 600,
 		"mobility": {
 			"max_fwd_mps": 10, "max_rev_mps": 4, "accel_mps2": 5, "brake_mps2": 10,
-			"turn_dps": 60, "turn_dps_moving": 30, "mass_class": "medium",
+			"turn_dps": 60, "turn_dps_moving": 30, "mass_class": "medium", "weight_t": 25.0,
 		},
 		"shape": {
 			"hull": {"length_m": 6, "width_m": 3, "height_m": 1.5},
@@ -76,7 +76,8 @@ static func base_tank(id: String, side: String) -> Dictionary:
 	}
 
 
-## `rules/scenery.json` of the test data: tree 1 hp (breaks on contact), wall 250, house 600, HE x1.5 on wall / house (the live numbers; `g_test` does 100 per hit).
+## `rules/scenery.json` of the test data: tree 1 hp (breaks on contact), wall 250, house 600, HE x1.5 on wall / house (the live numbers; `g_test` does 100 per hit), and the
+## live crush classes (round 3): the test tanks weigh `t_med` 25 t, `t_heavy` 45 t.
 static func base_scenery() -> Dictionary:
 	return {
 		"id": "scenery", "source": "estimated",
@@ -84,6 +85,17 @@ static func base_scenery() -> Dictionary:
 		"fence": {"hp": 1, "he_mult": 1, "tank_contact": true},
 		"wall": {"hp": 250, "he_mult": 1.5},
 		"house": {"hp": 600, "he_mult": 1.5},
+		"crush": {
+			"min_impact_mps": 2.0,
+			"classes": {
+				"fence": {"min_weight_t": 0, "break_momentum": 0, "keep": 0.97},
+				"tree_small": {"min_weight_t": 0, "break_momentum": 0, "keep": 0.92},
+				"tree_large": {"min_weight_t": 20, "break_momentum": 180, "chip_momentum": 60, "keep_min": 0.35, "keep_max": 0.75},
+				"wall_low": {"min_weight_t": 20, "break_momentum": 220, "chip_momentum": 80, "keep_min": 0.30, "keep_max": 0.70},
+				"wall_brick": {"min_weight_t": 20, "break_momentum": 380, "chip_momentum": 120, "keep_min": 0.25, "keep_max": 0.65},
+				"wall_reinforced": {"min_weight_t": 38, "break_momentum": 400, "chip_momentum": 180, "keep_min": 0.20, "keep_max": 0.55},
+			},
+		},
 	}
 
 
@@ -120,6 +132,7 @@ static func new_db(opts: Dictionary = {}) -> DataDB:
 		"t_case": base_tank("t_case", "germany"),
 	}
 	tanks["t_heavy"]["mobility"]["mass_class"] = "heavy"
+	tanks["t_heavy"]["mobility"]["weight_t"] = 45.0
 	tanks["t_case"]["turret"] = {"traverse_dps": 30, "casemate": true, "gun_arc_deg": 10}
 	(tanks["t_case"]["shape"] as Dictionary).erase("turret")
 	if opts.has("sim_mut"):

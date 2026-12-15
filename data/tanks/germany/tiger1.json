@@ -13,7 +13,8 @@
     "brake_mps2": 5.0,
     "turn_dps": 38,
     "turn_dps_moving": 30,
-    "mass_class": "heavy"
+    "mass_class": "heavy",
+    "weight_t": 57.0
   },
   "shape": {
     "hull": {
@@ -214,6 +215,7 @@
     "Wikipedia 'Tiger I' (turret traverse description, 57 t, 700 PS = 13 PS/t, 3.56 x 6.316 x 3.00 m)"
   ],
   "estimated": [
+    "mobility.weight_t",
     "hp",
     "mobility.max_fwd_mps",
     "mobility.max_rev_mps",

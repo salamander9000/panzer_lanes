@@ -13,7 +13,8 @@
     "brake_mps2": 7.0,
     "turn_dps": 52,
     "turn_dps_moving": 42,
-    "mass_class": "heavy"
+    "mass_class": "heavy",
+    "weight_t": 44.8
   },
   "shape": {
     "hull": {
@@ -210,6 +211,7 @@
     "data/guns/kwk42_l70.json (gun refs)"
   ],
   "estimated": [
+    "mobility.weight_t",
     "hp",
     "price",
     "mobility.max_fwd_mps",

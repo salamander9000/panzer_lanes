@@ -13,7 +13,8 @@
     "brake_mps2": 7.0,
     "turn_dps": 55,
     "turn_dps_moving": 45,
-    "mass_class": "medium"
+    "mass_class": "medium",
+    "weight_t": 23.6
   },
   "shape": {
     "hull": {
@@ -302,6 +303,7 @@
     "The Jagdpanzer IV and the Brummbär are their own tank families now (data/tanks/germany/jagdpanzer_iv.json, brummbaer.json) with their own refs"
   ],
   "estimated": [
+    "mobility.weight_t",
     "shape.hull.front_inset_from_m",
     "shape.hull.front_top_inset_m",
     "hp",

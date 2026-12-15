@@ -492,3 +492,147 @@ func test_street_tint_and_cobble_go_together_and_track_kinds_are_ordered_and_dis
 	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["splat"]["track"]["kinds"]["street"] = 180), "kind byte 180 is already used")
 	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["splat"]["track"]["kinds"]["street"] = 0), "must lie between the road decal (0) and the lane (255)")
 	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["splat"]["track"]["kinds"]["road_main"] = 255), "kinds.road_main: must lie between the road decal (0) and the lane (255)")
+
+
+# --- round 3: crush classes, tree fields, outlines (ADR 0070) ---------------------------------------------------------------
+
+func _crush_tree(crush: String = "tree_large") -> Dictionary:
+	var o := SimTestUtil.box("tree_c", "high", Vector2(20, 20), 0.9, 0.9, 0.0, 9.0)
+	o["look"] = "tree"
+	o["breakable"] = {"kind": "tree", "crush": crush, "canopy_m": 5.5, "prop": "tree_oak", "scale": 0.92, "yaw_deg": 137.0, "group": "forest_w_12"}
+	return o
+
+
+func test_a_round_3_tree_with_every_new_field_and_the_crush_classes_are_valid_and_parsed() -> void:
+	var small := _crush_tree("tree_small")
+	small["id"] = "tree_s"
+	small["breakable"].erase("canopy_m")
+	assert_eq(_load([_crush_tree(), small], _valid_rules()), PackedStringArray())
+	var rules := SceneryRules.from_dict(_valid_rules())
+	assert_eq(rules.min_impact_mps, 2.0)
+	assert_eq(rules.crush_classes.size(), 6)
+	var large := rules.crush_class_of(&"tree_large")
+	assert_eq([large.min_weight_t, large.break_momentum, large.chip_momentum, large.keep_min, large.keep_max], [20.0, 180.0, 60.0, 0.35, 0.75])
+	assert_false(large.yields())
+	assert_true(rules.crush_class_of(&"tree_small").yields())
+	assert_null(rules.crush_class_of(&"nope"))
+	var map := SimTestUtil.base_map()
+	map["obstacles"] = [_crush_tree()]
+	var m := MapDef.from_dict("m", map, SimRules.from_dicts(SimTestUtil.new_db().rules("sim"), SimTestUtil.new_db().rules("armour")))
+	var t := m.obstacles[0]
+	assert_eq([t.crush_class, t.canopy_m, t.tree_prop, t.tree_scale, t.tree_yaw_deg, t.group, t.hp_mult], [&"tree_large", 5.5, "tree_oak", 0.92, 137.0, "forest_w_12", 1.0])
+	assert_almost_eq(t.poly.max_pt.x - t.poly.min_pt.x, 0.9, 1e-5, "poly = the trunk box")
+	assert_almost_eq(t.sight().max_pt.x - t.sight().min_pt.x, 5.5, 1e-5, "sight = the canopy square")
+	assert_almost_eq(t.sight().max_pt.y - t.sight().min_pt.y, 5.5, 1e-5)
+	assert_almost_eq(t.sight().centroid.distance_to(t.poly.centroid), 0.0, 1e-5)
+
+
+func test_crush_on_walls_fences_and_hp_mult_are_valid_and_a_tree_without_crush_still_is() -> void:
+	var w := _wall()
+	w["breakable"]["crush"] = "wall_brick"
+	w["breakable"]["hp_mult"] = 3.0
+	var f := _fence()
+	f["breakable"]["crush"] = "fence"
+	var h := _house()
+	h["breakable"]["hp_mult"] = 2.5
+	assert_eq(_load([_tree(), w, f, h], _valid_rules()), PackedStringArray())
+
+
+func test_a_crush_class_must_exist_and_fit_the_kind() -> void:
+	_expect(_load([_crush_tree("tree_giant")], _valid_rules()), "unknown crush class 'tree_giant'")
+	_expect(_load([_crush_tree("wall_low")], _valid_rules()), "a tree uses a class named tree_*, got 'wall_low'")
+	var w := _wall()
+	w["breakable"]["crush"] = "tree_small"
+	_expect(_load([w], _valid_rules()), "a wall uses a class named wall_*, got 'tree_small'")
+	var f := _fence()
+	f["breakable"]["crush"] = "wall_low"
+	_expect(_load([f], _valid_rules()), "a fence uses a class named fence")
+	var h := _house()
+	h["breakable"]["crush"] = "wall_low"
+	_expect(_load([h], _valid_rules()), "a house has no crush class (houses and barns are solid to rams)")
+	var r := _valid_rules()
+	r.erase("crush")
+	_expect(_load([_crush_tree()], r), "needs the `crush` block of rules/scenery.json")
+
+
+func test_the_tree_only_keys_the_canopy_and_unknown_keys_are_checked() -> void:
+	var w := _wall()
+	w["breakable"]["canopy_m"] = 4.0
+	_expect(_load([w], _valid_rules()), "breakable.canopy_m: only a tree has canopy_m")
+	var t := _crush_tree()
+	t["breakable"]["canopy_m"] = 0.5
+	_expect(_load([t], _valid_rules()), "the canopy square (0.5 m) must not be smaller than the trunk box (0.9 m)")
+	t = _crush_tree()
+	t["breakable"]["scale"] = 0
+	_expect(_load([t], _valid_rules()), "breakable.scale: must be > 0")
+	t = _crush_tree()
+	t["breakable"]["hp_mult"] = 0
+	_expect(_load([t], _valid_rules()), "breakable.hp_mult: must be > 0")
+	t = _crush_tree()
+	t["breakable"]["colour"] = "red"
+	_expect(_load([t], _valid_rules()), "breakable.colour: unknown key")
+	t = _crush_tree()
+	t["breakable"]["yaw_deg"] = "north"
+	_expect(_load([t], _valid_rules()), "breakable.yaw_deg: expected a number")
+
+
+func test_the_crush_classes_of_the_rules_are_checked() -> void:
+	var r := _valid_rules()
+	r["crush"]["classes"]["tree_large"]["chip_momentum"] = 200
+	_expect(_load([], r), "tree_large.chip_momentum: must be below break_momentum (180.0)")
+	r = _valid_rules()
+	r["crush"]["classes"]["tree_large"]["keep_min"] = 0.9
+	_expect(_load([], r), "tree_large.keep_min: must not be above keep_max (0.75)")
+	r = _valid_rules()
+	(r["crush"]["classes"]["tree_small"] as Dictionary).erase("keep")
+	_expect(_load([], r), "tree_small.keep: a class that yields to any hull (break_momentum 0) needs keep")
+	r = _valid_rules()
+	r["crush"]["classes"]["tree_small"]["chip_momentum"] = 5
+	_expect(_load([], r), "tree_small.chip_momentum: a class that yields to any hull (break_momentum 0) has only keep")
+	r = _valid_rules()
+	r["crush"]["classes"]["tree_large"]["keep"] = 0.5
+	_expect(_load([], r), "tree_large.keep: only a class that yields to any hull")
+	r = _valid_rules()
+	(r["crush"]["classes"]["wall_low"] as Dictionary).erase("keep_max")
+	_expect(_load([], r), "wall_low.keep_max: missing required key")
+	r = _valid_rules()
+	r["crush"]["classes"]["wall_low"]["keep_min"] = 0
+	_expect(_load([], r), "wall_low.keep_min: must be in (0, 1]")
+	r = _valid_rules()
+	r["crush"]["classes"]["bush"] = {"min_weight_t": 0, "break_momentum": 0, "keep": 1.0}
+	_expect(_load([], r), "crush.classes.bush: a class id is `fence` or starts with `tree_` / `wall_`")
+	r = _valid_rules()
+	r["crush"]["classes"]["wall_low"]["weight"] = 3
+	_expect(_load([], r), "wall_low.weight: unknown key")
+	r = _valid_rules()
+	r["crush"]["min_impact_mps"] = 0
+	_expect(_load([], r), "crush.min_impact_mps: must be > 0")
+	r = _valid_rules()
+	r["crush"].erase("classes")
+	_expect(_load([], r), "crush.classes: missing required key")
+
+
+func test_tree_groups_and_backdrop_forests_are_accepted_and_checked() -> void:
+	var dir := SimTestUtil.tmp_path("pl_test_outlines_%d" % _tmp_dirs.size())
+	_remove_recursive(dir)
+	_copy_recursive("res://tests/fixtures/data_valid", dir)
+	_tmp_dirs.append(dir)
+	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + MAP))
+	map["tree_groups"] = [{"id": "forest_a", "points": [[0, 0], [10, 0], [10, 10], [0, 10]]}]
+	map["backdrop_forests"] = [{"id": "edge_n", "points": [[-100, 99], [100, 99], [100, 130], [-100, 130]]}]
+	_write(dir + "/" + MAP, map)
+	assert_eq(DataDB.new().load_dir(dir), PackedStringArray())
+	var db := DataDB.new()
+	db.load_dir(dir)
+	var parsed := MapDef.from_dict("test_arena", db.map("test_arena"), SimRules.from_dicts(db.rules("sim"), db.rules("armour")))
+	assert_eq(parsed.tree_groups.size(), 1)
+	assert_eq(parsed.tree_groups[0]["id"], "forest_a")
+	assert_eq((parsed.tree_groups[0]["points"] as PackedVector2Array).size(), 4)
+	map["tree_groups"] = [{"id": "a", "points": [[0, 0], [10, 0]]}, {"id": "a", "points": [[0, 0], [1, 0], [1, 1]]}, {"id": "c", "points": [[0, 0], [1], [2, 2]]}]
+	map["backdrop_forests"] = [{"id": "b"}]
+	_write(dir + "/" + MAP, map)
+	var errors := DataDB.new().load_dir(dir)
+	_expect(errors, "tree_groups[0].points: needs at least 3 points")
+	_expect(errors, "tree_groups[1].id: duplicate id 'a'")
+	_expect(errors, "tree_groups[2].points[1]: expected [x, z]")
+	_expect(errors, "backdrop_forests[0].points: missing required key")

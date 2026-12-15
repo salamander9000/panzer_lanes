@@ -13,7 +13,8 @@
     "brake_mps2": 7.0,
     "turn_dps": 50,
     "turn_dps_moving": 42,
-    "mass_class": "medium"
+    "mass_class": "medium",
+    "weight_t": 23.9
   },
   "shape": {
     "hull": {
@@ -254,6 +255,7 @@
     "data/guns/kwk40_l48.json and kwk37_l24.json (reused: same ballistics as the StuK 40 L/48 and StuK 37 L/24)"
   ],
   "estimated": [
+    "mobility.weight_t",
     "hp",
     "price",
     "mobility",

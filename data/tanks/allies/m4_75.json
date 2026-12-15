@@ -13,7 +13,8 @@
     "brake_mps2": 7.5,
     "turn_dps": 60,
     "turn_dps_moving": 50,
-    "mass_class": "medium"
+    "mass_class": "medium",
+    "weight_t": 30.3
   },
   "shape": {
     "hull": {
@@ -295,6 +296,7 @@
     "theshermantank.com 'M4A1 Early spec sheet' (Hunnicutt data: length 230 in, width 103 in, height over hatch 108 in, fire height 88 in, ground contact 147 in, tread 83 in, 20 x 9 in road wheels, 22 in idler, 13-tooth sprocket pitch dia 25.04 in)"
   ],
   "estimated": [
+    "mobility.weight_t",
     "shape.hull.front_inset_from_m",
     "shape.hull.front_top_inset_m",
     "hp",

@@ -13,7 +13,8 @@
     "brake_mps2": 8.5,
     "turn_dps": 75,
     "turn_dps_moving": 62,
-    "mass_class": "light"
+    "mass_class": "light",
+    "weight_t": 15.2
   },
   "shape": {
     "hull": {
@@ -223,6 +224,7 @@
     "/data/hotf/data/units/allies/usa_m5_stuart.json (legacy sheet: 15 t, 220 hp, 58 / 30 km/h, hull 29 / 28 / 25, turret 51 / 32 / 32)"
   ],
   "estimated": [
+    "mobility.weight_t",
     "hp",
     "price",
     "mobility.max_fwd_mps",

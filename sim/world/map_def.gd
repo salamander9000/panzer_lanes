@@ -7,6 +7,9 @@ var bounds_min: Vector2 = Vector2.ZERO
 var bounds_max: Vector2 = Vector2.ZERO
 ## Obstacles and cliffs (`terrain` obstacle / cliff), in file order: block tanks, and shells / sight by height.
 var obstacles: Array[ObstacleDef] = []
+## Forest outlines `{id: String, points: PackedVector2Array}` in file order (`tree_groups` of the map, ADR 0070): the bots' steering hint only, never a collider, sight or shell blocker.
+## `backdrop_forests` of the file is view-only and not read here.
+var tree_groups: Array[Dictionary] = []
 ## Water (`terrain` water), in file order: blocks tank movement only (never shells, sight or cover).
 var water: Array[ObstacleDef] = []
 ## View-only ground decals (roads, fords, fields), in file order; never collide.
@@ -70,6 +73,11 @@ static func from_dict(map_id: String, d: Dictionary, rules: SimRules) -> MapDef:
 		if o.has("breakable"):
 			MapDef._read_breakable(ob, o["breakable"])
 		m.obstacles.append(ob)
+	for tg: Dictionary in d.get("tree_groups", []):
+		var outline := PackedVector2Array()
+		for p: Array in tg["points"]:
+			outline.append(Vector2(float(p[0]), float(p[1])))
+		m.tree_groups.append({"id": str(tg["id"]), "points": outline})
 	for g: Dictionary in d.get("ground", []):
 		var gd := _shape_from(g)
 		gd.terrain = &"ground"
@@ -279,6 +287,16 @@ func objectives_of_kind(kind: StringName) -> Array[ObjectiveDef]:
 ## The `breakable` object of a map obstacle ([param b], validated by DataDB): its kind and, for a house, the remnant boxes as ruin obstacles.
 static func _read_breakable(ob: ObstacleDef, b: Dictionary) -> void:
 	ob.breakable_kind = StringName(b["kind"])
+	ob.crush_class = StringName(b.get("crush", ""))
+	ob.hp_mult = float(b.get("hp_mult", 1.0))
+	if ob.breakable_kind == &"tree":
+		ob.tree_prop = str(b.get("prop", ""))
+		ob.tree_scale = float(b.get("scale", 1.0))
+		ob.tree_yaw_deg = float(b.get("yaw_deg", 0.0))
+		ob.group = str(b.get("group", ""))
+		ob.canopy_m = float(b.get("canopy_m", 0.0))
+		if ob.canopy_m > 0.0:   # the trunk box is `poly` (hulls); sight and shells meet the axis-aligned canopy square on the same centre
+			ob.sight_poly = Obb.make(ob.poly.centroid, 0.0, ob.canopy_m, ob.canopy_m).to_poly()
 	var i := 0
 	for r: Dictionary in b.get("remnant", []):
 		var rem := _shape_from({"id": "%s_remnant_%d" % [ob.id, i], "kind": "box", "center": r["center"], "size": r["size"],

@@ -13,7 +13,8 @@
     "brake_mps2": 7.0,
     "turn_dps": 49.5,
     "turn_dps_moving": 40.5,
-    "mass_class": "medium"
+    "mass_class": "medium",
+    "weight_t": 28.2
   },
   "shape": {
     "hull": {
@@ -152,6 +153,7 @@
     "wehrmacht-history.com 'Sturmpanzer IV Brummbär': 38 rounds, 2 x MG 34 with 600 rounds"
   ],
   "estimated": [
+    "mobility.weight_t",
     "price",
     "hp",
     "mobility",
