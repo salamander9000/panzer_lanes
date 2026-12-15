@@ -4,7 +4,7 @@
   460
  ],
  "lane_total_m": 904,
- "trees": 271,
+ "trees": 273,
  "islands": 11,
  "heal_is_hq_ring": false,
  "spawn_to_depot": {
@@ -451,8 +451,8 @@
    "east": 471
   },
   "enemy_spawn_to_front_pillbox_3_m": {
-   "west": 482,
-   "east": 483
+   "west": 483,
+   "east": 482
   },
   "enemy_spawn_to_front_pillbox_4_m": {
    "west": 485,
@@ -499,13 +499,13 @@
     "pillbox_front_w_n_inner": 472,
     "pillbox_front_w_n_lane": 485,
     "pillbox_front_w_s_inner": 471,
-    "pillbox_front_w_s_lane": 482
+    "pillbox_front_w_s_lane": 483
    },
    "east": {
     "pillbox_front_e_n_inner": 471,
     "pillbox_front_e_n_lane": 485,
     "pillbox_front_e_s_inner": 470,
-    "pillbox_front_e_s_lane": 483
+    "pillbox_front_e_s_lane": 482
    }
   },
   "street_width_m": {
@@ -550,7 +550,7 @@
     8
    ]
   ],
-  "trees_lone": 271,
+  "trees_lone": 273,
   "lone_trees_pruned": 0,
   "forest_blocks": 19,
   "forest_parts": 283,
@@ -654,9 +654,9 @@
   "flank_pockets": 6,
   "flank_exits": 2,
   "breakable": {
-   "trees": 271,
+   "trees": 273,
    "walls": 11,
-   "houses": 12,
+   "houses": 13,
    "barns": 4,
    "farm_houses_solid": 0,
    "broken_state_fairness": {
@@ -742,7 +742,7 @@
     },
     "enemy_spawn_to_front_pillbox_4_m": {
      "west": 483,
-     "east": 483
+     "east": 482
     }
    },
    "broken_state_gate_coverage": {
@@ -857,15 +857,11 @@
     },
     "link_s_L1": {
      "width_m": 13.0,
-     "clear_half_m": 13.2
+     "clear_half_m": 99.0
     },
     "link_s_L2": {
      "width_m": 13.0,
      "clear_half_m": 99.0
-    },
-    "link_s_L3": {
-     "width_m": 13.0,
-     "clear_half_m": 7.7
     }
    },
    "radius": {

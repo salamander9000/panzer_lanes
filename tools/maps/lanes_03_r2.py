@@ -40,7 +40,10 @@ LEG_RADIUS = 45.0
 XC = (-72.0, 0.0, 72.0)  # the north-south crossings (x at the lanes)
 BOW_M = 22.0  # the cross-map road bows north by this much in the middle (z = -BOW_M (1 - (x / MX)^2)^2: flat at both ends, one hump, radius >= 500 m)
 BOW_X = 10.0  # the outer crossings bow toward the centre by this much (peak, north of the middle: the junctions with M are staggered; radius >= 150 m); the centre crossing stays straight (the x-mirror axis)
-PAD_R = 16.0  # half size of a rounded-square junction pad
+FILLET_R = 20.0  # radius of the curb returns (swept fillets) where a main road meets another road or a lane
+LINK_FILLET_R = 12.0  # the same for the 9 m village links
+LANE_HALF = 6.0  # the lane strip is 12 m wide
+MAX_TANGENT = 40.0  # a curb return never reaches further than this along an edge (acute junctions get a smaller radius)
 LEG_NW = [(-MX, 0.0), (-240.0, -2.0), (-262.0, -26.0), (-276.3, -68.0)]  # west north leg: M's west junction -> the north lane next to the HQ stem
 JUNCTION_R = 17.5  # a junction keeps a disc of 35 m diameter free of obstacles
 GATE_R = {"inner": 48.0, "lane": 40.0}  # gate-coverage disc round a front pillbox (m): the inner pillboxes cover M at 43 m (gun range 50 m)
@@ -143,6 +146,7 @@ def min_radius(pts, base=12.0):
 	return best
 
 
+FLANK_PAINT = 9.0  # painted width of the flank tracks and their loops (`road` look)
 FLANK_CLEAR = 14.0  # the flank tracks and their loop branches: a smooth corridor, >= 14 m clear (7 m each side of the centre line, a bit more than two Tigers abreast)
 TWO_TIGERS = 13.0  # two Tigers abreast: 2 x 3.7 m + 2.5 m between + 2 x 1.5 m at the edges, rounded (declared width of every main route)
 LANE_EDGE = 7.0
@@ -165,9 +169,14 @@ def trim_from_lane(pts, lane_pts, d=LANE_EDGE):
 	return out
 
 
-def lane_points():
+def lane_polylines():
+	"""The two lane centre lines, densely sampled (1 m): [north, south]."""
 	lane_n0 = L.LANE_A + [(-x, z) for x, z in reversed(L.LANE_A)]
-	return sample(lane_n0, 1.0) + sample(zflip(lane_n0), 1.0)
+	return [sample(lane_n0, 1.0), sample(zflip(lane_n0), 1.0)]
+
+
+def lane_points():
+	return lane_polylines()[0] + lane_polylines()[1]
 
 
 def extend_to_lane(pts, lane_pts):
@@ -242,15 +251,105 @@ def paint(b, prefix, look, pts, width, step=8.0, ext=3.0):
 	return n
 
 
-def pad(b, pid, look, x, z, r=PAD_R):
-	"""A junction pad: a rounded square (superellipse |u|^4 + |v|^4 = r^4, convex) of the road's look, 2 r across."""
-	pts = []
-	for k in range(32):
-		a = 2.0 * math.pi * k / 32.0
-		c, sn = math.cos(a), math.sin(a)
-		rr = r / (c ** 4 + sn ** 4) ** 0.25
-		pts.append([gm.r1(x + rr * c), gm.r1(z + rr * sn)])
-	b._add("ground", {"id": pid, "look": look, "kind": "poly", "points": pts}, None, False, False)
+def _unit(v):
+	ln = math.hypot(v[0], v[1]) or 1.0
+	return (v[0] / ln, v[1] / ln)
+
+
+def nearest_sample(polys, p):
+	"""(polyline index, sample index, distance) of the sample nearest to p among the polylines (each densely sampled)."""
+	best = (0, 0, 1e9)
+	for k, pl in enumerate(polys):
+		for i, q in enumerate(pl):
+			d = math.hypot(q[0] - p[0], q[1] - p[1])
+			if d < best[2]:
+				best = (k, i, d)
+	return best
+
+
+def tangent_at(pl, i, span=6):
+	"""Unit direction of the sampled polyline `pl` at sample i (chord over +- span samples)."""
+	a, c = pl[max(0, i - span)], pl[min(len(pl) - 1, i + span)]
+	return _unit((c[0] - a[0], c[1] - a[1]))
+
+
+def ray_hit(p, d, polys, tol=0.7, reach=120.0):
+	"""The point where the ray from p along d first comes within `tol` m of one of the polylines (None when it does not within `reach` m)."""
+	t = 0.0
+	while t <= reach:
+		q = (p[0] + d[0] * t, p[1] + d[1] * t)
+		if nearest_sample(polys, q)[2] <= tol:
+			return q
+		t += 0.5
+	return None
+
+
+def corner_patch(b, pid, look, J, a, h_a, c, h_c, radius):
+	"""A curb return: the fillet between the edge of a strip along direction `a` (half width h_a, through J) and the edge of a strip along `c` (half width h_c,
+	through J), in the quadrant of the two unit directions a and c (pointing away from J). Ground triangles of `look` (a fan from a point 1.5 m inside both strips: the patch overlaps them)."""
+	det = -a[0] * c[1] + c[0] * a[1]
+	if abs(det) < 0.05:
+		return False
+	n_a = (-a[1], a[0])
+	if n_a[0] * c[0] + n_a[1] * c[1] < 0:
+		n_a = (a[1], -a[0])
+	n_c = (-c[1], c[0])
+	if n_c[0] * a[0] + n_c[1] * a[1] < 0:
+		n_c = (c[1], -c[0])
+	w = (n_c[0] * h_c - n_a[0] * h_a, n_c[1] * h_c - n_a[1] * h_a)
+	sp = (w[0] * -c[1] - -c[0] * w[1]) / det
+	P = (J[0] + n_a[0] * h_a + a[0] * sp, J[1] + n_a[1] * h_a + a[1] * sp)
+	phi = math.acos(max(-1.0, min(1.0, a[0] * c[0] + a[1] * c[1])))
+	if phi < 0.2 or phi > math.pi - 0.05:
+		return False
+	r = min(radius, MAX_TANGENT * math.tan(phi / 2.0))
+	td = r / math.tan(phi / 2.0)
+	T1, T2 = (P[0] + a[0] * td, P[1] + a[1] * td), (P[0] + c[0] * td, P[1] + c[1] * td)
+	bis = _unit((a[0] + c[0], a[1] + c[1]))
+	dO = r / math.sin(phi / 2.0)
+	O = (P[0] + bis[0] * dO, P[1] + bis[1] * dO)
+	a0, a1 = math.atan2(T1[1] - O[1], T1[0] - O[0]), math.atan2(T2[1] - O[1], T2[0] - O[0])
+	da = (a1 - a0 + math.pi) % (2.0 * math.pi) - math.pi
+	arc = [(O[0] + r * math.cos(a0 + da * k / 4.0), O[1] + r * math.sin(a0 + da * k / 4.0)) for k in range(5)]
+	pin = 1.5
+	pin_pt = (P[0] - n_a[0] * pin - n_c[0] * pin, P[1] - n_a[1] * pin - n_c[1] * pin)
+	ring = [(T1[0] - n_a[0] * pin, T1[1] - n_a[1] * pin)] + arc + [(T2[0] - n_c[0] * pin, T2[1] - n_c[1] * pin)]
+	for k in range(len(ring) - 1):  # the region between the corner and the arc is concave: a fan of convex triangles (ground polygons must be convex)
+		tri = [pin_pt, ring[k], ring[k + 1]]
+		b._add("ground", {"id": "%s_%d" % (pid, k + 1), "look": look, "kind": "poly", "points": [[gm.r1(x), gm.r1(z)] for x, z in tri]}, None, False, False)
+	return True
+
+
+def corners(b, prefix, look, J, a, h_a, c, h_c, radius):
+	"""The four curb returns of a crossing of two strips (directions a and c through J, any sign)."""
+	n = 0
+	for sa in (1.0, -1.0):
+		for sc in (1.0, -1.0):
+			n += int(corner_patch(b, "%s_%d" % (prefix, n + 1), look, J, (a[0] * sa, a[1] * sa), h_a, (c[0] * sc, c[1] * sc), h_c, radius))
+	return n
+
+
+def join_polys(lane_polys, pts, end, *, tol=0.7):
+	"""(hit point C on the target polylines, unit direction d toward them, (poly index, sample index)) for the `end` (0 or -1) of the road polyline `pts` that
+	points at one of the `lane_polys`, or None."""
+	q = pts[end]
+	nb = pts[1] if end == 0 else pts[-2]
+	d = _unit((q[0] - nb[0], q[1] - nb[1]))
+	C = ray_hit(q, d, lane_polys, tol)
+	if C is None:
+		return None
+	k, i, _ = nearest_sample(lane_polys, C)
+	return C, d, (k, i)
+
+
+def join_corners(b, prefix, look, C, d, tgt, lane_polys, h_target, h_road, radius):
+	"""The two curb returns where a road arriving along d meets the strip (half width h_target) of the polyline lane_polys[tgt[0]] at C."""
+	k, i = tgt
+	t = tangent_at(lane_polys[k], i)
+	n = 0
+	for sg in (1.0, -1.0):
+		n += int(corner_patch(b, "%s_%d" % (prefix, n + 1), look, C, (t[0] * sg, t[1] * sg), h_target, (-d[0], -d[1]), h_road, radius))
+	return n
 
 
 def mirror_pts(pts):
@@ -521,20 +620,41 @@ def generate_r2(verbose=True):
 	with b.asym():
 		masses = cover_masses(b, roads)
 		W["villages"] = {tag: VL.add_village(b, tag) for tag in ("n", "s")}
-		# --- painted roads ------------------------------------------------------------------------------------------------------------------
+		# --- painted roads: every road ends in a swept fillet onto the road or lane it meets (curb returns, radius >= 20 m), no hard ends -------------------
+		lanes_s = lane_polylines()
+		tracks_s = [sample([tuple(q) for q in pc["main"]], 1.0) for pc in pieces.values()]  # the flank tracks (centre lines), for the village roads that join them
 		for rid, r in sorted(roads.items()):
-			paint(b, "rm_" + rid, look_main, r["pts"], r["paint_m"])
-		for k, (x, z) in enumerate(junctions):
-			pad(b, "rm_pad_%d" % (k + 1), look_main, x, z)
-		# secondary roads: village lane links, village flank connectors (an opening in the flank wall: the exit of the track piece)
+			pts = list(r["pts"])
+			for end in (0, -1):  # an end that touches a lane runs on to the lane's centre line (the lane look wins over the road under it) and gets its two curb returns
+				if min(math.hypot(pts[end][0] - c[0], pts[end][1] - c[1]) for c in lane_points()) < LANE_EDGE + 1.0:
+					j = join_polys(lanes_s, pts, end)
+					if j:
+						C, d, tgt = j
+						pts = pts + [C] if end == -1 else [C] + pts
+						join_corners(b, "rm_%s_%s" % (rid, "a" if end == 0 else "b"), look_main, C, d, tgt, lanes_s, LANE_HALF, r["paint_m"] / 2.0, FILLET_R)
+			paint(b, "rm_" + rid, look_main, pts, r["paint_m"])
+		M_pts = sample(roads["cross_map"]["pts"], 1.0)
+		for k, cid in enumerate(("crossing_w", "crossing_c", "crossing_e")):  # the three X junctions of the cross-map road: four curb returns each
+			J = junctions[2 + k]
+			c_pts = sample(roads[cid]["pts"], 1.0)
+			a_t = tangent_at(M_pts, nearest_sample([M_pts], J)[1])
+			c_t = tangent_at(c_pts, nearest_sample([c_pts], J)[1])
+			corners(b, "rm_x%d" % (k + 1), look_main, J, a_t, roads["cross_map"]["paint_m"] / 2.0, c_t, roads[cid]["paint_m"] / 2.0, FILLET_R)
+		# the flank tracks and their loop branches: continuous `road` decals (9 m, inside the >= 14 m clear corridor) along their centre lines, so the track reads as a track
+		for r in plan["routes"]:
+			if r["kind"] in ("flank", "loop"):
+				paint(b, "rd_" + r["id"], "road", sample([tuple(q) for q in r["pts"]], 6.0), FLANK_PAINT, step=100.0, ext=3.0)
+		# secondary roads: village lane links, village flank connectors (an opening in the flank wall: the exit of the track piece). They start 1 m inside V's 6.5 m `street`
+		# stub past the entry and run on to the lane (or the track's centre line) with curb returns; the stretch of the track next to a flank link is painted too (a foot)
 		flank_exits = [tuple(t["pos"]) for t in W["track_info"] if t["feature"] == "exit"]
 		for tag, info in sorted(W["villages"].items()):
 			for e in village_entry_points(tag, info):
 				p = tuple(e["point"])
+				dv = (math.sin(math.radians(e["dir_deg"])), -math.cos(math.radians(e["dir_deg"]))) if "dir_deg" in e else None
+				lid = "link_%s_%s" % (tag, e["id"])
 				if e["side"] == "lane":
 					lane = lane_n if p[1] < 0 else lane_s
 					lpts = sample(lane, 1.0)
-					dv = (math.sin(math.radians(e["dir_deg"])), -math.cos(math.radians(e["dir_deg"]))) if "dir_deg" in e else None
 					q = nearest(lpts, p)
 					if dv:  # along the entry's own direction until the lane edge, else the nearest lane point
 						for k in range(1, 90):
@@ -543,12 +663,27 @@ def generate_r2(verbose=True):
 								q = t
 								break
 					pts = [p, q]
+					s0 = (p[0] + dv[0] * 5.5, p[1] + dv[1] * 5.5) if dv else p
+					C = ray_hit(s0, _unit((q[0] - s0[0], q[1] - s0[1])), lanes_s)
+					paint_pts = [s0, C or q]
+					if C:
+						d = _unit((C[0] - s0[0], C[1] - s0[1]))
+						k2, i2, _ = nearest_sample(lanes_s, C)
+						join_corners(b, "rd_%s_c" % lid, "road", C, d, (k2, i2), lanes_s, LANE_HALF, SECONDARY / 2.0, LINK_FILLET_R)
 				else:
 					q = nearest(flank_exits, p)
 					pts = [p, ((p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0), q]
-				lid = "link_%s_%s" % (tag, e["id"])
+					s0 = (p[0] + dv[0] * 5.5, p[1] + dv[1] * 5.5) if dv else p
+					d = _unit((q[0] - s0[0], q[1] - s0[1]))
+					paint_pts = [s0, q]
+					k2, i2, _ = nearest_sample(tracks_s, q)
+					tr = tracks_s[k2]
+					t = tangent_at(tr, i2)
+					foot = [tr[max(0, i2 - 6)], tr[i2], tr[min(len(tr) - 1, i2 + 6)]]  # 12 m of the track painted as a `road` foot (under the curb returns)
+					paint(b, "rd_%s_foot" % lid, "road", foot, SECONDARY, step=6.0, ext=2.0)
+					join_corners(b, "rd_%s_c" % lid, "road", tr[i2], d, (k2, i2), tracks_s, SECONDARY / 2.0, SECONDARY / 2.0, LINK_FILLET_R)
 				links[lid] = {"pts": pts, "width_m": max(float(e["width_m"]), TWO_TIGERS), "kind": "link", "side": e["side"]}
-				paint(b, "rd_" + lid, "road", pts, SECONDARY, step=6.0, ext=2.0)
+				paint(b, "rd_" + lid, "road", paint_pts, SECONDARY, step=6.0, ext=2.0)
 		L.woods_decals(b)
 	b.dressing = [dict(d) for tag in ("n", "s") for d in W["villages"][tag].get("dressing", [])]  # view-only decorative props of both villages (top-level `dressing` key)
 	L.stage("roads + masses + villages")
