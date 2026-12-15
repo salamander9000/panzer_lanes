@@ -108,3 +108,83 @@ func test_driving_a_heavy_tank_through_a_forest_breaks_trees_without_slowing_the
 	assert_gt(breaks, 20, "it flattens its way through")
 	assert_lt(ms, 10.0)
 	assert_eq(m.state.map.version, 0, "no cache invalidation per tree")
+
+
+# --- tree breaks are O(local): no cache of all the obstacles is built while a tank crushes trees --------------------------
+
+## The converted lanes_03 of coder C (forests as trees), when a copy is at hand: tests/fixtures is not the place for 2 MB of map, so the check runs where the file is.
+const REAL_MAPS: Array[String] = ["/tmp/opencode/lanes_03_trees_only.json", "/data/worktrees/pl-itc-map/out/lanes_03_trees_only.json"]
+
+
+## A 3v3 match (bots on seats 1-5) in which seat 0, a 57 t tank, drives [param from] along heading [param heading_deg] at full throttle for [param ticks], a new run from the next lane every [param pass_ticks]; every tick it also asks
+## `Vision.high_polys` (what the fog does). Returns `{breaks, builds_during, high_polys_left, ms_per_tick, match}`.
+func _crush_run(db: DataDB, map_id: String, from: Vector2, heading_deg: float, ticks: int, pass_ticks: int = 400) -> Dictionary:
+	var m := Match.new(db, MatchSeats.make_setup(db, map_id, 3, ["germany", "allies"]), 5)
+	assert_eq(m.errors.size(), 0, str(m.errors))
+	var bots: Array[MatchBot] = []
+	for seat in range(1, m.state.tanks.size()):
+		bots.append(MatchBot.new(db, m, seat, "normal"))
+	var crusher := m.state.tanks[0]
+	crusher.def.weight_t = 57.0
+	SimTestUtil.place(m, 0, from, heading_deg)
+	var map := m.state.map
+	for i in 3:   # warm up: the index, the id map, the high lists are built once
+		m.step({0: TankCommand.make(0.0, 0.0, from)})
+		Vision.high_polys(m.state)
+		map.high_obstacles()
+	SimTestUtil.place(m, 0, from, heading_deg)
+	var builds0 := map.cache_builds
+	var polys0 := Vision.high_polys(m.state).size()
+	var breaks := 0
+	var t0 := Time.get_ticks_usec()
+	for n in ticks:
+		if n > 0 and n % pass_ticks == 0:   # a fresh run-up from the next lane every [param pass_ticks]
+			SimTestUtil.place(m, 0, from + SimMath.right(deg_to_rad(heading_deg)) * 3.1 * float(n / pass_ticks), heading_deg)
+		var commands: Dictionary = {0: TankCommand.make(1.0, 0.0, crusher.pos + SimMath.dir(crusher.heading) * 20.0)}
+		for b in bots:
+			commands[b.seat_id] = b.command_for_tick(m)
+		for e in m.step(commands):
+			if e.type == &"scenery_broken":
+				breaks += 1
+		Vision.high_polys(m.state)
+	return {"breaks": breaks, "builds_during": map.cache_builds - builds0, "polys_before": polys0, "polys_after": Vision.high_polys(m.state).size(),
+			"ms_per_tick": float(Time.get_ticks_usec() - t0) / 1000.0 / float(ticks), "match": m}
+
+
+func test_crushing_fifty_trees_in_a_bot_match_builds_no_cache_of_all_obstacles() -> void:
+	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
+		files["rules/scenery.json"] = SimTestUtil.base_scenery()
+		var map: Dictionary = files["maps/lanes_01.json"]
+		var n := 0
+		for ix in 60:   # a forest the size of lanes_03's blocks: 60 x 40 trees, 2.5 m apart (z 40 .. 137)
+			for iz in 40:
+				(map["obstacles"] as Array).append({"id": "t_%d_%d" % [ix, iz], "kind": "box", "height": "high", "height_m": 9.0, "look": "tree",
+						"center": [-90.0 + 2.5 * float(ix), 40.0 + 2.5 * float(iz)], "size": [0.9, 0.9],
+						"breakable": {"kind": "tree", "crush": "tree_large", "canopy_m": 3.5}}))
+	var r := _crush_run(db, "lanes_01", Vector2(-60, 25), 180.0, 1200)
+	gut.p("perf: %d trees crushed in 1200 ticks of a 3v3 bot match, %d cache builds, %.2f ms/tick" % [int(r["breaks"]), int(r["builds_during"]), float(r["ms_per_tick"])])
+	assert_gte(int(r["breaks"]), 50, "the tank flattens fifty trees")
+	assert_eq(int(r["builds_during"]), 0, "and not one list of all the obstacles was built for it")
+	assert_eq(int(r["polys_before"]) - int(r["polys_after"]), int(r["breaks"]), "yet Vision.high_polys follows every break")
+	assert_eq((r["match"] as Match).state.map.version, 0)
+	assert_lt(float(r["ms_per_tick"]), 25.0)
+
+
+func test_crushing_fifty_trees_on_the_converted_lanes_03_builds_no_cache_of_all_obstacles() -> void:
+	var path := ""
+	for candidate in REAL_MAPS:
+		if FileAccess.file_exists(candidate):
+			path = candidate
+			break
+	if path == "":
+		pending("no copy of lanes_03_trees_only.json at hand (/tmp/opencode or coder C's out/)")
+		return
+	var map_dict: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:   # live data: the real tanks, weights and rules
+		files["maps/lanes_03.json"] = map_dict)   # live data on purpose: the real crush rules and tanks
+	var from := Vector2(360, -70)   # north into forest_corner_n_e (x 287 .. 447, z -227 .. -77): a block of ~770 trees
+	var r := _crush_run(db, "lanes_03", from, 0.0, 2000, 250)
+	gut.p("perf: converted lanes_03: %d trees crushed in 2000 ticks, %d cache builds, %.2f ms/tick" % [int(r["breaks"]), int(r["builds_during"]), float(r["ms_per_tick"])])
+	assert_gte(int(r["breaks"]), 50)
+	assert_eq(int(r["builds_during"]), 0)
+	assert_eq(int(r["polys_before"]) - int(r["polys_after"]), int(r["breaks"]))

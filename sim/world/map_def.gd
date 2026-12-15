@@ -45,6 +45,8 @@ var _high_bounds: PackedFloat64Array = PackedFloat64Array()
 var _high_obstacles_n: int = -1
 var _high_obstacles_v: int = -1
 var _high_trees: int = 0
+## How many times a cache of **all** the obstacles was built (bounds, high lists, spatial index, id map): a tree break must not raise it (tests read it).
+var cache_builds: int = 0
 var _index: ObstacleIndex = null
 var _index_n: int = -1
 var _index_v: int = -1
@@ -128,6 +130,7 @@ static func from_dict(map_id: String, d: Dictionary, rules: SimRules) -> MapDef:
 ## Axis-aligned bounds of [member obstacles] as a flat array `[min_x, min_z, max_x, max_z]` per obstacle (collision's cheap reject; cached).
 func obstacle_bounds() -> PackedFloat64Array:
 	if _obstacle_bounds_n != obstacles.size() or _obstacle_bounds_v != version:
+		cache_builds += 1
 		_obstacle_bounds = MapDef._bounds_of(obstacles)
 		_obstacle_bounds_n = obstacles.size()
 		_obstacle_bounds_v = version
@@ -146,6 +149,7 @@ func water_bounds() -> PackedFloat64Array:
 func high_polys() -> Array[ConvexPoly]:
 	_sync_high()
 	if _high_polys_n != obstacles.size() or _high_polys_v != version:
+		cache_builds += 1
 		var out: Array[ConvexPoly] = []
 		for ob in _high_obstacles:
 			out.append(ob.sight())
@@ -170,6 +174,7 @@ func high_bounds() -> PackedFloat64Array:
 func _sync_high() -> void:
 	if _high_obstacles_n == obstacles.size() and _high_obstacles_v == version and _high_trees == tree_break_log.size():
 		return
+	cache_builds += 1
 	var list: Array[ObstacleDef] = []
 	for ob in obstacles:
 		if ob.high and not ob.broken:
@@ -213,16 +218,28 @@ func break_obstacle(ob: ObstacleDef) -> Array[ObstacleDef]:
 func break_tree(tree: ObstacleDef) -> void:
 	if tree.broken:
 		return
+	var high_synced := _high_obstacles_n == obstacles.size() and _high_obstacles_v == version and _high_trees == tree_break_log.size()
+	var polys_synced := high_synced and _high_polys_n == obstacles.size() and _high_polys_v == version
 	tree.broken = true
 	tree_break_log.append(tree)
 	_id_map.erase(tree.id)   # (the id map is made again by size / version: a stale entry for a broken tree is dropped here)
 	if _index != null:
 		_index.remove(tree)
+	if high_synced:   # the lists of the high obstacles follow in place (a native find and a few memmoves, no walk over the obstacles)
+		var at := _high_obstacles.find(tree)
+		if at >= 0:
+			_high_obstacles.remove_at(at)
+			for _k in 4:
+				_high_bounds.remove_at(at * 4)
+			if polys_synced:
+				_high_polys.remove_at(at)
+		_high_trees = tree_break_log.size()
 
 
 ## The spatial index of the obstacles ([ObstacleIndex]; built on first use from the standing ones in list order, kept in step with every break). Read-only for callers.
 func obstacle_index() -> ObstacleIndex:
 	if _index == null or _index_n != obstacles.size() or _index_v != version:
+		cache_builds += 1
 		var idx := ObstacleIndex.new()
 		for i in obstacles.size():
 			if not obstacles[i].broken:
@@ -256,6 +273,7 @@ func sight_polys_along(a: Vector2, b: Vector2) -> Array[ConvexPoly]:
 ## The obstacle with [param obstacle_id] (null when there is none, or it was broken away; cached by id).
 func obstacle_by_id(obstacle_id: String) -> ObstacleDef:
 	if _id_map_n != obstacles.size() or _id_map_v != version:
+		cache_builds += 1
 		_id_map = {}
 		for ob in obstacles:
 			if not ob.broken:

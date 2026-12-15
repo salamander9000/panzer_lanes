@@ -323,7 +323,7 @@ static func _tank_vs_obstacles(t: TankState, hulls: Array[ConvexPoly], near_stor
 					continue
 				if Scenery.resolve_ram(state, ob, t, r["normal"], rules.speed_keep_mult, events):
 					continue
-		if _tank_vs_poly(t, hulls, p, ob.id, state, rules, previous, now, events):
+		if _tank_vs_poly(t, hulls, p, ob.id, state, rules, previous, now, events, ob.crush_rule != null):
 			moved = true
 			if absf(t.pos.x - base.x) > NEAR_SLACK_M or absf(t.pos.y - base.y) > NEAR_SLACK_M:
 				base = t.pos   # pushed out of the guaranteed range: the list is made again here, the walk goes on after this obstacle
@@ -372,8 +372,10 @@ static func _touch(key: String, now: Dictionary) -> bool:
 	return true
 
 
+## [param graze_scaled] (scenery with a crush class): the slowdown follows how head-on the contact is, `speed x (1 - (1 - speed_keep_mult) x v_n / |speed|)`, so a hull
+## sliding past a trunk with its flank is pushed aside and keeps its speed, and only a ram into it is stopped.
 static func _tank_vs_poly(t: TankState, hulls: Array[ConvexPoly], poly: ConvexPoly, obstacle_id: String,
-		state: MatchState, rules: SimRules, previous: Dictionary, now: Dictionary, events: Array[SimEvent]) -> bool:
+		state: MatchState, rules: SimRules, previous: Dictionary, now: Dictionary, events: Array[SimEvent], graze_scaled: bool = false) -> bool:
 	var r := sat(hulls[t.id], poly)
 	if not r["hit"]:
 		return false
@@ -382,7 +384,10 @@ static func _tank_vs_poly(t: TankState, hulls: Array[ConvexPoly], poly: ConvexPo
 	var key := "o:%d:%s" % [t.id, obstacle_id]
 	if _touch(key, now):
 		var impact := Scenery.approach_speed(t, r["normal"])   # (before the slowdown: the bump the view shows)
-		t.speed *= rules.speed_keep_mult
+		if graze_scaled and absf(t.speed) > 1.0e-9:
+			t.speed *= 1.0 - (1.0 - rules.speed_keep_mult) * minf(impact / absf(t.speed), 1.0)
+		else:
+			t.speed *= rules.speed_keep_mult
 		if not previous.has(key):
 			events.append(SimEvent.new(state.tick, &"collision", {
 				"a": t.id, "b": -1, "obstacle": obstacle_id, "kind": "obstacle", "point": SimEvent.vec(r["point"]), "impact_mps": impact,

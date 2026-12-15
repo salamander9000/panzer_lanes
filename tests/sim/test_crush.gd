@@ -140,7 +140,7 @@ func test_a_medium_tank_breaks_a_large_tree_fast_and_only_chips_it_slow() -> voi
 	assert_eq(broken[0].data["kind"], "tree")
 	assert_almost_eq(float(broken[0].data["impact_mps"]), 8.0, 0.05)
 	var keep := float(broken[0].data["speed_keep"])
-	assert_almost_eq(keep, 0.35 + 0.40 * (200.0 - 180.0) / 180.0, 0.01, "keep_min + (keep_max - keep_min) x (M - break) / break")
+	assert_almost_eq(keep, 0.35 + 0.50 * (200.0 - 180.0) / 180.0, 0.01, "keep_min + (keep_max - keep_min) x (M - break) / break")
 	assert_lt(fast.state.tanks[0].pos.y, -5.0, "it drove on through where the tree stood")
 	assert_gt(fast.state.tanks[0].speed, 0.0)
 	var slow := _match([_tree(TREE, Vector2(0, 0))], 25.0)   # 25 x 6 = 150: chip (>= 60, < 180)
@@ -186,7 +186,7 @@ func test_a_heavy_tank_breaks_a_large_tree_easily() -> void:
 	var events := _ram(m, Vector2(0, 20), 5.0)
 	assert_eq(_of(events, &"scenery_broken").size(), 1)
 	var keep := float(_of(events, &"scenery_broken")[0].data["speed_keep"])
-	assert_almost_eq(keep, 0.35 + 0.40 * (285.0 - 180.0) / 180.0, 0.01)
+	assert_almost_eq(keep, 0.35 + 0.50 * (285.0 - 180.0) / 180.0, 0.01)
 
 
 func test_brick_walls_need_momentum_a_medium_chips_a_heavy_breaks() -> void:
@@ -415,7 +415,7 @@ func test_the_dozer_blade_stats_raise_the_momentum_and_give_back_slowdown() -> v
 	var events := _ram(blade, Vector2(0, 20), 6.0)   # 25 x 6 x 1.5 = 225: breaks
 	var broken := _of(events, &"scenery_broken")
 	assert_eq(broken.size(), 1, "crush +50 % turns the chip into a break")
-	var keep_plain := 0.35 + 0.40 * (225.0 - 180.0) / 180.0
+	var keep_plain := 0.35 + 0.50 * (225.0 - 180.0) / 180.0
 	assert_almost_eq(float(broken[0].data["speed_keep"]), 1.0 - (1.0 - keep_plain) * 0.5, 0.01, "crush_keep halves the loss")
 	assert_gt(float(broken[0].data["speed_keep"]), keep_plain)
 
@@ -495,12 +495,16 @@ func test_a_tree_break_costs_no_cache_rebuild() -> void:
 	var map := m.state.map
 	map.high_polys()
 	map.obstacle_bounds()
-	var high := map.high_obstacles()
-	map.break_tree(map.obstacle_by_id(TREE))
+	var tree := map.obstacle_by_id(TREE)
+	var high_n := map.high_obstacles().size()
+	var builds := map.cache_builds
+	map.break_tree(tree)
 	assert_eq(map.version, 0, "the map version is the houses' and walls'")
 	assert_eq(map.break_log.size(), 0)
 	assert_eq(map.tree_break_log.size(), 1)
-	assert_eq(map.high_obstacles().size(), high.size() - 1, "the legacy list caches skip a broken tree when asked")
+	assert_eq(map.high_obstacles().size(), high_n - 1, "the legacy list caches skip a broken tree when asked")
+	assert_eq(map.cache_builds, builds, "and follow it in place: nothing was built again")
+	assert_eq(map.high_polys().size(), high_n - 1)
 	assert_eq(map.obstacles.size(), 2, "the list and its indices do not move")
 
 
@@ -731,3 +735,16 @@ func test_a_second_map_holding_the_same_obstacles_does_not_disturb_the_first_one
 	assert_eq(map.obstacles_near(Vector2(-40, -5), Vector2(40, 5)), before, "the first map answers as before")
 	map.break_tree(map.obstacles[5])
 	assert_eq(map.obstacles_near(Vector2(-40, -5), Vector2(40, 5)).size(), 19)
+
+
+func test_a_hull_grazing_a_trunk_is_pushed_aside_without_losing_speed_but_a_head_on_bump_still_stops() -> void:
+	var m := _match([_tree(TREE, Vector2(0, 0))], 15.0)   # too light to break it: solid either way
+	var events := _ram(m, Vector2(1.9, 20), 8.0)   # the hull's flank (x 0.4 .. 3.4) overlaps the trunk (x -0.45 .. 0.45) by 5 cm
+	assert_true(Scenery.is_standing(m.state, TREE))
+	assert_lt(m.state.tanks[0].pos.y, -10.0, "it slid past")
+	assert_gt(m.state.tanks[0].speed, 7.5, "keeping its speed")
+	for e in _of(events, &"collision"):
+		assert_lt(float(e.data["impact_mps"]), 1.0, "a graze is no bump")
+	var head_on := _match([_tree(TREE, Vector2(0, 0))], 15.0)
+	_ram(head_on, Vector2(0, 20), 8.0)
+	assert_gt(head_on.state.tanks[0].pos.y, 2.5, "head on it is stopped as before")
