@@ -135,6 +135,7 @@ def min_radius(pts, base=12.0):
 	return best
 
 
+FLANK_CLEAR = 14.0  # the flank tracks and their loop branches: a smooth corridor, >= 14 m clear (7 m each side of the centre line, a bit more than two Tigers abreast)
 TWO_TIGERS = 13.0  # two Tigers abreast: 2 x 3.7 m + 2.5 m between + 2 x 1.5 m at the edges, rounded (declared width of every main route)
 LANE_EDGE = 7.0
 EXTEND_M = 0.0  # the corridor check continues a lane join this far beyond the road's end (the road ends LANE_EDGE m from the lane centre line)  # roads end this far from a lane centre line (the lane strip is 12 m wide; the painted road overlaps its edge)
@@ -343,6 +344,21 @@ def road_checks(m, roads, junctions, links):
 	return errs, info
 
 
+def flank_checks(m, plan):
+	"""The flank tracks (main route and loop branches): nothing solid within FLANK_CLEAR / 2 of the centre line (no teeth, no wedge pockets).
+	Returns (errors, {route id: clear width m}), the width being what the route drive declares (2 x the smallest distance, down to 0.5 m)."""
+	errs, widths = [], {}
+	polys = solid_all(m)
+	for r in plan["routes"]:
+		if r["kind"] not in ("flank", "loop"):
+			continue
+		d, p, oid = corridor_clearance(polys, r["pts"], FLANK_CLEAR / 2.0, 2.0)
+		widths[r["id"]] = math.floor(min(d, 20.0) * 4.0) / 2.0
+		if d < FLANK_CLEAR / 2.0:
+			errs.append("flank route %s: %s stands %.1f m from the centre line near (%.0f, %.0f) (needs %.1f m)" % (r["id"], oid, d, p[0], p[1], FLANK_CLEAR / 2.0))
+	return errs, widths
+
+
 def gate_coverage_r2(grid, W, m, entries, plan):
 	"""As lanes_03.gate_coverage, but the discs are GATE_R: 48 m round an inner front pillbox (M passes 43 m from it), 40 m round a lane pillbox."""
 	out = {"errors": [], "teams": {}, "bypass_routes": []}
@@ -496,6 +512,8 @@ def generate_r2(verbose=True):
 	# --- the road checks (corridor clearance, curve radius, junction discs, flank openings) ---------------------------------------------------
 	e_rd, road_info = road_checks(m, roads, junctions, links)
 	errs += e_rd
+	e_fl, flank_w = flank_checks(m, plan)
+	errs += e_fl
 	boxes = [(bb, po) for _, po, bb in solid_all(m)]
 	for lid, r in sorted(links.items()):
 		if r["side"] == "flank":
@@ -559,6 +577,9 @@ def generate_r2(verbose=True):
 	drive = []
 	for rid, r in sorted(roads.items()):
 		drive.append({"id": rid, "kind": r["kind"], "points": pts_out(r["pts"], 10.0 if len(r["pts"]) > 2 else None), "width_m": r["width_m"]})
+	for r in plan["routes"]:  # the flank tracks and their loop branches, driven with their measured clear width
+		if r["kind"] in ("flank", "loop"):
+			drive.append({"id": r["id"], "kind": r["kind"], "points": pts_out(r["pts"], 10.0), "width_m": flank_w[r["id"]]})
 	mid_m = sample(roads["cross_map"]["pts"], 10.0)[1:-1]
 	def from_point(pts, p):
 		"""The polyline oriented so that it starts at the end nearer to `p`."""

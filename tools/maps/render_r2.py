@@ -214,7 +214,7 @@ def main():
 	ap.add_argument("--map", default=str(REPO / "data" / "maps" / "lanes_03.json"))
 	ap.add_argument("--plan", default=str(REPO / "design" / "proposals" / "maps" / "lanes_03.plan.json"))
 	ap.add_argument("--numbers", default=str(REPO / "design" / "proposals" / "maps" / "numbers_lanes_03.json"))
-	ap.add_argument("--out", default="/data/panzer_lanes/review/island_villages_2026-12-14")
+	ap.add_argument("--out", default=str(REPO / "review" / "island_villages_2026-12-14"))
 	ap.add_argument("--only", default="10,11")
 	a = ap.parse_args()
 	new = RV.load_map(a.map)

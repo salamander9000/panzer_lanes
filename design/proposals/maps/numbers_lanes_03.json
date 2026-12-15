@@ -4,7 +4,7 @@
   460
  ],
  "lane_total_m": 904,
- "trees": 80,
+ "trees": 70,
  "islands": 10,
  "heal_is_hq_ring": false,
  "spawn_to_depot": {
@@ -24,7 +24,7 @@
  },
  "lane_to_lane_at_depots_m": 292,
  "lane_to_lane_at_centre_m": 160,
- "longest_open_lane_m": 53,
+ "longest_open_lane_m": 56,
  "longest_open_lane_no_trees_m": 85,
  "openings_per_lane_half": {
   "w_n": 2,
@@ -38,19 +38,19 @@
    "id": "flank",
    "name": "Flank track (sneak leg)",
    "kind": "flank",
-   "len_m": 1033,
-   "t_medium_s": 103.3,
+   "len_m": 944,
+   "t_medium_s": 94.4,
    "lane_between_m": 734,
-   "detour_factor": 1.41
+   "detour_factor": 1.29
   },
   {
    "id": "flank_loop",
    "name": "Flank track loop branch",
    "kind": "loop",
-   "len_m": 25,
-   "t_medium_s": 2.5,
-   "lane_between_m": 180,
-   "detour_factor": 0.14
+   "len_m": 28,
+   "t_medium_s": 2.8,
+   "lane_between_m": 15,
+   "detour_factor": 1.94
   },
   {
    "id": "road",
@@ -63,8 +63,8 @@
    "id": "road_link",
    "name": "link_n_F1",
    "kind": "inner",
-   "len_m": 26,
-   "t_medium_s": 2.6
+   "len_m": 31,
+   "t_medium_s": 3.1
   }
  ],
  "west": {
@@ -197,10 +197,10 @@
     15.3
    ]
   ],
-  "nearest_enemy_m": 103.0,
+  "nearest_enemy_m": 109.3,
   "nearest_enemy_at": [
-   -309,
-   -65,
+   -305,
+   -70,
    "flank_n"
   ],
   "cover40": [
@@ -350,10 +350,10 @@
     27.0
    ]
   ],
-  "nearest_enemy_m": 103.0,
+  "nearest_enemy_m": 109.3,
   "nearest_enemy_at": [
-   309,
-   65,
+   305,
+   70,
    "flank_s"
   ],
   "cover40": [
@@ -407,8 +407,8 @@
    "east": 21.9
   },
   "nearest_enemy_to_heal_m": {
-   "west": 103.0,
-   "east": 103.0
+   "west": 109.3,
+   "east": 109.3
   },
   "openings_lane_n": {
    "west": 2,
@@ -470,7 +470,7 @@
   "t_medium_s": 63.2,
   "t_heavy_s": 97.2
  },
- "nearest_enemy_to_heal_m": 103.0,
+ "nearest_enemy_to_heal_m": 109.3,
  "crossing_best_s": {
   "west": 15.3,
   "east": 15.3
@@ -540,9 +540,9 @@
     -4
    ],
    [
-    48.3,
-    253,
-    -4
+    44.2,
+    -250,
+    107
    ],
    [
     43.0,
@@ -550,12 +550,12 @@
     108
    ]
   ],
-  "trees_lone": 80,
+  "trees_lone": 70,
   "lone_trees_pruned": 0,
   "forest_blocks": 16,
-  "forest_parts": 294,
-  "forest_area_share": 0.28,
-  "forest_visual_trees": 2890,
+  "forest_parts": 280,
+  "forest_area_share": 0.26,
+  "forest_visual_trees": 2747,
   "islands": 10,
   "island_area_share": 0.027,
   "clearings": 0,
@@ -636,27 +636,27 @@
   ],
   "tree_gap_violations": 0,
   "sight_lines_m": {
-   "flank_n": 91.0,
-   "flank_s": 90.4,
-   "flank_loop_n_e_1": 24.3,
-   "flank_loop_n_e_2": 40.9,
-   "flank_loop_n_w_1": 49.4,
-   "flank_loop_n_w_2": 30.0,
-   "flank_loop_s_e_1": 49.4,
-   "flank_loop_s_e_2": 30.0,
-   "flank_loop_s_w_1": 24.3,
-   "flank_loop_s_w_2": 42.5
+   "flank_n": 240.0,
+   "flank_s": 240.1,
+   "flank_loop_n_e_1": 27.9,
+   "flank_loop_n_e_2": 35.1,
+   "flank_loop_n_w_1": 36.2,
+   "flank_loop_n_w_2": 31.2,
+   "flank_loop_s_e_1": 34.8,
+   "flank_loop_s_e_2": 31.2,
+   "flank_loop_s_w_1": 27.9,
+   "flank_loop_s_w_2": 33.8
   },
-  "sight_flank_max_m": 91.0,
+  "sight_flank_max_m": 240.1,
   "sight_streets_max_m": 0.0,
-  "flank_track_m": 1033,
+  "flank_track_m": 944,
   "flank_loops": 3,
-  "flank_pockets": 7,
+  "flank_pockets": 6,
   "flank_exits": 2,
   "breakable": {
-   "trees": 80,
-   "walls": 8,
-   "houses": 15,
+   "trees": 70,
+   "walls": 6,
+   "houses": 14,
    "barns": 4,
    "farm_houses_solid": 0,
    "broken_state_fairness": {
@@ -693,8 +693,8 @@
      "east": 21.8
     },
     "nearest_enemy_to_heal_m": {
-     "west": 103.0,
-     "east": 103.0
+     "west": 109.3,
+     "east": 109.3
     },
     "openings_lane_n": {
      "west": 2,
@@ -813,19 +813,19 @@
     },
     "east_north_leg": {
      "width_m": 28.0,
-     "clear_half_m": 20.5
+     "clear_half_m": 22.8
     },
     "east_south_leg": {
      "width_m": 28.0,
-     "clear_half_m": 18.7
+     "clear_half_m": 22.1
     },
     "west_north_leg": {
      "width_m": 28.0,
-     "clear_half_m": 18.7
+     "clear_half_m": 22.1
     },
     "west_south_leg": {
      "width_m": 28.0,
-     "clear_half_m": 20.5
+     "clear_half_m": 22.8
     },
     "link_n_F1": {
      "width_m": 13.0,
@@ -849,11 +849,11 @@
     },
     "link_s_F1": {
      "width_m": 13.0,
-     "clear_half_m": 11.6
+     "clear_half_m": 13.0
     },
     "link_s_F2": {
      "width_m": 13.0,
-     "clear_half_m": 12.5
+     "clear_half_m": 13.2
     },
     "link_s_L1": {
      "width_m": 13.0,

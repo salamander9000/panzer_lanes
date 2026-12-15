@@ -19,11 +19,12 @@ import lanes_v2_lib as v2  # noqa: E402
 from lanes_rework_lib import sample, plen, strictify, douglas_peucker  # noqa: E402
 
 BAND_X = 103.0
-LOOP_HALF = 21.0  # |wall| at a loop with the island on the route (island half width 5.5 + a branch of 15 m); u0 shifts it
+LOOP_HALF = 23.0  # |wall| at a loop with the island on the route (island half width 5.5 + a branch of 15 m); u0 shifts it
 ISLAND_HALF = 5.5
-BRANCH = 13.0  # centre of a branch from the island centre = ISLAND_HALF + 7.5
+BRANCH = 14.5  # centre of a branch from the island centre = ISLAND_HALF + 7.5
 POCKET_ADD = 9.0
-ZZ_AMP, ZZ_PITCH, ZZ_SEED = 5.0, 52.0, 0
+ZZ_AMP, ZZ_PITCH, ZZ_SEED = 4.0, 52.0, 0  # round 2 playtest: gentler bends (5 -> 4 m)
+TEETH = False  # round 2 playtest: no teeth (the wall buttresses that reached to 1 m from the route made a slalom with wedge pockets); the corridor is smooth, 2 x 13.6 m wide
 BUTT_H = 13.3  # half width of the corridor at a buttress (the rock leaves 14 m to the opposite wall)
 BUTT_PITCH = 26.0
 TOOTH_TIP = 1.0  # sideways swing of the route (m) and the distance between two bends (m)
@@ -131,22 +132,22 @@ def pieces_spec(lane_z):
 	"""Coarse route points and features of the north track's west and east piece. `lane_z(x)` = z of the north lane."""
 	rr = random.Random("zigzag:%s" % ZZ_SEED)
 	w_anchor = [(-283.0, lane_z(-283.0)), (-306, -58), (-304, -84), (-322, -112), (-318, -140), (-296, -178), (-258, -199), (-214, -208), (-172, -209),
-		(-132, -208), (-98, -199), (-62, -200), (-30, -199), (0, -198)]
-	e_anchor = [(0, -198), (30, -199), (62, -200), (98, -199), (132, -208), (172, -209), (214, -208), (258, -199), (296, -178), (318, -140),
+		(-132, -208), (-98, -202), (-62, -203), (-30, -203), (0, -202)]
+	e_anchor = [(0, -202), (30, -203), (62, -203), (98, -202), (132, -208), (172, -209), (214, -208), (258, -199), (296, -178), (318, -140),
 		(322, -112), (304, -84), (314, -58), (283.0, lane_z(283.0))]
-	calm_w = [(-170, -209, 46, 0.1), (-262, -199, 24, 0.0), (-283, -35, 36, 0.0), (0, -198, 40, 0.0)]
-	calm_e = [(170, -209, 46, 0.1), (262, -199, 24, 0.0), (283, -35, 36, 0.0), (0, -198, 40, 0.0)]
+	calm_w = [(-170, -209, 46, 0.1), (-262, -199, 24, 0.0), (-283, -35, 36, 0.0), (0, -202, 40, 0.0)]
+	calm_e = [(170, -209, 46, 0.1), (262, -199, 24, 0.0), (283, -35, 36, 0.0), (0, -202, 40, 0.0)]
 	west = {
 		"route": zigzag(w_anchor, ZZ_AMP, ZZ_PITCH, calm_w, rr),
-		"loops": [{"at": (-262, -199), "kind": "rock", "u0": 10.0}, {"at": (0, -198), "kind": "forest", "u0": 0.0}],
-		"pockets": [{"at": (-304, -84), "side": -1, "kind": "wall"}, {"at": (-262, -198), "side": +1, "kind": "rocks"},
-			{"at": (-124, -204), "side": +1, "kind": "wreck"}, {"at": (-24, -200), "side": +1, "kind": "trees"}],
+		"loops": [{"at": (-262, -199), "kind": "rock", "u0": 0.0}, {"at": (0, -202), "kind": "forest", "u0": 0.0}],
+		"pockets": [{"at": (-304, -84), "side": -1, "kind": "wall"}, {"at": (-190, -209), "side": -1, "kind": "rocks"},
+			{"at": (-124, -204), "side": +1, "kind": "wreck"}],
 		"exits": [{"at": (-36.5, -199.5), "snap": False}],  # round 2: the exit stands where the village entry F1 is (lanes_03_villages.entries), not at a tooth
 	}
 	east = {
 		"route": zigzag(e_anchor, ZZ_AMP, ZZ_PITCH, calm_e, rr),
-		"loops": [{"at": (0, -198), "kind": "forest", "u0": 0.0, "island": False}, {"at": (262, -199), "kind": "rock", "u0": 10.0}],
-		"pockets": [{"at": (30, -199), "side": +1, "kind": "wall"}, {"at": (214, -204), "side": +1, "kind": "rocks"},
+		"loops": [{"at": (0, -202), "kind": "forest", "u0": 0.0, "island": False}, {"at": (262, -199), "kind": "rock", "u0": 0.0}],
+		"pockets": [{"at": (214, -204), "side": +1, "kind": "rocks"},
 			{"at": (304, -84), "side": -1, "kind": "wreck"}, {"at": (296, -178), "side": -1, "kind": "trees"}],
 		"exits": [{"at": (31.5, -199.5), "snap": False}],  # round 2: village entry F2
 	}
@@ -223,6 +224,8 @@ def make_piece(key, spec, seed, seed_key=None):
 		side = -side
 		s_cur += BUTT_PITCH
 	butts += [dict(fx, side=0) for fx in fixed]
+	if not TEETH:
+		butts = []
 	butts.sort(key=lambda b_: b_["s"])
 	for k, bt in enumerate(butts):  # alternate the sides along the track
 		bt["side"] = side0 if k % 2 == 0 else -side0
@@ -247,7 +250,7 @@ def make_piece(key, spec, seed, seed_key=None):
 		hi, ho = wide, wide
 		lw, u0 = 0.0, 0.0
 		for lp in loops:
-			w_ = bump(s, lp["s"], 8.0, 12.0)
+			w_ = bump(s, lp["s"], 9.0, 13.0)
 			if w_ > lw:
 				lw, u0 = w_, lp["u0"]
 		for bt in butts:
@@ -280,7 +283,7 @@ def make_piece(key, spec, seed, seed_key=None):
 		dx = abs(abs(x) - BAND_X)
 		D = h_in[i] + t_in
 		if dx < 28.0 and abs(z) > 150.0:  # the front band: the strip reaches |z| 158 (12 m behind the lane pillbox)
-			tr = max(0.0, min(1.0, (dx - 12.0) / 16.0))
+			tr = max(0.0, min(1.0, (dx - 10.0) / 6.0))  # round 2: the wide strip of the front band ends before the village pocket (x -86)
 			D = (abs(z) - 158.0) * (1.0 - tr) + D * tr
 			D = max(D, h_in[i] + 3.0)
 		d_in.append(D)

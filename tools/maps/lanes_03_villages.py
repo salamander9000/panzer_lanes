@@ -595,7 +595,8 @@ def layout_south():
 	p.run("fence", "fence_orch_n", (-27.0, -121.0), 90.0, [8.5, ("gap", 3.5), 8.0], "fence_rail")
 	p.run("fence", "fence_orch_w", (-27.0, -120.0), 180.0, [10.5, ("gap", 3.0)], "fence_rail")
 	p.run("hedge", "hedge_nw", (-78.0, -163.5), 90.0, [15.0], None)
-	p.row("lc", "lane", 24.0, -1, 8.4, ["cottage"])
+	# (round 2 playtest, M: the lane-side cottage "lc" at (4, -114) stood on the straight line from the centre crossing (world (0, 106)) and trapped a tank that left the paint: dropped, the lane
+	# side is open grass with the orchard)
 	p.piece("f2_shed", "outbuilding", (38.2, -142.0), 180.0)
 	p.decal("field_e", "field", (72.0, -162.0), (22.0, 20.0), 0.0)
 	p.decal("field_w", "field", (-70.0, -166.0), (28.0, 12.0), 0.0)
