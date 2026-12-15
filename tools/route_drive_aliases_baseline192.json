@@ -1,6 +1,0 @@
-{
-  "_note": "Original 192-case baseline (route ids of the commit before the final regen) -> the route of the final plan that replaces it by function (same entry-to-entry connection). village_n_west_street / village_n_east_street were the two halves of the north village's main street from the centre junction to the west / east lane entry: the final plan has that main through street as one route from the west to the east lane link. village_s_track_w ran from the south village to the east lane entry L2: the final plan's village_s_lane_w is the same connection (village -> L2 (72.5, 125)).",
-  "village_n_west_street": "village_n_main_lane_lane",
-  "village_n_east_street": "village_n_main_lane_lane",
-  "village_s_track_w": "village_s_lane_w"
-}

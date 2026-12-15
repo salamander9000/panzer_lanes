@@ -171,7 +171,7 @@ func test_the_baseline_set_is_counted_first_extras_separately_and_missing_cases_
 	var text := RouteDriveLib.format_table(res)
 	assert_true(text.contains("summary: 2/3 pass, 0 fail"), text)
 	assert_true(text.contains("baseline cases NOT run now"), text)
-	assert_true(text.contains("extras (outside the baseline set): 2/2 pass"), text)
+	assert_true(text.contains("extras (current drives no baseline case answers; unique current routes x cases): 2/2 pass"), text)
 
 
 func test_the_results_are_deterministic() -> void:
@@ -256,3 +256,33 @@ func test_break_all_runs_with_every_breakable_gone_and_says_so() -> void:
 	var intact := RouteDriveLib.run_all(db, "m_test", [_route()], false, ["fwd"])
 	assert_false(_case(intact, "fwd")["ok"], "the same route with the wall standing fails: it is solid")
 	assert_true(RouteDriveLib.format_table(res).contains("BROKEN-STATE RUN"))
+
+
+func test_strict_baseline_matching_answers_only_routes_with_matching_end_points_and_lists_the_rest_as_removed() -> void:
+	var db := _db(14.0)
+	var routes := [_route("same", [[0, -90], [0, 90]], 14.0), _route("moved9", [[9, -80], [9, 80]], 14.0), _route("moved15", [[15, -70], [15, 70]], 14.0)]
+	var brs := {
+		"same": {"a": [0, -90], "z": [0, 90], "kind": "north_south"},
+		"was_moved9": {"a": [0, -80], "z": [0, 80], "kind": "north_south"},   # 9 m off: matches moved9 (not the same id)
+		"was_moved15": {"a": [0, -70], "z": [0, 70], "kind": "north_south"},   # 15 m off: no match
+		"other_kind": {"a": [0, -90], "z": [0, 90], "kind": "village"},
+		"reversed": {"a": [0, 90], "z": [0, -90], "kind": "north_south"},   # reversed geometry: the same connection
+	}
+	var base: Array = []
+	for id: String in brs:
+		base.append(id + "|fwd")
+		base.append(id + "|rev")
+	var res := RouteDriveLib.run_all(db, "m_test", routes, false, ["fwd", "rev"], {}, base, {}, false, brs, 10.0)
+	var s: Dictionary = res["summary"]
+	assert_eq(s["baseline_total"], 10)
+	var removed: Array = []
+	for r: Dictionary in s["removed"]:
+		removed.append(r["key"])
+	removed.sort()
+	assert_eq(removed, ["other_kind|fwd", "other_kind|rev", "was_moved15|fwd", "was_moved15|rev"], "kind mismatch and a 15 m move: removed, not run")
+	assert_eq(s["cases"], 6, "same, was_moved9 (-> moved9) and reversed (-> same) were driven")
+	assert_eq(s["passed"] + s["failed"], 6)
+	var text := RouteDriveLib.format_table(res)
+	assert_true(text.contains("summary: %d/10 baseline driven-pass, %d fail, 4 removed (listed below)" % [s["passed"], s["failed"]]), text)
+	assert_true(text.contains("REMOVED baseline cases (NOT run, NOT passes"), text)
+	assert_true(text.contains("was_moved15: fwd,rev"), text)

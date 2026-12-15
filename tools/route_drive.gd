@@ -6,7 +6,8 @@ extends SceneTree
 ## `--only id,id` (routes) `--cases fwd,rev,back,long,off+,off-,pass` `--out PREFIX` (writes PREFIX.json and PREFIX.txt; default out/route_drive/<map>) `--wide ID --long ID`
 ## (override the hull picks) `--baseline RESULT.json` (the original case set of an earlier run: counted first as "X/N pass", extras and baseline cases that were not run now
 ## listed separately; a missing baseline case is never a pass). A route with `"pass": false` is a designed single-track lane: run in full, listed in its own section, its
-## failures counted. `--aliases FILE` (JSON `{old route id: new route id}`: baseline routes renamed / removed since are driven on their successor and listed; a baseline case that was
+## failures counted. `--match-m M` (default 10: with `--baseline` and no `--aliases` the baseline routes are matched to the current ones **strictly by end points**: same kind, both
+## ends within M metres, two-way; a baseline case with no matching drive is listed as REMOVED, not run, never a pass) `--aliases FILE` (JSON `{old route id: new route id}`: baseline routes renamed / removed since are driven on their successor and listed; a baseline case that was
 ## not driven is never a pass) `--break-all` (a SEPARATE run: every breakable obstacle broken before the tanks start; never part of a baseline). Exit code 1 when a case fails (the table says which), 2 on a usage / data problem.
 
 const Lib := preload("res://tools/route_drive_lib.gd")
@@ -24,6 +25,7 @@ func _init() -> void:
 	var hulls: Dictionary = {}
 	var baseline_file := ""
 	var aliases_file := ""
+	var match_m := 10.0
 	var break_all := false
 	var i := 0
 	while i < args.size():
@@ -52,6 +54,9 @@ func _init() -> void:
 			"--aliases":
 				i += 1
 				aliases_file = args[i]
+			"--match-m":
+				i += 1
+				match_m = float(args[i])
 			"--break-all":
 				break_all = true
 			"--baseline":
@@ -98,18 +103,21 @@ func _init() -> void:
 			if not hulls.has(k):
 				hulls[k] = picked[k]
 	var baseline: Array = []
+	var baseline_routes: Dictionary = {}
 	if baseline_file != "":   # the "route|case" keys of an earlier result: the original case set, counted first
 		var prev: Variant = JSON.parse_string(FileAccess.get_file_as_string(_res_path(baseline_file)))
 		if prev is Dictionary:
 			for c: Dictionary in (prev as Dictionary).get("cases", []):
 				baseline.append("%s|%s" % [c["route"], c["case"]])
+			if aliases_file == "":   # strict mode (default without --aliases): a baseline route is answered only by a current route with matching end points
+				baseline_routes = Lib.baseline_routes_of(prev)
 	var aliases: Dictionary = {}
 	if aliases_file != "":   # old route id -> the route of the plan that replaces it (same connection): the baseline's renamed / removed routes are driven on their successor
 		var al: Variant = JSON.parse_string(FileAccess.get_file_as_string(_res_path(aliases_file)))
 		if al is Dictionary:
 			aliases = (al as Dictionary).duplicate()
 			aliases.erase("_note")
-	var res := Lib.run_all(db, map_id, routes, endpoints, cases, hulls, baseline, aliases, break_all)
+	var res := Lib.run_all(db, map_id, routes, endpoints, cases, hulls, baseline, aliases, break_all, baseline_routes, match_m)
 	res["data"] = data
 	res["map_file"] = ProjectSettings.globalize_path("%s/maps/%s.json" % [data, map_id])
 	res["routes_file"] = routes_file

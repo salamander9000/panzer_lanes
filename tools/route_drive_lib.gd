@@ -552,7 +552,7 @@ static func _pts_out(pts: PackedVector2Array) -> Array:
 ## are `extra`, summed separately (`summary.extra`). [param break_all]: every breakable obstacle is broken before the tanks start ([method Scenery.debug_break]; a separate kind
 ## of run, `broken_at_start` is set in the result).
 static func run_all(db: DataDB, map_id: String, routes: Array, endpoints_only: bool = false, cases: Array = [], hulls: Dictionary = {}, baseline: Array = [],
-		aliases: Dictionary = {}, break_all: bool = false) -> Dictionary:
+		aliases: Dictionary = {}, break_all: bool = false, baseline_routes: Dictionary = {}, match_m: float = 10.0) -> Dictionary:
 	var h := hulls if not hulls.is_empty() else pick_hulls(db)
 	var all: Array = []
 	var cache: Dictionary = {"break_all": break_all}   # the blocked grids of the planner, per clearance (one map, one run)
@@ -570,15 +570,28 @@ static func run_all(db: DataDB, map_id: String, routes: Array, endpoints_only: b
 	var missing: Array = []
 	var used: Array = []
 	var covered: Dictionary = {}
+	var removed: Array = []   # baseline cases with no equivalent drive (strict endpoint matching): NOT run, never passes
+	var matches := match_baseline_routes(baseline_routes, routes, match_m) if not baseline_routes.is_empty() else {}
 	for key: String in baseline:
 		var parts := key.split("|")
 		var rid := parts[0]
 		var target := String(aliases.get(rid, rid))
+		if not baseline_routes.is_empty():   # strict mode: only a current route with matching endpoints answers a baseline route
+			var m: Dictionary = matches[rid]
+			if m["target"] == "":
+				removed.append({"key": key, "reason": String(m["reason"])})
+				continue
+			target = String(m["target"])
+			if not used.has("%s -> %s (%.1f m)" % [rid, target, float(m["dist"])]):
+				used.append("%s -> %s (%.1f m)" % [rid, target, float(m["dist"])])
 		var dk := "%s|%s" % [target, parts[1]]
-		if target != rid and not used.has("%s -> %s" % [rid, target]):
+		if baseline_routes.is_empty() and target != rid and not used.has("%s -> %s" % [rid, target]):
 			used.append("%s -> %s" % [rid, target])
 		if not by_key.has(dk):
-			missing.append(key)
+			if baseline_routes.is_empty():
+				missing.append(key)
+			else:
+				removed.append({"key": key, "reason": "no such case driven on %s" % target})
 			continue
 		covered[dk] = true
 		var c: Dictionary = by_key[dk]
@@ -616,7 +629,53 @@ static func run_all(db: DataDB, map_id: String, routes: Array, endpoints_only: b
 	summary["baseline_missing"] = missing
 	summary["aliases_used"] = used
 	summary["extra"] = extra
+	if not baseline_routes.is_empty():
+		summary["removed"] = removed
+		summary["matches"] = used
+		summary["match_m"] = match_m
 	return {"map": map_id, "hulls": h, "endpoints_only": endpoints_only, "break_all": break_all, "cases": all, "summary": summary}
+
+
+## Strict matching of the **baseline routes** `{old id: {a: [x, z], z: [x, z], kind}}` to the current [param routes]: a baseline route is answered by a current route only if
+## it has the same `kind`, its two end points are within [param match_m] metres of the baseline's (same connection; the baseline's `rev` case covers the other direction, a
+## reversed geometry counts) and the lane still takes two-way traffic (`pass` is not false). The nearest such route wins (the same id first on a tie). `{old id: {target, dist, reason}}`;
+## `target` is "" when nothing matches (`reason` names the nearest candidate): those cases are REMOVED, not run and never passes.
+static func match_baseline_routes(baseline_routes: Dictionary, routes: Array, match_m: float) -> Dictionary:
+	var out: Dictionary = {}
+	for rid: String in baseline_routes:
+		var b: Dictionary = baseline_routes[rid]
+		var ba := Vector2(float(b["a"][0]), float(b["a"][1]))
+		var bz := Vector2(float(b["z"][0]), float(b["z"][1]))
+		var best := ""
+		var best_d := INF
+		var near := ""
+		var near_d := INF
+		for r: Dictionary in routes:
+			var pts: Array = r["points"]
+			var ca := Vector2(float(pts[0][0]), float(pts[0][1]))
+			var cz := Vector2(float(pts[pts.size() - 1][0]), float(pts[pts.size() - 1][1]))
+			var d := minf(maxf(ba.distance_to(ca), bz.distance_to(cz)), maxf(ba.distance_to(cz), bz.distance_to(ca)))
+			if String(r.get("kind", "")) == String(b["kind"]) and d < near_d:
+				near = String(r["id"])
+				near_d = d
+			if d > match_m or String(r.get("kind", "")) != String(b["kind"]) or r.get("pass", true) == false:
+				continue
+			if d < best_d - 1.0e-6 or (absf(d - best_d) <= 1.0e-6 and String(r["id"]) == rid):
+				best = String(r["id"])
+				best_d = d
+		var reason := "no current route of kind '%s' with both end points within %.0f m (nearest: %s, %.1f m)" % [b["kind"], match_m, near, near_d] if near != "" else "no current route of kind '%s'" % b["kind"]
+		out[rid] = {"target": best, "dist": best_d if best != "" else 0.0, "reason": reason}
+	return out
+
+
+## The baseline routes (`{id: {a, z, kind}}`: first and last point of the path, kind) of an earlier result's cases.
+static func baseline_routes_of(prev: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for c: Dictionary in prev.get("cases", []):
+		var rid := String(c["route"])
+		if not out.has(rid) and not (c["path"] as Array).is_empty():
+			out[rid] = {"a": (c["path"] as Array)[0], "z": (c["path"] as Array)[(c["path"] as Array).size() - 1], "kind": String(c.get("kind", ""))}
+	return out
 
 
 ## The routes of a routes file's parsed JSON: a list, or an object with `drive_routes`.
@@ -646,14 +705,28 @@ static func format_table(res: Dictionary) -> String:
 	var s: Dictionary = res["summary"]
 	lines.append("")
 	lines.append("gap_m = free width of the path at its tightest spot (twice the distance to the nearest solid obstacle, water or low obstacle; breakable trees / fences not counted); the hull is 2.8-3.7 m wide")
-	lines.append("summary: %d/%d pass, %d fail (of which %d on designed single-track lanes)" % [s["passed"], s["baseline_total"], s["failed"], s["failed_single_track"]])
+	if s.has("removed"):
+		lines.append("summary: %d/%d baseline driven-pass, %d fail, %d removed (listed below)  [%d baseline cases were driven; fails on designed single-track lanes: %d]" % [s["passed"], s["baseline_total"], s["failed"], (s["removed"] as Array).size(), s["cases"], s["failed_single_track"]])
+		lines.append("baseline routes matched to a current route by END POINTS (same kind, both ends within %.0f m, two-way): %s" % [s["match_m"], "; ".join(PackedStringArray(s["matches"]))])
+		var by_route: Dictionary = {}
+		for rm: Dictionary in s["removed"]:
+			var rk := String(rm["key"]).split("|")
+			if not by_route.has(rk[0]):
+				by_route[rk[0]] = {"cases": [], "reason": rm["reason"]}
+			(by_route[rk[0]]["cases"] as Array).append(rk[1])
+		if not by_route.is_empty():
+			lines.append("REMOVED baseline cases (NOT run, NOT passes; no current route with matching end points):")
+			for rid: String in by_route:
+				lines.append("  %s: %s  -- %s" % [rid, ",".join(PackedStringArray(by_route[rid]["cases"])), by_route[rid]["reason"]])
+	else:
+		lines.append("summary: %d/%d pass, %d fail (of which %d on designed single-track lanes)" % [s["passed"], s["baseline_total"], s["failed"], s["failed_single_track"]])
 	if not (s.get("aliases_used", []) as Array).is_empty():
 		lines.append("route aliases applied to the baseline (old id -> the route that replaces it): %s" % ", ".join(PackedStringArray(s["aliases_used"])))
 	if not (s["baseline_missing"] as Array).is_empty():
 		lines.append("baseline cases NOT run now (renamed / removed routes; not counted as passes): %d: %s" % [(s["baseline_missing"] as Array).size(), ", ".join(PackedStringArray(s["baseline_missing"])).left(300)])
 	var ex: Dictionary = s["extra"]
 	if int(ex["cases"]) > 0:
-		lines.append("extras (outside the baseline set): %d/%d pass, %d fail (of which %d on designed single-track lanes)" % [ex["passed"], ex["cases"], ex["failed"], ex["failed_single_track"]])
+		lines.append("extras (current drives no baseline case answers; unique current routes x cases): %d/%d pass, %d fail (of which %d on designed single-track lanes)" % [ex["passed"], ex["cases"], ex["failed"], ex["failed_single_track"]])
 	return "\n".join(lines)
 
 
