@@ -478,3 +478,17 @@ func test_world_road_main_street_additions_track_kinds_and_thin_tile_keys_are_ch
 		m["terrain"]["road"].erase("main")
 		m["terrain"]["splat"].erase("track")
 		m["kit"]["village_kit_defaults"].erase("thin_tile_depth_m")), PackedStringArray(), "all optional (frozen fixtures lack them)")
+
+
+func test_street_tint_and_cobble_go_together_and_track_kinds_are_ordered_and_distinct() -> void:
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["road"]["street"].erase("cobble")), "map.terrain.road.street: tint, tint_mix, cobble and cobble_scale_m go together")
+	_expect(_load_world(func(m: Dictionary) -> void:
+		for k: String in ["tint_mix", "cobble", "cobble_scale_m"]:
+			m["terrain"]["road"]["street"].erase(k)), "go together (have tint)")
+	assert_eq(_load_world(func(m: Dictionary) -> void:
+		for k: String in ["tint", "tint_mix", "cobble", "cobble_scale_m"]:
+			m["terrain"]["road"]["street"].erase(k)), PackedStringArray(), "none of the four is fine (frozen fixtures)")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["splat"]["track"]["kinds"]["street"] = 200), "kinds.street: must be below road_main")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["splat"]["track"]["kinds"]["street"] = 180), "kind byte 180 is already used")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["splat"]["track"]["kinds"]["street"] = 0), "must lie between the road decal (0) and the lane (255)")
+	_expect(_load_world(func(m: Dictionary) -> void: m["terrain"]["splat"]["track"]["kinds"]["road_main"] = 255), "kinds.road_main: must lie between the road decal (0) and the lane (255)")

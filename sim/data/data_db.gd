@@ -2347,6 +2347,18 @@ func _check_world_terrain(m: Dictionary, rel: String) -> void:
 				_err(rel, "map.terrain.splat.track.decal_looks", "unknown ground look '%s'" % str(look))
 		var kinds: Variant = track.get("kinds")
 		if kinds is Dictionary:
+			# the shader's kind-byte thresholds are midpoints of these: road decal 0 < street < road_main < lane 255, all distinct
+			var taken: Dictionary = {}
+			for look: String in kinds:
+				if _is_num(kinds[look]):
+					var kv := int(kinds[look])
+					if kv <= 0 or kv >= 255:
+						_err(rel, "map.terrain.splat.track.kinds." + look, "must lie between the road decal (0) and the lane (255), got %d" % kv)
+					elif taken.has(kv):
+						_err(rel, "map.terrain.splat.track.kinds." + look, "kind byte %d is already used by '%s' (the kinds must be distinct)" % [kv, taken[kv]])
+					taken[kv] = look
+			if _is_num(kinds.get("street")) and _is_num(kinds.get("road_main")) and int(kinds["street"]) >= int(kinds["road_main"]):
+				_err(rel, "map.terrain.splat.track.kinds.street", "must be below road_main (order: road decal 0 < street < road_main < lane 255)")
 			for look: String in kinds:
 				if not looks_known.has(look):
 					_err(rel, "map.terrain.splat.track.kinds." + look, "unknown ground look (one of %s)" % _GROUND_LOOKS.replace("|", ", "))
@@ -2390,6 +2402,14 @@ const _KIT_RULES: Dictionary = {
 ## `world.json` `map.kit`: every prop has {fair, shadows, range_m} and its glb exists; every look rule is known, has its keys and names
 ## props of the table; deck / cliff_rocks / clutter name props of the table; the clutter prop lists exist for each anchor kind.
 func _check_world_kit(m: Dictionary, rel: String) -> void:
+	var street: Variant = ((m.get("terrain") as Dictionary).get("road") as Dictionary).get("street") if m.get("terrain") is Dictionary and (m["terrain"] as Dictionary).get("road") is Dictionary else null
+	if street is Dictionary:   # the cobble / tint look of the village street is one feature: all four keys or none
+		var present: Array[String] = []
+		for k: String in ["tint", "tint_mix", "cobble", "cobble_scale_m"]:
+			if (street as Dictionary).has(k):
+				present.append(k)
+		if not present.is_empty() and present.size() < 4:
+			_err(rel, "map.terrain.road.street", "tint, tint_mix, cobble and cobble_scale_m go together (have %s)" % ", ".join(present))
 	var kit: Variant = m.get("kit")
 	if not (kit is Dictionary):
 		return
