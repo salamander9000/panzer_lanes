@@ -35,6 +35,13 @@ signal placed(rect: Rect2)
 var dynamic_redraws: int = 0
 ## Times the static layer was asked to be drawn again because the obstacles changed ([method refresh_static]; a test hook).
 var static_refreshes: int = 0
+## Tree dots removed by breaks so far (a test hook: a tree break never redraws the static layer).
+var trees_removed: int = 0
+
+var _tree_img: Image = null              # the woods layer: one dot per standing tree, transparent elsewhere (a thousand trees are one texture, not a thousand rects)
+var _tree_tex: ImageTexture = null
+var _tree_count: PackedInt32Array = PackedInt32Array()   # per pixel: standing trees covering it (two dots may overlap)
+var _tree_dirty: bool = false
 
 
 ## Sets the minimap up for [param map] ([param cfg] = `minimap.json`); shown until [method toggle].
@@ -54,6 +61,59 @@ func setup(cfg: Dictionary, map: MapDef) -> void:
 		_dynamic.draw.connect(_draw_dynamic)
 		_skin.changed.connect(_apply_skin)
 	_apply_skin()
+	_build_trees()
+
+
+## The woods layer: every `look: tree` obstacle of the map as a `wood_px` square in the wood colour, in a texture of the map box's size.
+func _build_trees() -> void:
+	var w := maxi(int(ceil(_map_px.x)), 1)
+	var h := maxi(int(ceil(_map_px.y)), 1)
+	_tree_img = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	_tree_count = PackedInt32Array()
+	_tree_count.resize(w * h)
+	for ob in _map.obstacles:
+		if ob.look == "tree" and not ob.broken:   # a flattened crush tree stays in the list, flagged
+			_tree_dot(ob.poly.centroid, 1)
+	_tree_tex = ImageTexture.create_from_image(_tree_img)
+	_tree_dirty = false
+
+
+## Adds [param delta] (+1 / -1) to the pixels of the dot of a tree at [param p] and recolours the pixels whose count crossed zero.
+func _tree_dot(p: Vector2, delta: int) -> void:
+	var wood := _col("wood")
+	var sz := maxi(int(round(float(_cfg["wood_px"]))), 1)
+	var at := to_px(p) - Vector2(_pad, _pad) - Vector2(sz, sz) * 0.5
+	var x0 := int(round(at.x))
+	var y0 := int(round(at.y))
+	var w := _tree_img.get_width()
+	var h := _tree_img.get_height()
+	for y in range(maxi(y0, 0), mini(y0 + sz, h)):
+		for x in range(maxi(x0, 0), mini(x0 + sz, w)):
+			var i := y * w + x
+			var before := _tree_count[i]
+			_tree_count[i] = maxi(before + delta, 0)
+			if before == 0 and _tree_count[i] > 0:
+				_tree_img.set_pixel(x, y, wood)
+			elif before > 0 and _tree_count[i] == 0:
+				_tree_img.set_pixel(x, y, Color(0.0, 0.0, 0.0, 0.0))
+
+
+## A destructible obstacle of [param kind] (`tree`, `wall`, `house`, `fence`) at [param pos] broke ([method MapDef.break_obstacle] already took it off the list): a tree takes its
+## dot off the woods layer (one texture upload per frame however many break), a wall or house draws the static layer again, a fence is not on the minimap.
+## Cost follows the break, never the number of trees.
+func scenery_broken(kind: StringName, pos: Vector2) -> void:
+	if _map == null:
+		return
+	match kind:
+		&"tree":
+			if _tree_img != null:
+				_tree_dot(pos, -1)
+				_tree_dirty = true
+				trees_removed += 1
+		&"fence":
+			pass
+		_:
+			refresh_static()
 
 
 ## The obstacles of the map changed (a destructible one broke, [method MapDef.break_obstacle]): the static layer is drawn again from the live list
@@ -89,6 +149,8 @@ func _apply_skin() -> void:
 	_static.queue_redraw()
 	_drawn_tick = -1
 	_dynamic.queue_redraw()
+	if _tree_img != null:
+		_build_trees()   # the dot colour may follow the theme
 
 
 ## Bottom right of the HUD frame: `margin_px` from the right edge, `baseline_px` above the bottom (the cluster's).
@@ -141,6 +203,9 @@ func _process(delta: float) -> void:
 
 ## At `refresh_hz`: redraws the dynamic layer when the sim tick moved since the last redraw (a paused or finished match draws nothing new).
 func tick(delta: float) -> void:
+	if _tree_dirty:
+		_tree_dirty = false
+		_tree_tex.update(_tree_img)
 	_acc += delta
 	if _acc < 1.0 / maxf(float(_layout["refresh_hz"]), 1.0):
 		return
@@ -182,11 +247,11 @@ func _draw_static() -> void:
 	c.draw_rect(Rect2(Vector2(_pad, _pad), _map_px), _col("ground"))
 	for ob in _map.water:
 		c.draw_colored_polygon(_poly_px(ob.poly), _col("water"))
-	var wood_px := float(_cfg["wood_px"])
+	if _tree_tex != null:
+		c.draw_texture(_tree_tex, Vector2(_pad, _pad))
 	for ob in _map.obstacles:
-		if ob.look == "tree":
-			var at := to_px(ob.poly.centroid)
-			c.draw_rect(Rect2(at - Vector2(wood_px, wood_px) * 0.5, Vector2(wood_px, wood_px)), _col("wood"))
+		if ob.broken or ob.look == "tree":
+			continue   # a flattened crush tree; the woods layer (a texture) has the standing ones
 		elif ob.look == "forest":   # a part of a forest block: its polygon in the wood colour (the parts of a block share edges)
 			c.draw_colored_polygon(_poly_px(ob.poly), _col("wood"))
 		elif ob.terrain == &"cliff":

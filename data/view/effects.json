@@ -41,8 +41,14 @@
     "note": "Dust of a destructible obstacle breaking (SceneryView draws the broken look, this is only the puff). Same fields as `dust`; estimated.",
     "tree": {"count": 16, "lifetime_s": 0.9, "speed_mps": 3.5, "size_m": 0.9, "color": [0.42, 0.5, 0.3, 0.7], "spread_deg": 70, "gravity_mps2": 1.5, "height_m": 0.9},
     "wall": {"count": 26, "lifetime_s": 1.0, "speed_mps": 4.5, "size_m": 0.8, "color": [0.62, 0.58, 0.5, 0.8], "spread_deg": 75, "gravity_mps2": 2.5, "height_m": 0.4},
-    "house": {"count": 70, "lifetime_s": 2.4, "speed_mps": 5.5, "size_m": 2.6, "color": [0.58, 0.52, 0.44, 0.8], "spread_deg": 85, "gravity_mps2": 1.0, "height_m": 1.5}
+    "house": {"count": 70, "lifetime_s": 2.4, "speed_mps": 5.5, "size_m": 2.6, "color": [0.58, 0.52, 0.44, 0.8], "spread_deg": 85, "gravity_mps2": 1.0, "height_m": 1.5},
+    "shrub": {"count": 8, "lifetime_s": 0.6, "speed_mps": 2.5, "size_m": 0.7, "color": [0.42, 0.5, 0.3, 0.6], "spread_deg": 70, "gravity_mps2": 1.5, "height_m": 0.4},
+    "fence": {"count": 10, "lifetime_s": 0.7, "speed_mps": 2.5, "size_m": 0.6, "color": [0.6, 0.55, 0.45, 0.6], "spread_deg": 70, "gravity_mps2": 2.0, "height_m": 0.3},
+    "tree_hit": {"count": 6, "lifetime_s": 0.6, "speed_mps": 2.0, "size_m": 0.6, "color": [0.42, 0.5, 0.3, 0.5], "spread_deg": 70, "gravity_mps2": 1.5, "height_m": 1.0},
+    "wall_hit": {"count": 8, "lifetime_s": 0.7, "speed_mps": 3.0, "size_m": 0.6, "color": [0.62, 0.58, 0.5, 0.6], "spread_deg": 70, "gravity_mps2": 2.5, "height_m": 0.6},
+    "house_hit": {"count": 14, "lifetime_s": 1.0, "speed_mps": 3.5, "size_m": 1.2, "color": [0.58, 0.52, 0.44, 0.6], "spread_deg": 80, "gravity_mps2": 1.0, "height_m": 1.5}
   },
+  "scenery_budget": {"note": "Bounded scenery dust (SceneryView.dust): at most max_per_s bursts a second and max_live alive at once, so a mass break never spawns 30 particle emitters; estimated.", "max_per_s": 10, "max_live": 14},
   "dust": {
     "count": 18,
     "lifetime_s": 0.7,
@@ -244,7 +250,11 @@
     },
     "destroyed": 0.7,
     "decay_per_s": 2.4,
-    "max_offset_m": 0.5
+    "max_offset_m": 0.5,
+    "scenery_ram_min": 0.06,
+    "scenery_ram_per_mps": 0.012,
+    "scenery_ram_max": 0.22,
+    "scenery_hit": 0.05
   },
   "particles": {
     "min_speed_frac": 0.5,

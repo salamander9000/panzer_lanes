@@ -118,13 +118,23 @@ func setup(p_match: Match, viewer_id: int, cfg: Dictionary, override: int = -1) 
 	updates = 0
 
 
-## A destructible obstacle broke (it no longer blocks sight): every cached shape is cast again and the mask is redrawn on the next update.
-func scenery_changed() -> void:
+## A destructible obstacle broke (it no longer blocks sight): every cached shape is cast again and the mask is redrawn on the next update. With [param at] and
+## [param reach_m] (the obstacle's centre and half size) only the shapes whose sight circle reaches it are cast again: crushing a tree far from every viewer costs nothing.
+## Returns how many shapes were marked due.
+func scenery_changed(at: Vector2 = Vector2.INF, reach_m: float = 0.0) -> int:
 	if not _active:
-		return
-	_cache.invalidate()
+		return 0
+	var n := 0
+	if at == Vector2.INF:
+		_cache.invalidate()
+		n = _cache.entries.size()
+	else:
+		n = _cache.invalidate_near(at, reach_m)
+		if n == 0:
+			return 0
 	_signature = []
 	_since_s = 1.0e9
+	return n
 
 
 ## True when the fog is drawn (on in the data or by `--fog=on`).
@@ -171,6 +181,20 @@ func _viewers_of(state: MatchState, sources: Dictionary) -> Array[FogShapeCache.
 	return viewers
 
 
+## The sight polygons of the standing `high` obstacles (canopies for trees) inside the sight circles of [param viewers], through the map's spatial index: the lit-blocker test only needs
+## those, so a forest of thousands of trees costs what is near the viewers, not the whole list. Each polygon once.
+func _sight_polys_near(state: MatchState, viewers: Array[FogShapeCache.Viewer]) -> Array[ConvexPoly]:
+	var seen: Dictionary = {}
+	var out: Array[ConvexPoly] = []
+	for v in viewers:
+		var r := v.range_m + 1.0
+		for poly in Vision.sight_polys_in(state, v.pos.x - r, v.pos.y - r, v.pos.x + r, v.pos.y + r):
+			if not seen.has(poly):
+				seen[poly] = true
+				out.append(poly)
+	return out
+
+
 ## Redraws the mask now from the sim state (also the first frame, where every shape is computed). Later updates recompute only the shapes of
 ## [FogShapeCache] that are due and shift the others (see there), and touch the polygons that changed.
 func refresh(full: bool = true) -> void:
@@ -209,7 +233,7 @@ func refresh(full: bool = true) -> void:
 		else:
 			_poly_for(v.key).position = Vector2.ZERO
 	if changed or _lit_dirty:
-		var lit := _cache.lit_blockers(Vision.high_polys(state), viewers)
+		var lit := _cache.lit_blockers(_sight_polys_near(state, viewers), viewers)
 		if lit != _lit:
 			_lit = lit
 			var grow := float(_cfg["lit_grow_m"])

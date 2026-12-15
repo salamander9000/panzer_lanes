@@ -215,3 +215,32 @@ The dry takes and the chain code are **not in git**: they live in `/data/art/wor
 of 2026-12-06 .. 12-07, its `NOTES.md`; `raw/` takes from `gen_qwen.py` / `gen_cosy.py` in their venvs under `/data/art/tools/`,
 `comms.py`, `comms3.py`, `mix_r3.py`). The script imports the chain from there; the review page of round 3 is
 `review/crew_voices_2026-12-06/03_listen_round3.html`.
+
+## Scenery destruction (2026-12-15)
+
+33 mono 48 kHz 16-bit PCM WAVs in `scenery/` (11 cues x 3 variants, `<cue>_<n>.wav`, n = 1..3; Godot import: uncompressed,
+no trim / normalize, like the duel bank). **Original synthesis, no recordings and no third-party input** (no
+Freesound, no AI model): `assets/source/audio/build_scenery.py` builds them from NumPy noise, damped resonators
+(wood, stone, steel, ceramic), stick-slip creaks, sweeps and Poisson clatter clouds with fixed seeds, so a rebuild is
+bit-identical. Variants differ by seed (pitches, timings, counts). Not listened to by an agent: checked by
+spectrogram and level numbers only; `volume_db` is the coder's to set in `data/view/audio.json`.
+Peak is set per cue (the loud, big events hit -3 dBFS like `tank_destroyed`, small ones lower); RMS is what sets loudness
+next to the impact set (pen -19, partial -20, chip -27, wall -30, ricochet -25, tank_destroyed -21..-22 dBFS).
+
+| Cue | Length (s) | Peak / RMS dBFS (variant 1) | Character |
+|---|---:|---|---|
+| `scenery_tree_crack` | 0.68 | -5.0 / -25.5 | Hull rams a tree: dry wood snap, tearing fibres, short low creak. |
+| `scenery_tree_fall` | 1.75 | -3.0 / -18.6 | Break and long creak, leaf swish through the crown, landing thud at ~0.95 s with leaf burst and settling branches. |
+| `scenery_tree_shell` | 0.52 | -5.0 / -24.0 | Shell hit: bright explosive crack, dense splinter spray, no creak (centroid ~1.9 kHz vs ~0.9 kHz for the ram crack). |
+| `scenery_shrub` | 0.42 | -9.0 / -27.2 | Thin snaps and a brisk brush rustle, nearly all above 2 kHz. |
+| `scenery_fence` | 0.60 | -6.0 / -20.0 | Hollow plank clacks, splinters, boards falling. |
+| `scenery_wall_stone` | 1.35 | -4.0 / -19.8 | Settling thump, grinding, big stones tumbling, clatter fading out. |
+| `scenery_wall_brick` | 1.30 | -3.0 / -17.2 | Heavier slab thumps, faster and brighter clinking clatter, dust. |
+| `scenery_house_collapse` | 2.70 | -3.0 / -18.7 | Timber snaps, cave-in boom, upper storey and last wall landing, masonry clatter, sliding roof tiles, dust, debris patter. |
+| `scenery_barn_collapse` | 2.30 | -3.0 / -19.2 | Long low beam groans, three snaps, frame folds, hollow board crash, splinters, dust. |
+| `scenery_ram_thud` | 0.42 | -5.0 / -20.1 | Low body thump, dull steel knock, short masonry crunch. |
+| `scenery_debris` | 0.85 | -14.0 / -28.7 | Sparse small stones and chips pattering down; the tail layer. |
+
+Rebuild (about 1 s, no inputs needed): `python3 assets/source/audio/build_scenery.py`, then
+`godot --headless --path "$PWD" --import`. If Godot writes fresh `.import` sidecars, check they say `compress/mode=0`
+(the generator's default for new WAVs here was `2`, IMA ADPCM, which smears transients; the checked-in ones are set to `0`).

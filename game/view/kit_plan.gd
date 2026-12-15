@@ -43,6 +43,11 @@ class Overrides:
 	var frames: Dictionary = {}
 	## The map's top-level `dressing` list ([method KitPlan.dressing_items]).
 	var dressing: Array = []
+	## Obstacle id -> `{prop: String, scale: float, yaw_deg: float, canopy_m: float, crush: String}` of every tree obstacle that carries the round-3 draw data
+	## (`breakable.prop` / `scale` / `yaw_deg`, written by the generator so sim and view agree tree for tree; a missing key is a missing entry, the old hashes apply).
+	var trees: Dictionary = {}
+	## The map's top-level `backdrop_forests` (view-only forest polygons outside the bounds) as `forest` [ObstacleDef]s, drawn with the [ForestPlan] fill; never in the sim.
+	var backdrop: Array[ObstacleDef] = []
 
 	## [param v] as an [Overrides]: itself, or a legacy `{obstacle id: prop id}` dictionary (no frames, no dressing).
 	static func coerce(v: Variant) -> Overrides:
@@ -70,6 +75,11 @@ static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides_
 			continue
 		var rule: Dictionary = looks.get(ob.look, {})
 		var prop_id := String(overrides.props.get(ob.id, ""))
+		var tree_data: Dictionary = overrides.trees.get(ob.id, {})
+		if tree_data.is_empty() and ob.tree_prop != "":   # the sim's own copy of the generator's draw data (ObstacleDef), when the raw map was not handed in
+			tree_data = tree_data_of(ob)
+		if prop_id == "" and tree_data.has("prop") and props.has(String(tree_data["prop"])):
+			prop_id = String(tree_data["prop"])   # round 3: the tree the generator picked
 		var forced_missing := false
 		if prop_id != "" and not props.has(prop_id):
 			prop_id = ""   # the forced kit glb is not there (not delivered yet): today's props by the look rule
@@ -92,9 +102,11 @@ static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides_
 		var it := place_obstacle(ob, props[prop_id], centre, kit, (frames.get(ob.id, []) as Array), forced_missing)
 		if it != null:
 			it.fallback = forced_missing
+			if it.role == "scatter" and tree_data.has("scale"):
+				it.xf = tree_data_xf(ob, tree_data)
 			out.append(it)
 	if looks.has("forest"):
-		out.append_array(forest_items(map, looks["forest"], props))
+		out.append_array(forest_items(map, looks["forest"], props, overrides.backdrop))
 	var deck: Dictionary = kit["deck"]
 	for g in map.ground:
 		if g.look == String(deck["look"]) and props.has(String(deck["prop"])) and g.poly.points.size() == 4:
@@ -126,7 +138,32 @@ static func overrides(map_dict: Dictionary) -> Overrides:
 			out.frames[o["id"]] = [float(o.get("heading_deg", 0.0)), float(sz[0]), float(sz[1])]
 	if map_dict.get("dressing") is Array:
 		out.dressing = map_dict["dressing"]
+	for o: Variant in map_dict.get("obstacles", []):
+		if o is Dictionary and (o as Dictionary).get("breakable") is Dictionary and (o as Dictionary).has("id"):
+			var b: Dictionary = o["breakable"]
+			if String(b.get("kind", "")) == "tree" and b.has("scale"):
+				out.trees[o["id"]] = {"prop": String(b.get("prop", "")), "scale": float(b["scale"]), "yaw_deg": float(b.get("yaw_deg", 0.0)),
+					"canopy_m": float(b.get("canopy_m", 0.0)), "crush": String(b.get("crush", ""))}
+	for bf: Variant in map_dict.get("backdrop_forests", []):
+		if bf is Dictionary and (bf as Dictionary).get("points") is Array and (bf as Dictionary).has("id"):
+			var ob := MapDef._shape_from({"id": String(bf["id"]), "kind": "poly", "points": bf["points"]})
+			ob.look = "forest"
+			ob.high = true
+			ob.height_m = 10.0
+			out.backdrop.append(ob)
 	return out
+
+
+## The draw data of the tree obstacle [param ob] as the sim read it from the map (`prop`, `scale`, `yaw_deg`, `canopy_m`, `crush`).
+static func tree_data_of(ob: ObstacleDef) -> Dictionary:
+	return {"prop": ob.tree_prop, "scale": ob.tree_scale, "yaw_deg": ob.tree_yaw_deg, "canopy_m": ob.canopy_m, "crush": String(ob.crush_class)}
+
+
+## The transform of the tree obstacle [param ob] drawn from its map data [param data] (`scale`, `yaw_deg`): at the trunk box's centre, turned about +Y by `yaw_deg`.
+static func tree_data_xf(ob: ObstacleDef, data: Dictionary) -> Transform3D:
+	var c: Vector2 = MapMath.footprint_circle(ob.poly)["centre"]
+	var k := float(data["scale"])
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(data.get("yaw_deg", 0.0)))).scaled(Vector3(k, k, k)), Vector3(c.x, 0.0, c.y))
 
 
 # --- choosing the prop ---------------------------------------------------------------------------------------------
@@ -367,10 +404,14 @@ static func stretch_xf(centre: Vector2, xdir: Vector2, front: Vector2, sx: float
 
 ## The kit trees of every `forest` obstacle of [param map] ([ForestPlan] decides where): [param rule] = `kit.looks.forest` (`props` = the
 ## prop ids a tree is picked from by its hash). Role `forest`, source = the part's obstacle id; a prop the kit does not have is skipped.
-static func forest_items(map: MapDef, rule: Dictionary, props: Dictionary) -> Array[Item]:
+static func forest_items(map: MapDef, rule: Dictionary, props: Dictionary, backdrop: Array[ObstacleDef] = []) -> Array[Item]:
 	var out: Array[Item] = []
 	var list: Array = rule["props"]
-	for t in ForestPlan.plan(map.id, map.obstacles, rule):
+	var parts: Array[ObstacleDef] = map.obstacles
+	if not backdrop.is_empty():   # view-only forest outside the bounds (`backdrop_forests`): the same fill, never in the sim
+		parts = map.obstacles.duplicate()
+		parts.append_array(backdrop)
+	for t in ForestPlan.plan(map.id, parts, rule):
 		var prop: KitProp = props.get(String(list[int(t.pick * float(list.size())) % list.size()]))
 		if prop == null:
 			continue

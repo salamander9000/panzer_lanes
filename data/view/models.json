@@ -144,7 +144,24 @@
     "bob_amplitude_m": 0.012,
     "bob_wavelength_m": 1.6,
     "bob_full_speed_mps": 8.0,
+    "kick_stiffness": 220,
+    "kick_damping": 9,
+    "kick_deg_per_mps": 0.35,
+    "kick_max_deg": 3.0,
+    "kick_roll_frac": 0.5,
+    "kick_thud_dip_deg": -1.6,
+    "rumble_hz": 14,
+    "rumble_amp_m": 0.02,
+    "rumble_pitch_deg": 0.6,
+    "rumble_roll_deg": 0.9,
+    "rumble_min_speed_mps": 1.0,
     "wheel_radius_m": 0.4
+  },
+  "dozer_blade": {
+    "scene": "res://assets/models/world/town/vt_dozer_blade.glb",
+    "width_frac": 1.0,
+    "y_m": 0.0,
+    "nose_offset_m": 0.0
   },
   "wreck": {
     "tint": [0.36, 0.33, 0.3, 1.0],

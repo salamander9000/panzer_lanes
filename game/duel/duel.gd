@@ -869,6 +869,8 @@ func _build_world() -> void:
 	_world_root.add_child(wv)
 	wv.build(_match.state.map, _cfg["world"], KitPlan.overrides(_db.map(_match.state.map.id)) if _db.has_map(_match.state.map.id) else {})
 	_map_view = wv.map_view
+	if _map_view.scenery != null:
+		_setup_scenery_view(_map_view.scenery)
 	_views.clear()
 	for t in _match.state.tanks:
 		var tv := TankView.new()
@@ -1360,6 +1362,8 @@ func _step_once() -> void:
 	_pm(&"s.cmds_tail")
 	var events := _match.step(commands)
 	for e in events:
+		if e.type == &"collision":
+			_on_bump(e.data)
 		if e.type == &"tank_destroyed" or e.type == &"unit_destroyed":
 			_aim_target_died(e)
 		if e.type == &"shot_fired":
@@ -1368,6 +1372,8 @@ func _step_once() -> void:
 			_on_wreck_expired(int(e.data["tank"]))
 		elif e.type == &"scenery_broken":
 			_on_scenery_broken(e.data)
+		elif e.type == &"scenery_damaged":
+			_on_scenery_damaged(e.data)
 		elif _match.state.match_mode:
 			_on_match_event(e)
 	_pm(&"s.event_loop")
@@ -1416,15 +1422,87 @@ func _on_wreck_expired(id: int) -> void:
 	_views[id].visible = false
 
 
-## A destructible tree / wall / house broke (`scenery_broken`, any mode): the map view swaps it for its broken look, and everything that kept a
-## picture of the obstacles (minimap, fog shapes, the shot preview's culling) takes the new list.
-func _on_scenery_broken(d: Dictionary) -> void:
+## A destructible tree / wall / house broke (`scenery_broken`, any mode): the map view plays or settles its broken look ([param animate] false = at once), and everything that
+## kept a picture of the obstacles takes the change **locally** (the minimap takes one dot or redraws for a wall / house, the fog recasts only the shapes that reach it, the shot
+## preview's culling replays the break); the hull that rammed it rocks on its suspension.
+func _on_scenery_broken(d: Dictionary, animate: bool = true) -> void:
+	var at := Vector2(float(d["pos"][0]), float(d["pos"][1]))
 	if _map_view != null:
-		_map_view.on_scenery_broken(d)
-	_minimap.refresh_static()
+		_map_view.on_scenery_broken(d, animate)
+	_minimap.scenery_broken(StringName(d.get("kind", "")), at)
 	if _fog != null:
-		_fog.scenery_changed()
+		var sv: SceneryView = _map_view.scenery if _map_view != null else null
+		_fog.scenery_changed(at, sv.reach_of(String(d["id"])) if sv != null else 6.0)
 	_hud.scenery_changed()
+	if String(d.get("cause", "")) == "ram":
+		_rock_hull(int(d.get("by", -1)), float(d.get("impact_mps", 0.0)), 1.0, String(d.get("id", "")))
+
+
+## Damage that left the obstacle standing (`scenery_damaged`): the shake / puff in the view, a small rock of the hull for a ram.
+func _on_scenery_damaged(d: Dictionary) -> void:
+	if _map_view != null and _map_view.scenery != null:
+		_map_view.scenery.damage_obstacle(d)
+	if String(d.get("cause", "")) == "ram":
+		_rock_hull(int(d.get("by", -1)), float(d.get("impact_mps", 0.0)), -0.5, String(d.get("id", "")))
+
+
+## A tank met an obstacle (`collision`): a hard bump (`impact_mps` from the sim) makes the hull dip on its suspension.
+func _on_bump(d: Dictionary) -> void:
+	if String(d.get("kind", "")) == "obstacle" and float(d.get("impact_mps", 0.0)) > 0.0:
+		_rock_hull(int(d.get("a", -1)), float(d.get("impact_mps", 0.0)), -1.0, String(d.get("obstacle", "")))
+
+
+## Rocks the hull of tank [param tank_id] ([param sign] +1 nose up as it rides over, -1 nose dips as it stops) by an impact of [param impact_mps]; roll to a hashed side.
+## Amplitudes: `models.json` `motion.kick_*`. A tank that is not one of ours (-1, a unit) is ignored.
+func _rock_hull(tank_id: int, impact_mps: float, sign: float, key: String) -> void:
+	if tank_id < 0 or tank_id >= _views.size() or impact_mps <= 0.0:
+		return
+	var m: Dictionary = _cfg["models"]["motion"]
+	var peak := TankMotion.kick_peak_deg(impact_mps, float(m["kick_deg_per_mps"]), float(m["kick_max_deg"]))
+	var roll_side := 1.0 if MapMath.hash01(key + "_roll") < 0.5 else -1.0
+	_views[tank_id].kick(peak * sign, peak * float(m["kick_roll_frac"]) * roll_side)
+
+
+## The scenery view's gate for animations: the break is on screen (camera frustum, a few metres of margin) and the player's team sees the spot.
+func _scenery_gate(p: Vector2) -> bool:
+	if _match == null:
+		return false
+	if _sight != null and not _sight.point_seen(_match.state, p):
+		return false
+	var cam := _cam.camera
+	if not cam.is_inside_tree():
+		return true
+	var m := 6.0
+	for o: Vector2 in [Vector2.ZERO, Vector2(m, 0.0), Vector2(-m, 0.0), Vector2(0.0, m), Vector2(0.0, -m)]:
+		if cam.is_position_in_frustum(ViewUtil.v3(p + o, 2.0)):
+			return true
+	return false
+
+
+func _setup_scenery_view(sv: SceneryView) -> void:
+	var anim: Dictionary = ((_cfg["world"]["map"] as Dictionary)["scenery"] as Dictionary).get("anim", {})
+	sv.anim_enabled = bool(anim.get("enabled", false))
+	sv.anim_gate = _scenery_gate
+	sv.dust.connect(func(kind: StringName, at: Vector2, size: float) -> void:
+		if _fx != null:
+			_fx.scenery_dust(kind, at, size))
+	sv.cue.connect(func(cue: String, at: Vector2, delay_s: float, gain_db: float, pitch: float) -> void:
+		if _audio != null:
+			_audio.scenery_cue(cue, at, delay_s, gain_db, pitch))
+
+
+## Per frame: a hull on fresh rubble (a wall, fence or house that just broke) rattles; nothing is looked up while there is no fresh rubble.
+func _update_rubble_rumble() -> void:
+	var sv: SceneryView = _map_view.scenery if _map_view != null else null
+	var m: Dictionary = _cfg["models"]["motion"]
+	var min_speed := float(m["rumble_min_speed_mps"])
+	var fresh := sv != null and sv.has_fresh_rubble()
+	for t in _match.state.tanks:
+		var v := _views[t.id]
+		if fresh and t.alive and absf(t.speed) >= min_speed:
+			v.rumble = sv.rumble_at(t.pos)
+		elif v.rumble != 0.0:
+			v.rumble = 0.0
 
 
 ## `--break-scenery=` (debug, look shots): breaks the destructible obstacles named by [param spec] right at the start, through the sim's own break
@@ -1436,7 +1514,7 @@ func _debug_break_scenery(spec: String) -> void:
 	var kinds := {"trees": &"tree", "walls": &"wall", "houses": &"house"}
 	var events: Array[SimEvent] = []
 	for ob in _match.state.map.obstacles.duplicate():   # the list changes as obstacles break
-		if ob.breakable_kind == &"":
+		if ob.breakable_kind == &"" or ob.broken:
 			continue
 		var take: bool = "all" in want or ob.id in want
 		for w in want:
@@ -1445,7 +1523,7 @@ func _debug_break_scenery(spec: String) -> void:
 		if take:
 			events.append_array(Scenery.debug_break(_match.state, ob, MapMath.hash01(ob.id + "_debugdir") * 360.0 - 180.0))
 	for e in events:
-		_on_scenery_broken(e.data)
+		_on_scenery_broken(e.data, false)   # a look shot: the settled state at once
 
 
 ## Match mode events that change what is drawn: a tank died (pose it as a wreck now, a respawn can come before the next frame), stood up
@@ -1651,6 +1729,11 @@ func _frame_cursor() -> Vector2:
 
 func _render(alpha: float, delta: float) -> void:
 	var own := _match.state.tanks[_player_id]
+	_update_rubble_rumble()
+	if _match.state.match_mode:
+		for t in _match.state.tanks:   # item `dozer_blade`: the blade model on the nose (nothing while its glb is not delivered)
+			if t.econ != null:
+				_views[t.id].set_dozer_blade(t.alive and t.econ.slot_item.has("dozer_blade"))
 	for t in _match.state.tanks:
 		_views[t.id].update(t, alpha, delta)
 	var shimmer := AbilityInfo.shimmer_wanted(own)   # ambush (active) shimmers the own tank

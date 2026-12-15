@@ -54,6 +54,12 @@ func _greybox_cfg() -> Dictionary:
 	return cfg
 
 
+## The top (y) of a settled-pool entry `{piece, mesh, xf}`.
+func _top_of(e: Dictionary) -> float:
+	var box: AABB = (e["xf"] as Transform3D) * (e["mesh"] as Mesh).get_aabb()
+	return box.position.y + box.size.y
+
+
 func _meshes(holder: Node) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	for c in holder.get_children():
@@ -109,26 +115,25 @@ func test_tree_break_hides_the_instances_and_leaves_a_stump_and_a_fallen_tree() 
 	assert_eq(mv.hidden_instances, 2, "the trunk and the canopy instance of that one tree, nothing else")
 	assert_false(mv.kit.has_slots("t1"))
 	assert_true(mv.kit.has_slots("w1"), "the other destructible things are still drawn")
-	var h := mv.scenery.holder_of("t1")
-	assert_not_null(h)
-	var meshes := _meshes(h)
-	assert_gte(meshes.size(), 4, "stump (body + cut) and the lying tree (trunk + canopy)")
-	var stump := meshes[0]
-	assert_almost_eq(stump.position.y + stump.scale.y * 0.5, 0.6, 0.01, "the stump is about 0.6 m tall")
-	assert_almost_eq(stump.position.x, -34.0, 0.01)
-	for mi in meshes:
-		assert_lt(_top(mi), 5.0, "nothing of a broken tree stands up")
+	assert_not_null(mv.scenery.holder_of("t1"), "it counts as broken")
+	var pieces := mv.scenery.settled().entries()
+	assert_gte(pieces.size(), 4, "stump (body + cut) and the lying tree (trunk + canopy), in the settled pool")
+	var stump: Transform3D = mv.scenery.settled().transforms_of("stump")[0]
+	assert_almost_eq(stump.origin.y + stump.basis.y.length() * 0.5, 0.6, 0.01, "the stump is about 0.6 m tall")
+	assert_almost_eq(stump.origin.x, -34.0, 0.01)
+	for e in pieces:
+		assert_lt(_top_of(e), 5.0, "nothing of a broken tree stands up")
 
 
 func test_fallen_tree_lies_along_dir_deg_on_the_ground() -> void:
 	for dir_deg in [90.0, 0.0, -135.0]:
 		var mv := _view(_map())
 		mv.on_scenery_broken({"id": "t1", "dir_deg": dir_deg})
-		var meshes := _meshes(mv.scenery.holder_of("t1"))
+		var lying := mv.scenery.settled().entries().filter(func(e: Dictionary) -> bool: return not String(e["piece"]).begins_with("stump"))
 		var lo := INF
 		var far := Vector2.ZERO
-		for i in range(2, meshes.size()):   # skip the stump
-			var box := meshes[i].transform * meshes[i].mesh.get_aabb()
+		for e: Dictionary in lying:
+			var box: AABB = (e["xf"] as Transform3D) * (e["mesh"] as Mesh).get_aabb()
 			lo = minf(lo, box.position.y)
 			var c := box.get_center()
 			far += Vector2(c.x + 34.0, c.z)
@@ -147,7 +152,8 @@ func test_greybox_tree_breaks_too() -> void:
 	assert_true(mv.on_scenery_broken({"id": "t1", "dir_deg": 30.0}))
 	assert_eq(mv.hidden_instances, 2, "that tree's trunk and canopy cone")
 	assert_not_null(trunks)
-	assert_gte(_meshes(mv.scenery.holder_of("t1")).size(), 3)
+	assert_gte(_meshes(mv.scenery.holder_of("t1")).size(), 2, "the greybox tree lies in its own nodes (trunk + canopy)")
+	assert_gte(mv.scenery.settled().count, 2, "its stump is in the pool")
 
 
 # --- wall --------------------------------------------------------------------------------------------------------
@@ -290,14 +296,15 @@ func test_a_fallen_broadleaf_crown_is_flat_and_the_tree_smaller_than_standing() 
 	var prop := mv.kit.prop(it.prop)
 	var standing := prop.world_aabb(it.xf)
 	var tallest := 0.0
-	for mi in _meshes(mv.scenery.holder_of("t1")):
-		tallest = maxf(tallest, _top(mi))
+	for e in mv.scenery.settled().entries():
+		tallest = maxf(tallest, _top_of(e))
 	assert_lt(tallest, standing.size.y * 0.45, "a lying tree is low, whatever its crown")
 	if it.prop == "tree_oak":
 		var canopy: Mesh = prop.part("Canopy")["mesh"]
-		for mi in _meshes(mv.scenery.holder_of("t1")):
-			if mi.mesh == canopy:
-				assert_lt((mi.transform * mi.mesh.get_aabb()).size.y, 0.5 * (mi.transform * mi.mesh.get_aabb()).size.x, "the oak's round crown is squashed flat")
+		for e in mv.scenery.settled().entries():
+			if e["mesh"] == canopy:
+				var box: AABB = (e["xf"] as Transform3D) * canopy.get_aabb()
+				assert_lt(box.size.y, 0.5 * box.size.x, "the oak's round crown is squashed flat")
 
 
 # --- fence (island-villages round 2) ---------------------------------------------------------------------------
