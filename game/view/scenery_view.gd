@@ -150,11 +150,11 @@ func damage_obstacle(d: Dictionary, animate: bool = true) -> bool:
 			_leaves(ViewUtil.v3(at, 3.0), int(dc["leaves"]), 1.4, key, 1.5)
 		&"house":
 			_dust(&"house_hit", at, 1.0)
-			_chunks(ViewUtil.v3(at, 1.5), dir_deg, int(dc["chunks"]), 2.0, key, false)
+			_chunks(ViewUtil.v3(at, 1.5), dir_deg, int(dc["chunks"]), 2.0, key, false, _prop_colour(id, false))
 			_cue("debris", at, 0.1, float(dc["debris_cue_db"]), 1.0)
 		&"wall":
 			_dust(&"wall_hit", at, 1.0)
-			_chunks(ViewUtil.v3(at, 0.8), dir_deg, int(dc["chunks"]), 2.0, key, false)
+			_chunks(ViewUtil.v3(at, 0.8), dir_deg, int(dc["chunks"]), 2.0, key, false, _prop_colour(id, false))
 			_cue("debris", at, 0.05, float(dc["debris_cue_db"]), 1.0)
 		_:
 			_dust(&"wall_hit", at, 0.5)
@@ -207,11 +207,11 @@ func anim_of(obstacle_id: String) -> SceneryAnim:
 
 
 ## How far (m) from its centre the obstacle [param obstacle_id] reached when it stood (half the bounding diagonal; a tree's canopy square counts): the fog recasts the sight
-## shapes that reach this far. 6 m for an id nobody knows.
+## shapes that reach this far. `anim.fog_reach_default_m` for an id nobody knows.
 func reach_of(obstacle_id: String) -> float:
 	var ob: ObstacleDef = _defs.get(obstacle_id)
 	if ob == null:
-		return 6.0
+		return float(_anim_cfg.get("fog_reach_default_m", 0.0))
 	var r := (ob.poly.max_pt - ob.poly.min_pt).length() * 0.5
 	var canopy := float((tree_info.get(obstacle_id, {}) as Dictionary).get("canopy_m", 0.0))
 	return maxf(r, canopy * 0.71)
@@ -315,40 +315,56 @@ func _leaves(at: Vector3, count: int, reach: float, key: String, up_speed: float
 			lerpf(float(dc["leaf_life_min_s"]), float(dc["leaf_life_max_s"]), _unit(h + "t")), col)
 
 
-## Stone / brick chunks thrown along [param dir_deg] from [param at].
-func _chunks(at: Vector3, dir_deg: float, count: int, power: float, key: String, brick: bool) -> void:
+## Stone / brick chunks thrown along [param dir_deg] from [param at]; [param base] (alpha > 0) = the colour of the material they broke from (sampled from the wall's atlas), else the data's
+## stone / brick colours.
+func _chunks(at: Vector3, dir_deg: float, count: int, power: float, key: String, brick: bool, base: Color = Color(0, 0, 0, 0)) -> void:
 	if _debris == null:
 		return
 	var dc: Dictionary = _anim_cfg["debris"]
 	var cols: Array = dc["brick_colors"] if brick else dc["stone_colors"]
-	var base := SimMath.dir(deg_to_rad(dir_deg))
+	var dirv := SimMath.dir(deg_to_rad(dir_deg))
 	for i in count:
 		var h := "%s_chunk%d" % [key, i]
-		var f := _fan(base, 1.0, h + "a")
+		var f := _fan(dirv, 1.0, h + "a")
 		var sp := power * lerpf(0.5, 1.4, _unit(h + "s"))
 		var vel := Vector3(f.x * sp, 2.0 + 3.0 * _unit(h + "u"), f.z * sp)
 		var spin := Vector3(_unit(h + "x") - 0.5, _unit(h + "w") - 0.5, _unit(h + "z") - 0.5) * 12.0
 		var off := Vector3(_unit(h + "ox") - 0.5, _unit(h + "oy") * 0.5, _unit(h + "oz") - 0.5) * 1.2
 		_debris.emit(SceneryDebris.Kind.CHUNK, at + off, vel, spin, lerpf(float(dc["chunk_min_m"]), float(dc["chunk_max_m"]), _unit(h + "m")),
-			lerpf(float(dc["life_min_s"]), float(dc["life_max_s"]), _unit(h + "t")), ViewUtil.color(cols[int(_unit(h + "c") * float(cols.size())) % cols.size()]))
+			lerpf(float(dc["life_min_s"]), float(dc["life_max_s"]), _unit(h + "t")),
+			_varied(base, _unit(h + "c")) if base.a > 0.0 else ViewUtil.color(cols[int(_unit(h + "c") * float(cols.size())) % cols.size()]))
+
+
+## The sampled colour of the kit prop drawn for obstacle [param id] (`top_only`: its roof), transparent (alpha 0) when the kit draws none: the debris takes the data's colours then.
+func _prop_colour(id: String, top_only: bool) -> Color:
+	if _kit == null or not _kit.breakable_items.has(id):
+		return Color(0, 0, 0, 0)
+	var kp := _kit.prop(((_kit.breakable_items[id] as Array)[0] as KitPlan.Item).prop)
+	return kp.sample_colour(top_only) if kp != null else Color(0, 0, 0, 0)
+
+
+## [param base] lighter or darker by up to `debris.colour_var` (a hash [param u]), so pieces of one material are not all alike.
+func _varied(base: Color, u: float) -> Color:
+	var v := float((_anim_cfg["debris"] as Dictionary)["colour_var"])
+	return base.lightened(v * (u - 0.5) * 2.0) if u >= 0.5 else base.darkened(v * (0.5 - u) * 2.0)
 
 
 ## Splintered boards flung along [param dir_deg].
-func _planks(at: Vector3, dir_deg: float, count: int, key: String) -> void:
+func _planks(at: Vector3, dir_deg: float, count: int, key: String, base: Color = Color(0, 0, 0, 0), spread: float = 0.9) -> void:
 	if _debris == null:
 		return
 	var dc: Dictionary = _anim_cfg["debris"]
 	var cols: Array = dc["plank_colors"]
-	var base := SimMath.dir(deg_to_rad(dir_deg))
+	var dirv := SimMath.dir(deg_to_rad(dir_deg))
 	for i in count:
 		var h := "%s_plank%d" % [key, i]
-		var f := _fan(base, 0.9, h + "a")
+		var f := _fan(dirv, spread, h + "a")
 		var sp := lerpf(2.0, 5.0, _unit(h + "s"))
 		var vel := Vector3(f.x * sp, 2.5 + 2.5 * _unit(h + "u"), f.z * sp)
 		var spin := Vector3(_unit(h + "x") - 0.5, _unit(h + "w") - 0.5, _unit(h + "z") - 0.5) * 14.0
 		_debris.emit(SceneryDebris.Kind.PLANK, at + Vector3(_unit(h + "ox") - 0.5, _unit(h + "oy") * 0.6, _unit(h + "oz") - 0.5) * 1.5, vel, spin,
 			lerpf(float(dc["plank_min_m"]), float(dc["plank_max_m"]), _unit(h + "m")), lerpf(float(dc["life_min_s"]), float(dc["life_max_s"]), _unit(h + "t")),
-			ViewUtil.color(cols[int(_unit(h + "c") * float(cols.size())) % cols.size()]))
+			_varied(base, _unit(h + "c")) if base.a > 0.0 else ViewUtil.color(cols[int(_unit(h + "c") * float(cols.size())) % cols.size()]))
 
 
 func _cancel_damage(id: String) -> void:
@@ -366,6 +382,24 @@ func _cancel_damage(id: String) -> void:
 static func tree_xf(foot: Vector3, fall: Vector3, side: Vector3, th: float, yaw: float, s: float, push: float, lift: float) -> Transform3D:
 	var b := Basis(side, -th * PI * 0.5) * Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(s, s, s))
 	return Transform3D(b, foot + fall * push + Vector3(0.0, lift, 0.0))
+
+
+## The heading (deg) a tree falls: the way the hit went, but a tree **rammed by a hull** is deflected `tree.deflect_min_deg` .. `deflect_max_deg` (by hash of the id) toward the side of
+## the trunk the hull struck (the trunk's side of the hull's line of travel, from the event's `point` = the hull's position), so the tank does not drive through the crown it knocked down
+## and a cleared path reads as stumps and logs beside it. A head-on strike (the trunk within `deflect_centre_m` of the line) picks a side by hash; a shell keeps its own direction.
+func _fall_heading(ob: ObstacleDef, d: Dictionary, trunk: Vector2, cause: String) -> float:
+	var dir_deg := float(d.get("dir_deg", 0.0))
+	if (cause != "ram" and cause != "contact") or not (d.get("point") is Array) or _anim_cfg.is_empty():
+		return dir_deg
+	var pt: Array = d["point"]
+	var hull := Vector2(float(pt[0]), float(pt[1]))
+	var side_m := (trunk - hull).dot(SimMath.right(deg_to_rad(dir_deg)))   # + = the trunk is on the hull's right
+	var side := 1.0 if side_m >= 0.0 else -1.0
+	if absf(side_m) < _num("tree", "deflect_centre_m", 0.3):
+		side = 1.0 if _unit(ob.id + "_deflect_side") < 0.5 else -1.0
+	var lo := _num("tree", "deflect_min_deg", 0.0)
+	var hi := _num("tree", "deflect_max_deg", 0.0)
+	return dir_deg + side * lerpf(lo, hi, _unit(ob.id + "_deflect"))
 
 
 func _dress_tree(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) -> void:   # [param holder] is only used by the greybox tree
@@ -388,7 +422,7 @@ func _dress_tree(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) -> 
 	elif shell:
 		stump_h = _num("tree", "shell_stump_m", -1.0)
 	_add_stump(foot, k, t, stump_h)
-	var fall := float(d.get("dir_deg", 0.0)) + (_unit(ob.id + "_fall") - 0.5) * 2.0 * float(t["yaw_jitter_deg"])
+	var fall := _fall_heading(ob, d, foot, cause) + (_unit(ob.id + "_fall") - 0.5) * 2.0 * float(t["yaw_jitter_deg"])
 	var along := SimMath.dir(deg_to_rad(fall))
 	var fall3 := Vector3(along.x, 0.0, along.y)            # the way the crown falls
 	var side := fall3.cross(Vector3.UP).normalized()
@@ -424,12 +458,17 @@ func _dress_tree(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) -> 
 	var lift_of: Array[float] = []
 	var xf_end := tree_xf(foot3, fall3, side, 1.0, yaw0 + twist, s_end, foot_off, 0.0)
 	var crown_squash := float((t["crown_squash"] as Dictionary).get(item.prop, 1.0))
+	var max_h := _num("tree", "lying_max_h_m", INF)
 	for part in parts:
 		var sq := crown_squash if String(part["name"]) == "Canopy" else 1.0
 		var flat := Transform3D(Basis.from_scale(Vector3(1.0, sq, 1.0)), Vector3.ZERO)
-		var low := ((flat * xf_end * (part["xform"] as Transform3D)) * (part["mesh"] as Mesh).get_aabb()).position.y
+		var box := (flat * xf_end * (part["xform"] as Transform3D)) * (part["mesh"] as Mesh).get_aabb()
+		if box.size.y > max_h:   # a lying crown is never taller than `lying_max_h_m`: flattened further, so a cleared path reads as open ground
+			sq *= max_h / box.size.y
+			flat = Transform3D(Basis.from_scale(Vector3(1.0, sq, 1.0)), Vector3.ZERO)
+			box = (flat * xf_end * (part["xform"] as Transform3D)) * (part["mesh"] as Mesh).get_aabb()
 		squash_of.append(sq)
-		lift_of.append(float(t["ground_gap_m"]) - low)
+		lift_of.append(float(t["ground_gap_m"]) - box.position.y)
 	var sq_from := _num("tree", "squash_from", 0.6)
 	var ease_pow := _num(sec, "shell_ease_pow", _num(sec, "ease_pow", 2.0)) if shell else _num(sec, "ease_pow", 2.0)
 	var bounce := _num(sec, "bounce", 0.07)
@@ -455,14 +494,27 @@ func _dress_tree(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) -> 
 	root.name = "Fall_" + ob.id
 	_puppets.add_child(root)
 	var mis := _kit.spawn_prop(item.prop, tree_xf(foot3, fall3, side, 0.0, yaw0, k, 0.0, 0.0), root)
+	var mats: Array[ShaderMaterial] = []   # an own copy per stand-in: it fades to the lighter, less saturated look of a lying tree as it falls
+	for mi in mis:
+		if mi.material_override is ShaderMaterial:
+			var own := (mi.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			mi.material_override = own
+			mats.append(own)
+	var lighten := _num("tree", "lying_lighten", 1.0)
+	var desat := _num("tree", "lying_desaturate", 0.0)
 	var a := SceneryAnim.new()
 	a.id = ob.id
 	a.kind = &"shrub" if shrub else &"tree"
 	a.duration = dur
 	a.on_update = func(_ts: float, p: float) -> void:
-		var xfs: Array[Transform3D] = part_xfs.call(SceneryAnim.fall_frac(p, land, ease_pow, bounce), p)
+		var th := SceneryAnim.fall_frac(p, land, ease_pow, bounce)
+		var xfs: Array[Transform3D] = part_xfs.call(th, p)
 		for i in mis.size():
 			mis[i].transform = xfs[i]
+		var e := SceneryAnim.smooth(clampf(th, 0.0, 1.0), 0.0, 1.0)
+		for m in mats:
+			m.set_shader_parameter("lighten", lerpf(1.0, lighten, e))
+			m.set_shader_parameter("desaturate", lerpf(0.0, desat, e))
 	a.on_done = func() -> void:
 		_settle_tree(item.prop, parts, part_xfs.call(1.0, 1.0))
 		if is_instance_valid(root):
@@ -490,7 +542,8 @@ func _tree_in_pool(ob: ObstacleDef) -> bool:
 func _settle_tree(prop_id: String, parts: Array[Dictionary], xfs: Array[Transform3D]) -> void:
 	var cell := _kit.cell_m()
 	for i in parts.size():
-		_settled.add("%s|%s" % [prop_id, parts[i]["name"]], parts[i]["mesh"], _kit.part_material(prop_id, parts[i]), _kit.prop_shadows(prop_id),
+		_settled.add("%s|%s" % [prop_id, parts[i]["name"]], parts[i]["mesh"], _kit.lying_material(prop_id, parts[i], _num("tree", "lying_lighten", 1.0), _num("tree", "lying_desaturate", 0.0)),
+			_kit.prop_shadows(prop_id),
 			_kit.prop_range_m(prop_id), xfs[i], cell)
 
 
@@ -635,9 +688,11 @@ func _dress_wall(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) -> 
 	_note_rubble(at, length * 0.5)
 	_cue("wall_brick" if brick else "wall_stone", at, 0.0, 0.0, lerpf(0.94, 1.06, _unit(ob.id + "_wp")))
 	var key := ob.id + "_wc"
+	var wall_prop: KitProp = _kit.prop((_kit.breakable_items[ob.id][0] as KitPlan.Item).prop) if _kit != null and _kit.breakable_items.has(ob.id) else null
+	var stuff := wall_prop.sample_colour(false) if wall_prop != null else Color(0, 0, 0, 0)   # the chunks are the wall's own brick / stone
 	if not play or _kit == null or not _kit.breakable_items.has(ob.id):
 		_dust(&"wall", at, 1.0)
-		_chunks(ViewUtil.v3(at, 0.6), dir_deg, int(_num("wall", "chunks", 8.0)) / 2, 2.0, key, brick)
+		_chunks(ViewUtil.v3(at, 0.6), dir_deg, int(_num("wall", "chunks", 8.0)) / 2, 2.0, key, brick, stuff)
 		_cue("debris", at, 0.5, 0.0, 1.0)
 		return
 	var w: Dictionary = _anim_cfg["wall"]
@@ -696,7 +751,7 @@ func _dress_wall(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) -> 
 		var spot := ViewUtil.v3(Vector2(it.xf.origin.x, it.xf.origin.z), 0.7)
 		var ci := i
 		a.mark(float((puppets[i] as Array)[2]) + 0.05, func() -> void:
-			_chunks(spot, dir_deg, int(w["chunks_per_tile"]), 2.4, "%s_c%d" % [key, ci], brick))
+			_chunks(spot, dir_deg, int(w["chunks_per_tile"]), 2.4, "%s_c%d" % [key, ci], brick, stuff))
 	_start(a)
 
 
@@ -760,29 +815,31 @@ func _add_stone(holder: Node3D, prop_id: String, p: Vector2, key: String, height
 
 ## A fence run that yielded (a hull drove through it): broken boards and posts lying flat along the run, the fence's own kit piece scaled low and leaning.
 func _dress_fence(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) -> void:
-	_dress_fence_boards(ob, holder)
 	var dir_deg := float(d.get("dir_deg", 0.0))
 	var at := ob.poly.centroid
 	var key := ob.id + "_fb"
+	var tiles: Array = _kit.breakable_items.get(ob.id, []) if _kit != null else []
+	var tile_prop: KitProp = _kit.prop((tiles[0] as KitPlan.Item).prop) if not tiles.is_empty() else null
+	var wood := tile_prop.sample_colour(false) if tile_prop != null else Color(0, 0, 0, 0)   # the splinters and boards are the fence's own wood
+	_dress_fence_boards(ob, holder, tile_prop.id if tile_prop != null else "")
 	_note_rubble(at, _long_side(ob) * 0.5)
 	_cue("fence", at, 0.0, 0.0, lerpf(0.94, 1.06, _unit(key + "p")))
-	if not play or _kit == null or not _kit.breakable_items.has(ob.id):
+	var fc: Dictionary = _anim_cfg.get("fence", {})
+	var spread := float(fc.get("splinter_spread_rad", 0.35))
+	if not play or tile_prop == null:
 		_dust(&"fence", at, 1.0)
-		_planks(ViewUtil.v3(at, 0.7), dir_deg, 2, key)
+		_planks(ViewUtil.v3(at, 0.7), dir_deg, 2, key, wood, spread)
 		return
-	var fc: Dictionary = _anim_cfg["fence"]
-	var tiles: Array = _kit.breakable_items[ob.id]
+	holder.visible = false   # the broken pieces show when the fence has landed, not before
 	var root := Node3D.new()
 	root.name = "Fence_" + ob.id
 	_puppets.add_child(root)
 	var dirv := SimMath.dir(deg_to_rad(dir_deg))
 	var dir3 := Vector3(dirv.x, 0.0, dirv.y)
-	var kp := _kit.prop((tiles[0] as KitPlan.Item).prop)
 	var parts: Array[Dictionary] = []
-	if kp != null:
-		for part in kp.parts:
-			if bool(part["visible"]):
-				parts.append(part)
+	for part in tile_prop.parts:
+		if bool(part["visible"]):
+			parts.append(part)
 	var mis_of: Array = []
 	var delay_of: Array[float] = []
 	for i in tiles.size():
@@ -790,35 +847,41 @@ func _dress_fence(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) ->
 		mis_of.append(_kit.spawn_prop(it.prop, it.xf, root))
 		delay_of.append(float(fc["stagger_s"]) * _unit("%s_t%d" % [key, i]))
 	var tip_s := float(fc["tip_s"])
-	var total := tip_s + float(fc["stagger_s"])
+	var sink_s := float(fc["sink_s"])
+	var landed := tip_s + float(fc["stagger_s"])   # every picket has tipped over
+	var total := landed + sink_s
 	var tip := deg_to_rad(float(fc["tip_deg"]))
 	var a := SceneryAnim.new()
 	a.id = ob.id
 	a.kind = &"fence"
 	a.duration = total
 	a.on_update = func(ts: float, _p: float) -> void:
+		var r := clampf((ts - landed) / sink_s, 0.0, 1.0)   # then the tipped pickets sink into the ground instead of being cut off
 		for i in tiles.size():
 			var it: KitPlan.Item = tiles[i]
 			var q := clampf((ts - delay_of[i]) / tip_s, 0.0, 1.0)
 			var sgn := 1.0 if dir3.dot(it.xf.basis.z) >= 0.0 else -1.0
 			var rot := Basis(it.xf.basis.x.normalized(), tip * sgn * q * q)
 			var squash := Basis.from_scale(Vector3(1.0, 1.0 - float(fc["squash"]) * q * q, 1.0))
-			var xf := Transform3D(squash * rot * it.xf.basis, it.xf.origin)
+			var xf := Transform3D(squash * rot * it.xf.basis, it.xf.origin + Vector3(0.0, -float(fc["sink_m"]) * r * r, 0.0))
 			var mis: Array = mis_of[i]
 			for j in mis.size():
 				(mis[j] as MeshInstance3D).transform = xf * (parts[j]["xform"] as Transform3D)
 	a.on_done = func() -> void:
 		if is_instance_valid(root):
 			root.queue_free()
+		holder.visible = true
 	var spot := ViewUtil.v3(at, 0.7)
 	a.mark(0.08, func() -> void:
 		_dust(&"fence", at, 1.0)
-		_planks(spot, dir_deg, int(fc["planks"]), key))
+		_planks(spot, dir_deg, int(fc["planks"]), key, wood, spread))
+	a.mark(landed, func() -> void:
+		holder.visible = true)
 	_start(a)
 
 
 ## The settled boards of a broken fence run (flat, along the run).
-func _dress_fence_boards(ob: ObstacleDef, holder: Node3D) -> void:
+func _dress_fence_boards(ob: ObstacleDef, holder: Node3D, prop_id: String = "") -> void:
 	var f: Dictionary = _scn["fence"]
 	var c := ob.poly.points
 	var u := c[1] - c[0]
@@ -834,7 +897,7 @@ func _dress_fence_boards(ob: ObstacleDef, holder: Node3D) -> void:
 		var t := (float(i) + _unit(key + "a")) / float(n)
 		var off := (_unit(key + "o") - 0.5) * 2.0 * (thick * 0.5 + float(f["lateral_m"]))
 		var p := ob.poly.centroid + along * (t - 0.5) * length + across * off
-		_add_stone(holder, String(f["prop"]), p, key, float(f["height_m"]), float(f["width_min"]), float(f["width_max"]), float(f["sink_frac"]),
+		_add_stone(holder, prop_id if prop_id != "" else String(f["prop"]), p, key, float(f["height_m"]), float(f["width_min"]), float(f["width_max"]), float(f["sink_frac"]),
 			float(f["tilt_deg"]), span_yaw)
 
 
@@ -879,7 +942,7 @@ func _dress_house(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) ->
 	if not play or kp == null:
 		_dust(&"house", at, 1.0)
 		if _debris != null:
-			_chunks(ViewUtil.v3(at, 2.0), dir_deg, int(hc.get("chunks", 12.0)) / 2, 3.0, key, false)
+			_chunks(ViewUtil.v3(at, 2.0), dir_deg, int(hc.get("chunks", 12.0)) / 2, 3.0, key, false, _prop_colour(ob.id, false))
 		return
 	holder.visible = false   # the settled ruin takes over at `swap_frac`, hidden by the dust
 	var root := Node3D.new()
@@ -946,6 +1009,7 @@ func _dress_house(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) ->
 	var rise_s := float(hc["ruin_rise_s"])
 	a.on_update = func(ts: float, p: float) -> void:
 		var q := p * p
+		var qr := SceneryAnim.smooth(p, 0.0, swap + float(hc["roof_lead_frac"]))   # roofs and beams are well down before the ruin takes over: no swap of a whole roof
 		if ts >= swap * dur:   # the ruin rises out of the squashed body instead of popping in
 			holder.scale.y = lerpf(rise_from, 1.0, SceneryAnim.smooth(ts, swap * dur, swap * dur + rise_s))
 		for i in mis.size():
@@ -954,17 +1018,17 @@ func _dress_house(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) ->
 			match kinds[i]:
 				1:   # roof: caves in
 					if hax[i] != Vector3.ZERO:   # a slope: folds about its eave line, inward
-						var rot := Basis(hax[i], hsgn[i] * fold * q)
-						xf = Transform3D(rot * base.basis, hinge[i] + rot * (base.origin - hinge[i]) + Vector3(0.0, -0.35 * drop * q, 0.0))
+						var rot := Basis(hax[i], hsgn[i] * fold * qr)
+						xf = Transform3D(rot * base.basis, hinge[i] + rot * (base.origin - hinge[i]) + Vector3(0.0, -0.35 * drop * qr, 0.0))
 					elif authored[i]:   # a spire / lantern / chimney: drops and tilts the way the hit went
-						var rot := Basis(dir_axis, tilt_none * q)
-						xf = Transform3D(rot * base.basis, hinge[i] + rot * (base.origin - hinge[i]) + Vector3(0.0, -drop_none * q, 0.0))
+						var rot := Basis(dir_axis, tilt_none * qr)
+						xf = Transform3D(rot * base.basis, hinge[i] + rot * (base.origin - hinge[i]) + Vector3(0.0, -drop_none * qr, 0.0))
 					else:   # no authored hinge: the generic cave-in about the roof line
 						var pivot := ctr + Vector3(0.0, height * 0.75, 0.0)
 						var rot := Basis(axis_w, roof_tilt * q)
 						xf = Transform3D(rot * base.basis * Basis.from_scale(Vector3(1.0, 1.0 - 0.3 * q, 1.0)), pivot + rot * (base.origin - pivot) + Vector3(0.0, -drop * q, 0.0))
 				2 when hax[i] != Vector3.ZERO:   # a beam with an authored hinge: folds about its foot toward the middle
-					var rot := Basis(hax[i], hsgn[i] * beam_deg * q)
+					var rot := Basis(hax[i], hsgn[i] * beam_deg * qr)
 					xf = Transform3D(rot * base.basis, hinge[i] + rot * (base.origin - hinge[i]))
 				2:   # beam: folds down about its foot, toward the building's middle
 					var bb: AABB = base * (parts[i]["mesh"] as Mesh).get_aabb()
@@ -974,7 +1038,9 @@ func _dress_house(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) ->
 					var rot := Basis(ax, beam_deg * q)
 					xf = Transform3D(rot * base.basis, foot + rot * (base.origin - foot))
 				_:   # walls / the whole body: sinks and squashes (about the ground) into the ruin
-					var sink := 1.0 - (1.0 - squash_end) * SceneryAnim.smooth(p, 0.0, swap)
+					var u := clampf(p / swap, 0.0, 1.0)
+					var eased := SceneryAnim.smooth(p, 0.0, swap) if named else 1.0 - (1.0 - u) * (1.0 - u)   # a roof that is part of the body starts caving in at once
+					var sink := 1.0 - (1.0 - squash_end) * eased
 					var lean := Basis(axis_w, jitter * q)
 					var sc := Basis.from_scale(Vector3(1.0, sink, 1.0))
 					xf = Transform3D(lean * sc * base.basis, ctr + lean * (sc * (base.origin - ctr)))
@@ -988,11 +1054,13 @@ func _dress_house(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) ->
 	var wide := Vector2(item.xf.basis.x.x, item.xf.basis.x.z).normalized() * kp.footprint.x * item.xf.basis.x.length() * 0.3   # along the width: the plume rises on both ends and the middle
 	a.mark(0.06 * dur, func() -> void:
 		_dust(&"house", at, 1.2)
-		_chunks(spot + Vector3(0.0, height * 0.5, 0.0), dir_deg, int(hc["chunks"]), 3.4, key, false))
+		_chunks(spot + Vector3(0.0, height * 0.5, 0.0), dir_deg, int(hc["chunks"]), 3.4, key, false, kp.sample_colour(false)))
 	a.mark(0.2 * dur, func() -> void:
 		_dust(&"house", at + wide, 1.2))
 	a.mark(0.32 * dur, func() -> void:
 		_dust(&"house", at - wide, 1.2))
+	var roof_colour := kp.sample_colour(true) * float(hc["slab_boost"])   # the slabs are the roof's own material (sampled from the atlas under its upward faces)
+	roof_colour.a = 1.0
 	if not named and _debris != null:   # no authored roof: roof slabs fall in from the footprint
 		var fp := kp.footprint * Vector2(item.xf.basis.x.length(), item.xf.basis.z.length())
 		a.mark(0.08 * dur, func() -> void:
@@ -1002,7 +1070,7 @@ func _dress_house(ob: ObstacleDef, d: Dictionary, holder: Node3D, play: bool) ->
 				var off := Vector3((_unit(h + "x") - 0.5) * fp.x * 0.5, height * 0.8, (_unit(h + "z") - 0.5) * fp.y * 0.5)
 				var vel := Vector3((_unit(h + "a") - 0.5) * 2.0, 0.5, (_unit(h + "b") - 0.5) * 2.0)
 				_debris.emit(SceneryDebris.Kind.SLAB, ctr + off, vel, Vector3(_unit(h + "r") - 0.5, 0.3, _unit(h + "s") - 0.5) * 3.0,
-					minf(fp.x, fp.y) * float(hc["slab_size_frac"]), float(dc["slab_life_s"]), ViewUtil.color(dc["slab_color"])))
+					minf(fp.x, fp.y) * float(hc["slab_size_frac"]), float(dc["slab_life_s"]), roof_colour))
 	a.mark(swap * dur, func() -> void:
 		holder.visible = true   # the gable ruin rises while the dust hides the body going
 		_dust(&"house", at, 0.8))

@@ -26,6 +26,7 @@ var instance_count: int = 0
 var breakable_items: Dictionary = {}
 
 var _fair_mats: Dictionary = {}   # source material -> its fade twin
+var _lying_mats: Dictionary = {}  # "source id|lighten|desaturate" -> the lighter copy of a material for felled trees ([method lying_material])
 var _tint_mats: Dictionary = {}   # "source id|tint" -> the tinted copy of a glb material (`kit.props.<id>.tint`)
 var _props: Dictionary = {}       # prop id -> KitProp
 var _kit_cfg: Dictionary = {}     # `map.kit`
@@ -179,6 +180,7 @@ func spawn_prop(prop_id: String, xf: Transform3D, parent: Node3D, part_post: Dic
 		if not bool(part["visible"]):
 			continue
 		var mi := MeshInstance3D.new()
+		mi.name = String(part["name"])   # (a stand-in's parts keep the glb's node names: `roof_left`, `beam_0`)
 		mi.mesh = part["mesh"]
 		mi.transform = (part_post.get(part["name"], Transform3D.IDENTITY) as Transform3D) * xf * (part["xform"] as Transform3D)
 		mi.material_override = _material(bool(cfg["fair"]), (part["mesh"] as Mesh).surface_get_material(0), cfg.get("tint", []))
@@ -192,6 +194,22 @@ func spawn_prop(prop_id: String, xf: Transform3D, parent: Node3D, part_post: Dic
 func part_material(prop_id: String, part: Dictionary) -> Material:
 	var cfg: Dictionary = (_kit_cfg["props"] as Dictionary)[prop_id]
 	return _material(bool(cfg["fair"]), (part["mesh"] as Mesh).surface_get_material(0), cfg.get("tint", []))
+
+
+## [method part_material] for a **lying** (felled) piece: lighter by [param lighten] (a multiplier) and desaturated by [param desaturate] (0..1, toward its own grey) so a cleared path of logs reads
+## as open ground. One copy per source material; a fade-twin shader material takes the `lighten` / `desaturate` parameters, a plain material only the multiplier.
+func lying_material(prop_id: String, part: Dictionary, lighten: float, desaturate: float) -> Material:
+	var base := part_material(prop_id, part)
+	var key := "%d|%s|%s" % [base.get_instance_id(), lighten, desaturate]
+	if not _lying_mats.has(key):
+		var m := base.duplicate()
+		if m is ShaderMaterial:
+			(m as ShaderMaterial).set_shader_parameter("lighten", lighten)
+			(m as ShaderMaterial).set_shader_parameter("desaturate", desaturate)
+		elif m is BaseMaterial3D:
+			(m as BaseMaterial3D).albedo_color = (m as BaseMaterial3D).albedo_color * lighten
+		_lying_mats[key] = m
+	return _lying_mats[key]
 
 
 ## True when prop [param prop_id] casts shadows (`kit.props.<id>.shadows`).

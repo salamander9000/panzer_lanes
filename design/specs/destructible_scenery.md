@@ -304,7 +304,7 @@ Files: `game/view/scenery_view.gd` (animations), `scenery_anim.gd` (timeline + c
 (tree draw data, backdrop forests), `map_view.gd`, `fx_view.gd` (bounded dust, ram shake), `fog_view.gd` + `fog_shape_cache.gd`, `game/ui/minimap.gd`, `game/ui/preview_cull.gd`,
 `tank_view.gd` + `tank_motion.gd` (kick, rumble, dozer blade), `game/audio/scenery_audio.gd` + `duel_audio.gd`, `game/duel/duel.gd` (glue); data `world.json map.scenery.anim`,
 `effects.json` (`scenery_break.*`, `scenery_budget`, `shake.scenery_*`), `audio.json` (`scenery_*` cues, `scenery`), `models.json` (`motion.kick_* / rumble_*`, `dozer_blade`); tools
-`tools/scenery_anim_look.gd`; tests `tests/unit/test_scenery_anim.gd` (57).
+`tools/scenery_anim_look.gd`; tests `tests/unit/test_scenery_anim.gd` (63).
 
 - **Play or settle.** `SceneryView.break_obstacle(d, animate)` plays the break when `anim_enabled` (the duel sets it from `anim.enabled`), the pool has room (`anim.max_active` 24, a wall or house may use `reserve_big` 6 more) and
   `anim_gate(pos)` says the spot is on screen **and** seen (the duel: camera frustum + 6 m margin, `SightView.point_seen`). Otherwise (offscreen, fog, over budget, `--break-scenery`, a
@@ -335,6 +335,17 @@ Files: `game/view/scenery_view.gd` (animations), `scenery_anim.gd` (timeline + c
   only as the stand-ins of a playing break. Props with several materials (trees) keep their parts.
 - **Trees vs the sim box.** `height_m` = 10 x scale and the kit trees are 10 m, so the drawn height equals the sim box for every tree (`test_world_kit`: prop and scale are the data's,
   `prop.height x scale` within 5 cm of `height_m`).
+- **Critic round 1 (view).** (1) *Cleared forest paths read as open ground:* a tree rammed by a hull (`cause` ram / contact with the event's `point` = the hull's position) falls
+  `tree.deflect_min_deg` .. `deflect_max_deg` (30-60, hash of the id) toward the side of the line of travel the trunk stands on (a head-on strike picks a side by hash), never along the
+  hull line; a shell keeps its direction. Every lying crown is flattened to at most `tree.lying_max_h_m` (1.5 m; the cap is applied per part to the world-y squash), and a lying tree is
+  `lying_lighten` 1.18 x lighter and `lying_desaturate` 0.25 less saturated (new `lighten` / `desaturate` uniforms of `prop_textured.gdshader`; the settled pool uses
+  `WorldKitView.lying_material`, the falling stand-in an own copy whose parameters follow the fall, so there is no colour pop). (2) *Fences:* the settled boards (the fence's own prop,
+  not the old tan `fence_wood_low`) stay hidden until every picket has tipped; the pickets then sink `fence.sink_m` over `sink_s` instead of being squashed away; splinters are the
+  fence's sampled wood colour and fly within `splinter_spread_rad` (0.35) of the ram direction. (3) *Debris colours* come from the material they broke from:
+  `KitProp.sample_colour(top_only)` averages the albedo atlas under the prop's faces (up-facing upper faces = the roof for slabs), varied by `debris.colour_var`; a brick wall's rubble
+  tile has its own tint (`village_kit_defaults.broken_tile_tint_by_prop`). (4) *Houses:* roofs and beams reach their fold before the swap (`house.roof_lead_frac`), a roof that is part of
+  the body (no authored nodes) starts to cave in at once (ease-out) and its slabs take the sampled roof colour. (5) Numbers moved to data: `anim.fog_reach_default_m`, `gate_margin_m`,
+  `gate_height_m`, `scenery_budget.size_min` / `size_max`; `TankView` reads `models.json motion` without defaults (a greybox tank has none and does not rock).
 - **Pools.** `SceneryDebris`: one MultiMesh per piece kind (planks, chunks, leaves, slabs), fixed capacity (`max_debris` 96, a quarter of it slabs, `max_leaves` 160), three draw calls in all,
   an emit on a full pool is refused, life capped by `debris.max_life_s` (2.8 s), pieces bounce, rest, then sink; never a collider. FxView dust is budgeted too (`scenery_budget`:
   10 bursts / s, 14 alive). 30 trees in one tick: 24 animate, the rest settle at once (test).

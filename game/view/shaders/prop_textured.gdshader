@@ -11,13 +11,17 @@ uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, re
 uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 albedo_tint : source_color = vec4(1.0);
 uniform float ao_light_affect : hint_range(0.0, 1.0) = 0.2;
+uniform float lighten : hint_range(0.0, 3.0) = 1.0;      // felled trees: a lighter ...
+uniform float desaturate : hint_range(0.0, 1.0) = 0.0;   // ... and less saturated look (mix toward the colour's own grey), so a path of logs reads as open ground
 uniform float roughness_scale : hint_range(0.0, 2.0) = 1.0;
 
 void fragment() {
 	if (fair_view_hidden(VERTEX, FRAGCOORD.xy, VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX)) {
 		discard;
 	}
-	ALBEDO = texture(albedo_tex, UV).rgb * albedo_tint.rgb;
+	vec3 albedo = texture(albedo_tex, UV).rgb * albedo_tint.rgb;
+	albedo = mix(albedo, vec3(dot(albedo, vec3(0.299, 0.587, 0.114))), desaturate) * lighten;
+	ALBEDO = albedo;
 	vec3 orm = texture(orm_tex, UV).rgb;
 	ROUGHNESS = clamp(orm.g * roughness_scale, 0.0, 1.0);
 	AO = orm.r;

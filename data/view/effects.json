@@ -48,7 +48,7 @@
     "wall_hit": {"count": 8, "lifetime_s": 0.7, "speed_mps": 3.0, "size_m": 0.6, "color": [0.62, 0.58, 0.5, 0.6], "spread_deg": 70, "gravity_mps2": 2.5, "height_m": 0.6},
     "house_hit": {"count": 14, "lifetime_s": 1.0, "speed_mps": 3.5, "size_m": 1.2, "color": [0.58, 0.52, 0.44, 0.6], "spread_deg": 80, "gravity_mps2": 1.0, "height_m": 1.5}
   },
-  "scenery_budget": {"note": "Bounded scenery dust (SceneryView.dust): at most max_per_s bursts a second and max_live alive at once, so a mass break never spawns 30 particle emitters; estimated.", "max_per_s": 10, "max_live": 14},
+  "scenery_budget": {"note": "Bounded scenery dust (SceneryView.dust): at most max_per_s bursts a second and max_live alive at once, so a mass break never spawns 30 particle emitters; size_min / size_max clamp the size multiplier of a burst; estimated.", "max_per_s": 10, "max_live": 14, "size_min": 0.6, "size_max": 1.4},
   "dust": {
     "count": 18,
     "lifetime_s": 0.7,

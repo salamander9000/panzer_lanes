@@ -168,8 +168,11 @@ func _raw() -> Dictionary:
 
 
 func _event(ob: ObstacleDef, cause: String, dir_deg: float, crush: String = "") -> Dictionary:
-	return {"id": ob.id, "kind": String(ob.breakable_kind), "cause": cause, "dir_deg": dir_deg, "crush": crush, "pos": [ob.poly.centroid.x, ob.poly.centroid.y],
-		"impact_mps": 7.0 if cause == "ram" else 0.0, "by": 0}
+	var c := ob.poly.centroid
+	var dirv := SimMath.dir(deg_to_rad(dir_deg))
+	var hull := c - dirv * 5.0 + SimMath.right(deg_to_rad(dir_deg)) * -0.9   # a hull passing just left of the trunk (the trunk is on its right): the tree falls to the right
+	return {"id": ob.id, "kind": String(ob.breakable_kind), "cause": cause, "dir_deg": dir_deg, "crush": crush, "pos": [c.x, c.y],
+		"point": [hull.x, hull.y] if cause == "ram" or cause == "contact" else [c.x, c.y], "impact_mps": 7.0 if cause == "ram" else 0.0, "by": 0}
 
 
 func _look_at(at: Vector2, dist: float, height: float = 1.5) -> void:
@@ -316,6 +319,7 @@ func _line_case(index: int) -> void:
 		t.pos += Vector2(speed / fps, 0.0)
 		while next < trees.size() and t.pos.x + t.def.hull_length_m * 0.5 >= trees[next].poly.centroid.x:
 			var e := _event(trees[next], "ram", 90.0, "tree_large")
+			e["point"] = [t.pos.x, t.pos.y]   # the hull's real position: the tree is knocked to the side it stood on
 			_mv.on_scenery_broken(e)
 			view.kick(1.4, 0.6 * (1.0 if next % 2 == 0 else -1.0))
 			next += 1
