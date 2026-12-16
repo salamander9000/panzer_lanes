@@ -176,6 +176,7 @@ static func _set_road(m: ShaderMaterial, cfg: Dictionary, has_track: bool) -> vo
 		m.set_shader_parameter("square_cfg", Vector4(1.0 if has_track else 0.0, maxf(float(sq["cell_m"]), 0.2), float(sq["joint"]), float(sq["joint_dark"])))
 		m.set_shader_parameter("square_misc", Vector4(float(sq["tint_mix"]), float(sq["stone_var"]), float(sq["fade_near_m"]), float(sq["fade_far_m"])))
 		m.set_shader_parameter("square_tint", _v3(sq["tint"]))
+		m.set_shader_parameter("paving_misc", Vector4(float(sq.get("street_macro", 0.1)), float(sq.get("macro", 0.1)), float(sq.get("gutter_dark", 0.45)), 0.0))
 		m.set_shader_parameter("square_cut", (float(cfg["splat"]["track"]["kinds"].get("street", 100)) + k_square) * 0.5 / 255.0)
 	else:
 		m.set_shader_parameter("square_cfg", Vector4(0.0, 1.0, 0.0, 0.0))
