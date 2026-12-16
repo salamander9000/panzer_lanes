@@ -24,7 +24,15 @@ coordinates of the palette camo FOLD back into the camo slot (6.4 x 4.8 m) inste
 nose / tail, the turret front and the long gun leave the slot and showed straight streaks); spec key `camo_scale` (default 1.0;
 these ids 1.3) multiplies the coordinates before the fold, so the patches on the large, unbroken T4 plates read like the T3
 panther / tiger1 fragments. Inside +-3.15 / +-2.35 m at scale 1.0 nothing changes.
+
+Round 4 (final gate F1): the fold runs per vertex, so a long plate whose two triangles span a fold line got its palette UVs
+interpolated straight across it (camo stretched ~2x along the hull). Now (1) every `base` face of a camo node is cut at the fold
+planes before the projection (`cut_at_folds`, bmesh bisect on those faces only), so no face straddles a fold; (2) spec key
+`camo_offset` (metres added to the projection's first coordinate before the scale) places the hull's two fold lines on existing
+breaks (the glacis top / first skirt gap at y 1.96 and the fifth skirt gap at y -2.44 with `camo_scale` 1.43), and the turret /
+superstructure `turret_camo_shift` keeps them off the turret and the casemate, so the mirror lines never fall mid-plate.
 """
+import bmesh
 import json
 import os
 import sys
@@ -63,6 +71,7 @@ def build_wheels_gx_m4(nodes, rg, side):
 
 
 _K = 1.0
+_OFF = 0.0
 
 
 def _spec_scale():
@@ -71,7 +80,8 @@ def _spec_scale():
 		return 1.0
 	path = argv[argv.index("--spec") + 1]
 	with open(bt.repo_path(path) if not os.path.isabs(path) else path) as f:
-		return float(json.load(f).get("camo_scale", 1.0))
+		d = json.load(f)
+	return float(d.get("camo_scale", 1.0)), float(d.get("camo_offset", 0.0))
 
 
 def fold(x, half):
@@ -85,13 +95,64 @@ _ORIG_CAMO_UV = bt.Palette.camo_uv
 
 def camo_uv_folded(self, pattern, a_m, b_m, edge=False):
 	ha, hb = (m / 2 - 0.05 for m in self.cfg["camo_slot_m"])
-	return _ORIG_CAMO_UV(self, pattern, fold(a_m * _K, ha), fold(b_m * _K, hb), edge)
+	return _ORIG_CAMO_UV(self, pattern, fold((a_m + _OFF) * _K, ha), fold(b_m * _K, hb), edge)
+
+
+def _fold_planes(half, k, lo, hi, shift=0.0):
+	"""World coordinates c in [lo, hi] where (c + shift) * k crosses a fold line (an odd multiple of half)."""
+	out, n = [], -9
+	while n <= 9:
+		c = (2 * n + 1) * half / k - shift
+		if lo < c < hi:
+			out.append(round(c, 6))
+		n += 1
+	return out
+
+
+def cut_at_folds(node, pal, camo):
+	"""Cut the node's `base` faces at every fold plane of the camo projection (y / x / z planes in the build frame)."""
+	bm = node.bm
+	faces = [f for f in bm.faces if bt.PAINTS[f.material_index] == "base"]
+	if not faces:
+		return
+	ha, hb = (m / 2 - 0.05 for m in pal.cfg["camo_slot_m"])
+	w = node.world
+	vs = [v.co + w for f in faces for v in f.verts]
+	lo = [min(p[i] for p in vs) for i in range(3)]
+	hi = [max(p[i] for p in vs) for i in range(3)]
+	planes = []
+	for c in _fold_planes(ha, _K, lo[1], hi[1], _OFF + node.camo_shift):   # a = y (side and top faces)
+		planes.append(((0.0, c - w.y, 0.0), (0.0, 1.0, 0.0)))
+	for c in _fold_planes(ha, _K, lo[0], hi[0], _OFF + node.camo_shift):   # a = x (front / rear faces)
+		planes.append(((c - w.x, 0.0, 0.0), (1.0, 0.0, 0.0)))
+	for c in _fold_planes(hb, _K, lo[0], hi[0]):                           # b = x (top faces)
+		planes.append(((c - w.x, 0.0, 0.0), (1.0, 0.0, 0.0)))
+	for c in _fold_planes(hb, _K, lo[2], hi[2], -1.3):                     # b = z - 1.3 (side / front faces)
+		planes.append(((0.0, 0.0, c - w.z), (0.0, 0.0, 1.0)))
+	for co, no in planes:
+		faces = [f for f in bm.faces if bt.PAINTS[f.material_index] == "base"]
+		geom = list({e for f in faces for e in f.edges}) + faces + list({v for f in faces for v in f.verts})
+		geom.sort(key=lambda g: (type(g).__name__, g.index))
+		bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, dist=1e-5)
+		bm.verts.index_update()
+		bm.edges.index_update()
+		bm.faces.index_update()
+
+
+_ORIG_FINALIZE = bt.finalize
+
+
+def finalize_cut(node, pal, paint_cfg, shading, mats):
+	if paint_cfg.get("camo") and not node.explicit_uv:
+		cut_at_folds(node, pal, paint_cfg["camo"])
+	return _ORIG_FINALIZE(node, pal, paint_cfg, shading, mats)
 
 
 def main():
-	global _K
-	_K = _spec_scale()
+	global _K, _OFF
+	_K, _OFF = _spec_scale()
 	bt.Palette.camo_uv = camo_uv_folded  # this process only: fold, not clamp
+	bt.finalize = finalize_cut  # this process only: base faces cut at the fold planes first
 	bl.build_wheels_luchs = build_wheels_gx_m4  # this process only: this design's running gear in build_luchs' flow
 	bl.main()
 	if "--variants" not in sys.argv:

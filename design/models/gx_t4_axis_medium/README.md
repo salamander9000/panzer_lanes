@@ -1,6 +1,6 @@
 # gx_t4_axis_medium: Axis medium tier-4 garage pieces (late medium, late medium casemate)
 
-- Date: 2026-12-16 (round 1, round 2 fixes, round 3 camo fix)
+- Date: 2026-12-16 (round 1, round 2 fixes, round 3 / 4 camo fixes)
 - Made by: modeller group `gx_t4_axis_medium`, task garage-t4
 - What: two garage-only cosmetic models for the [modular garage](../../specs/modular_garage.md), **all designed by the
   game** ([ADR 0017](../../decisions/0017-reference-driven-tank-models.md) designed parts, [ADR 0065](../../decisions/0065-modular-visual-progression.md),
@@ -28,7 +28,7 @@ gun (game design)"; casemate "Late medium casemate (game design)".
 ## Look at these first
 
 Round renders and the critic pack: `/data/art/work/panzer_lanes/garage_t4/gx_t4_axis_medium/round1/` (`critic_pack.md`); round 2 before / after crops in `round2/` (`critic_pack.md`).
-Committed model-only renders here: `t3_vs_t4_tank.png` (panther, tiger1, T4 late medium, Jagdpanther, T4 casemate; round 3 camo), `casemate_row.png` (StuG,
+Committed model-only renders here: `t3_vs_t4_tank.png` (panther, T4 late medium, Jagdpanther, T4 casemate; round 4 camo), `casemate_row.png` (StuG,
 Jagdpanzer IV, Jagdpanther, T4 wedge stand-in, T4 casemate), `rear_views.png` (tank, casemate).
 
 ## The tier step T3 -> T4 (what tells them apart)
@@ -42,7 +42,7 @@ Jagdpanzer IV, Jagdpanther, T4 wedge stand-in, T4 casemate), `rear_views.png` (t
 | turret | 2.4 m wide, wide front, big curved mantlet (1.56 m), 2.4 m long | **narrow front plate (1.24 m) between angled cheeks**, **small cast bell mantlet (0.78 m)**, **rangefinder ear bulges**, **long bustle** (3.15 m long, 2.08 m wide), bustle escape hatch, spare links on the bustle sides |
 | gun | long tube, double-baffle brake | **stepped taper with a ring, bore evacuator swell at 60 %, compact cylindrical multi-port brake**, swell and brake in **dark heat-blackened steel** (value tell at heading 150); ring -> muzzle 5.95 m (T3 heavy gun: longer, double-baffle brake, no swell) |
 
-Paint: Dunkelgelb + the palette's late patches (turret `ger_late_turret`; projection folded into the camo slot and scaled x1.3, spec `camo_scale`, round 3) like `panther` / `tiger1` / the T1-T3 gx Axis pieces, baked
+Paint: Dunkelgelb + the palette's late patches (turret `ger_late_turret`; projection offset 0.243 m, scaled x1.43 and folded into the camo slot, camo faces cut at the fold planes; spec `camo_scale` / `camo_offset` / `turret_camo_shift`, rounds 3-4) like `panther` / `tiger1` / the T1-T3 gx Axis pieces, baked
 with the A25 recipe; crosses on the fourth skirt plate and the upper rear plate, turret number `434`.
 
 ## Casemate (casemate contract of the common brief)
@@ -91,7 +91,7 @@ Every part list in the two specs is designed (`_doc` "DESIGNED" on the main piec
 |---|---|
 | Builder CHECK lines (ring, gun axis, muzzle, roof, turret height vs the stand-in `data_proposal`) | all `ok`, no WARN |
 | Determinism (two builds, sha256) | byte-identical, both |
-| Triangles (builder, before the bake drops decal faces; round 2) | `gx_ax_medium4` 15,188 (Hull 3368, Turret 1884, Gun 616, Tracks 2x1656, Wheels 2x3004); `gx_ax_medium4_cm` 14,986 (2714 / 2336 / 616 / 2x1656 / 2x3004); round 1 15,900 / 15,706. Budget: "tank with kits" up to ~17k (the skirts are built in) |
+| Triangles (builder, before the bake drops decal faces; round 2; round 4 +0.34k camo cuts: 15,524 / 15,364) | `gx_ax_medium4` 15,188 (Hull 3368, Turret 1884, Gun 616, Tracks 2x1656, Wheels 2x3004); `gx_ax_medium4_cm` 14,986 (2714 / 2336 / 616 / 2x1656 / 2x3004); round 1 15,900 / 15,706. Budget: "tank with kits" up to ~17k (the skirts are built in) |
 | Bake (`texture_bake.py`, 2048, CUDA; round 2) | 2438 / 2401 islands, 125 px/m; atlas means checked (no black maps) |
 | `check_textures.gd -- gx_ax_medium4 gx_ax_medium4_cm` | 0 failures; 16.0 / 21.3 MB with camo |
 | `check_weathering.gd` | Hull mean alpha 0.76 / 0.72, Turret 0.96 / 0.95, Gun 0.95, tracks 0.36, wheels 0.58 |
@@ -151,6 +151,17 @@ godot --headless --path . --script res://assets/source/tanks/check_textures.gd -
   this process only) and spec key `camo_scale` 1.3; geometry and triangles unchanged (two builds byte-identical). Rebaked (atlas
   median albedo 112,97,60, normal 128,128,255, 0 % black), `check_textures` 0 failures, `test_garage_seams` 32/32,
   `test_garage_art_complete` 11/11. Compare: `/data/art/work/panzer_lanes/garage_t4/gx_t4_axis_medium/camofix/camo_compare.png`.
+- Round 4 (final gate F1, S3): the fold ran per vertex, so long two-triangle plates interpolated their palette UVs straight across
+  the fold line: camo stretched ~2x along the hull (palette UV per metre along / across 0.058 / 0.102, ratio 0.52 hull, 0.84 turret).
+  `build_gx_t4_axis_medium.py` now cuts every camo (`base`) face at the fold planes before projecting (bmesh bisect on those faces);
+  spec `camo_offset` 0.243 m with `camo_scale` 1.43 puts the hull's two fold lines on breaks (y 1.96 glacis top / first skirt gap,
+  y -2.44 fifth skirt gap), `turret_camo_shift` 0.077 (turret) / 1.26 (superstructure) keeps them off the turret and the casemate.
+  Ratio now 1.00 (area-weighted median) on hull and turret / superstructure of both ids, along = across 0.112 (p5-p95 0.86-1.16;
+  panther 0.98 / 1.00, p5-p95 0.74-1.10; tiger1 1.00; gx_ax_light4 1.00), scratch `tools/camo_ratio.py`. Shovel blade tool steel
+  (`steel_dark`). Triangles 15,524 / 15,364 (+0.34k from the cuts). Rebaked (median albedo 112,97,60, normal 128,128,255, 0 %
+  black), `check_textures` 0 failures, `test_garage_seams` 32/32, `test_garage_art_complete` 11/11, builds byte-identical. Known:
+  the mirror at y 1.96 shows as a symmetric shape on the sponson side behind the first skirt gap (front quarter, partly under the
+  shovel / jack). Compare: `/data/art/work/panzer_lanes/garage_t4/gx_t4_axis_medium/camofix2/camo_compare2.png`.
 
 ## Scratch tools (not in git)
 

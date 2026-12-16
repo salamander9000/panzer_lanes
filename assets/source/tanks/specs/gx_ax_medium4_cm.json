@@ -15,8 +15,9 @@
 	"ring_x": 0.0,
 	"gun_dx": 0.0,
 	"trunnion_y": 0.16,
-	"camo_scale": 1.3,
-	"_doc_camo": "round 3 (axis_camo_fix.md): camo projection folded into the palette slot instead of clamped, coordinates x1.3 before the fold (build_gx_t4_axis_medium.py), so the patches on the long, large T4 plates read like panther / tiger1",
+	"camo_scale": 1.43,
+	"camo_offset": 0.243,
+	"_doc_camo": "round 3/4 (axis_camo_fix.md, final gate F1): camo projection folded into the palette slot instead of clamped, coordinates (+ camo_offset 0.243 m) x1.43 before the fold, base faces cut at the fold planes (build_gx_t4_axis_medium.py). The hull's fold lines fall on breaks (y 1.96 = glacis top / first skirt gap, y -2.44 = fifth skirt gap); turret_camo_shift keeps them off the turret / superstructure; patches read like panther / tiger1",
 	"paint": {
 		"base": "dunkelgelb",
 		"camo": "ger_late_patches",
@@ -127,7 +128,8 @@
 			]
 		}
 	},
-	"turret_camo_shift": 0.0,
+	"turret_camo_shift": 1.26,
+	"_doc_turret_camo_shift": "round 4: the superstructure (y -3.62..0.65) lies between the folds (y 0.70 / -3.71), no mirror line on it",
 	"node_camo": {
 		"Gun": null,
 		"WheelsL": null,
@@ -1003,7 +1005,7 @@
 				30.3112,
 				0
 			],
-			"paint": "metal_worn",
+			"paint": "steel_dark",
 			"edge_wear": false
 		},
 		{
