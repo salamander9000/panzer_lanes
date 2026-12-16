@@ -41,4 +41,6 @@ map becomes a small French town with a market square reserved for a later object
   need spatial indexes (no hot path over all trees).
 - Forest sight walls hold while the trees stand; a cleared path opens sight and fire lanes.
 - Light tanks can no longer flatten large trees (they could flatten every lone tree in round 2).
-- As built and numbers: the spec; open items: BUGS.
+- Fog: to keep the fog's cost equal to main with thousands of canopies the fog mask refreshes at 12 Hz (was 20) with a shape budget of 2 (view-only data, `fog.json`).
+- Town square 60 x 40 m (not 40 x 40): the road corridors stay where they were, so the square straddles the middle crossing and its north side opens onto the main road.
+- As built and numbers: the spec; open items: BUGS B414-B432.
