@@ -1,6 +1,6 @@
 # gx_t4_axis_light: Axis light T4 garage pieces ("Luchs II" hull + turret, light gun T4, autocannon T4)
 
-- Date: 2026-12-16 (round 1 + polish round 2)
+- Date: 2026-12-16 (round 1 + polish round 2 + camo fix)
 - Made by: modeller group `gx_t4_axis_light`, task garage-t4
 - What: one garage-only model id with a variants glb for the [modular garage](../../specs/modular_garage.md), **all designed by
   the game** ([ADR 0017](../../decisions/0017-reference-driven-tank-models.md) designed parts, [ADR 0065](../../decisions/0065-modular-visual-progression.md),
@@ -44,7 +44,7 @@ the game camera in the first try).
 
 | File | What |
 |---|---|
-| `assets/source/tanks/build_gx_t4_axis_light.py` | new garage-only thin module over `build_luchs.py` (all builders imported unchanged): swaps in `build_wheels_t4` (dual road wheels, return rollers on brackets, shock absorbers, `_spoked_ring` sprocket / idler) |
+| `assets/source/tanks/build_gx_t4_axis_light.py` | new garage-only thin module over `build_luchs.py` (all builders imported unchanged): swaps in `build_wheels_t4` (dual road wheels, return rollers on brackets, shock absorbers, `_spoked_ring` sprocket / idler) and folds the camo projection (below) |
 | `assets/source/tanks/specs/gx_ax_light4.json`, `gx_ax_light4_variants.json` | spec (every part `_doc`ed DESIGNED); variants: `Turret_lx2` / `Gun_gx_lg_ax4` = the base parts, `Gun_gx_ac_ax4`, the stand-in `data_proposal` (shape + two configurations for the barrel lengths) |
 | `assets/source/tanks/bake/gx_ax_light4.json` | bake config (the gx_ax_scout / panther recipe, spray3 camo option, `builder` key) |
 | `assets/models/tanks/gx_ax_light4.glb`, `gx_ax_light4_variants.glb` (+ `.glb.import`: `gx_ax_light4_body` -> `assets/textures/tanks/gx_ax_light4/gx_ax_light4_body.tres`, `tank_track` shared) | baked models |
@@ -52,6 +52,17 @@ the game camera in the first try).
 
 The spec is written by a scratch generator (`/data/art/work/panzer_lanes/garage_t4/gx_t4_axis_light/tools/make_spec.py`);
 the committed JSON is the source of truth and editable by hand.
+
+## Camo scale (garage-t4 Axis camo fix)
+
+The final evidence showed the Axis T4 camo bolder and larger than tiger1 / panther at the game camera. Cause (measured by the
+Axis heavy group, `/data/art/work/panzer_lanes/garage_t4/axis_camo_fix.md`): `build_tank.Palette.camo_uv` clamps projection
+coordinates outside the 6.4 x 4.8 m camo slot (straight streaks), and the same-size patches run unbroken over the big T4 plates.
+Fix, in this group's files only: `build_gx_t4_axis_light.py` wraps `camo_uv` so a coordinate outside the slot is mirrored back
+into it (fold, identity inside +-3.15 / +-2.35 m), and multiplies the coordinates by the spec key `camo_scale` first
+(`specs/gx_ax_light4.json`: **1.3**, `_doc_camo`; the Axis heavy value, checked against luchs / gx_ax_scout / tiger1 / panther:
+the patch size now matches them at default and far zoom). Geometry and triangles unchanged; re-baked (atlas median albedo 110, 94, 60, normal
+128, 128, 255, 0 % black). Compare: `/data/art/work/panzer_lanes/garage_t4/gx_t4_axis_light/camofix/camo_compare.png`.
 
 ## Rebuild
 
@@ -82,7 +93,7 @@ godot --headless --path . --import
 |---|---|
 | Builds (headless, twice) | byte-identical; CHECK ring / gun axis / muzzle / roof / turret height all `ok`; no WARN |
 | Triangles (baked, decals removed) | round 2: 14,686: Hull 4,000, Turret 1,550, Gun 720, TrackL/R 1,470, WheelsL/R 2,738; `Gun_gx_ac_ax4` 888 (round 1 14,140; scout 13,942; budget 10-14.3k, with built-in kit up to ~17k: the side kit costs ~1.1k, trimmed by ~0.5k elsewhere: no splash ring, 4-sided panel bolts, simpler wheel hub, 10-segment inner discs, 14-segment idler) |
-| Bake (2048; round 2 on the CPU, the GPU was out of memory) | 2,386 islands, 143 px/m, 5 markings (sponson crosses, rear cross, turret 401 both sides) |
+| Bake (2048; camo fix on CUDA) | 2,386 islands, 143 px/m, 5 markings (sponson crosses, rear cross, turret 401 both sides) |
 | `check_textures.gd` | 0 failures (16.0 MB VRAM, 21.3 MB with camo; no data file: assembled check skipped) |
 | `check_weathering.gd` | round 2: Hull 0.77 / Turret 0.84 (round 1 0.95) / Gun 0.95 / autocannon 0.95 / tracks 0.36 / wheels 0.56 |
 | Garage assembly (`GarageBuilder.build_parts` + GarageFit, scratch `garage_check.gd`, the seam test's criteria) | **58 combinations, 0 failures** (round 1 and round 2): T4 hull with 12 turrets (pz2, pz2 T02, luchs, luchs T02, pz3, pz4g, panther, gx_ax_heavy1/2, tiger1, gx_ax_medium4, gx_ax_heavy4) and its own; T4 turret on 8 hulls and with 13 guns (light / medium / autocannon T0-T4 incl. the gx_ax_medium4 gun); T4 light gun on 12 turrets and 8 casemates (stug3, Jagdpanzer IV, Jagdpanther, gx_ax_heavy1/2_cm, gx_tiger1_cm, gx_ax_medium4_cm, gx_ax_heavy4_cm); autocannon on the 4 other light turrets. Drop 0-0.03 m, slide 0-0.20 m, mantlet k 1.0 everywhere, burial <= 0.48 m, muzzle margin >= 0.14 m |
@@ -95,6 +106,7 @@ godot --headless --path . --import
 |---|---|---|---|
 | 1 (critic, `garage_t4/critic_r1_gx_t4_axis_light.md`) | all four slots ready for David, no fix-now. Backlog S4: spare-link racks read as dark windows / grilles; sponson sides plainer than the scout; heading-150 far gun read (camera geometry, as B389); deck clearance -6 deg / antenna; drum outside the armour. Taste: SPG-like rear 3/4, pike nose, tier step by height not length, turret paler / less weathered than the hull | (round 2, polish asked by the orchestrator) sponson sides: spare road wheel, bolted panels, weld seams, grab handles, right stowage box (pick handle dropped for the wheel); every spare-link rack (glacis, right sponson, turret sides) in worn metal with two grouser bars and a horn per link; turret on the hull's camo pattern (`ger_late_patches`, was `ger_late_turret`) and weathered like the hull (factor 1.0 + dust floor 0.15: mean alpha 0.84, was 0.95). Silhouette, guns and joins unchanged | clearance / drum placement, heading-150 far read and the taste items (below) |
 | 2 | (no critic round: polish only) | | |
+| camo fix | orchestrator (final evidence): Axis T4 camo bolder / larger than tiger1 / panther at the game camera | fold instead of clamp + `camo_scale` 1.3 (recipe above), re-bake; `check_textures` 0 failures, `test_garage_seams` 32/32 | |
 
 Proposed `design/BUGS.md` rows (backlog, critic R1): art S4 `gx_ax_light4` gun depression over the engine deck only -6 deg
 (autocannon -4) at traverse 150-195 deg, the hull whip antenna crosses the barrel at ~210 deg (garage shows no traverse);

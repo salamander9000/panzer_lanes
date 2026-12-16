@@ -140,6 +140,8 @@
 			]
 		}
 	},
+	"camo_scale": 1.3,
+	"_doc_camo": "garage-t4 Axis camo fix: build_gx_t4_axis_light.py folds the camo projection back into the 6.4 x 4.8 m slot instead of clamping it, and multiplies the coordinates by camo_scale first (smaller patches) so the big plain T4 plates read like luchs / gx_ax_scout / tiger1 at the game camera",
 	"turret_camo_shift": 1.9,
 	"node_camo": {
 		"Turret": "ger_late_patches",

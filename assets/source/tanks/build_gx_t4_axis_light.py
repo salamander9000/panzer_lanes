@@ -19,8 +19,12 @@ WheelsL/R; origin on the ground under the hull centre). It only swaps in its own
 - torsion-bar trailing arms and an axle per station (`suspension` as in build_luchs);
 - return rollers on brackets from the hull side (`return_rollers.r`, `yz`, `x`, `width`, `profile`);
 - shock absorbers on the stations listed in `suspension.shock_on` (`shock`: hull end y / z offset, radius);
-- sprocket and idler: build_luchs._spoked_ring, unchanged.
+- sprocket and idler: build_luchs._spoked_ring, unchanged;
+- the camo projection FOLDS instead of CLAMPING outside the palette's camo slot, with the spec key `camo_scale`
+  (coordinates multiplied before the fold, > 1 = smaller patches): the garage-t4 Axis camo fix, copied from
+  build_gx_t4_axis_heavy.py (recipe and measurements: design/models/gx_t4_axis_light/README.md "Camo scale").
 """
+import json
 import math
 import os
 import sys
@@ -73,6 +77,36 @@ def build_wheels_t4(nodes, rg, side):
 
 
 bl.build_wheels_luchs = build_wheels_t4  # the Luchs build steps with this running gear
+
+
+# ----------------------------------------------------------------------------------------------- camo fold (garage-t4 Axis camo fix)
+
+def _spec_scale():
+	argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+	if "--spec" not in argv:
+		return 1.0
+	path = argv[argv.index("--spec") + 1]
+	with open(bt.repo_path(path) if not os.path.isabs(path) else path) as f:
+		return float(json.load(f).get("camo_scale", 1.0))
+
+
+def fold(x, half):
+	"""x mirrored back into [-half, half] (identity inside)."""
+	t = (x + half) % (4 * half)
+	return (t if t < 2 * half else 4 * half - t) - half
+
+
+_ORIG_CAMO_UV = bt.Palette.camo_uv
+_K = _spec_scale()
+
+
+def camo_uv_folded(self, pattern, a_m, b_m, edge=False):
+	"""build_tank.Palette.camo_uv with the coordinates scaled by `camo_scale` and folded into the slot instead of clamped."""
+	ha, hb = (m / 2 - 0.05 for m in self.cfg["camo_slot_m"])
+	return _ORIG_CAMO_UV(self, pattern, fold(a_m * _K, ha), fold(b_m * _K, hb), edge)
+
+
+bt.Palette.camo_uv = camo_uv_folded
 
 if __name__ == "__main__":
 	bl.main()
