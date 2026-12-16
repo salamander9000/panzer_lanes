@@ -1432,7 +1432,7 @@ func _on_scenery_broken(d: Dictionary, animate: bool = true) -> void:
 	_minimap.scenery_broken(StringName(d.get("kind", "")), at)
 	if _fog != null:
 		var sv: SceneryView = _map_view.scenery if _map_view != null else null
-		_fog.scenery_changed(at, sv.reach_of(String(d["id"])) if sv != null else 6.0)
+		_fog.scenery_changed(at, sv.reach_of(String(d["id"])) if sv != null else float(_scenery_anim_cfg()["fog_reach_default_m"]))
 	_hud.scenery_changed()
 	if String(d.get("cause", "")) == "ram":
 		_rock_hull(int(d.get("by", -1)), float(d.get("impact_mps", 0.0)), 1.0, String(d.get("id", "")))
@@ -1472,15 +1472,21 @@ func _scenery_gate(p: Vector2) -> bool:
 	var cam := _cam.camera
 	if not cam.is_inside_tree():
 		return true
-	var m := 6.0
+	var a := _scenery_anim_cfg()
+	var m := float(a["gate_margin_m"])
 	for o: Vector2 in [Vector2.ZERO, Vector2(m, 0.0), Vector2(-m, 0.0), Vector2(0.0, m), Vector2(0.0, -m)]:
-		if cam.is_position_in_frustum(ViewUtil.v3(p + o, 2.0)):
+		if cam.is_position_in_frustum(ViewUtil.v3(p + o, float(a["gate_height_m"]))):
 			return true
 	return false
 
 
+## `world.json map.scenery.anim` ({} when a test config has none).
+func _scenery_anim_cfg() -> Dictionary:
+	return ((_cfg["world"]["map"] as Dictionary)["scenery"] as Dictionary).get("anim", {})
+
+
 func _setup_scenery_view(sv: SceneryView) -> void:
-	var anim: Dictionary = ((_cfg["world"]["map"] as Dictionary)["scenery"] as Dictionary).get("anim", {})
+	var anim: Dictionary = _scenery_anim_cfg()
 	sv.anim_enabled = bool(anim.get("enabled", false))
 	sv.anim_gate = _scenery_gate
 	sv.dust.connect(func(kind: StringName, at: Vector2, size: float) -> void:

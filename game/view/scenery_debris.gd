@@ -161,6 +161,24 @@ func clear() -> void:
 			_release(pool, pool.active[pool.active.size() - 1], pool.active.size() - 1)
 
 
+## The velocities of the pieces of [param kind] shown now (a test hook).
+func velocities_of(kind: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var pool := _pools[kind]
+	for i: int in pool.active:
+		out.append(pool.pv[i])
+	return out
+
+
+## The colours of the pieces of [param kind] shown now (a test hook).
+func colours_of(kind: int) -> Array[Color]:
+	var out: Array[Color] = []
+	var pool := _pools[kind]
+	for i: int in pool.active:
+		out.append(pool.pc[i])
+	return out
+
+
 ## Pieces of [param kind] shown now.
 func count_of(kind: int) -> int:
 	return _pools[kind].active.size()

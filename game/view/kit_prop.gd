@@ -127,6 +127,80 @@ func static_parts() -> Array[Dictionary]:
 	return _static_parts if not _static_parts.is_empty() else parts
 
 
+## The average colour of the prop's atlas under its faces, for debris that should look like the prop: [param top_only] = only the faces that look up in the upper part of the prop (its
+## roof), else all faces (a wall, a fence). The albedo texture is sampled at the faces' UVs (up to 400 of them) and multiplied by the material's albedo colour; a prop without a texture
+## gives the material's colour, one without a material white. Cached per [param top_only].
+func sample_colour(top_only: bool) -> Color:
+	if _colours.has(top_only):
+		return _colours[top_only]
+	var out := _sample_colour(top_only)
+	_colours[top_only] = out
+	return out
+
+
+var _colours: Dictionary = {}
+
+
+func _sample_colour(top_only: bool) -> Color:
+	var uvs: Array[Vector2] = []
+	var mat: BaseMaterial3D = null
+	var tris: Array[Vector2] = []
+	for d in parts:
+		if not bool(d["visible"]):
+			continue
+		var mesh: Mesh = d["mesh"]
+		var xf: Transform3D = d["xform"]
+		for si in mesh.get_surface_count():
+			if mat == null and mesh.surface_get_material(si) is BaseMaterial3D:
+				mat = mesh.surface_get_material(si)
+			var arr := mesh.surface_get_arrays(si)
+			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var tex_uv: Variant = arr[Mesh.ARRAY_TEX_UV]
+			if verts.is_empty() or not (tex_uv is PackedVector2Array):
+				continue
+			var idx: Variant = arr[Mesh.ARRAY_INDEX]
+			var n := (idx as PackedInt32Array).size() if idx is PackedInt32Array else verts.size()
+			for t in range(0, n - 2, 3):
+				var i0: int = (idx as PackedInt32Array)[t] if idx is PackedInt32Array else t
+				var i1: int = (idx as PackedInt32Array)[t + 1] if idx is PackedInt32Array else t + 1
+				var i2: int = (idx as PackedInt32Array)[t + 2] if idx is PackedInt32Array else t + 2
+				var a := xf * verts[i0]
+				var b := xf * verts[i1]
+				var c := xf * verts[i2]
+				if top_only:
+					var nrm := (b - a).cross(c - a).normalized()
+					if absf(nrm.y) < 0.5 or (a.y + b.y + c.y) / 3.0 < height * 0.6:
+						continue
+				var uv: PackedVector2Array = tex_uv
+				uvs.append((uv[i0] + uv[i1] + uv[i2]) / 3.0)
+	if mat == null:
+		return Color.WHITE
+	var tint := mat.albedo_color
+	var tex := mat.albedo_texture
+	if tex == null or uvs.is_empty():
+		return tint
+	var img := tex.get_image()
+	if img == null:
+		return tint
+	if img.is_compressed():
+		img.decompress()
+	var w := img.get_width()
+	var h := img.get_height()
+	var step := maxi(uvs.size() / 400, 1)
+	var sum := Color(0.0, 0.0, 0.0, 1.0)
+	var count := 0
+	for k in range(0, uvs.size(), step):
+		var uv := uvs[k]
+		var px := img.get_pixel(clampi(int(floorf(fposmod(uv.x, 1.0) * float(w))), 0, w - 1), clampi(int(floorf(fposmod(uv.y, 1.0) * float(h))), 0, h - 1))
+		sum.r += px.r
+		sum.g += px.g
+		sum.b += px.b
+		count += 1
+	if count == 0:
+		return tint
+	return Color(sum.r / float(count) * tint.r, sum.g / float(count) * tint.g, sum.b / float(count) * tint.b, 1.0)
+
+
 ## The static part named [param part_name] (`{}` when none).
 func static_part(part_name: String) -> Dictionary:
 	for d in static_parts():

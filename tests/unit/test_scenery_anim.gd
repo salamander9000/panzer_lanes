@@ -1025,3 +1025,113 @@ func test_the_cave_in_folds_the_named_roof_slopes_about_their_hinges() -> void:
 	sv.advance(5.0)
 	assert_eq(sv.active_animations(), 0)
 	assert_true(sv.holder_of("bx").visible)
+
+
+# --- critic round 1: deflected trees, low light logs, fence landing, brick colours, house roofs down before the swap -----------------------------------
+
+func _fall_view() -> SceneryView:
+	return _view(1).scenery
+
+
+func test_a_rammed_tree_falls_30_to_60_degrees_to_the_side_the_hull_struck() -> void:
+	var sv := _fall_view()
+	var ob: ObstacleDef = sv._defs["t0"]
+	var trunk := ob.poly.centroid
+	# the hull drives east (heading 90) and passes north of the trunk (smaller z): the trunk lies on its right (south) -> the crown goes south of east
+	var left_pass := {"dir_deg": 90.0, "point": [trunk.x - 4.0, trunk.y - 1.0]}
+	var right_pass := {"dir_deg": 90.0, "point": [trunk.x - 4.0, trunk.y + 1.0]}
+	var a := sv._fall_heading(ob, left_pass, trunk, "ram")
+	var b := sv._fall_heading(ob, right_pass, trunk, "ram")
+	assert_between(a - 90.0, 30.0, 60.0, "the trunk is on the hull's right: it falls clockwise of the hull line")
+	assert_between(90.0 - b, 30.0, 60.0, "on the hull's left: anticlockwise")
+	assert_eq(sv._fall_heading(ob, left_pass, trunk, "ram"), a, "deterministic")
+	assert_eq(sv._fall_heading(ob, left_pass, trunk, "shell"), 90.0, "a shell keeps its own way")
+	assert_eq(sv._fall_heading(ob, {"dir_deg": 90.0}, trunk, "ram"), 90.0, "no hull position (a look shot, an old event): along the hit")
+	var head_on := sv._fall_heading(ob, {"dir_deg": 90.0, "point": [trunk.x - 4.0, trunk.y]}, trunk, "contact")
+	assert_gte(absf(head_on - 90.0), 30.0, "a head-on strike still goes to a side, never along the line")
+
+
+func test_every_lying_crown_is_at_most_a_metre_and_a_half_and_lighter() -> void:
+	var d := _dict(0)
+	for i in 30:
+		(d["obstacles"] as Array).append(_tree("s%d" % i, -60.0 + float(i) * 4.0, 0.0, {"prop": ["tree_oak", "tree_pine", "tree_poplar"][i % 3], "scale": 1.0, "yaw_deg": float(i) * 20.0, "crush": "tree_large"}))
+	var mv := _view(0, _world, d)
+	for i in 30:
+		mv.on_scenery_broken({"id": "s%d" % i, "dir_deg": float(i) * 11.0, "cause": "ram", "pos": [0.0, 0.0]}, false)
+	var cap := float(_anim_cfg()["tree"]["lying_max_h_m"])
+	for e in _lying(mv):
+		var box: AABB = (e["xf"] as Transform3D) * (e["mesh"] as Mesh).get_aabb()
+		assert_lte(box.position.y + box.size.y, cap + 0.06, "%s lies low" % e["piece"])
+		assert_gte(box.position.y, -0.01)
+	var mat := mv.kit.lying_material("tree_oak", mv.kit.prop("tree_oak").part("Canopy"), 1.18, 0.25)
+	if mat is ShaderMaterial:
+		assert_almost_eq(float((mat as ShaderMaterial).get_shader_parameter("lighten")), 1.18, 1e-4)
+		assert_almost_eq(float((mat as ShaderMaterial).get_shader_parameter("desaturate")), 0.25, 1e-4)
+		assert_ne(mat, mv.kit.part_material("tree_oak", mv.kit.prop("tree_oak").part("Canopy")), "the standing tree keeps its own colour")
+
+
+func test_the_fence_shows_its_broken_pieces_only_when_it_has_landed_and_flies_along_the_ram() -> void:
+	var mv := _view(0)
+	var sv := mv.scenery
+	_break(mv, "f1", {"cause": "contact", "dir_deg": 0.0})   # a hull driving north
+	var holder := sv.holder_of("f1")
+	assert_false(holder.visible, "no flat boards while the pickets are still going over")
+	var tile_prop := mv.kit.prop(((mv.kit.breakable_items["f1"] as Array)[0] as KitPlan.Item).prop)
+	for m in _meshes(holder):
+		assert_eq(m.mesh, tile_prop.part("Body")["mesh"] if not tile_prop.part("Body").is_empty() else tile_prop.parts[0]["mesh"], "the fence's own wood, not another prop")
+	sv.advance(0.2)
+	var vels := sv.debris().velocities_of(SceneryDebris.Kind.PLANK)
+	assert_gt(vels.size(), 0)
+	for v in vels:
+		var ang := absf(Vector2(v.x, v.z).angle_to(SimMath.dir(0.0)))
+		assert_lt(ang, float(_anim_cfg()["fence"]["splinter_spread_rad"]) + 0.2, "the splinters fly along the ram")
+	var wood := tile_prop.sample_colour(false)
+	for c in sv.debris().colours_of(SceneryDebris.Kind.PLANK):
+		assert_lt(absf(c.get_luminance() - wood.get_luminance()), 0.3, "tinted to the fence's wood")
+	var a := sv.anim_of("f1")
+	sv.advance(float(_anim_cfg()["fence"]["tip_s"] + _anim_cfg()["fence"]["stagger_s"]) + 0.02)
+	assert_true(holder.visible, "landed: the broken pieces show")
+	assert_not_null(a)
+	sv.advance(5.0)
+	assert_eq(sv.active_animations(), 0)
+
+
+func test_a_roof_slope_is_well_folded_before_the_ruin_takes_over() -> void:
+	var mv := _view(0, _world, _kit_building_dict("vk_house_halftimber", [11, 8], {"center": [-103.85, 40.0], "size": [3.0, 7.7], "heading_deg": 0, "height_m": 3.5}, 8.0))
+	var sv := mv.scenery
+	mv.on_scenery_broken({"id": "bx", "dir_deg": 90.0, "cause": "shell", "pos": [-100.0, 40.0]})
+	var a := sv.anim_of("bx")
+	var root := sv.get_node("Puppets/House_bx")
+	var roof: MeshInstance3D = null
+	for m in _meshes(root):
+		if String(m.name).begins_with("roof_left"):
+			roof = m
+	assert_not_null(roof)
+	var up0 := roof.transform.basis.y.normalized()
+	sv.advance(a.duration * float(_anim_cfg()["house"]["swap_frac"]))
+	var turned := rad_to_deg(up0.angle_to(roof.transform.basis.y.normalized()))
+	assert_gt(turned, 30.0, "a slope has folded %.0f degrees by the time the ruin appears" % turned)
+
+
+func test_the_roof_colour_of_a_kit_house_is_sampled_from_its_atlas() -> void:
+	var kp := KitProp.load_prop("res://assets/models/world/village/", "vk_house_halftimber")
+	var top := kp.sample_colour(true)
+	assert_ne(top, Color.WHITE)
+	assert_eq(top.a, 1.0)
+	assert_gt(top.get_luminance(), 0.05)
+	assert_eq(kp.sample_colour(true), top, "cached")
+
+
+func test_a_greybox_tank_does_not_rock() -> void:
+	var setup := MatchSetup.new()
+	setup.map_id = "duel_arena"
+	setup.start = "headon"
+	setup.add_seat(0, "pz4h")   # no model of its own: the greybox
+	setup.add_seat(1, "m4_75")
+	var m := Match.new(_db, setup, 1)
+	var view: TankView = autofree(TankView.new())
+	add_child(view)
+	view.setup(m.state.tanks[0].def, _world["tank"], "germany", true, 75.0)
+	view.kick(2.0, 1.0)
+	view.update(m.state.tanks[0], 1.0, 0.016)
+	assert_eq(view.kick_state(), Vector2.ZERO)

@@ -425,8 +425,10 @@ static func _aabb_of(n: Node3D) -> AABB:
 ## A bump (a ram through scenery, a hard hit on an obstacle): the hull rocks on its suspension, peaking at [param pitch_deg] nose-up (negative = nose dips) and
 ## [param roll_deg] about the long axis, settling in under a second ([TankMotion.kick_step]). Numbers: `models.json` `motion`.
 func kick(pitch_deg: float, roll_deg: float) -> void:
-	var k := float(_motion.get("kick_stiffness", 220.0))
-	var c := float(_motion.get("kick_damping", 9.0))
+	if _motion.is_empty():
+		return   # a greybox tank has no suspension (no `models.json` motion): nothing rocks
+	var k := float(_motion["kick_stiffness"])
+	var c := float(_motion["kick_damping"])
 	_kick_v += Vector2(TankMotion.kick_velocity(pitch_deg, k, c), TankMotion.kick_velocity(roll_deg, k, c))
 
 
@@ -585,15 +587,15 @@ func _update_model(pos: Vector2, heading: float, rel_yaw: float, delta: float) -
 		_pitch = TankMotion.smooth(_pitch, TankMotion.pitch_target(_accel, float(_motion["pitch_deg_per_mps2"]),
 			float(_motion["pitch_max_deg"])), delta, float(_motion["pitch_smooth_s"]))
 		_bob_phase = fposmod(_bob_phase + absf(fwd_m) / float(_motion["bob_wavelength_m"]) * TAU, TAU)
-		var sprung := TankMotion.kick_step(_kick, _kick_v, delta, float(_motion.get("kick_stiffness", 220.0)), float(_motion.get("kick_damping", 9.0)))
+		var sprung := TankMotion.kick_step(_kick, _kick_v, delta, float(_motion["kick_stiffness"]), float(_motion["kick_damping"]))
 		_kick = sprung[0]
 		_kick_v = sprung[1]
-		_rumble_phase = fposmod(_rumble_phase + delta * float(_motion.get("rumble_hz", 14.0)) * TAU, TAU)
+		_rumble_phase = fposmod(_rumble_phase + delta * float(_motion["rumble_hz"]) * TAU, TAU)
 		var rattle := TankMotion.rumble(_rumble_phase, rumble, 1.0) if rumble > 0.0 else 0.0
-		body.rotation.x = _pitch + _kick.x + deg_to_rad(float(_motion.get("rumble_pitch_deg", 0.6))) * rattle
-		body.rotation.z = _kick.y + deg_to_rad(float(_motion.get("rumble_roll_deg", 0.9))) * rattle
+		body.rotation.x = _pitch + _kick.x + deg_to_rad(float(_motion["rumble_pitch_deg"])) * rattle
+		body.rotation.z = _kick.y + deg_to_rad(float(_motion["rumble_roll_deg"])) * rattle
 		body.position.y = TankMotion.bob_offset(_bob_phase, absf(speed) / float(_motion["bob_full_speed_mps"]),
-			float(_motion["bob_amplitude_m"])) + float(_motion.get("rumble_amp_m", 0.02)) * rattle
+			float(_motion["bob_amplitude_m"])) + float(_motion["rumble_amp_m"]) * rattle
 	_last_pos = pos
 	_last_heading = heading
 	_have_last = true

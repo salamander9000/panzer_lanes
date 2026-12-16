@@ -622,7 +622,7 @@ func scenery_dust(kind: StringName, at: Vector2, size: float = 1.0) -> bool:
 	if _sc_times.size() >= int(b["max_per_s"]) or _sc_live.size() >= int(b["max_live"]):
 		return false
 	var p := _burst(ViewUtil.v3(at, float(cfg["height_m"])), Vector3.UP, maxi(int(round(float(cfg["count"]) * size)), 3), float(cfg["lifetime_s"]),
-		float(cfg["size_m"]) * clampf(size, 0.6, 1.4), float(cfg["speed_mps"]), ViewUtil.color(cfg["color"]), float(cfg["spread_deg"]), float(cfg["gravity_mps2"]))
+		float(cfg["size_m"]) * clampf(size, float(b["size_min"]), float(b["size_max"])), float(cfg["speed_mps"]), ViewUtil.color(cfg["color"]), float(cfg["spread_deg"]), float(cfg["gravity_mps2"]))
 	_sc_times.append(_clock)
 	_sc_live.append(p)
 	scenery_bursts += 1

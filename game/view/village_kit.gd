@@ -99,7 +99,7 @@ static func apply(kit: Dictionary, manifest: Dictionary) -> Dictionary:
 		props[id] = {"fair": bool(e.get("fair", defaults["fair_tall"] if tall else defaults["fair_low"])), "shadows": bool(e.get("shadows", defaults["shadows"])),
 			"range_m": float(e.get("range_m", defaults["range_tall_m"] if tall else defaults["range_low_m"])), "dir": pdir}
 		if id.ends_with("_broken") and String(e.get("fit", "")) == "tile":   # the rubble tile of a wall: a lighter, warmer stone so the breach reads at the play camera
-			props[id]["tint"] = defaults["broken_tile_tint"]
+			props[id]["tint"] = _broken_tile_tint(id, defaults)
 		if thin_tile:   # a fence: drawn at most this deep whatever its box (no plank-like posts)
 			props[id]["max_thickness_m"] = float(defaults["thin_tile_max_thickness_m"])
 		added[id] = e
@@ -143,6 +143,16 @@ static func broken_ids(entry: Variant) -> Array[String]:
 		for k: String in b:
 			out.append(String(b[k]))
 	return out
+
+
+## The tint of the rubble tile [param id]: `village_kit_defaults.broken_tile_tint`, or the entry of `broken_tile_tint_by_prop` whose key the id starts with (a brick wall's rubble stays
+## brick-coloured instead of the lighter, warmer stone buff).
+static func _broken_tile_tint(id: String, defaults: Dictionary) -> Array:
+	var by_prop: Dictionary = defaults.get("broken_tile_tint_by_prop", {})
+	for k: String in by_prop:
+		if id.begins_with(k):
+			return by_prop[k]
+	return defaults["broken_tile_tint"]
 
 
 ## The tint of the broken glb [param id]: `village_kit_defaults.broken_house_tint`, or the entry of `broken_house_tint_by_prop` whose key the id starts with (a barn whose charred

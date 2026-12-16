@@ -173,8 +173,8 @@ func test_breaking_everything_swaps_houses_and_walls_for_the_kits_broken_glbs() 
 func test_broken_wall_tiles_and_ruins_are_tinted_so_they_read_at_the_play_camera() -> void:
 	var kit := _mv.kit.config()
 	var defaults: Dictionary = kit["village_kit_defaults"]
-	for id in ["vk_wall_stone_high_broken", "vk_wall_brick_high_broken"]:
-		assert_eq(kit["props"][id]["tint"], defaults["broken_tile_tint"], id)
+	assert_eq(kit["props"]["vk_wall_stone_high_broken"]["tint"], defaults["broken_tile_tint"], "stone rubble: the lighter, warmer buff")
+	assert_eq(kit["props"]["vk_wall_brick_high_broken"]["tint"], defaults["broken_tile_tint_by_prop"]["vk_wall_brick"], "brick rubble stays brick-coloured (still lifted)")
 	assert_eq(kit["props"]["vk_house_stone_cottage_broken_xn"]["tint"], defaults["broken_house_tint"])
 	assert_eq(kit["props"]["vk_barn_timber_broken_xp"]["tint"], defaults["broken_house_tint_by_prop"]["vk_barn_timber"], "the charred timber barn gets its own lift")
 	var wv: WorldView = WorldView.new()
