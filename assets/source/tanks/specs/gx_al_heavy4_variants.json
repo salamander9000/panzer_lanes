@@ -1,0 +1,858 @@
+{
+	"_doc": "gx_al_heavy4_variants.glb (ADR 0025 convention, garage only): base copies Hull_gx_al_heavy4, Turret_gx_al_heavy4, Gun_gx_heavy_al4 (extras base) and the designed Allied heavy howitzer T4 Gun_gx_how_al4 + Muzzle_gx_how_al4 posed in the T4 turret (extras slot gun, turret gx_al_heavy4). Build: build_m24.py --spec specs/gx_al_heavy4.json --variants specs/gx_al_heavy4_variants.json.",
+	"hulls": {
+		"gx_al_heavy4": "base"
+	},
+	"turrets": {
+		"gx_al_heavy4": "base"
+	},
+	"guns": {
+		"gx_heavy_al4": "base",
+		"gx_how_al4": {
+			"segs": 16,
+			"paints": [
+				"base",
+				"base",
+				"olive_drab_dark",
+				"olive_drab_dark",
+				"olive_drab_dark",
+				"olive_drab_dark",
+				"olive_drab_dark"
+			],
+			"_doc": "DESIGNED by the game (garage-only T4 piece, ADR 0017 / 0067; original game art, not a replica): heavy howitzer T4 (fictional, no calibre): short fat tube (r 0.165 -> 0.158, about twice the heavy gun's), large box brake, recoil / cradle housing above and two recoil cylinders below, tall mantlet; muzzle 3.45 m ahead of the trunnion; tube, brake and recoil cylinders in the dark olive so the short gun keeps a value step over the light glacis at heading 150 (MODEL_GUIDE rule 3)",
+			"profile": [
+				[
+					1.52,
+					0.17
+				],
+				[
+					2.32,
+					0.17
+				],
+				[
+					2.32,
+					0.165
+				],
+				[
+					4.32,
+					0.158
+				],
+				[
+					4.32,
+					0.19
+				],
+				[
+					4.38,
+					0.19
+				],
+				[
+					4.38,
+					0.15
+				],
+				[
+					4.97,
+					0.15
+				]
+			],
+			"parts": [
+				{
+					"name": "mantlet",
+					"type": "convex",
+					"points": [
+						[
+							0.66,
+							1.36,
+							2.52
+						],
+						[
+							0.6412,
+							1.36,
+							2.59
+						],
+						[
+							0.59,
+							1.36,
+							2.6412
+						],
+						[
+							0.52,
+							1.36,
+							2.66
+						],
+						[
+							-0.52,
+							1.36,
+							2.66
+						],
+						[
+							-0.59,
+							1.36,
+							2.6412
+						],
+						[
+							-0.6412,
+							1.36,
+							2.59
+						],
+						[
+							-0.66,
+							1.36,
+							2.52
+						],
+						[
+							-0.66,
+							1.36,
+							1.92
+						],
+						[
+							-0.6412,
+							1.36,
+							1.85
+						],
+						[
+							-0.59,
+							1.36,
+							1.7988
+						],
+						[
+							-0.52,
+							1.36,
+							1.78
+						],
+						[
+							0.52,
+							1.36,
+							1.78
+						],
+						[
+							0.59,
+							1.36,
+							1.7988
+						],
+						[
+							0.6412,
+							1.36,
+							1.85
+						],
+						[
+							0.66,
+							1.36,
+							1.92
+						],
+						[
+							0.66,
+							1.82,
+							2.52
+						],
+						[
+							0.6412,
+							1.82,
+							2.59
+						],
+						[
+							0.59,
+							1.82,
+							2.6412
+						],
+						[
+							0.52,
+							1.82,
+							2.66
+						],
+						[
+							-0.52,
+							1.82,
+							2.66
+						],
+						[
+							-0.59,
+							1.82,
+							2.6412
+						],
+						[
+							-0.6412,
+							1.82,
+							2.59
+						],
+						[
+							-0.66,
+							1.82,
+							2.52
+						],
+						[
+							-0.66,
+							1.82,
+							1.92
+						],
+						[
+							-0.6412,
+							1.82,
+							1.85
+						],
+						[
+							-0.59,
+							1.82,
+							1.7988
+						],
+						[
+							-0.52,
+							1.82,
+							1.78
+						],
+						[
+							0.52,
+							1.82,
+							1.78
+						],
+						[
+							0.59,
+							1.82,
+							1.7988
+						],
+						[
+							0.6412,
+							1.82,
+							1.85
+						],
+						[
+							0.66,
+							1.82,
+							1.92
+						],
+						[
+							0.58,
+							1.92,
+							2.5
+						],
+						[
+							0.5666,
+							1.92,
+							2.55
+						],
+						[
+							0.53,
+							1.92,
+							2.5866
+						],
+						[
+							0.48,
+							1.92,
+							2.6
+						],
+						[
+							-0.48,
+							1.92,
+							2.6
+						],
+						[
+							-0.53,
+							1.92,
+							2.5866
+						],
+						[
+							-0.5666,
+							1.92,
+							2.55
+						],
+						[
+							-0.58,
+							1.92,
+							2.5
+						],
+						[
+							-0.58,
+							1.92,
+							1.94
+						],
+						[
+							-0.5666,
+							1.92,
+							1.89
+						],
+						[
+							-0.53,
+							1.92,
+							1.8534
+						],
+						[
+							-0.48,
+							1.92,
+							1.84
+						],
+						[
+							0.48,
+							1.92,
+							1.84
+						],
+						[
+							0.53,
+							1.92,
+							1.8534
+						],
+						[
+							0.5666,
+							1.92,
+							1.89
+						],
+						[
+							0.58,
+							1.92,
+							1.94
+						]
+					],
+					"bevel": 0.02,
+					"edge_wear": false,
+					"_doc": "DESIGNED by the game (garage-only T4 piece, ADR 0017 / 0067; original game art, not a replica): tall heavy mantlet 1.32 x 0.88 m (face 0.40 ahead of the trunnion)"
+				},
+				{
+					"name": "collar",
+					"type": "lathe",
+					"p0": [
+						0,
+						1.92,
+						2.22
+					],
+					"dir": [
+						0,
+						1,
+						0
+					],
+					"segs": 16,
+					"profile": [
+						[
+							0.25,
+							0.0
+						],
+						[
+							0.25,
+							0.1
+						],
+						[
+							0.215,
+							0.14
+						],
+						[
+							0.2,
+							0.2
+						],
+						[
+							0.175,
+							0.24
+						]
+					],
+					"edge_wear": false
+				},
+				{
+					"name": "cradle_housing",
+					"type": "convex",
+					"points": [
+						[
+							0.21,
+							1.9,
+							2.54
+						],
+						[
+							0.1924,
+							1.9,
+							2.5824
+						],
+						[
+							0.15,
+							1.9,
+							2.6
+						],
+						[
+							-0.15,
+							1.9,
+							2.6
+						],
+						[
+							-0.1924,
+							1.9,
+							2.5824
+						],
+						[
+							-0.21,
+							1.9,
+							2.54
+						],
+						[
+							-0.21,
+							1.9,
+							2.41
+						],
+						[
+							-0.1924,
+							1.9,
+							2.3676
+						],
+						[
+							-0.15,
+							1.9,
+							2.35
+						],
+						[
+							0.15,
+							1.9,
+							2.35
+						],
+						[
+							0.1924,
+							1.9,
+							2.3676
+						],
+						[
+							0.21,
+							1.9,
+							2.41
+						],
+						[
+							0.19,
+							2.92,
+							2.52
+						],
+						[
+							0.1754,
+							2.92,
+							2.5554
+						],
+						[
+							0.14,
+							2.92,
+							2.57
+						],
+						[
+							-0.14,
+							2.92,
+							2.57
+						],
+						[
+							-0.1754,
+							2.92,
+							2.5554
+						],
+						[
+							-0.19,
+							2.92,
+							2.52
+						],
+						[
+							-0.19,
+							2.92,
+							2.41
+						],
+						[
+							-0.1754,
+							2.92,
+							2.3746
+						],
+						[
+							-0.14,
+							2.92,
+							2.36
+						],
+						[
+							0.14,
+							2.92,
+							2.36
+						],
+						[
+							0.1754,
+							2.92,
+							2.3746
+						],
+						[
+							0.19,
+							2.92,
+							2.41
+						]
+					],
+					"bevel": 0.01,
+					"edge_wear": false,
+					"_doc": "DESIGNED by the game (garage-only T4 piece, ADR 0017 / 0067; original game art, not a replica): heavy recoil / cradle housing over the tube (1.0 m ahead of the mantlet)"
+				},
+				{
+					"name": "recuperator",
+					"type": "cyl",
+					"p0": [
+						0.135,
+						1.9,
+						2.06
+					],
+					"p1": [
+						0.135,
+						2.84,
+						2.06
+					],
+					"r": 0.07,
+					"segs": 10,
+					"mirror": true,
+					"edge_wear": false,
+					"_doc": "DESIGNED by the game (garage-only T4 piece, ADR 0017 / 0067; original game art, not a replica): two recoil cylinders under the tube",
+					"paint": "olive_drab_dark"
+				},
+				{
+					"name": "recuperator_cap",
+					"type": "lathe",
+					"p0": [
+						0.135,
+						2.84,
+						2.06
+					],
+					"dir": [
+						0,
+						1,
+						0
+					],
+					"segs": 10,
+					"profile": [
+						[
+							0.075,
+							0.0
+						],
+						[
+							0.075,
+							0.04
+						],
+						[
+							0.04,
+							0.06
+						]
+					],
+					"cap1": "olive_drab_dark",
+					"mirror": true,
+					"edge_wear": false,
+					"paint": "olive_drab_dark"
+				},
+				{
+					"name": "cradle_strap",
+					"type": "obox",
+					"c": [
+						0.0,
+						2.57,
+						2.25
+					],
+					"size": [
+						0.44,
+						0.06,
+						0.08
+					],
+					"paint": "olive_drab_dark",
+					"edge_wear": false
+				},
+				{
+					"name": "coax_port",
+					"type": "lathe",
+					"p0": [
+						0.4,
+						1.91,
+						2.44
+					],
+					"dir": [
+						0,
+						1,
+						0
+					],
+					"segs": 8,
+					"profile": [
+						[
+							0.05,
+							0.0
+						],
+						[
+							0.05,
+							0.05
+						],
+						[
+							0.028,
+							0.055
+						]
+					],
+					"cap1": "grille",
+					"edge_wear": false
+				},
+				{
+					"name": "sight_port",
+					"type": "obox",
+					"c": [
+						-0.4,
+						1.925,
+						2.46
+					],
+					"size": [
+						0.09,
+						0.03,
+						0.07
+					],
+					"paint": "grille",
+					"edge_wear": false
+				},
+				{
+					"name": "mantlet_bolt",
+					"type": "obox",
+					"c": [
+						0.2858,
+						1.925,
+						2.37
+					],
+					"size": [
+						0.045,
+						0.02,
+						0.045
+					],
+					"edge_wear": false
+				},
+				{
+					"name": "mantlet_bolt",
+					"type": "obox",
+					"c": [
+						0.0,
+						1.925,
+						2.52
+					],
+					"size": [
+						0.045,
+						0.02,
+						0.045
+					],
+					"edge_wear": false
+				},
+				{
+					"name": "mantlet_bolt",
+					"type": "obox",
+					"c": [
+						-0.2858,
+						1.925,
+						2.37
+					],
+					"size": [
+						0.045,
+						0.02,
+						0.045
+					],
+					"edge_wear": false
+				},
+				{
+					"name": "mantlet_bolt",
+					"type": "obox",
+					"c": [
+						-0.2858,
+						1.925,
+						2.07
+					],
+					"size": [
+						0.045,
+						0.02,
+						0.045
+					],
+					"edge_wear": false
+				},
+				{
+					"name": "mantlet_bolt",
+					"type": "obox",
+					"c": [
+						-0.0,
+						1.925,
+						1.92
+					],
+					"size": [
+						0.045,
+						0.02,
+						0.045
+					],
+					"edge_wear": false
+				},
+				{
+					"name": "mantlet_bolt",
+					"type": "obox",
+					"c": [
+						0.2858,
+						1.925,
+						2.07
+					],
+					"size": [
+						0.045,
+						0.02,
+						0.045
+					],
+					"edge_wear": false
+				},
+				{
+					"name": "brake",
+					"type": "convex",
+					"points": [
+						[
+							0.3,
+							4.42,
+							2.39
+						],
+						[
+							0.2766,
+							4.42,
+							2.4466
+						],
+						[
+							0.22,
+							4.42,
+							2.47
+						],
+						[
+							-0.22,
+							4.42,
+							2.47
+						],
+						[
+							-0.2766,
+							4.42,
+							2.4466
+						],
+						[
+							-0.3,
+							4.42,
+							2.39
+						],
+						[
+							-0.3,
+							4.42,
+							2.05
+						],
+						[
+							-0.2766,
+							4.42,
+							1.9934
+						],
+						[
+							-0.22,
+							4.42,
+							1.97
+						],
+						[
+							0.22,
+							4.42,
+							1.97
+						],
+						[
+							0.2766,
+							4.42,
+							1.9934
+						],
+						[
+							0.3,
+							4.42,
+							2.05
+						],
+						[
+							0.3,
+							4.95,
+							2.39
+						],
+						[
+							0.2766,
+							4.95,
+							2.4466
+						],
+						[
+							0.22,
+							4.95,
+							2.47
+						],
+						[
+							-0.22,
+							4.95,
+							2.47
+						],
+						[
+							-0.2766,
+							4.95,
+							2.4466
+						],
+						[
+							-0.3,
+							4.95,
+							2.39
+						],
+						[
+							-0.3,
+							4.95,
+							2.05
+						],
+						[
+							-0.2766,
+							4.95,
+							1.9934
+						],
+						[
+							-0.22,
+							4.95,
+							1.97
+						],
+						[
+							0.22,
+							4.95,
+							1.97
+						],
+						[
+							0.2766,
+							4.95,
+							1.9934
+						],
+						[
+							0.3,
+							4.95,
+							2.05
+						]
+					],
+					"bevel": 0.012,
+					"edge_wear": false,
+					"_doc": "DESIGNED by the game (garage-only T4 piece, ADR 0017 / 0067; original game art, not a replica): large box muzzle brake 0.60 x 0.50 m with two ports a side",
+					"paint": "olive_drab_dark"
+				},
+				{
+					"name": "brake_port",
+					"type": "obox",
+					"c": [
+						0.0,
+						4.56,
+						2.22
+					],
+					"size": [
+						0.606,
+						0.14,
+						0.3
+					],
+					"paint": "grille",
+					"edge_wear": false
+				},
+				{
+					"name": "brake_port",
+					"type": "obox",
+					"c": [
+						0.0,
+						4.78,
+						2.22
+					],
+					"size": [
+						0.606,
+						0.16,
+						0.3
+					],
+					"paint": "grille",
+					"edge_wear": false
+				}
+			],
+			"trunnion_y": 1.52
+		}
+	},
+	"gun_turret": {
+		"gx_heavy_al4": "gx_al_heavy4",
+		"gx_how_al4": "gx_al_heavy4"
+	},
+	"data_proposal": {
+		"_doc": "garage only: ring -> muzzle of the variant gun on the T4 turret (no data/guns file)",
+		"guns": {
+			"gx_how_al4": {
+				"barrel_length_m": 4.67
+			}
+		}
+	}
+}

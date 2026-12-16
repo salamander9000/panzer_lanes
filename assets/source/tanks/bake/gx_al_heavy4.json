@@ -1,0 +1,65 @@
+{
+	"_doc": "GARAGE ONLY gx_al_heavy4 + variants (Hull_gx_al_heavy4, Turret_gx_al_heavy4, Gun_gx_heavy_al4, the designed heavy howitzer Gun_gx_how_al4): US olive drab as bake/pershing.json (the unified garage olive); canvas (bustle roll) in 'british_green' toned as the light faded canvas of gx_stuart_patrol; cast grain on the whole cast turret; camo option = US black over OD (as pershing). design/models/gx_t4_allied_heavy/README.md",
+	"id": "gx_al_heavy4",
+	"builder": {
+		"script": "build_m24.py",
+		"spec": "specs/gx_al_heavy4.json",
+		"variants": "specs/gx_al_heavy4_variants.json"
+	},
+	"paint": {
+		"tones": {
+			"british_green": [
+				130,
+				124,
+				90
+			]
+		}
+	},
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [
+				16,
+				16,
+				15
+			]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [
+				0.49,
+				0.497
+			],
+			"warp": 0.35,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Turret",
+				"Turret_gx_al_heavy4"
+			]
+		}
+	],
+	"edge_wear": {
+		"edge_width": [
+			0.004,
+			0.015
+		],
+		"worn_toward": [
+			125,
+			118,
+			90
+		],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	}
+}

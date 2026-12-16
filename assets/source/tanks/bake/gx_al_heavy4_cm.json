@@ -1,0 +1,64 @@
+{
+	"_doc": "GARAGE ONLY gx_al_heavy4_cm: the T4 heavy hull with the designed welded casemate; US olive drab as bake/pershing.json; canvas roll toned as gx_al_heavy4; cast grain on the front 0.9 m of the superstructure (the cast gun housing and the cheeks).",
+	"id": "gx_al_heavy4_cm",
+	"builder": {
+		"script": "build_m24.py",
+		"spec": "specs/gx_al_heavy4_cm.json"
+	},
+	"paint": {
+		"tones": {
+			"british_green": [
+				130,
+				124,
+				90
+			]
+		}
+	},
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [
+				16,
+				16,
+				15
+			]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [
+				0.49,
+				0.497
+			],
+			"warp": 0.35,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Turret"
+			],
+			"front_m": 0.9
+		}
+	],
+	"edge_wear": {
+		"edge_width": [
+			0.004,
+			0.015
+		],
+		"worn_toward": [
+			125,
+			118,
+			90
+		],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	}
+}
