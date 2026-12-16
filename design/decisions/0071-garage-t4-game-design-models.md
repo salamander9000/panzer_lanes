@@ -20,7 +20,10 @@ Jagdtiger-inspired, Allies fictional derivatives of the Centurion-style and T29-
   part of the light model's variants glb, the T4 howitzer of the heavy model's. Casemates are whole `<model>_cm` models on the
   family's own T4 hull. Same contract as ADR 0067 (base-glb node contract, own baked textures, builder spec + bake config per id,
   garage-only, no `data/tanks` file, no match use). New thin builder modules only where a part type was missing
-  (`build_gx_t4_axis_light.py`, `build_gx_t4_axis_medium.py`, `build_gx_t4_allied_medium.py`); no shared builder changed.
+  (`build_gx_t4_axis_light.py`, `build_gx_t4_axis_medium.py`, `build_gx_t4_axis_heavy.py`, `build_gx_t4_allied_medium.py`); no shared builder changed.
+- **Axis camo on long hulls**: the shared box projection clamps outside the palette's 6.4 x 4.8 m camo slot (streaks on hulls over ~6.4 m).
+  The Axis T4 modules fold the projection back into the slot (mirror), cut the camo faces at the fold planes, place the folds near
+  nose / tail / plate edges and use `camo_scale` 1.3, so the patches match tiger1 / panther (along / across UV per metre ~1.0).
 - **Themes are silhouette inspiration only.** Names are generic fictional labels ending "(game design)" ("Luchs II", "Standard medium",
   "Fortress heavy", "Ranger light", "Vanguard medium", "Bastion heavy", "Heavy autocannon", ...); no real designations, calibres or
   construction details in names, data, specs or docs.
@@ -37,3 +40,4 @@ Jagdtiger-inspired, Allies fictional derivatives of the Centurion-style and T29-
 - Ten more garage-only models to maintain (about 25 with T1-T3); they copy shared builder parts, so a builder change does not reach them
   automatically.
 - T5 is the only placeholder tier left (stand-ins and the wedge proxy).
+- The camo folds still leave mirror-symmetric motifs on long Axis flanks in garage side views (B433).
