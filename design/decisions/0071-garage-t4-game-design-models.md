@@ -1,6 +1,6 @@
 # 0071. Tier 4 of the modular garage: ten garage-only `gx_*4` game-design models
 
-- Status: Accepted (David approved the T4 production and its themes on 2026-12-16; look review in [APPROVALS](../APPROVALS.md) A68)
+- Status: Accepted (David approved the T4 production and its themes on 2026-12-16; look review in [APPROVALS](../APPROVALS.md) A69)
 - Decided by: David (that T4 is built, the six vehicle themes, the casemate themes), orchestrator (asset split, ids, names, tests)
 - Extends [0067](0067-garage-only-game-design-models.md) (the `gx_*` asset contract) from T1-T3 to T4; joins per
   [0066](0066-garage-visual-joins.md); designed parts per [0017](0017-reference-driven-tank-models.md).
