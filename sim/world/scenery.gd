@@ -13,7 +13,7 @@ extends RefCounted
 ## `by` -1, `by_unit` the unit id. Several shells breaking one obstacle on the same tick: the lowest shell id takes the hit points to 0 and gets the event.
 ## Event `scenery_broken` `{id, kind, cause: "shell" | "contact" | "debug", by (tank id, -1 for a unit shooter or a unit hull), by_unit (unit id, only for a unit shot or a unit hull), pos: [x, z]
 ## (the obstacle's centre), dir_deg (heading in degrees, 0 = north, clockwise: the way the shell flew or the hull moved), point: [x, z] (shell: where it
-## stopped; contact: the hull's position), remnants: [obstacle ids that now stand there]}`.
+## stopped; contact: the hull's position), remnants: [obstacle ids that now stand there], also? (the other hulls that took part this tick: `[{by, by_unit?, impact_mps, speed_keep, cause}]`)}`.
 ##
 ## **Round 3 (ADR 0070, design/specs/destructible_scenery.md "Round 3")**: an obstacle with a crush class ([CrushClass]) is flattened by hull **momentum** ([method resolve_ram]):
 ## at the first tick of a contact the hull's approach speed `v_n` into the obstacle and the tank's `weight_t` x `(1 + crush)` decide: solid, chip (shared hit points) or break with a
@@ -41,13 +41,28 @@ static func setup(state: MatchState, db: DataDB) -> void:
 			rules = SceneryRules.from_dict(db.rules("scenery"))
 			state.scenery_rules = rules
 		state.scenery_hp[ob.id] = rules.hp_of(ob.breakable_kind) * ob.hp_mult
-		if ob.crush_class != &"":   # round 3: the class decides (a class that yields to any hull acts as the round-2 contact trees, with its keep)
-			ob.crush_rule = rules.crush_class_of(ob.crush_class)
-			assert(ob.crush_rule != null, "obstacle %s names the unknown crush class %s" % [ob.id, ob.crush_class])
-			ob.contact_break = ob.crush_rule != null and ob.crush_rule.yields()
-		else:
-			ob.contact_break = rules.tank_contact_of(ob.breakable_kind)
-		ob.unit_break = ob.breakable_kind == &"tree" or ob.breakable_kind == &"fence"
+		flag_obstacle(ob, rules)
+
+
+## The behaviour flags of one breakable obstacle from the rules: its [member ObstacleDef.crush_rule], [member ObstacleDef.contact_break] (yields to any hull: a class with
+## `break_momentum` 0, or a tree / fence without a class by `tank_contact`) and [member ObstacleDef.unit_break]. [method setup] does it for a match's map; a tool that builds a
+## [MapDef] outside a match (the route drive's clearance questions) calls [method flag_map].
+static func flag_obstacle(ob: ObstacleDef, rules: SceneryRules) -> void:
+	if ob.breakable_kind == &"":
+		return
+	if ob.crush_class != &"":   # round 3: the class decides (a class that yields to any hull acts as the round-2 contact trees, with its keep)
+		ob.crush_rule = rules.crush_class_of(ob.crush_class)
+		assert(ob.crush_rule != null, "obstacle %s names the unknown crush class %s" % [ob.id, ob.crush_class])
+		ob.contact_break = ob.crush_rule != null and ob.crush_rule.yields()
+	else:
+		ob.contact_break = rules.tank_contact_of(ob.breakable_kind)
+	ob.unit_break = ob.breakable_kind == &"tree" or ob.breakable_kind == &"fence"
+
+
+## [method flag_obstacle] for every obstacle of [param map] (no hit points, no match state).
+static func flag_map(map: MapDef, rules: SceneryRules) -> void:
+	for ob in map.obstacles:
+		flag_obstacle(ob, rules)
 
 
 ## True when the obstacle [param obstacle_id] is a destructible one that still stands.
@@ -78,24 +93,35 @@ static func on_shell_stop(state: MatchState, shell: ShellState, obstacle_id: Str
 
 
 ## A tank hull overlaps the standing obstacle [param ob] that yields to any hull (a tree or fence without a crush class, or with a class that has `break_momentum` 0) this tick
-## ([Collision]): remembered once, in the order of the tanks and the obstacles; broken at the end of the collision phase ([method apply_contacts]) so the obstacle lists the phase walks
-## do not change under it. A class gives the hull its `keep` (`speed x keep`, once); a tree without one costs no speed (round 2). [param normal] = the push normal of the contact (the
-## way out of the obstacle) for the impact speed of the event.
+## ([Collision]): remembered, and broken at the end of the collision phase ([method apply_contacts]) so the obstacle lists the phase walks do not change under it. **Every hull that
+## touches it takes part, whatever the order** (once per hull and tick): a class gives each its own `keep` (`speed x keep`); a tree without one costs no speed (round 2). [param normal]
+## = the push normal of the contact (the way out of the obstacle) for the impact speed of the event.
 static func note_contact(state: MatchState, ob: ObstacleDef, t: TankState, normal: Vector2 = Vector2.ZERO) -> void:
-	if ob.pending:
+	if _contribution(state, ob, t.id, -1) != null:
 		return
 	var keep := 1.0
 	if ob.crush_rule != null:
 		keep = ob.crush_rule.keep_for(0.0, t.def.crush_keep)
 		t.speed *= keep
-	_note(state, ob, t.id, -1, _dir_deg(t), t.pos, "contact", keep, approach_speed(t, normal) if normal != Vector2.ZERO else 0.0)
+	var impact := approach_speed(t, normal) if normal != Vector2.ZERO else 0.0
+	_note(state, ob, t.id, -1, _dir_deg(t), t.pos, "contact", keep, impact, t.def.weight_t * impact * (1.0 + t.def.crush), true)
 
 
-## The same for a wave vehicle [param u] whose hull overlaps the tree (after the tanks, units by id): `by` -1, `by_unit` its id. No speed rule for vehicles.
+## The same for a wave vehicle [param u] whose hull overlaps the tree (after the tanks, units by id): `by` -1, `by_unit` its id. No speed rule for vehicles, no momentum (a tank
+## that touches the same obstacle this tick is the one the event names).
 static func note_unit_contact(state: MatchState, ob: ObstacleDef, u: UnitState) -> void:
-	if ob.pending:
+	if _contribution(state, ob, -1, u.id) != null:
 		return
-	_note(state, ob, -1, u.id, rad_to_deg(SimMath.wrap_angle(u.heading)), u.pos, "contact", 1.0, 0.0)
+	_note(state, ob, -1, u.id, rad_to_deg(SimMath.wrap_angle(u.heading)), u.pos, "contact", 1.0, 0.0, 0.0, true)
+
+
+## True when tank [param tank_id] already drives through the obstacle [param ob] this tick (it broke it, or touched one that yields): the collision does not push it, and it does
+## not take the keep a second time in the relaxation passes.
+static func passes_through(state: MatchState, ob: ObstacleDef, tank_id: int) -> bool:
+	if not ob.pending:
+		return false
+	var c: Variant = _contribution(state, ob, tank_id, -1)
+	return c != null and bool(c["passes"])
 
 
 ## Speed (m/s) with which the hull of [param t] moves **into** an obstacle whose push normal (pointing out of it, [method Collision.sat]) is [param normal]: its signed speed along the
@@ -108,14 +134,19 @@ static func approach_speed(t: TankState, normal: Vector2) -> float:
 ## (design/specs/destructible_scenery.md "Round 3"). Momentum `M = weight_t x v_n x (1 + crush)`:
 ## - `v_n` below `min_impact_mps` or the tank lighter than the class's `min_weight_t`: solid, nothing happens (returns false);
 ## - `M >= break_momentum`: the obstacle is noted to break at the end of the phase (cause `ram`) and the hull drives on with `speed x keep` (returns true: the caller does not push);
-## - `chip_momentum <= M < break_momentum`: it loses `hp x M / break_momentum` of its shared hit points (`scenery_damaged`; at 0 it breaks like a ram, the tank is still stopped
-##   once: returns false); below `chip_momentum` nothing. A tank never loses hit points. The caller treats `false` as an ordinary obstacle ([param stop_keep] is the speed factor
+##   **several hulls in one tick are order-free**: each is tested with its own momentum (a hull that cannot break it alone is solid against it even if another one does), the
+##   obstacle breaks if any hull breaks it, each breaker takes its own keep, and the event names the hull with the highest momentum (ties: the lowest tank id) and lists the others
+##   in `also`;
+## - `chip_momentum <= M < break_momentum`: it loses `hp x chip_max_frac x (M - chip) / (break - chip)` of its shared hit points (`scenery_damaged`; when the hit points of the tick's chips and shells run
+##   out it breaks like a ram, the tank is still stopped once: returns false); below `chip_momentum` nothing. A tank never loses hit points. The caller treats `false` as an ordinary obstacle ([param stop_keep] is the speed factor
 ##   that stop applies, for the event of a chip that breaks).
 static func resolve_ram(state: MatchState, ob: ObstacleDef, t: TankState, normal: Vector2, stop_keep: float, events: Array[SimEvent]) -> bool:
 	var rule := ob.crush_rule
 	var rules := state.scenery_rules
 	if rule == null or rules == null or not is_standing(state, ob.id):
 		return false
+	if passes_through(state, ob, t.id):   # (a second relaxation pass over the same contact)
+		return true
 	var v_n := approach_speed(t, normal)
 	var weight := t.def.weight_t
 	if v_n < rules.min_impact_mps or weight < rule.min_weight_t:
@@ -124,17 +155,20 @@ static func resolve_ram(state: MatchState, ob: ObstacleDef, t: TankState, normal
 	if m >= rule.break_momentum:
 		var keep := rule.keep_for(m, t.def.crush_keep)
 		t.speed *= keep
-		_note(state, ob, t.id, -1, _dir_deg(t), t.pos, "ram", keep, v_n)
+		_note(state, ob, t.id, -1, _dir_deg(t), t.pos, "ram", keep, v_n, m, true)
 		return true
 	if m < rule.chip_momentum:
 		return false
 	var full := rules.hp_of(ob.breakable_kind) * ob.hp_mult
-	var hp := float(state.scenery_hp[ob.id]) - full * rule.chip_frac(m)
+	var damage := full * rule.chip_frac(m)
+	if damage <= 0.0:
+		return false   # exactly at the chip momentum: a bump that scratches nothing
+	var before := float(state.scenery_hp[ob.id])
+	var hp := before - damage
 	state.scenery_hp[ob.id] = maxf(hp, 0.0)
 	state.scenery_touched[ob.id] = true
-	if hp <= HP_EPS:
-		_note(state, ob, t.id, -1, _dir_deg(t), t.pos, "ram", stop_keep, v_n)
-	else:
+	_note(state, ob, t.id, -1, _dir_deg(t), t.pos, "ram", stop_keep, v_n, m, false)   # (a chip is a part of this tick's break too: it names the hull if the hit points run out)
+	if before > HP_EPS and hp > HP_EPS:
 		_damaged(state, ob, "ram", t.id, -1, _dir_deg(t), t.pos, v_n, events)
 	return false
 
@@ -144,9 +178,39 @@ static func _dir_deg(t: TankState) -> float:
 	return rad_to_deg(SimMath.wrap_angle(heading))
 
 
-static func _note(state: MatchState, ob: ObstacleDef, by: int, by_unit: int, dir_deg: float, point: Vector2, cause: String, keep: float, impact: float) -> void:
+## Adds a hull's part to the break of [param ob] this tick (the first one creates the entry). [param momentum] ranks the hulls for the event, [param passes]: the hull is not pushed.
+static func _note(state: MatchState, ob: ObstacleDef, by: int, by_unit: int, dir_deg: float, point: Vector2, cause: String, keep: float, impact: float, momentum: float,
+		passes: bool) -> void:
+	var part := {"by": by, "by_unit": by_unit, "dir_deg": dir_deg, "point": point, "cause": cause, "keep": keep, "impact": impact, "momentum": momentum, "passes": passes}
+	for c: Dictionary in state.scenery_contacts:
+		if c["ob"] == ob:
+			(c["parts"] as Array).append(part)
+			return
 	ob.pending = true
-	state.scenery_contacts.append({"ob": ob, "by": by, "by_unit": by_unit, "dir_deg": dir_deg, "point": point, "cause": cause, "keep": keep, "impact": impact})
+	state.scenery_contacts.append({"ob": ob, "parts": [part]})
+
+
+## The part of tank [param by] / unit [param by_unit] in the break of [param ob] this tick, null when it has none.
+static func _contribution(state: MatchState, ob: ObstacleDef, by: int, by_unit: int) -> Variant:
+	if not ob.pending:
+		return null
+	for c: Dictionary in state.scenery_contacts:
+		if c["ob"] == ob:
+			for part: Dictionary in c["parts"]:
+				if int(part["by"]) == by and int(part["by_unit"]) == by_unit:
+					return part
+	return null
+
+
+## Order of the hulls of one break: highest momentum first, ties by the lowest tank id (a tank before a unit, units by id).
+static func _part_before(a: Dictionary, b: Dictionary) -> bool:
+	if float(a["momentum"]) != float(b["momentum"]):
+		return float(a["momentum"]) > float(b["momentum"])
+	return _hull_key(a) < _hull_key(b)
+
+
+static func _hull_key(part: Dictionary) -> int:
+	return int(part["by"]) if int(part["by"]) >= 0 else 1000000 + int(part["by_unit"])
 
 
 ## Breaks the obstacles [method note_contact] / [method resolve_ram] collected this tick, in that order, and clears the list.
@@ -156,10 +220,26 @@ static func apply_contacts(state: MatchState, events: Array[SimEvent]) -> void:
 	for c: Dictionary in list:
 		var ob: ObstacleDef = c["ob"]
 		ob.pending = false
-		if is_standing(state, ob.id):
-			state.scenery_hp[ob.id] = 0.0
-			state.scenery_touched[ob.id] = true
-			_break(state, ob, str(c["cause"]), int(c["by"]), int(c["by_unit"]), float(c["dir_deg"]), c["point"], events, float(c["keep"]), float(c["impact"]))
+		if not is_standing(state, ob.id):
+			continue
+		var parts: Array = c["parts"]
+		var broken_by_a_hull := false
+		for part: Dictionary in parts:
+			broken_by_a_hull = broken_by_a_hull or bool(part["passes"])
+		if not broken_by_a_hull and float(state.scenery_hp[ob.id]) > HP_EPS:
+			continue   # only chips this tick, and some hit points are left
+		parts.sort_custom(_part_before)
+		var main: Dictionary = parts[0]
+		var also: Array = []
+		for k in range(1, parts.size()):
+			var o: Dictionary = parts[k]
+			var entry := {"by": int(o["by"]), "impact_mps": float(o["impact"]), "speed_keep": float(o["keep"]), "cause": str(o["cause"])}
+			if int(o["by_unit"]) >= 0:
+				entry["by_unit"] = int(o["by_unit"])
+			also.append(entry)
+		state.scenery_hp[ob.id] = 0.0
+		state.scenery_touched[ob.id] = true
+		_break(state, ob, str(main["cause"]), int(main["by"]), int(main["by_unit"]), float(main["dir_deg"]), main["point"], events, float(main["keep"]), float(main["impact"]), also)
 
 
 ## **Debug / look shots only** (`--break-scenery` of the duel scene): breaks the standing obstacle [param ob] now, whatever its hit points (they are set to 0),
@@ -175,7 +255,7 @@ static func debug_break(state: MatchState, ob: ObstacleDef, dir_deg: float) -> A
 
 
 static func _break(state: MatchState, ob: ObstacleDef, cause: String, by: int, by_unit: int, dir_deg: float, point: Vector2,
-		events: Array[SimEvent], speed_keep: float = 1.0, impact_mps: float = 0.0) -> void:
+		events: Array[SimEvent], speed_keep: float = 1.0, impact_mps: float = 0.0, also: Array = []) -> void:
 	state.scenery_broken[ob.id] = true
 	state.scenery_touched[ob.id] = true
 	var centre := ob.poly.centroid
@@ -191,6 +271,8 @@ static func _break(state: MatchState, ob: ObstacleDef, cause: String, by: int, b
 	}
 	if by_unit >= 0:
 		data["by_unit"] = by_unit
+	if not also.is_empty():   # the other hulls that took part this tick (see [method resolve_ram])
+		data["also"] = also
 	events.append(SimEvent.new(state.tick, &"scenery_broken", data))
 
 

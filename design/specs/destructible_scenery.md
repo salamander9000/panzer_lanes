@@ -232,10 +232,10 @@ destruction animated in view; a small French town with a market square in the ce
   "classes": {
     "fence":           {"min_weight_t": 0,  "break_momentum": 0,   "keep": 0.97},
     "tree_small":      {"min_weight_t": 0,  "break_momentum": 0,   "keep": 0.92},
-    "tree_large":      {"min_weight_t": 20, "break_momentum": 180, "chip_momentum": 60,  "keep_min": 0.35, "keep_max": 0.85},
-    "wall_low":        {"min_weight_t": 20, "break_momentum": 220, "chip_momentum": 80,  "keep_min": 0.30, "keep_max": 0.70},
-    "wall_brick":      {"min_weight_t": 20, "break_momentum": 380, "chip_momentum": 120, "keep_min": 0.25, "keep_max": 0.65},
-    "wall_reinforced": {"min_weight_t": 38, "break_momentum": 400, "chip_momentum": 180, "keep_min": 0.20, "keep_max": 0.55}
+    "tree_large":      {"min_weight_t": 20, "break_momentum": 180, "chip_momentum": 60,  "chip_max_frac": 0.5, "keep_min": 0.35, "keep_max": 0.85},
+    "wall_low":        {"min_weight_t": 20, "break_momentum": 220, "chip_momentum": 80,  "chip_max_frac": 0.6, "keep_min": 0.30, "keep_max": 0.70},
+    "wall_brick":      {"min_weight_t": 20, "break_momentum": 380, "chip_momentum": 120, "chip_max_frac": 0.6, "keep_min": 0.25, "keep_max": 0.65},
+    "wall_reinforced": {"min_weight_t": 38, "break_momentum": 400, "chip_momentum": 180, "chip_max_frac": 0.6, "keep_min": 0.20, "keep_max": 0.55}
   }
 }
 ```
@@ -248,8 +248,8 @@ destruction animated in view; a small French town with a market square in the ce
   `v_n < min_impact_mps` or `weight_t < min_weight_t`: solid, no damage (pushed and slowed as any obstacle).
   `M >= break_momentum`: breaks, the hull drives on with `speed x keep` (`keep` lerps `keep_min` -> `keep_max` as
   `M` goes from `break_momentum` to 2 x it; the crush stat reduces the loss: `1 - (1 - keep) x (1 - crush_keep)`).
-  `chip_momentum <= M < break_momentum`: the obstacle loses `hp x M / break_momentum` of its **shared** hit points
-  (shells and rams add up) and the hull is stopped as by any obstacle; `M < chip`: nothing. Resting or grinding
+  `chip_momentum <= M < break_momentum`: the obstacle loses `hp x chip_max_frac x (M - chip) / (break - chip)` of its **shared** hit points
+  (shells and rams add up; follow-up: a near-break ram takes `chip_max_frac`, about half, a slow bump barely scratches) and the hull is stopped as by any obstacle; `M < chip`: nothing. Resting or grinding
   contact never deals damage (fresh contacts only). `break_momentum` 0 = yields to any hull (fences, small trees),
   `keep` fixed. **Tanks never lose hit points from ramming scenery.**
 - **Dozer blade:** item `dozer_blade` in `data/items.json` (`kind: stat`, stats `crush` (pct on momentum) and
@@ -391,11 +391,10 @@ Files: `sim/world/obstacle_index.gd` (new, `ObstacleIndex`), `crush_class.gd` (n
   the first tick of a contact). `v_n` = `Scenery.approach_speed` = the signed speed along the heading projected on the push normal (reversing counts). `M = weight_t x v_n x (1 + crush)`.
   Solid (pushed, a `collision` event as any obstacle, slowed by `speed_keep_mult` **scaled by how head-on the contact is**: `speed x (1 - (1 - speed_keep_mult) x v_n / |speed|)`, so a hull whose
   flank grazes a trunk is pushed aside at full speed and only a ram into it is stopped) when `v_n < min_impact_mps` or `weight_t < min_weight_t` or `M < chip_momentum`; `chip <= M < break`: hit points
-  `-= hp x hp_mult x M / break_momentum` (`scenery_damaged`, then solid; when that reaches 0 the obstacle breaks like a ram at the end of the phase); `M >= break`: the hull is not pushed,
+  `-= hp x hp_mult x chip_max_frac x (M - chip) / (break - chip)` (`scenery_damaged`; exactly at `chip` it is zero and sends nothing; then solid; when that reaches 0 the obstacle breaks like a ram at the end of the phase); `M >= break`: the hull is not pushed,
   `speed x keep` (`keep` lerps `keep_min -> keep_max` over `break .. 2 x break`, then `1 - (1 - keep) x (1 - crush_keep)`), the obstacle is noted and broken at the end of the collision phase
   (cause `ram`). Classes with `break_momentum` 0 (`tree_small`, `fence`) are `contact_break`: any overlap breaks them (cause `contact`), `speed x keep` once; no minimum speed or weight.
-  A tree without a class: round 2 (no speed loss, `speed_keep` 1). `ObstacleDef.pending` marks an obstacle noted this tick: it pushes nobody any more (two hulls in one tick: one event). Tanks
-  never lose hit points. A tank without `weight_t` (0) is solid to every momentum class.
+  A tree without a class: round 2 (no speed loss, `speed_keep` 1). Tanks never lose hit points. A tank without `weight_t` (0) is solid to every momentum class.
 - **Events.** `scenery_broken` gains `crush` ("" without a class), `impact_mps` (rams and contacts of a tank, else 0), `speed_keep` (the factor applied, else 1); `scenery_damaged
   {id, kind, crush, cause "shell" | "ram", by, by_unit?, hp_frac, point, dir_deg, impact_mps}` is sent for every damage that did not break (a shell on a wall or house too); `collision`
   (tank vs obstacle) gains `impact_mps` (the approach speed before the slowdown). `hp_mult` scales the kind's `hp` for rams and shells alike.
@@ -441,3 +440,20 @@ Files: `tools/maps/lanes_03_trees.py` (new, forests / lone trees -> trunk obstac
   the layout and its checks is in the README. **Kit:** the `vt_*` glbs and manifest entries exist (town kit round 1); `build_manifest.py` merges `assets/source/world/town/manifest_part.json` (assets keep their own `glb` / `broken` paths in `world/town/`; the manifest's `dir` stays the village one) and leaves `vt_dozer_blade` (`fit: attach`, a tank attachment) out because DataDB's `fit` schema has only stretch / scatter / tile. The remnant boxes come from the manifest (church tower end rd 8 / rh 20, shops rd 2.2 for a 6.5 m strip); the church box is 28 m high (the tower) because a remnant may not be higher than its house (the nave is 13 m).
 - **Verification:** generator checks green (intact, broken, and broken with every forest tree gone: gate coverage, objectives, fairness 10 %); route harness: see the
   route summary in the task report / `tools/maps/README.md`.
+
+#### Fix round (reviewer, 2026-12-16)
+
+- **Chips are smaller at low momentum** (playtester: one 3.3 m/s Sherman bump took 65 % of a large tree): `chip_frac(M) = chip_max_frac x (M - chip) / (break - chip)` of the full hit points, `chip_max_frac` per
+  class in `rules/scenery.json` (required for a momentum class, (0, 1], estimated: trees 0.5, walls 0.6). A ram at `chip` scratches nothing, one just under `break` takes `chip_max_frac` (two good rams break
+  it), the Sherman's bump takes 17 % (`test_a_slow_bump_barely_scratches_and_a_near_break_ram_takes_about_half`).
+- **Several hulls on one obstacle in one tick are order-free** (`Scenery._note` collects every hull's part; `Collision._tank_vs_obstacles` no longer skips a pending obstacle): each hull is tested with its **own**
+  momentum; a hull that cannot break the obstacle alone is solid against it this tick even when another hull breaks it (and the other way round: in either id order), each breaker takes its own `keep` (once,
+  also across the relaxation passes: `Scenery.passes_through`), chips add up on the shared hit points, the obstacle breaks if any hull breaks it or the hit points run out. The `scenery_broken` event names
+  the hull with the highest momentum (ties: the lowest tank id; a tank before a unit) and lists the other hulls that took part (breakers and chippers) in `also: [{by, by_unit?, impact_mps, speed_keep, cause}]`.
+  A yielding class or an unclassed tree gives every touching hull its keep (round 2: none) and the same `also`. `scenery_damaged` of a chip is sent when the hit points are not yet gone.
+- **`BotNav.set_def(def)`** (called by `DuelBot._bind_def` when `me.def != _bound_def`: a crew pick, tier-up, hull step or item): updates weight, top speed and crush stat and rebuilds the entry lists from the
+  standing obstacles when one of them changed (O(obstacles), once per def change); the cover and clear-spot caches are dropped.
+- **`Scenery.flag_obstacle` / `flag_map`** hold the flag logic of `setup` (`crush_rule`, `contact_break`, `unit_break`); `tools/route_drive_lib.gd` calls `flag_map` on the maps it builds for clearance, so
+  fences and small trees are no obstacles there again. Route drive on lanes_03 (this map, `design/proposals/maps/lanes_03.plan.json`): intact 328/328 pass, `--break-all` 328/328 pass.
+- Nits: `break_obstacle` updates the id map in place (a wall or house break builds no cache); `Vision.unit_sees_point` lost its dead `high` parameter; `test_crush_perf.gd` asserts the `cache_builds`
+  counter instead of wall-clock times (the times are printed only).

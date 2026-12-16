@@ -504,9 +504,18 @@ static func clearance_at(solid: Array[ObstacleDef], p: Vector2) -> float:
 	return best
 
 
+## A [MapDef] of [param map_id] with the scenery flags set (`contact_break`, the crush rules: what [method Scenery.setup] does for a match), so that "breaks on any contact" is decided
+## by the data's crush classes here too.
+static func _new_map(db: DataDB, map_id: String) -> MapDef:
+	var map := MapDef.from_dict(map_id, db.map(map_id), SimRules.from_dicts(db.rules("sim"), db.rules("armour")))
+	if db.has_rules("scenery"):
+		Scenery.flag_map(map, SceneryRules.from_dict(db.rules("scenery")))
+	return map
+
+
 static func _map_of(db: DataDB, map_id: String, cache: Dictionary) -> MapDef:
 	if not cache.has("map|" + map_id):
-		cache["map|" + map_id] = MapDef.from_dict(map_id, db.map(map_id), SimRules.from_dicts(db.rules("sim"), db.rules("armour")))
+		cache["map|" + map_id] = _new_map(db, map_id)
 	return cache["map|" + map_id]
 
 
@@ -760,8 +769,7 @@ static func _table_rows(lines: PackedStringArray, members: Array) -> void:
 ## obstacle), the water and the map edge. `{ok, points: PackedVector2Array (string-pulled), note}`. An end point inside the blocked area moves to the nearest free cell within
 ## 8 m (the note says so).
 static func plan(db: DataDB, map_id: String, a: Vector2, b: Vector2, clearance_m: float, cell_m: float = 1.0, cache: Dictionary = {}) -> Dictionary:
-	var rules := SimRules.from_dicts(db.rules("sim"), db.rules("armour"))
-	var map := MapDef.from_dict(map_id, db.map(map_id), rules)
+	var map := _new_map(db, map_id)
 	var lo := map.bounds_min
 	var w := int(ceil((map.bounds_max.x - lo.x) / cell_m))
 	var h := int(ceil((map.bounds_max.y - lo.y) / cell_m))

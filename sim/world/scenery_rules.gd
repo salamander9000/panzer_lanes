@@ -55,6 +55,6 @@ func tank_contact_of(kind: StringName) -> bool:
 	return bool(_tank_contact.get(kind, false))
 
 
-## The [CrushClass] [param id] (null for "" or an id the file does not define).
+## The [CrushClass] named [param id] in `crush.classes`; null for `&""` (an obstacle without a crush class) and for an id the file does not define.
 func crush_class_of(id: StringName) -> CrushClass:
-	return crush_classes.get(id)
+	return crush_classes.get(id) as CrushClass

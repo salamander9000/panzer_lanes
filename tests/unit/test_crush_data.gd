@@ -82,6 +82,12 @@ func test_the_live_crush_rules_are_the_contract_numbers() -> void:
 	for id: StringName in expect:
 		var c := rules.crush_class_of(id)
 		assert_eq([c.min_weight_t, c.break_momentum, c.chip_momentum, c.keep_min, c.keep_max], expect[id], String(id))
+	for id: StringName in [&"tree_large", &"wall_low", &"wall_brick", &"wall_reinforced"]:
+		var cmf := rules.crush_class_of(id).chip_max_frac
+		assert_true(cmf > 0.0 and cmf <= 1.0, String(id))
+	assert_eq(rules.crush_class_of(&"tree_large").chip_max_frac, 0.5, "trees: a near-break ram takes about half")
+	assert_eq(rules.crush_class_of(&"wall_brick").chip_max_frac, 0.6)
+	assert_eq(rules.crush_class_of(&"fence").chip_max_frac, 0.0, "a yield class has none")
 	assert_true((_live.rules("scenery")["estimated"] as Array).has("crush"))
 
 
@@ -92,7 +98,9 @@ func test_keep_lerps_over_one_to_two_times_the_break_momentum_and_the_crush_keep
 	assert_almost_eq(c.keep_for(360.0, 0.0), 0.85, 1e-9, "twice: keep_max")
 	assert_almost_eq(c.keep_for(900.0, 0.0), 0.85, 1e-9, "more: still keep_max")
 	assert_almost_eq(c.keep_for(180.0, 0.5), 1.0 - 0.65 * 0.5, 1e-9, "crush_keep 0.5 halves the loss")
-	assert_almost_eq(c.chip_frac(90.0), 0.5, 1e-9)
+	assert_almost_eq(c.chip_frac(60.0), 0.0, 1e-9, "at the chip momentum: nothing")
+	assert_almost_eq(c.chip_frac(120.0), 0.25, 1e-9, "midway: half of chip_max_frac (0.5)")
+	assert_almost_eq(c.chip_frac(179.99), 0.5, 1e-3, "just under the break momentum: chip_max_frac")
 	var yield_class := SceneryRules.from_dict(_live.rules("scenery")).crush_class_of(&"tree_small")
 	assert_almost_eq(yield_class.keep_for(0.0, 0.0), 0.92, 1e-9, "a yield class: the fixed keep")
 	assert_almost_eq(yield_class.keep_for(500.0, 0.5), 1.0 - 0.08 * 0.5, 1e-9)

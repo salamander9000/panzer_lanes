@@ -267,6 +267,9 @@ func command_for_tick(m: Match) -> TankCommand:
 func _bind_def(me: TankState) -> void:
 	_bound_def = me.def
 	_driver.set_def(me.def)
+	_nav.set_def(me.def)   # (what the new def breaks at cruise decides which lone trees and walls are steering obstacles)
+	_cover_cache_tick = -1000
+	_unblock_cache = {}
 	_self_ghost = TankState.spawn(me.id, me.team, me.def, me.pos, me.heading)
 	_spot_ghost = TankState.spawn(me.id, me.team, me.def, me.pos, me.heading)
 	_arc_class = profile.arc_class_of(me.def.gun)

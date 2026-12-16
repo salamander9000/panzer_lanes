@@ -331,8 +331,7 @@ static func unit_viewers(state: MatchState, team: int) -> Array[UnitState]:
 
 
 ## True when the unit / structure [param v] sees the ground point [param point] (range from its centre, clear line).
-## [param high] is not used any more (the sight polygons come from the map's spatial index); kept so old callers compile.
-static func unit_sees_point(state: MatchState, v: UnitState, point: Vector2, _high: Array[ConvexPoly] = []) -> bool:
+static func unit_sees_point(state: MatchState, v: UnitState, point: Vector2) -> bool:
 	if v.pos.distance_to(point) > v.def.sight_m:
 		return false
 	return not _blocked_skip(state, v.pos, point, v.own_poly, null)

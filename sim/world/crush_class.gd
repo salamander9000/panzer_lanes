@@ -10,6 +10,8 @@ var min_weight_t: float = 0.0
 var break_momentum: float = 0.0
 ## Momentum below which a ram does nothing; from here to [member break_momentum] it takes hit points ([method chip_frac]).
 var chip_momentum: float = 0.0
+## The share of the obstacle's hit points one ram just under [member break_momentum] takes (`chip_max_frac`); a ram at [member chip_momentum] takes nothing, in between it grows linearly.
+var chip_max_frac: float = 0.0
 ## The speed factor of a hull that breaks the obstacle: [member keep_min] at `break_momentum`, [member keep_max] at twice that. For a yield class the fixed [member keep].
 var keep_min: float = 1.0
 var keep_max: float = 1.0
@@ -24,6 +26,7 @@ static func from_dict(class_id: StringName, d: Dictionary) -> CrushClass:
 	c.break_momentum = float(d["break_momentum"])
 	if c.break_momentum > 0.0:
 		c.chip_momentum = float(d["chip_momentum"])
+		c.chip_max_frac = float(d["chip_max_frac"])
 		c.keep_min = float(d["keep_min"])
 		c.keep_max = float(d["keep_max"])
 		c.keep = c.keep_min
@@ -49,6 +52,9 @@ func keep_for(momentum: float, crush_keep: float) -> float:
 	return 1.0 - (1.0 - k) * (1.0 - crush_keep)
 
 
-## The share of the obstacle's hit points a ram with [param momentum] takes (chip_momentum <= momentum < break_momentum): `momentum / break_momentum`.
+## The share of the obstacle's full hit points a ram with [param momentum] takes (chip_momentum <= momentum < break_momentum): `chip_max_frac x (M - chip) / (break - chip)`, so a ram at the chip
+## momentum scratches nothing, one just under the break momentum takes `chip_max_frac` (about half: two good rams break it) and a slow bump costs little.
 func chip_frac(momentum: float) -> float:
-	return momentum / break_momentum if break_momentum > 0.0 else 0.0
+	if break_momentum <= chip_momentum:
+		return 0.0
+	return chip_max_frac * clampf((momentum - chip_momentum) / (break_momentum - chip_momentum), 0.0, 1.0)

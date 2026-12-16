@@ -5090,7 +5090,7 @@ const _SCENERY_RULES_SCHEMA: Dictionary = {
 }
 ## Keys of a crush class of `rules/scenery.json`: a class that yields to any hull (`break_momentum` 0) has `keep`, one that needs momentum has `chip_momentum`,
 ## `keep_min` and `keep_max`.
-const _CRUSH_CLASS_KEYS: Array[String] = ["min_weight_t", "break_momentum", "keep", "chip_momentum", "keep_min", "keep_max"]
+const _CRUSH_CLASS_KEYS: Array[String] = ["min_weight_t", "break_momentum", "keep", "chip_momentum", "chip_max_frac", "keep_min", "keep_max"]
 ## Breakable kind -> the name rule of the crush classes it may use (`breakable.crush`): the class is `fence`, or starts with `tree_` / `wall_`. A house has none.
 const _CRUSH_CLASS_PREFIX: Dictionary = {"tree": "tree_", "wall": "wall_", "fence": "fence"}
 const _BREAKABLE_KEYS: Array[String] = ["kind", "remnant", "crush", "canopy_m", "prop", "scale", "yaw_deg", "group", "hp_mult"]
@@ -5241,19 +5241,21 @@ func _check_crush_classes(classes: Dictionary, rel: String) -> void:
 			_err(rel, path, "expected an object, got %s" % _describe(c))
 			continue
 		_check_known_keys(c, _CRUSH_CLASS_KEYS, rel, path)
-		_check_obj(c, {"min_weight_t": "nonneg", "break_momentum": "nonneg", "keep?": "float", "chip_momentum?": "nonneg", "keep_min?": "float", "keep_max?": "float"}, rel, path)
+		_check_obj(c, {"min_weight_t": "nonneg", "break_momentum": "nonneg", "keep?": "float", "chip_momentum?": "nonneg", "chip_max_frac?": "float", "keep_min?": "float", "keep_max?": "float"}, rel, path)
 		if not _is_num(c.get("break_momentum")):
 			continue
 		if float(c["break_momentum"]) == 0.0:
 			if not _is_num(c.get("keep")):
 				_err(rel, path + ".keep", "a class that yields to any hull (break_momentum 0) needs keep (the fixed speed factor, 0 < keep <= 1)")
-			for key in ["chip_momentum", "keep_min", "keep_max"]:
+			for key in ["chip_momentum", "chip_max_frac", "keep_min", "keep_max"]:
 				if c.has(key):
 					_err(rel, "%s.%s" % [path, key], "a class that yields to any hull (break_momentum 0) has only keep")
 		else:
-			for key in ["chip_momentum", "keep_min", "keep_max"]:
+			for key in ["chip_momentum", "chip_max_frac", "keep_min", "keep_max"]:
 				if not c.has(key):
-					_err(rel, "%s.%s" % [path, key], "missing required key (a class that needs momentum has chip_momentum, keep_min and keep_max)")
+					_err(rel, "%s.%s" % [path, key], "missing required key (a class that needs momentum has chip_momentum, chip_max_frac, keep_min and keep_max)")
+			if _is_num(c.get("chip_max_frac")) and (float(c["chip_max_frac"]) <= 0.0 or float(c["chip_max_frac"]) > 1.0):
+				_err(rel, path + ".chip_max_frac", "must be in (0, 1] (the share of the hit points one ram just under break_momentum takes), got %s" % str(c["chip_max_frac"]))
 			if c.has("keep"):
 				_err(rel, path + ".keep", "only a class that yields to any hull (break_momentum 0) has keep; this one has keep_min and keep_max")
 			if _is_num(c.get("chip_momentum")) and float(c["chip_momentum"]) >= float(c["break_momentum"]):

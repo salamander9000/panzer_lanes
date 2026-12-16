@@ -56,12 +56,47 @@ func _init(map: MapDef, p: BotProfile, def: TankDef = null, cruise_frac: float =
 	_probe_margin = p.probe_margin_m
 	_check_margin = p.path_check_m
 	_corner_margin = p.path_clearance_m
+	_open_frac = open_frac
+	_cruise_frac = cruise_frac
+	_take_def(def)
+	_build()
+
+
+## The tank the nav plans for changed (a crew pick, a tier-up or hull step, a stat item: [member TankDef.weight_t], the top speed and `crush` decide what it breaks at cruise):
+## the passable / solid decision of every entry is made again. Does nothing when those numbers are the same; otherwise the entry lists are rebuilt from the map's standing
+## obstacles in map order (the same lists a nav made for that def from the start would have; O(obstacles), once per def change). [param cruise_frac] < 0 keeps the one given at construction.
+func set_def(def: TankDef, cruise_frac: float = -1.0) -> void:
+	var before := [_weight_t, _cruise_speed, _crush, _cruise_frac]
+	if cruise_frac >= 0.0:
+		_cruise_frac = cruise_frac
+	_take_def(def)
+	if [_weight_t, _cruise_speed, _crush, _cruise_frac] != before:
+		_build()
+
+
+func _take_def(def: TankDef) -> void:
 	if def != null:
 		_weight_t = def.weight_t
-		_cruise_speed = def.max_fwd_mps * cruise_frac
+		_cruise_speed = def.max_fwd_mps * _cruise_frac
 		_crush = def.crush
-		_cruise_frac = cruise_frac
-	_open_frac = open_frac
+
+
+## (Re)builds every entry list from the map's current state (standing obstacles, water, the forest outlines).
+func _build() -> void:
+	var map := _map
+	_probe = []
+	_probe_bounds = PackedFloat64Array()
+	_check = []
+	_check_bounds = PackedFloat64Array()
+	_corner = []
+	_src = []
+	_group_pieces = {}
+	_group_alive = {}
+	_group_total = {}
+	_forest_p = Vector2.INF
+	_forest_id = ""
+	_version = map.version
+	_trees_seen = map.tree_break_log.size()
 	var outlined: Dictionary = {}
 	for g: Dictionary in map.tree_groups:
 		outlined[g["id"]] = true

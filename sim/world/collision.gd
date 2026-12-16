@@ -293,8 +293,8 @@ static func _near_obstacles(map: MapDef, hull: ConvexPoly) -> Array[ObstacleDef]
 
 
 ## Tank [param t] against the obstacles of its near list (`near_store[t.id]`, made at [param base], in map order); true when it was pushed. A tree or fence that yields to any hull
-## breaks at the end of the phase and does not push or slow the tank; an obstacle with a crush class is tested by [method Scenery.resolve_ram] at the first tick of the contact (the
-## hull drives through it or is stopped as by any obstacle); everything else pushes and slows. Pushed out of the range of the list: the list is made again and the walk goes on
+## breaks at the end of the phase and does not push or slow the tank; an obstacle with a crush class is tested by [method Scenery.resolve_ram] at the first tick of the contact, **by each hull on its own
+## momentum** whether or not another hull is already breaking it this tick (it breaks if any hull breaks it; a hull that cannot is stopped as by any obstacle); everything else pushes and slows. Pushed out of the range of the list: the list is made again and the walk goes on
 ## after the obstacle that did it (the same obstacles in the same order as a scan of all).
 static func _tank_vs_obstacles(t: TankState, hulls: Array[ConvexPoly], near_store: Array, base: Vector2, state: MatchState, rules: SimRules,
 		previous: Dictionary, now: Dictionary, events: Array[SimEvent]) -> bool:
@@ -308,16 +308,16 @@ static func _tank_vs_obstacles(t: TankState, hulls: Array[ConvexPoly], near_stor
 		var p := ob.poly   # the box test of `sat` inline: most pairs are far apart
 		if p.max_pt.x < hull.min_pt.x or hull.max_pt.x < p.min_pt.x or p.max_pt.y < hull.min_pt.y or hull.max_pt.y < p.min_pt.y:
 			continue
-		if ob.pending:
-			continue   # being broken at the end of this phase (noted by a hull this tick): it holds nobody any more
-		if ob.contact_break:   # yields to the hull: it breaks (at the end of the phase) and does not push or slow the tank (a class gives a keep)
+		if ob.contact_break:   # yields to the hull: it breaks (at the end of the phase) and does not push or slow the tank (a class gives each hull its keep, once)
 			var r := sat(hull, p)
 			if r["hit"]:
 				Scenery.note_contact(state, ob, t, r["normal"])
 			continue
 		if ob.crush_rule != null:
+			if Scenery.passes_through(state, ob, t.id):
+				continue   # this hull breaks it this tick: it drives on
 			var key := "o:%d:%s" % [t.id, ob.id]
-			if not previous.has(key) and not now.has(key):   # the first tick of a contact: momentum decides
+			if not previous.has(key) and not now.has(key):   # the first tick of a contact: this hull's own momentum decides, whatever another hull did to the obstacle this tick
 				var r := sat(hull, p)
 				if not r["hit"]:
 					continue

@@ -90,10 +90,10 @@ static func base_scenery() -> Dictionary:
 			"classes": {
 				"fence": {"min_weight_t": 0, "break_momentum": 0, "keep": 0.97},
 				"tree_small": {"min_weight_t": 0, "break_momentum": 0, "keep": 0.92},
-				"tree_large": {"min_weight_t": 20, "break_momentum": 180, "chip_momentum": 60, "keep_min": 0.35, "keep_max": 0.85},
-				"wall_low": {"min_weight_t": 20, "break_momentum": 220, "chip_momentum": 80, "keep_min": 0.30, "keep_max": 0.70},
-				"wall_brick": {"min_weight_t": 20, "break_momentum": 380, "chip_momentum": 120, "keep_min": 0.25, "keep_max": 0.65},
-				"wall_reinforced": {"min_weight_t": 38, "break_momentum": 400, "chip_momentum": 180, "keep_min": 0.20, "keep_max": 0.55},
+				"tree_large": {"min_weight_t": 20, "break_momentum": 180, "chip_momentum": 60, "chip_max_frac": 0.5, "keep_min": 0.35, "keep_max": 0.85},
+				"wall_low": {"min_weight_t": 20, "break_momentum": 220, "chip_momentum": 80, "chip_max_frac": 0.6, "keep_min": 0.30, "keep_max": 0.70},
+				"wall_brick": {"min_weight_t": 20, "break_momentum": 380, "chip_momentum": 120, "chip_max_frac": 0.6, "keep_min": 0.25, "keep_max": 0.65},
+				"wall_reinforced": {"min_weight_t": 38, "break_momentum": 400, "chip_momentum": 180, "chip_max_frac": 0.6, "keep_min": 0.20, "keep_max": 0.55},
 			},
 		},
 	}

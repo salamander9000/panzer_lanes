@@ -596,6 +596,15 @@ func test_the_crush_classes_of_the_rules_are_checked() -> void:
 	(r["crush"]["classes"]["wall_low"] as Dictionary).erase("keep_max")
 	_expect(_load([], r), "wall_low.keep_max: missing required key")
 	r = _valid_rules()
+	(r["crush"]["classes"]["wall_low"] as Dictionary).erase("chip_max_frac")
+	_expect(_load([], r), "wall_low.chip_max_frac: missing required key")
+	r = _valid_rules()
+	r["crush"]["classes"]["wall_low"]["chip_max_frac"] = 1.5
+	_expect(_load([], r), "wall_low.chip_max_frac: must be in (0, 1]")
+	r = _valid_rules()
+	r["crush"]["classes"]["tree_small"]["chip_max_frac"] = 0.5
+	_expect(_load([], r), "tree_small.chip_max_frac: a class that yields to any hull (break_momentum 0) has only keep")
+	r = _valid_rules()
 	r["crush"]["classes"]["wall_low"]["keep_min"] = 0
 	_expect(_load([], r), "wall_low.keep_min: must be in (0, 1]")
 	r = _valid_rules()

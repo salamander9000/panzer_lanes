@@ -1,7 +1,7 @@
 extends GutTest
 ## Performance guard of the spatial index (ADR 0070 "no hot path scans all trees"): a synthetic `lanes_01` with about 5000 trees in two forest lattices (the size of the real
-## lanes_03 forests) plus a 3v3 bot match for a few hundred ticks, against the same match without the trees. The budget is loose (shared CI machines): the point is that thousands
-## of trees cost a small multiple, not the 50x of a scan of every tree per tank per tick.
+## lanes_03 forests) plus a 3v3 bot match for a few hundred ticks, against the same match without the trees. What is asserted is structural (the counter `MapDef.cache_builds`: no
+## cache of all the obstacles is built per tick; a hull-sized window returns a handful of trees); the run times are only printed, so a loaded machine cannot fail the test.
 
 const TICKS := 400
 ## How many obstacles a hull-sized window of the forest may return (a lattice of 4 m: a handful of trunks).
@@ -41,24 +41,27 @@ func _run(db: DataDB) -> Dictionary:
 	var bots: Array[MatchBot] = []
 	for seat in m.state.tanks.size():
 		bots.append(MatchBot.new(db, m, seat, "normal"))
+	var builds0 := m.state.map.cache_builds   # (the index, the id map ... are built on first use: the first tick; what counts is that nothing is built per tick afterwards)
+	m.step({})
+	builds0 = m.state.map.cache_builds
 	var t0 := Time.get_ticks_usec()
 	for n in TICKS:
 		var commands: Dictionary = {}
 		for b in bots:
 			commands[b.seat_id] = b.command_for_tick(m)
 		m.step(commands)
-	return {"ms_per_tick": float(Time.get_ticks_usec() - t0) / 1000.0 / float(TICKS), "match": m}
+	return {"ms_per_tick": float(Time.get_ticks_usec() - t0) / 1000.0 / float(TICKS), "builds": m.state.map.cache_builds - builds0, "match": m}
 
 
-func test_thousands_of_trees_cost_a_small_multiple_of_the_plain_map() -> void:
+func test_thousands_of_trees_build_no_cache_of_all_obstacles_per_tick_in_a_bot_match() -> void:
 	var plain := _run(_db(false))
 	var forest := _run(_db(true))
 	var m: Match = forest["match"]
 	assert_gt(m.state.map.obstacles.size(), 5000, "the synthetic map has thousands of trees")
 	gut.p("perf: plain lanes_01 %.2f ms/tick, with %d trees %.2f ms/tick (3v3 bots, %d ticks)" % [float(plain["ms_per_tick"]), m.state.map.obstacles.size() - 40,
 			float(forest["ms_per_tick"]), TICKS])
-	assert_lt(float(forest["ms_per_tick"]), maxf(float(plain["ms_per_tick"]) * 5.0, 8.0), "no scan of the trees per tick")
-	assert_lt(float(forest["ms_per_tick"]), 25.0, "absolute guard")
+	assert_eq(int(forest["builds"]), 0, "no cache of all the obstacles is built per tick, with thousands of trees or without")   # (times are only printed: a loaded machine must not fail this)
+	assert_eq(int(plain["builds"]), 0)
 
 
 func test_a_hull_or_a_sight_line_sees_a_few_trees_out_of_thousands() -> void:
@@ -106,7 +109,6 @@ func test_driving_a_heavy_tank_through_a_forest_breaks_trees_without_slowing_the
 	var ms := float(Time.get_ticks_usec() - t0) / 1000.0 / 600.0
 	gut.p("perf: a Tiger through a 2400 tree lattice (3 m spacing): %d trees broken, %.1f m driven in 20 s, %.2f ms/tick" % [breaks, m.state.tanks[0].pos.y - 30.0, ms])
 	assert_gt(breaks, 20, "it flattens its way through")
-	assert_lt(ms, 10.0)
 	assert_eq(m.state.map.version, 0, "no cache invalidation per tree")
 
 
@@ -167,7 +169,6 @@ func test_crushing_fifty_trees_in_a_bot_match_builds_no_cache_of_all_obstacles()
 	assert_eq(int(r["builds_during"]), 0, "and not one list of all the obstacles was built for it")
 	assert_eq(int(r["polys_before"]) - int(r["polys_after"]), int(r["breaks"]), "yet Vision.high_polys follows every break")
 	assert_eq((r["match"] as Match).state.map.version, 0)
-	assert_lt(float(r["ms_per_tick"]), 25.0)
 
 
 func test_crushing_fifty_trees_on_the_converted_lanes_03_builds_no_cache_of_all_obstacles() -> void:

@@ -197,12 +197,19 @@ func break_obstacle(ob: ObstacleDef) -> Array[ObstacleDef]:
 	if at < 0:
 		return out
 	var synced := _index != null and _index_n == obstacles.size() and _index_v == version
+	var ids_synced := _id_map_n == obstacles.size() and _id_map_v == version
 	obstacles.remove_at(at)
 	for r in ob.remnants:
 		obstacles.insert(at + out.size(), r)
 		out.append(r)
 	version += 1
 	break_log.append({"removed": ob, "added": out})
+	if ids_synced:   # the id map follows in place (no walk over every obstacle for a wall or a house)
+		_id_map.erase(ob.id)
+		for r in out:
+			_id_map[r.id] = r
+		_id_map_n = obstacles.size()
+		_id_map_v = version
 	if synced:   # the index follows in place: the remnants take the keys right after their house's
 		var key := _index.order_of(ob)
 		_index.remove(ob)

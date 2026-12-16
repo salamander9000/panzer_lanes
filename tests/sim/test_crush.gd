@@ -149,8 +149,8 @@ func test_a_medium_tank_breaks_a_large_tree_fast_and_only_chips_it_slow() -> voi
 	var dmg := _of(events, &"scenery_damaged")
 	assert_eq(dmg.size(), 1)
 	assert_eq(dmg[0].data["cause"], "ram")
-	assert_almost_eq(float(dmg[0].data["hp_frac"]), 1.0 - 150.0 / 180.0, 0.01)
-	assert_almost_eq(float(slow.state.scenery_hp[TREE]), 1.0 - 150.0 / 180.0, 0.01, "shared hit points: the rest of the tree's 1 hp")
+	assert_almost_eq(float(dmg[0].data["hp_frac"]), 1.0 - 0.5 * (150.0 - 60.0) / (180.0 - 60.0), 0.01)
+	assert_almost_eq(float(slow.state.scenery_hp[TREE]), 0.625, 0.01, "shared hit points: chip_max_frac x (M - chip) / (break - chip) = 0.5 x 90 / 120 of the tree's 1 hp")
 	assert_gt(slow.state.tanks[0].pos.y, 2.5, "stopped in front")
 	assert_false(slow.state.tanks[0].def.weight_t < 20.0)
 
@@ -175,10 +175,14 @@ func test_momentum_exactly_at_the_break_and_chip_thresholds() -> void:
 	events = _ram(below, Vector2(0, 20), 3.9)   # 175.5: chip
 	assert_eq(_of(events, &"scenery_broken").size(), 0)
 	assert_eq(_of(events, &"scenery_damaged").size(), 1)
-	var at_chip := _match([_tree(TREE, Vector2(0, 0))], 30.0)   # 30 x 2.0 = 60.0: chips (1/3 of the hit point)
+	var at_chip := _match([_tree(TREE, Vector2(0, 0))], 30.0)   # 30 x 2.0 = 60.0: exactly the chip momentum: a bump that scratches nothing
 	events = _ram(at_chip, Vector2(0, 20), 2.0)
-	assert_eq(_of(events, &"scenery_damaged").size(), 1, "M == chip_momentum chips")
-	assert_almost_eq(float(at_chip.state.scenery_hp[TREE]), 1.0 - 60.0 / 180.0, 0.01)
+	assert_eq(_of(events, &"scenery_damaged").size(), 0, "M == chip_momentum: no damage yet")
+	assert_eq(at_chip.state.scenery_hp[TREE], 1.0)
+	var just_over := _match([_tree(TREE, Vector2(0, 0))], 30.0)   # 30 x 2.4 = 72: 0.5 x 12 / 120 = 5 % of the hit point
+	events = _ram(just_over, Vector2(0, 20), 2.4)
+	assert_eq(_of(events, &"scenery_damaged").size(), 1)
+	assert_almost_eq(float(just_over.state.scenery_hp[TREE]), 0.95, 0.005, "a slow bump barely scratches")
 
 
 func test_a_heavy_tank_breaks_a_large_tree_easily() -> void:
@@ -194,7 +198,7 @@ func test_brick_walls_need_momentum_a_medium_chips_a_heavy_breaks() -> void:
 	var events := _ram(med, Vector2(0, 20), 10.0)
 	assert_eq(_of(events, &"scenery_broken").size(), 0)
 	assert_eq(_of(events, &"scenery_damaged").size(), 1)
-	assert_almost_eq(float(med.state.scenery_hp[WALL]), 250.0 - 250.0 * 250.0 / 380.0, 0.01, "hp x M / break_momentum")
+	assert_almost_eq(float(med.state.scenery_hp[WALL]), 250.0 - 250.0 * 0.6 * (250.0 - 120.0) / (380.0 - 120.0), 0.01, "hp x chip_max_frac x (M - chip) / (break - chip)")
 	var heavy := _match([_wall(WALL, Vector2(0, 0), "wall_brick")], 45.0)   # 45 x 9 = 405
 	events = _ram(heavy, Vector2(0, 20), 9.0)
 	assert_eq(_of(events, &"scenery_broken").size(), 1)
@@ -238,12 +242,12 @@ func test_a_wall_or_tree_without_a_crush_class_keeps_its_round_2_behaviour() -> 
 # --- accumulation, grinding, houses ---------------------------------------------------------------------------------
 
 func test_repeated_fresh_impacts_accumulate_on_the_shared_hit_points_until_it_breaks() -> void:
-	var m := _match([_wall(WALL, Vector2(0, 0), "wall_low")], 25.0)   # 25 x 6 = 150: chip 250 x 150 / 220 = 170.45 per fresh ram
-	var e1 := _ram(m, Vector2(0, 20), 6.0)
+	var m := _match([_wall(WALL, Vector2(0, 0), "wall_low")], 25.0)   # 25 x 8 = 200 (break 220, chip 80): 250 x 0.6 x 120 / 140 = 128.6 hp per fresh ram: two good rams break it
+	var e1 := _ram(m, Vector2(0, 20), 8.0)
 	assert_eq(_of(e1, &"scenery_damaged").size(), 1)
-	assert_almost_eq(float(m.state.scenery_hp[WALL]), 250.0 - 250.0 * 150.0 / 220.0, 0.01)
-	assert_lt(float(_of(e1, &"scenery_damaged")[0].data["hp_frac"]), 0.4)
-	var e2 := _ram(m, Vector2(0, 20), 6.0)   # a second run-up: a fresh contact
+	assert_almost_eq(float(m.state.scenery_hp[WALL]), 250.0 - 250.0 * 0.6 * 120.0 / 140.0, 0.01)
+	assert_almost_eq(float(_of(e1, &"scenery_damaged")[0].data["hp_frac"]), 1.0 - 0.6 * 120.0 / 140.0, 0.005, "a near-break ram takes about half")
+	var e2 := _ram(m, Vector2(0, 20), 8.0)   # a second run-up: a fresh contact
 	assert_eq(_of(e2, &"scenery_broken").size(), 1, "the second ram finishes it")
 	assert_eq(_of(e2, &"scenery_broken")[0].data["cause"], "ram")
 	assert_false(Scenery.is_standing(m.state, WALL))
@@ -251,22 +255,28 @@ func test_repeated_fresh_impacts_accumulate_on_the_shared_hit_points_until_it_br
 
 func test_a_shell_and_a_ram_share_the_hit_points() -> void:
 	var m := _match([_wall(WALL, Vector2(0, 0), "wall_low")], 25.0)
-	_ram(m, Vector2(0, 20), 6.0)   # leaves 79.55 hp
+	_ram(m, Vector2(0, 20), 8.0)   # leaves 121.4 hp
 	var hp := float(m.state.scenery_hp[WALL])
 	_fire(m, Vector2(0, -30), Vector2(0, 1))   # from the north side: the tank waits south of the wall
+	var first: Array[SimEvent] = []
+	for i in 6:
+		first.append_array(m.step({}))
+	assert_eq(_of(first, &"scenery_damaged").size(), 1, "the 100 damage shell takes the hit points the ram left down to %s" % (hp - 100.0))
+	assert_almost_eq(float(m.state.scenery_hp[WALL]), hp - 100.0, 0.01)
+	_fire(m, Vector2(0, -30), Vector2(0, 1))
 	var events: Array[SimEvent] = []
 	for i in 6:
 		events.append_array(m.step({}))
-	assert_eq(_of(events, &"scenery_broken").size(), 1, "the 100 damage shell finishes what the ram left (%s hp)" % hp)
+	assert_eq(_of(events, &"scenery_broken").size(), 1, "and the next one breaks it")
 	assert_eq(_of(events, &"scenery_broken")[0].data["cause"], "shell")
 
 
 func test_resting_and_grinding_contact_never_damages() -> void:
 	var m := _match([_wall(WALL, Vector2(0, 0), "wall_low")], 25.0)
-	var events := _ram(m, Vector2(0, 20), 6.0)   # the chip (170 hp of 250), then full pressure against the wall for seconds
+	var events := _ram(m, Vector2(0, 20), 6.0)   # the chip (75 hp of 250: 0.6 x 70 / 140), then full pressure against the wall for seconds
 	assert_eq(_of(events, &"scenery_damaged").size(), 1, "one damage event for the whole ram")
 	var hp := float(m.state.scenery_hp[WALL])
-	assert_almost_eq(hp, 250.0 - 250.0 * 150.0 / 220.0, 0.01)
+	assert_almost_eq(hp, 250.0 - 250.0 * 0.6 * (150.0 - 80.0) / (220.0 - 80.0), 0.01)
 	var t := m.state.tanks[0]
 	assert_gt(t.pos.y, 2.5, "still pressing against it")
 	for i in 150:   # more full throttle: pressing, grinding: no fresh contact
@@ -274,6 +284,17 @@ func test_resting_and_grinding_contact_never_damages() -> void:
 		assert_eq(_of(events, &"scenery_damaged").size() + _of(events, &"scenery_broken").size(), 0)
 	assert_eq(float(m.state.scenery_hp[WALL]), hp, "no more damage while it keeps pushing")
 	assert_true(Scenery.is_standing(m.state, WALL))
+
+
+func test_a_slow_bump_barely_scratches_and_a_near_break_ram_takes_about_half() -> void:
+	var sherman := _match([_tree(TREE, Vector2(0, 0))], 30.3)   # the playtester's case: a Sherman at 3.3 m/s = 100 (chip 60, break 180): 0.5 x 40 / 120 = 17 % of the tree
+	_ram(sherman, Vector2(0, 20), 3.3)
+	assert_almost_eq(float(sherman.state.scenery_hp[TREE]), 1.0 - 0.5 * (30.3 * 3.3 - 60.0) / 120.0, 0.005)
+	assert_gt(float(sherman.state.scenery_hp[TREE]), 0.8, "not the 65 % of the old linear rule")
+	var near := _match([_tree(TREE, Vector2(0, 0))], 25.0)   # 25 x 7.19 = 179.75: just under the break momentum
+	_ram(near, Vector2(0, 20), 7.19)
+	assert_almost_eq(float(near.state.scenery_hp[TREE]), 0.5, 0.01, "a near-break ram takes chip_max_frac (half)")
+	assert_true(Scenery.is_standing(near.state, TREE))
 
 
 func test_ramming_never_costs_the_tank_hit_points_and_a_house_is_solid_to_rams() -> void:
@@ -748,3 +769,199 @@ func test_a_hull_grazing_a_trunk_is_pushed_aside_without_losing_speed_but_a_head
 	var head_on := _match([_tree(TREE, Vector2(0, 0))], 15.0)
 	_ram(head_on, Vector2(0, 20), 8.0)
 	assert_gt(head_on.state.tanks[0].pos.y, 2.5, "head on it is stopped as before")
+
+
+# --- several hulls on one obstacle in one tick: order-free ----------------------------------------------------------------
+
+## A match with the 10 m wall `WALL` of [param crush] across the road and two tanks side by side 6 m apart (x -3 and +3, 20 m south of it, heading north, holding [param speed]):
+## seat 0 is [param first], seat 1 [param second]: "light" = `t_med` at 15 t, "medium" = `t_med` at 25 t, "heavy" = `t_heavy` at 45 t, "tiger" = `t_heavy` at 57 t. The run ends [param after_break]
+## ticks after the first `scenery_broken` (the gap it leaves is open to everybody afterwards), or after [param ticks]. Returns `[match, events]`.
+func _two_hulls(first: String, second: String, crush: String = "wall_brick", speed: float = 9.0, ticks: int = 130, after_break: int = 1, speeds: Dictionary = {}) -> Array:
+	var ids := {"light": "t_med", "medium": "t_med", "heavy": "t_heavy", "tiger": "t_heavy"}
+	var o := {"map_mut": func(m: Dictionary) -> void:
+		m["obstacles"].append(_wall(WALL, Vector2(0, 0), crush)),
+		"tank_mut": func(id: String, d: Dictionary) -> void:
+			if id == "t_med":
+				d["mobility"]["weight_t"] = 15.0 if "light" in [first, second] else 25.0
+			if id == "t_heavy":
+				d["mobility"]["weight_t"] = 57.0 if "tiger" in [first, second] else 45.0}
+	_db = SimTestUtil.new_db(o)
+	var setup := MatchSetup.new()
+	setup.map_id = "m_test"
+	setup.start = "a"
+	setup.add_seat(0, ids[first])
+	setup.add_seat(1, ids[second])
+	var m := Match.new(_db, setup, 1)
+	var events: Array[SimEvent] = []
+	var roles := [first, second]
+	var seat_speed: Array[float] = [float(speeds.get(first, speed)), float(speeds.get(second, speed))]   # ([param speeds]: role -> speed, for a pair that must differ)
+	for seat in 2:   # (a slower hull starts nearer, so that both reach the wall on the same tick: its front meets the wall at z = 3.8)
+		SimTestUtil.place(m, seat, Vector2(-3.0 if seat == 0 else 3.0, 3.8 + 16.2 * seat_speed[seat] / maxf(seat_speed[0], seat_speed[1])), 0.0)
+		m.state.tanks[seat].speed = seat_speed[seat]
+	var left := -1
+	for i in ticks:
+		var cmds: Dictionary = {}
+		for seat in 2:
+			cmds[seat] = TankCommand.make(seat_speed[seat] / 10.0, 0.0, m.state.tanks[seat].pos + Vector2(0, -20))
+		var step := m.step(cmds)
+		events.append_array(step)
+		if left < 0 and not _of(step, &"scenery_broken").is_empty():
+			left = after_break
+		if left == 0:
+			break
+		if left > 0:
+			left -= 1
+	return [m, events]
+
+
+func test_a_light_and_a_heavy_hull_ramming_one_wall_together_get_the_same_result_in_either_id_order() -> void:
+	var results: Array = []
+	for order in [["light", "heavy"], ["heavy", "light"]]:
+		var r := _two_hulls(order[0], order[1])   # a 45 t hull at 9 m/s breaks brick (405 >= 380), a 15 t one is under the 20 t minimum
+		var m: Match = r[0]
+		var broken := _of(r[1], &"scenery_broken")
+		assert_eq(broken.size(), 1, "one wall, one event (%s)" % [order])
+		assert_false(Scenery.is_standing(m.state, WALL))
+		var heavy_id: int = order.find("heavy")
+		var light_id := 1 - heavy_id
+		assert_eq(int(broken[0].data["by"]), heavy_id, "the event names the hull that broke it")
+		assert_false(broken[0].data.has("also"), "the light hull took no part in the break")
+		var bumped: Array[int] = []
+		for e in _of(r[1], &"collision"):
+			if e.data["obstacle"] == WALL:
+				bumped.append(int(e.data["a"]))
+		assert_eq(bumped, [light_id], "only the light one was solid against the wall, whatever the other did (%s)" % [order])
+		assert_almost_eq(m.state.tanks[heavy_id].speed, 9.0 * float(broken[0].data["speed_keep"]), 0.5, "the heavy one drives on with its own keep")
+		results.append({"heavy_y": m.state.tanks[heavy_id].pos.y, "heavy_v": m.state.tanks[heavy_id].speed, "light_y": m.state.tanks[light_id].pos.y,
+				"light_v": m.state.tanks[light_id].speed, "keep": float(broken[0].data["speed_keep"]), "impact": float(broken[0].data["impact_mps"])})
+	for key: String in results[0]:
+		assert_almost_eq(float(results[0][key]), float(results[1][key]), 1.0e-6, "same %s in both id orders" % key)
+
+
+func test_two_breakers_each_take_their_own_keep_and_the_highest_momentum_is_named() -> void:
+	var results: Array = []
+	for order in [["medium", "tiger"], ["tiger", "medium"]]:
+		var r := _two_hulls(order[0], order[1], "wall_low", 9.0)   # 25 t x 9 = 225 and 57 t x 9 = 513: both break wall_low (220)
+		var m: Match = r[0]
+		var broken := _of(r[1], &"scenery_broken")
+		assert_eq(broken.size(), 1)
+		var tiger_id: int = order.find("tiger")
+		var med_id := 1 - tiger_id
+		assert_eq(int(broken[0].data["by"]), tiger_id, "the highest momentum is named")
+		var also: Array = broken[0].data["also"]
+		assert_eq(also.size(), 1)
+		assert_eq(int(also[0]["by"]), med_id, "the other breaker is listed")
+		assert_gt(float(broken[0].data["speed_keep"]), float(also[0]["speed_keep"]), "each took its own keep: the harder ram lost less")
+		assert_almost_eq(float(also[0]["speed_keep"]), 0.30 + 0.40 * (225.0 - 220.0) / 220.0, 0.01)
+		assert_eq(_of(r[1], &"collision").size(), 0, "neither was stopped: both drove through")
+		results.append([float(broken[0].data["speed_keep"]), float(also[0]["speed_keep"]), m.state.tanks[tiger_id].pos.y, m.state.tanks[med_id].pos.y])
+	for i in 4:
+		assert_almost_eq(float(results[0][i]), float(results[1][i]), 1.0e-6, "same result in both id orders (%d)" % i)
+
+
+func test_equal_momentum_is_named_by_the_lowest_tank_id() -> void:
+	var r := _two_hulls("heavy", "heavy", "wall_brick", 9.0)   # 45 t x 9 = 405 each: a tie
+	var broken := _of(r[1], &"scenery_broken")
+	assert_eq(broken.size(), 1)
+	assert_eq(int(broken[0].data["by"]), 0)
+	assert_eq(int(broken[0].data["also"][0]["by"]), 1)
+
+
+func test_two_hulls_chipping_one_wall_in_one_tick_add_their_damage_in_either_order() -> void:
+	var hps: Array = []
+	for order in [["medium", "medium"], ["medium", "medium"]]:
+		var r := _two_hulls(order[0], order[1], "wall_low", 4.0, 160, 5)   # 25 x 4 = 100 each: a chip (80 .. 220) of 250 x 0.6 x 20 / 140 = 21.4 hp
+		var m: Match = r[0]
+		assert_eq(_of(r[1], &"scenery_broken").size(), 0)
+		assert_eq(_of(r[1], &"scenery_damaged").size(), 2, "each hull's chip is an event")
+		hps.append(float(m.state.scenery_hp[WALL]))
+	assert_almost_eq(hps[0], 250.0 - 2.0 * 250.0 * 0.6 * 20.0 / 140.0, 0.01)
+	assert_almost_eq(hps[0], hps[1], 1.0e-6)
+
+
+func test_chips_that_together_use_up_the_hit_points_break_it_and_name_the_hardest_ram_in_either_order() -> void:
+	for order in [["medium", "heavy"], ["heavy", "medium"]]:
+		# wall_low (chip 80, break 220, 0.6): a 25 t hull at 8.7 m/s = 217.5 takes 250 x 0.6 x 137.5 / 140 = 147 hp, a 45 t one at 4.8 = 216 takes 146: 293 of 250
+		var r := _two_hulls(order[0], order[1], "wall_low", 8.7, 200, 3, {"medium": 8.7, "heavy": 4.8})
+		var broken := _of(r[1], &"scenery_broken")
+		assert_eq(broken.size(), 1, str(order))
+		var med_id: int = order.find("medium")
+		assert_eq(int(broken[0].data["by"]), med_id, "the harder ram (217.5 against 216) is named whoever took the last hit point: %s" % [order])
+		assert_eq(int(broken[0].data["also"][0]["by"]), 1 - med_id)
+		assert_eq(broken[0].data["cause"], "ram")
+
+
+func test_two_hulls_on_a_yielding_fence_each_take_the_keep_once_and_both_are_listed() -> void:
+	for order in [["light", "heavy"], ["heavy", "light"]]:
+		var o := {"map_mut": func(m: Dictionary) -> void:
+			var f := SimTestUtil.box("fence_c", "low", Vector2(0, 0), 10.0, 0.4, 0.0, 1.2)
+			f["look"] = "fence"
+			f["breakable"] = {"kind": "fence", "crush": "fence"}
+			m["obstacles"].append(f), "tank_mut": func(id: String, d: Dictionary) -> void:
+				d["mobility"]["weight_t"] = 15.0 if id == "t_med" else 45.0}
+		_db = SimTestUtil.new_db(o)
+		var setup := MatchSetup.new()
+		setup.map_id = "m_test"
+		setup.start = "a"
+		setup.add_seat(0, "t_med" if order[0] == "light" else "t_heavy")
+		setup.add_seat(1, "t_med" if order[1] == "light" else "t_heavy")
+		var m := Match.new(_db, setup, 1)
+		var events: Array[SimEvent] = []
+		for seat in 2:
+			SimTestUtil.place(m, seat, Vector2(-3.0 if seat == 0 else 3.0, 20.0), 0.0)
+			m.state.tanks[seat].speed = 8.0
+		for i in 120:
+			events.append_array(m.step({0: TankCommand.make(0.8, 0.0, Vector2(0, -20)), 1: TankCommand.make(0.8, 0.0, Vector2(0, -20))}))
+		var broken := _of(events, &"scenery_broken")
+		assert_eq(broken.size(), 1)
+		assert_eq(int(broken[0].data["by"]), order.find("heavy"), "the heavier hull (more momentum at the same speed) is named: %s" % [order])
+		assert_eq((broken[0].data["also"] as Array).size(), 1)
+		assert_almost_eq(float(broken[0].data["speed_keep"]), 0.97, 1e-9, "keep once, not once per relaxation pass")
+		assert_almost_eq(float(broken[0].data["also"][0]["speed_keep"]), 0.97, 1e-9)
+		assert_gt(m.state.tanks[0].speed, 7.0)
+
+
+## A fresh def of `t_med` (as a hull step, a tier-up or an item gives one) with the weight and crush stat set.
+func _def_with(weight: float, crush: float = 0.0) -> TankDef:
+	var d := TankDef.compose(_db, "t_med", {}, SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")))
+	d.weight_t = weight
+	d.crush = crush
+	return d
+
+
+func test_a_nav_follows_a_def_change_of_its_own_tank() -> void:
+	var m := _match([_tree(TREE, Vector2(0, 0)), _wall(WALL, Vector2(-30, 0), "wall_low")], 15.0)
+	var nav := _nav_for(m, 15.0)
+	assert_false(nav.point_free(Vector2(0, 0)), "a 15 t tank: a large tree is solid")
+	assert_false(nav.point_free(Vector2(-30, 0)))
+	assert_eq(nav._src.size(), 2)
+	nav.set_def(_def_with(57.0))   # what a hull step / tier-up gives
+	assert_true(nav.point_free(Vector2(0, 0)), "57 t: it breaks the tree at cruise, so no steering obstacle any more")
+	assert_true(nav.point_free(Vector2(-30, 0)), "and the low wall")
+	assert_eq(nav._src.size(), 0)
+	nav.set_def(_def_with(25.0, 0.5))   # a dozer blade on a 25 t tank: 25 x 6 x 1.5 = 225 breaks both (180, 220)
+	assert_true(nav.point_free(Vector2(0, 0)))
+	assert_true(nav.point_free(Vector2(-30, 0)))
+	nav.set_def(_def_with(25.0))   # the blade is gone: 25 x 6 = 150 breaks neither
+	assert_false(nav.point_free(Vector2(0, 0)))
+	assert_false(nav.point_free(Vector2(-30, 0)))
+	var fresh := _nav_for(m, 25.0)
+	assert_eq(nav._src.size(), fresh._src.size(), "the same entries as a nav made for that def from the start")
+	var before := nav._src.duplicate()
+	nav.set_def(_def_with(25.0))
+	assert_eq(nav._src, before, "the same numbers again: nothing is rebuilt")
+	m.state.map.break_tree(m.state.map.obstacle_by_id(TREE))   # the rebuild respects what broke meanwhile
+	nav.set_def(_def_with(15.0))
+	assert_true(nav.point_free(Vector2(0, 0)))
+	assert_false(nav.point_free(Vector2(-30, 0)))
+
+
+func test_the_duel_bot_rebuilds_its_nav_when_its_tank_gets_a_new_def() -> void:
+	var m := _match([_tree(TREE, Vector2(0, 0))], 15.0)
+	var bot := DuelBot.new(_db, m, 0, "normal")
+	assert_eq(bot.errors.size(), 0)
+	assert_false(bot._nav.point_free(Vector2(0, 0)))
+	var tank := m.state.tanks[0]
+	tank.def = _def_with(57.0)
+	bot.command_for_tick(m)
+	assert_true(bot._nav.point_free(Vector2(0, 0)), "the new def (a hull step, a pick, an item) re-decides what the bot steers round")
