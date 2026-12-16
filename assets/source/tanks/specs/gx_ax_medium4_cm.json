@@ -1,0 +1,2839 @@
+{
+	"_doc": "Late medium casemate (garage T4 medium casemate). Garage-only model (modular garage, ADR 0065 / 0067), designed by the game: a stylised, period-inspired design, not a replica of a real vehicle. No data/tanks file: data_proposal.tank of the variants spec is the stand-in shape the CHECK lines use. Hull, running gear and lower hull = gx_ax_medium4 (the engine-deck items and deck tools under the superstructure removed, exhausts moved to the rear plate); Turret = a fixed, low, wide superstructure over the rear two thirds of the hull (front plate 50 deg with chamfered cheeks, 25 deg sides, rangefinder bar on the roof, engine louvres at the roof rear) with a cast ball gun mount; Gun = the late medium gun's long casemate version.",
+	"id": "gx_ax_medium4_cm",
+	"data": "data/tanks/garage/gx_ax_medium4_cm.json",
+	"data_proposal": "assets/source/tanks/specs/gx_ax_medium4_cm_variants.json",
+	"palette": "assets/source/tanks/palette.json",
+	"shading": "soft",
+	"blueprint": {
+		"ring_y": 0.1,
+		"ring_z": 1.9,
+		"gun_axis_z": 2.24,
+		"muzzle_y": 5.83,
+		"_note": "casemate (designed): ring = the hull's turret ring point (the superstructure's origin, flush on the roof); gun axis and trunnion = the ball mount centre; muzzle = the casemate gun's tip"
+	},
+	"ring_x": 0.0,
+	"gun_dx": 0.0,
+	"trunnion_y": 0.16,
+	"camo_scale": 1.3,
+	"_doc_camo": "round 3 (axis_camo_fix.md): camo projection folded into the palette slot instead of clamped, coordinates x1.3 before the fold (build_gx_t4_axis_medium.py), so the patches on the long, large T4 plates read like panther / tiger1",
+	"paint": {
+		"base": "dunkelgelb",
+		"camo": "ger_late_patches",
+		"weathering": {
+			"_doc": "dust / mud mask: palette defaults with the mud heights of the panther spec (same 1.90 m roof class); running gear 0.6 so the dark rims keep their contrast (tier-3 lesson)",
+			"mud_z": [
+				0.5,
+				0.9
+			],
+			"mud_high": [
+				0.45,
+				0.9,
+				1.45
+			],
+			"nodes": {
+				"Turret": 0.6,
+				"Gun": 0.5,
+				"WheelsL": 0.6,
+				"WheelsR": 0.6,
+				"default": 1.0
+			}
+		},
+		"markings": {
+			"crosses": [
+				{
+					"c": [
+						1.9075,
+						-0.79,
+						1.03
+					],
+					"u": [
+						0,
+						1,
+						0
+					],
+					"up": [
+						0,
+						0,
+						1
+					],
+					"size": 0.32,
+					"_doc": "skirts as gx_ax_medium4"
+				},
+				{
+					"c": [
+						-1.9075,
+						-0.79,
+						1.03
+					],
+					"u": [
+						0,
+						-1,
+						0
+					],
+					"up": [
+						0,
+						0,
+						1
+					],
+					"size": 0.32
+				}
+			],
+			"numbers": [
+				{
+					"c": [
+						1.2216,
+						-0.85,
+						2.2
+					],
+					"u": [
+						0,
+						1,
+						0
+					],
+					"up": [
+						-0.423,
+						0,
+						0.906
+					],
+					"text": "444",
+					"fill": "black",
+					"outline": "white",
+					"height": 0.2,
+					"node": "Turret"
+				},
+				{
+					"c": [
+						-1.2216,
+						-0.85,
+						2.2
+					],
+					"u": [
+						0,
+						-1,
+						0
+					],
+					"up": [
+						0.423,
+						0,
+						0.906
+					],
+					"text": "444",
+					"fill": "black",
+					"outline": "white",
+					"height": 0.2,
+					"node": "Turret"
+				}
+			]
+		}
+	},
+	"turret_camo_shift": 0.0,
+	"node_camo": {
+		"Gun": null,
+		"WheelsL": null,
+		"WheelsR": null
+	},
+	"vertex_shade": [
+		{
+			"_doc": "gun plain dunkelgelb shaded dark: a value step over the light deck at heading 150 (rule 3, panther recipe)",
+			"node": "Gun",
+			"z0": -9,
+			"z1": 9,
+			"k0": 0.48,
+			"k1": 0.48
+		},
+		{
+			"_doc": "hull roof / deck darker than the turret roof",
+			"node": "Hull",
+			"z0": 1.7,
+			"z1": 1.88,
+			"k0": 1.0,
+			"k1": 0.8
+		},
+		{
+			"_doc": "soot round the rear exhausts",
+			"node": "Hull",
+			"center": [
+				0.0,
+				-3.55,
+				1.95
+			],
+			"z0": 0.6,
+			"z1": 1.4,
+			"k0": 0.74,
+			"k1": 1.0
+		}
+	],
+	"hull": [
+		{
+			"name": "superstructure",
+			"_doc": "DESIGNED. Hull body between the tracks (x +-0.98): belly h 0.50, lower nose plate leaning out up to the nose edge y 3.66 h 0.98, one long flat glacis (about 62 deg from vertical, 1.7 m long: flatter and longer than the T3 medium's 55 deg) up to the roof at y 1.95, flat roof h 1.90 to the rear edge y -3.62, rear plate leaning out at the top, lower rear plate to the belly",
+			"type": "prism_x",
+			"x": [
+				-0.98,
+				0.98
+			],
+			"bevel": 0.016,
+			"profile_yz": [
+				[
+					2.85,
+					0.5
+				],
+				[
+					3.66,
+					0.98
+				],
+				[
+					1.95,
+					1.9
+				],
+				[
+					-3.62,
+					1.9
+				],
+				[
+					-3.48,
+					1.1
+				],
+				[
+					-3.05,
+					0.5
+				]
+			]
+		},
+		{
+			"name": "sponsons",
+			"_doc": "DESIGNED. Upper hull over the tracks: one side plate leaning in about 30 deg (x 1.82 at the floor to 1.44 at the roof; round 2: 0.10 m wider per side over a wider-set track, the wide E 50-style stance), front = the glacis plane, rear = the rear plate plane, floor h 1.25 -> 1.22. Its top sits 4 mm under the roof (round 2: the mirrored convex spans the full width, a coplanar top z-fought the deck and baked a black strip at the rear edge)",
+			"type": "convex",
+			"mirror_points": true,
+			"bevel": 0.018,
+			"points": [
+				[
+					1.44,
+					1.9574,
+					1.896
+				],
+				[
+					1.44,
+					-3.6207,
+					1.896
+				],
+				[
+					1.82,
+					3.1582,
+					1.25
+				],
+				[
+					1.82,
+					-3.501,
+					1.22
+				],
+				[
+					0.95,
+					3.1582,
+					1.25
+				],
+				[
+					0.95,
+					-3.501,
+					1.22
+				]
+			]
+		},
+		{
+			"name": "glacis_seam",
+			"_doc": "weld seam where the glacis meets the roof",
+			"type": "obox",
+			"c": [
+				0,
+				1.9826,
+				1.8938
+			],
+			"size": [
+				2.7,
+				0.02,
+				0.03
+			],
+			"rot": [
+				61.7192,
+				0,
+				0
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "nose_seam",
+			"type": "obox",
+			"c": [
+				0.0,
+				3.665,
+				0.98
+			],
+			"size": [
+				1.94,
+				0.03,
+				0.03
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "glacis_links",
+			"_doc": "spare track links across the lower glacis (designed: the T3 medium's glacis is bare)",
+			"type": "obox",
+			"c": [
+				-0.84,
+				3.2606,
+				1.2176
+			],
+			"size": [
+				0.15,
+				0.04,
+				0.3
+			],
+			"rot": [
+				61.7192,
+				0,
+				0
+			],
+			"paint": "track_steel",
+			"edge_wear": false,
+			"repeat": {
+				"count": 11,
+				"step": [
+					0.168,
+					0,
+					0
+				]
+			}
+		},
+		{
+			"name": "glacis_links_bar",
+			"type": "cyl",
+			"p0": [
+				-0.98,
+				3.1633,
+				1.304
+			],
+			"p1": [
+				0.98,
+				3.1633,
+				1.304
+			],
+			"r": 0.016,
+			"segs": 6,
+			"edge_wear": false
+		},
+		{
+			"name": "glacis_link_horn",
+			"type": "obox",
+			"c": [
+				1.0,
+				3.2653,
+				1.2264
+			],
+			"size": [
+				0.05,
+				0.06,
+				0.16
+			],
+			"rot": [
+				61.7192,
+				0,
+				0
+			],
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "tow_shackle",
+			"_doc": "towing shackles on the nose corners",
+			"type": "lathe",
+			"p0": [
+				0.8,
+				3.54,
+				0.7
+			],
+			"dir": [
+				0,
+				0.4,
+				1
+			],
+			"segs": 8,
+			"profile": [
+				[
+					0.05,
+					0.0
+				],
+				[
+					0.05,
+					0.26
+				]
+			],
+			"paints": "base",
+			"cap0": "base",
+			"cap1": "base",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "tow_lug",
+			"type": "obox",
+			"c": [
+				0.8,
+				3.6,
+				0.82
+			],
+			"size": [
+				0.1,
+				0.12,
+				0.16
+			],
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "idler_mount",
+			"_doc": "front idler mount and track adjuster (rear drive, front idler)",
+			"type": "cyl",
+			"p0": [
+				0.98,
+				3.25,
+				0.7
+			],
+			"p1": [
+				1.28,
+				3.25,
+				0.7
+			],
+			"r": 0.15,
+			"segs": 10,
+			"mirror": true
+		},
+		{
+			"name": "idler_adjuster",
+			"type": "cyl",
+			"p0": [
+				1.12,
+				2.86,
+				0.7
+			],
+			"p1": [
+				1.12,
+				3.2,
+				0.7
+			],
+			"r": 0.06,
+			"segs": 8,
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "driver_visor",
+			"_doc": "driver's armoured vision block at the top of the glacis (left)",
+			"type": "obox",
+			"c": [
+				-0.6,
+				2.1896,
+				1.8108
+			],
+			"size": [
+				0.36,
+				0.07,
+				0.13
+			],
+			"rot": [
+				61.7192,
+				0,
+				0
+			],
+			"bevel": 0.012
+		},
+		{
+			"name": "driver_visor_slit",
+			"type": "obox",
+			"c": [
+				-0.6,
+				2.2081,
+				1.8452
+			],
+			"size": [
+				0.2376,
+				0.012,
+				0.035
+			],
+			"rot": [
+				61.7192,
+				0,
+				0
+			],
+			"paint": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "headlight_post",
+			"_doc": "headlights on the glacis corners",
+			"type": "cyl",
+			"p0": [
+				1.18,
+				2.4104,
+				1.62
+			],
+			"p1": [
+				1.18,
+				2.4104,
+				1.72
+			],
+			"r": 0.02,
+			"segs": 6,
+			"edge_wear": false,
+			"mirror": true
+		},
+		{
+			"name": "headlight",
+			"type": "lathe",
+			"p0": [
+				1.18,
+				2.3604,
+				1.78
+			],
+			"dir": [
+				0,
+				1,
+				0
+			],
+			"segs": 10,
+			"profile": [
+				[
+					0.03,
+					0.0
+				],
+				[
+					0.075,
+					0.04
+				],
+				[
+					0.075,
+					0.12
+				]
+			],
+			"paints": "base",
+			"cap0": "base",
+			"cap1": "glass",
+			"edge_wear": false,
+			"mirror": true
+		},
+		{
+			"name": "crew_hatch",
+			"_doc": "driver's and radio operator's round roof hatches",
+			"type": "cyl",
+			"p0": [
+				0.66,
+				1.52,
+				1.9
+			],
+			"p1": [
+				0.66,
+				1.52,
+				1.935
+			],
+			"r": 0.25,
+			"segs": 14,
+			"bevel": 0.008,
+			"mirror": true
+		},
+		{
+			"name": "crew_hatch_hinge",
+			"type": "box",
+			"min": [
+				0.45,
+				1.23,
+				1.9
+			],
+			"max": [
+				0.87,
+				1.29,
+				1.95
+			],
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "crew_periscope",
+			"type": "obox",
+			"c": [
+				0.66,
+				1.83,
+				1.93
+			],
+			"size": [
+				0.16,
+				0.09,
+				0.06
+			],
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "roof_vent",
+			"type": "lathe",
+			"p0": [
+				0.0,
+				1.62,
+				1.9
+			],
+			"dir": [
+				0,
+				0,
+				1
+			],
+			"segs": 12,
+			"profile": [
+				[
+					0.13,
+					0.0
+				],
+				[
+					0.13,
+					0.03
+				],
+				[
+					0.09,
+					0.05
+				],
+				[
+					0.04,
+					0.06
+				]
+			],
+			"paints": "base",
+			"cap1": "base"
+		},
+		{
+			"name": "front_fender",
+			"_doc": "front mudguards over the idlers",
+			"type": "strip_x",
+			"x": [
+				1.14,
+				1.84
+			],
+			"thickness": 0.012,
+			"mirror": true,
+			"edge_wear": false,
+			"polyline_yz": [
+				[
+					3.1382,
+					1.244
+				],
+				[
+					3.45,
+					1.22
+				],
+				[
+					3.66,
+					1.12
+				]
+			]
+		},
+		{
+			"name": "rear_fender",
+			"_doc": "rear mudguards over the sprockets",
+			"type": "strip_x",
+			"x": [
+				1.14,
+				1.84
+			],
+			"thickness": 0.012,
+			"mirror": true,
+			"edge_wear": false,
+			"polyline_yz": [
+				[
+					-3.481,
+					1.214
+				],
+				[
+					-3.66,
+					1.19
+				],
+				[
+					-3.8,
+					1.12
+				]
+			]
+		},
+		{
+			"name": "final_drive",
+			"_doc": "rear final drive housings (rear sprocket)",
+			"type": "cyl",
+			"p0": [
+				0.98,
+				-3.3,
+				0.72
+			],
+			"p1": [
+				1.3,
+				-3.3,
+				0.72
+			],
+			"r": 0.21,
+			"segs": 12,
+			"mirror": true
+		},
+		{
+			"name": "skirt_plate",
+			"_doc": "DESIGNED. Full-length side skirts: six plates per side outside the track (x 1.90, h 0.80..1.245) over the top run and the upper rims of the wheels; the lower 3/4 of the six big wheels stay in view (shape before paint)",
+			"type": "skirt_plate",
+			"poly_yz": [
+				[
+					3.05,
+					1.245
+				],
+				[
+					1.97,
+					1.245
+				],
+				[
+					1.97,
+					0.8
+				],
+				[
+					2.89,
+					0.8
+				],
+				[
+					3.05,
+					0.96
+				]
+			],
+			"x_out": [
+				1.9,
+				1.9
+			],
+			"z_lean": [
+				0.8,
+				1.245
+			],
+			"thickness": 0.012,
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "skirt_plate",
+			"type": "skirt_plate",
+			"poly_yz": [
+				[
+					1.95,
+					1.245
+				],
+				[
+					0.87,
+					1.245
+				],
+				[
+					0.87,
+					0.8
+				],
+				[
+					1.95,
+					0.8
+				]
+			],
+			"x_out": [
+				1.9,
+				1.9
+			],
+			"z_lean": [
+				0.8,
+				1.245
+			],
+			"thickness": 0.012,
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "skirt_plate",
+			"type": "skirt_plate",
+			"poly_yz": [
+				[
+					0.85,
+					1.245
+				],
+				[
+					-0.23,
+					1.245
+				],
+				[
+					-0.23,
+					0.8
+				],
+				[
+					0.85,
+					0.8
+				]
+			],
+			"x_out": [
+				1.9,
+				1.9
+			],
+			"z_lean": [
+				0.8,
+				1.245
+			],
+			"thickness": 0.012,
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "skirt_plate",
+			"type": "skirt_plate",
+			"poly_yz": [
+				[
+					-0.25,
+					1.245
+				],
+				[
+					-1.33,
+					1.245
+				],
+				[
+					-1.33,
+					0.8
+				],
+				[
+					-0.25,
+					0.8
+				]
+			],
+			"x_out": [
+				1.9,
+				1.9
+			],
+			"z_lean": [
+				0.8,
+				1.245
+			],
+			"thickness": 0.012,
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "skirt_plate",
+			"type": "skirt_plate",
+			"poly_yz": [
+				[
+					-1.35,
+					1.245
+				],
+				[
+					-2.43,
+					1.245
+				],
+				[
+					-2.43,
+					0.8
+				],
+				[
+					-1.35,
+					0.8
+				]
+			],
+			"x_out": [
+				1.9,
+				1.9
+			],
+			"z_lean": [
+				0.8,
+				1.245
+			],
+			"thickness": 0.012,
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "skirt_plate",
+			"type": "skirt_plate",
+			"poly_yz": [
+				[
+					-2.45,
+					1.245
+				],
+				[
+					-3.53,
+					1.245
+				],
+				[
+					-3.53,
+					0.92
+				],
+				[
+					-3.41,
+					0.8
+				],
+				[
+					-2.45,
+					0.8
+				]
+			],
+			"x_out": [
+				1.9,
+				1.9
+			],
+			"z_lean": [
+				0.8,
+				1.245
+			],
+			"thickness": 0.012,
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "skirt_rail",
+			"_doc": "skirt hanger rail along the sponson floor edge",
+			"type": "obox",
+			"c": [
+				1.855,
+				-0.25,
+				1.255
+			],
+			"size": [
+				0.1,
+				6.65,
+				0.035
+			],
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "skirt_hook",
+			"type": "obox",
+			"c": [
+				1.91,
+				2.8,
+				1.215
+			],
+			"size": [
+				0.03,
+				0.08,
+				0.07
+			],
+			"mirror": true,
+			"edge_wear": false,
+			"repeat": {
+				"count": 6,
+				"step": [
+					0,
+					-1.1,
+					0
+				]
+			}
+		},
+		{
+			"name": "skirt_hook",
+			"type": "obox",
+			"c": [
+				1.91,
+				2.15,
+				1.215
+			],
+			"size": [
+				0.03,
+				0.08,
+				0.07
+			],
+			"mirror": true,
+			"edge_wear": false,
+			"repeat": {
+				"count": 6,
+				"step": [
+					0,
+					-1.1,
+					0
+				]
+			}
+		},
+		{
+			"name": "exhaust_base",
+			"type": "obox",
+			"c": [
+				0.95,
+				-3.38,
+				1.915
+			],
+			"size": [
+				0.22,
+				0.2,
+				0.03
+			],
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "shovel_handle",
+			"_doc": "shovel, crowbar and jack on the sloped sponson sides above the skirts",
+			"type": "cyl",
+			"p0": [
+				-1.6287,
+				2.3,
+				1.62
+			],
+			"p1": [
+				-1.6287,
+				1.3,
+				1.62
+			],
+			"r": 0.022,
+			"segs": 6,
+			"paint": "wood",
+			"edge_wear": false
+		},
+		{
+			"name": "shovel_blade",
+			"type": "obox",
+			"c": [
+				-1.6287,
+				2.45,
+				1.62
+			],
+			"size": [
+				0.035,
+				0.28,
+				0.2
+			],
+			"rot": [
+				0,
+				30.3112,
+				0
+			],
+			"paint": "metal_worn",
+			"edge_wear": false
+		},
+		{
+			"name": "crowbar",
+			"type": "cyl",
+			"p0": [
+				-1.6287,
+				0.9,
+				1.52
+			],
+			"p1": [
+				-1.6287,
+				-0.6,
+				1.52
+			],
+			"r": 0.02,
+			"segs": 6,
+			"paint": "metal_worn",
+			"edge_wear": false
+		},
+		{
+			"name": "jack",
+			"type": "cyl",
+			"p0": [
+				1.6487,
+				2.3,
+				1.62
+			],
+			"p1": [
+				1.6487,
+				1.7,
+				1.62
+			],
+			"r": 0.07,
+			"segs": 8,
+			"edge_wear": false
+		},
+		{
+			"name": "jack_block",
+			"type": "obox",
+			"c": [
+				1.6287,
+				1.4,
+				1.62
+			],
+			"size": [
+				0.06,
+				0.3,
+				0.18
+			],
+			"rot": [
+				0,
+				-30.3112,
+				0
+			],
+			"paint": "wood_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "tool_clamp",
+			"type": "obox",
+			"c": [
+				1.6187,
+				2.0,
+				1.62
+			],
+			"size": [
+				0.05,
+				0.05,
+				0.14
+			],
+			"rot": [
+				0,
+				-30.3112,
+				0
+			],
+			"mirror": true,
+			"edge_wear": false,
+			"repeat": {
+				"count": 2,
+				"step": [
+					0,
+					-1.2,
+					0
+				]
+			}
+		},
+		{
+			"name": "side_links",
+			"_doc": "round 2: spare track links hung on both sloped sponson sides, rear half, above the skirts",
+			"type": "obox",
+			"c": [
+				1.6588,
+				-1.05,
+				1.56
+			],
+			"size": [
+				0.035,
+				0.14,
+				0.34
+			],
+			"rot": [
+				0,
+				-30.3112,
+				0
+			],
+			"paint": "track_steel",
+			"mirror": true,
+			"edge_wear": false,
+			"repeat": {
+				"count": 9,
+				"step": [
+					0,
+					-0.155,
+					0
+				]
+			}
+		},
+		{
+			"name": "side_links_bar",
+			"type": "cyl",
+			"p0": [
+				1.6487,
+				-0.95,
+				1.62
+			],
+			"p1": [
+				1.6487,
+				-2.4,
+				1.62
+			],
+			"r": 0.014,
+			"segs": 6,
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "side_link_hook",
+			"type": "obox",
+			"c": [
+				1.5719,
+				-0.98,
+				1.7
+			],
+			"size": [
+				0.03,
+				0.05,
+				0.08
+			],
+			"rot": [
+				0,
+				-30.3112,
+				0
+			],
+			"mirror": true,
+			"edge_wear": false,
+			"repeat": {
+				"count": 2,
+				"step": [
+					0,
+					-1.4,
+					0
+				]
+			}
+		},
+		{
+			"name": "rear_tow",
+			"_doc": "rear towing eyes and tail light",
+			"type": "obox",
+			"c": [
+				0.75,
+				-3.08,
+				0.66
+			],
+			"size": [
+				0.08,
+				0.16,
+				0.22
+			],
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "tail_light",
+			"type": "obox",
+			"c": [
+				-0.92,
+				-3.6237,
+				1.75
+			],
+			"size": [
+				0.1,
+				0.05,
+				0.08
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "rear_box",
+			"_doc": "flat stowage box on the rear plate (round 2: 8 cm deep and low, inside the deck's footprint, so it never bakes black under the overhang)",
+			"type": "obox",
+			"c": [
+				0.0,
+				-3.555,
+				1.3
+			],
+			"size": [
+				0.95,
+				0.08,
+				0.22
+			],
+			"rot": [
+				10,
+				0,
+				0
+			],
+			"bevel": 0.008
+		},
+		{
+			"name": "rear_hatch",
+			"type": "obox",
+			"c": [
+				0.0,
+				-3.5707,
+				1.55
+			],
+			"size": [
+				0.6,
+				0.024,
+				0.14
+			],
+			"rot": [
+				10,
+				0,
+				0
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "jack_rear",
+			"type": "cyl",
+			"p0": [
+				-0.4,
+				-3.22,
+				0.8
+			],
+			"p1": [
+				0.4,
+				-3.22,
+				0.8
+			],
+			"r": 0.055,
+			"segs": 8,
+			"edge_wear": false
+		},
+		{
+			"name": "lift_eye",
+			"_doc": "lifting eyes at the front roof corners",
+			"type": "obox",
+			"c": [
+				1.34,
+				1.9,
+				1.94
+			],
+			"size": [
+				0.04,
+				0.1,
+				0.08
+			],
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "exhaust_pipe",
+			"_doc": "exhausts moved to the rear plate under the casemate: short tailpipes with flame dampers pointing down and back",
+			"type": "cyl",
+			"p0": [
+				0.92,
+				-3.549,
+				1.78
+			],
+			"p1": [
+				0.92,
+				-3.709,
+				1.7
+			],
+			"r": 0.05,
+			"segs": 8,
+			"paint": "steel_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "flame_damper",
+			"type": "lathe",
+			"p0": [
+				0.92,
+				-3.699,
+				1.68
+			],
+			"dir": [
+				0,
+				-0.34,
+				-0.94
+			],
+			"segs": 12,
+			"profile": [
+				[
+					0.055,
+					0.0
+				],
+				[
+					0.09,
+					0.025
+				],
+				[
+					0.09,
+					0.22
+				],
+				[
+					0.065,
+					0.245
+				]
+			],
+			"paints": "base",
+			"cap0": "base",
+			"cap1": "exhaust_rust",
+			"mirror": true
+		},
+		{
+			"name": "travel_lock",
+			"_doc": "folded gun travel lock on the front deck",
+			"type": "obox",
+			"c": [
+				0.0,
+				1.1,
+				1.93
+			],
+			"size": [
+				0.5,
+				0.12,
+				0.06
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "travel_lock_arm",
+			"_doc": "arms stand 1.5 cm above the beam (round 2: coplanar overlapping tops baked black)",
+			"type": "obox",
+			"c": [
+				0.22,
+				1.31,
+				1.9375
+			],
+			"size": [
+				0.05,
+				0.38,
+				0.075
+			],
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "deck_box",
+			"_doc": "stowage box on the front deck, right of the travel lock",
+			"type": "box",
+			"min": [
+				0.62,
+				0.7,
+				1.9
+			],
+			"max": [
+				1.22,
+				1.08,
+				2.06
+			],
+			"bevel": 0.01
+		},
+		{
+			"name": "deck_cable",
+			"_doc": "tow cable on the left front deck",
+			"type": "cyl",
+			"p0": [
+				-1.15,
+				1.0,
+				1.93
+			],
+			"p1": [
+				-0.55,
+				1.0,
+				1.93
+			],
+			"r": 0.03,
+			"segs": 6,
+			"paint": "steel_dark",
+			"edge_wear": false
+		}
+	],
+	"turret": [
+		{
+			"name": "shell",
+			"_doc": "DESIGNED low wide casemate set at the rear (the T3 / T2 medium casemates and all heavy ones sit forward): 4.2 m long, 2.7 m wide at the base, only 0.68 m high; front plate 50 deg with chamfered cheeks (blunt arrow from above), side plates 25 deg, rear 15 deg; flush on the roof 0.08 m in from the hull sides, leaving the glacis and a long front deck open. Welded plates",
+			"type": "convex",
+			"mirror_points": true,
+			"bevel": 0.02,
+			"points": [
+				[
+					1.0,
+					0.65,
+					1.9
+				],
+				[
+					1.36,
+					0.33,
+					1.9
+				],
+				[
+					1.36,
+					-3.52,
+					1.9
+				],
+				[
+					0.7,
+					-0.1604,
+					2.58
+				],
+				[
+					1.0429,
+					-0.4604,
+					2.58
+				],
+				[
+					1.0429,
+					-3.3378,
+					2.58
+				]
+			]
+		},
+		{
+			"name": "ball_mount",
+			"_doc": "DESIGNED cast ball mount (sphere r 0.30 about the trunnion, the gun's elevation / traverse ball) in the front plate; its front at trunnion + 0.27 m so a gun's own mantlet sits on it and a bare tube starts inside it",
+			"type": "lathe",
+			"p0": [
+				0.0,
+				-0.09,
+				2.24
+			],
+			"dir": [
+				0,
+				1,
+				0
+			],
+			"segs": 20,
+			"profile": [
+				[
+					0.1658,
+					0.0
+				],
+				[
+					0.2236,
+					0.05
+				],
+				[
+					0.275,
+					0.13
+				],
+				[
+					0.3,
+					0.25
+				],
+				[
+					0.2828,
+					0.35
+				],
+				[
+					0.24,
+					0.43
+				],
+				[
+					0.18,
+					0.49
+				],
+				[
+					0.1308,
+					0.52
+				]
+			],
+			"paints": "base",
+			"cap0": "base",
+			"cap1": "grille"
+		},
+		{
+			"name": "ball_collar",
+			"_doc": "bolted cast collar ring round the ball on the front plate",
+			"type": "lathe",
+			"p0": [
+				0.0,
+				0.1822,
+				2.2664
+			],
+			"dir": [
+				0,
+				0.6428,
+				0.766
+			],
+			"segs": 20,
+			"profile": [
+				[
+					0.3,
+					0.0
+				],
+				[
+					0.45,
+					0.0
+				],
+				[
+					0.45,
+					0.05
+				],
+				[
+					0.33,
+					0.09
+				]
+			],
+			"paints": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "sight_hole",
+			"_doc": "gunner's sight aperture in the front plate, left of the ball",
+			"type": "obox",
+			"c": [
+				-0.52,
+				0.0641,
+				2.4
+			],
+			"size": [
+				0.12,
+				0.05,
+				0.05
+			],
+			"rot": [
+				50.0,
+				0,
+				0
+			],
+			"paint": "grille",
+			"edge_wear": false
+		},
+		{
+			"name": "rangefinder",
+			"_doc": "DESIGNED stereo rangefinder bar across the roof front with armoured end hoods (the family cue of the T4 turret's ears)",
+			"type": "cyl",
+			"p0": [
+				-0.86,
+				-0.3804,
+				2.68
+			],
+			"p1": [
+				0.86,
+				-0.3804,
+				2.68
+			],
+			"r": 0.085,
+			"segs": 12
+		},
+		{
+			"name": "rangefinder_hood",
+			"type": "lathe",
+			"p0": [
+				0.84,
+				-0.3804,
+				2.68
+			],
+			"dir": [
+				1,
+				0,
+				0
+			],
+			"segs": 12,
+			"profile": [
+				[
+					0.11,
+					0.0
+				],
+				[
+					0.11,
+					0.1
+				],
+				[
+					0.07,
+					0.14
+				]
+			],
+			"paints": "base",
+			"cap0": "base",
+			"cap1": "base",
+			"mirror": true
+		},
+		{
+			"name": "rangefinder_lens",
+			"type": "obox",
+			"c": [
+				0.9,
+				-0.2804,
+				2.68
+			],
+			"size": [
+				0.08,
+				0.02,
+				0.05
+			],
+			"paint": "glass",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "rangefinder_post",
+			"type": "obox",
+			"c": [
+				0.5,
+				-0.3804,
+				2.61
+			],
+			"size": [
+				0.1,
+				0.12,
+				0.06
+			],
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "cupola",
+			"_doc": "commander's low cupola, left",
+			"type": "lathe",
+			"p0": [
+				-0.52,
+				-0.95,
+				2.58
+			],
+			"dir": [
+				0,
+				0,
+				1
+			],
+			"segs": 16,
+			"profile": [
+				[
+					0.34,
+					0.0
+				],
+				[
+					0.33,
+					0.04
+				],
+				[
+					0.3,
+					0.1
+				],
+				[
+					0.26,
+					0.15
+				],
+				[
+					0.21,
+					0.16
+				]
+			],
+			"paints": "base",
+			"cap1": "base"
+		},
+		{
+			"name": "cupola_hatch",
+			"type": "cyl",
+			"p0": [
+				-0.52,
+				-0.95,
+				2.73
+			],
+			"p1": [
+				-0.52,
+				-0.95,
+				2.78
+			],
+			"r": 0.2,
+			"segs": 14,
+			"bevel": 0.008
+		},
+		{
+			"name": "cupola_hatch_lug",
+			"type": "obox",
+			"c": [
+				-0.36,
+				-1.05,
+				2.79
+			],
+			"size": [
+				0.12,
+				0.08,
+				0.05
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				-0.4191,
+				-0.6728,
+				2.665
+			],
+			"size": [
+				0.13,
+				0.012,
+				0.045
+			],
+			"rot": [
+				0,
+				-30,
+				-20.0
+			],
+			"paint": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				-0.7096,
+				-0.724,
+				2.665
+			],
+			"size": [
+				0.13,
+				0.012,
+				0.045
+			],
+			"rot": [
+				0,
+				-30,
+				40.0
+			],
+			"paint": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				-0.8105,
+				-1.0012,
+				2.665
+			],
+			"size": [
+				0.13,
+				0.012,
+				0.045
+			],
+			"rot": [
+				0,
+				-30,
+				100.0
+			],
+			"paint": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				-0.6209,
+				-1.2272,
+				2.665
+			],
+			"size": [
+				0.13,
+				0.012,
+				0.045
+			],
+			"rot": [
+				0,
+				-30,
+				160.0
+			],
+			"paint": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				-0.3304,
+				-1.176,
+				2.665
+			],
+			"size": [
+				0.13,
+				0.012,
+				0.045
+			],
+			"rot": [
+				0,
+				-30,
+				220.0
+			],
+			"paint": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				-0.2295,
+				-0.8988,
+				2.665
+			],
+			"size": [
+				0.13,
+				0.012,
+				0.045
+			],
+			"rot": [
+				0,
+				-30,
+				280.0
+			],
+			"paint": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "loader_hatch",
+			"_doc": "loader's two-piece roof hatch, right",
+			"type": "obox",
+			"c": [
+				0.45,
+				-1.1,
+				2.6
+			],
+			"size": [
+				0.58,
+				0.62,
+				0.04
+			],
+			"bevel": 0.02,
+			"bevel_segs": 2
+		},
+		{
+			"name": "loader_hatch_split",
+			"type": "box",
+			"min": [
+				0.15,
+				-1.115,
+				2.62
+			],
+			"max": [
+				0.75,
+				-1.085,
+				2.63
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "loader_hinge",
+			"type": "box",
+			"min": [
+				0.78,
+				-1.38,
+				2.58
+			],
+			"max": [
+				0.83,
+				-0.82,
+				2.63
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "periscope",
+			"_doc": "periscopes on the roof front",
+			"type": "obox",
+			"c": [
+				0.0,
+				-0.2304,
+				2.615
+			],
+			"size": [
+				0.18,
+				0.1,
+				0.07
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "periscope",
+			"type": "obox",
+			"c": [
+				0.3,
+				-0.6,
+				2.615
+			],
+			"size": [
+				0.14,
+				0.1,
+				0.06
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "roof_vent",
+			"type": "lathe",
+			"p0": [
+				0.05,
+				-1.65,
+				2.58
+			],
+			"dir": [
+				0,
+				0,
+				1
+			],
+			"segs": 12,
+			"profile": [
+				[
+					0.14,
+					0.0
+				],
+				[
+					0.14,
+					0.03
+				],
+				[
+					0.1,
+					0.05
+				],
+				[
+					0.04,
+					0.06
+				]
+			],
+			"paints": "base",
+			"cap1": "base"
+		},
+		{
+			"name": "louvre",
+			"_doc": "engine intake louvres in the rear roof (the engine sits under the rear of the casemate)",
+			"type": "box",
+			"min": [
+				0.12,
+				-3.0,
+				2.58
+			],
+			"max": [
+				0.66,
+				-2.05,
+				2.588
+			],
+			"paint": "grille",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "louvre_slat",
+			"type": "box",
+			"min": [
+				0.1,
+				-2.1,
+				2.586
+			],
+			"max": [
+				0.68,
+				-2.07,
+				2.61
+			],
+			"mirror": true,
+			"edge_wear": false,
+			"repeat": {
+				"count": 7,
+				"step": [
+					0,
+					-0.145,
+					0
+				]
+			}
+		},
+		{
+			"name": "louvre_frame",
+			"type": "box",
+			"min": [
+				0.1,
+				-3.02,
+				2.58
+			],
+			"max": [
+				0.13,
+				-2.03,
+				2.615
+			],
+			"mirror": true,
+			"edge_wear": false,
+			"repeat": {
+				"count": 2,
+				"step": [
+					0.56,
+					0,
+					0
+				]
+			}
+		},
+		{
+			"name": "roof_seam",
+			"type": "obox",
+			"c": [
+				0.0,
+				-1.85,
+				2.585
+			],
+			"size": [
+				1.7,
+				0.02,
+				0.012
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "lift_eye",
+			"type": "obox",
+			"c": [
+				0.88,
+				-0.45,
+				2.62
+			],
+			"size": [
+				0.04,
+				0.1,
+				0.08
+			],
+			"mirror": true,
+			"edge_wear": false,
+			"repeat": {
+				"count": 2,
+				"step": [
+					0,
+					-2.5,
+					0
+				]
+			}
+		},
+		{
+			"name": "antenna_base",
+			"type": "cyl",
+			"p0": [
+				-0.7,
+				-3.15,
+				2.58
+			],
+			"p1": [
+				-0.7,
+				-3.15,
+				2.68
+			],
+			"r": 0.04,
+			"segs": 8,
+			"edge_wear": false
+		},
+		{
+			"name": "antenna",
+			"_doc": "rod antenna",
+			"type": "cyl",
+			"p0": [
+				-0.7,
+				-3.15,
+				2.68
+			],
+			"p1": [
+				-0.7,
+				-3.15,
+				4.28
+			],
+			"r": 0.008,
+			"segs": 5,
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "side_links",
+			"_doc": "spare track links on the sloped sides",
+			"type": "obox",
+			"c": [
+				1.2401,
+				-1.45,
+				2.2
+			],
+			"size": [
+				0.035,
+				0.14,
+				0.34
+			],
+			"rot": [
+				0,
+				-25.0,
+				0
+			],
+			"paint": "track_steel",
+			"edge_wear": false,
+			"repeat": {
+				"count": 6,
+				"step": [
+					0,
+					-0.15,
+					0
+				]
+			}
+		},
+		{
+			"name": "side_links",
+			"type": "obox",
+			"c": [
+				-1.2401,
+				-1.45,
+				2.2
+			],
+			"size": [
+				0.035,
+				0.14,
+				0.34
+			],
+			"rot": [
+				0,
+				25.0,
+				0
+			],
+			"paint": "track_steel",
+			"edge_wear": false,
+			"repeat": {
+				"count": 6,
+				"step": [
+					0,
+					-0.15,
+					0
+				]
+			}
+		},
+		{
+			"name": "side_links_bar",
+			"type": "cyl",
+			"p0": [
+				1.2185,
+				-1.35,
+				2.3
+			],
+			"p1": [
+				1.2185,
+				-2.32,
+				2.3
+			],
+			"r": 0.014,
+			"segs": 6,
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "tow_cable",
+			"_doc": "tow cable on each sloped side",
+			"type": "cyl",
+			"p0": [
+				1.1385,
+				0.2,
+				2.45
+			],
+			"p1": [
+				1.1385,
+				-2.7,
+				2.45
+			],
+			"r": 0.03,
+			"segs": 6,
+			"paint": "steel_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "cable_clamp",
+			"type": "obox",
+			"c": [
+				1.1235,
+				-0.3,
+				2.45
+			],
+			"size": [
+				0.06,
+				0.06,
+				0.1
+			],
+			"rot": [
+				0,
+				-25.0,
+				0
+			],
+			"mirror": true,
+			"edge_wear": false,
+			"repeat": {
+				"count": 3,
+				"step": [
+					0,
+					-1.1,
+					0
+				]
+			}
+		},
+		{
+			"name": "pistol_port",
+			"type": "lathe",
+			"p0": [
+				1.1921,
+				-0.45,
+				2.26
+			],
+			"dir": [
+				0.906,
+				0,
+				0.423
+			],
+			"segs": 10,
+			"profile": [
+				[
+					0.065,
+					0.0
+				],
+				[
+					0.065,
+					0.025
+				],
+				[
+					0.04,
+					0.04
+				]
+			],
+			"paints": "base",
+			"cap1": "base",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "rear_door",
+			"_doc": "two-door rear hatch",
+			"type": "obox",
+			"c": [
+				0.0,
+				-3.4543,
+				2.22
+			],
+			"size": [
+				0.9,
+				0.04,
+				0.46
+			],
+			"rot": [
+				-15.0,
+				0,
+				0
+			],
+			"bevel": 0.012
+		},
+		{
+			"name": "rear_door_split",
+			"type": "obox",
+			"c": [
+				0.0,
+				-3.4793,
+				2.22
+			],
+			"size": [
+				0.02,
+				0.02,
+				0.44
+			],
+			"rot": [
+				-15.0,
+				0,
+				0
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "rear_door_hinge",
+			"type": "obox",
+			"c": [
+				0.47,
+				-3.4693,
+				2.22
+			],
+			"size": [
+				0.05,
+				0.04,
+				0.36
+			],
+			"rot": [
+				-15.0,
+				0,
+				0
+			],
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "rear_stowage",
+			"_doc": "stowage box on the rear wall, right",
+			"type": "obox",
+			"c": [
+				0.8,
+				-3.5396,
+				2.2
+			],
+			"size": [
+				0.4,
+				0.16,
+				0.3
+			],
+			"rot": [
+				-15.0,
+				0,
+				0
+			],
+			"bevel": 0.01
+		}
+	],
+	"gun": {
+		"segs": 14,
+		"paints": [
+			"base",
+			"base",
+			"base",
+			"base",
+			"base",
+			"base",
+			"base",
+			"base",
+			"track_steel",
+			"track_steel",
+			"track_steel",
+			"base",
+			"track_steel",
+			"track_steel",
+			"track_steel",
+			"track_steel"
+		],
+		"_doc": "DESIGNED casemate version of the late medium gun: the same sleeve, ring step, evacuator swell and multi-port brake, tube 0.70 m longer, seated in the ball mount (trunnion = the ball centre); plain dunkelgelb shaded dark, swell and brake in dark heat-blackened steel",
+		"profile": [
+			[
+				0.26,
+				0.15
+			],
+			[
+				0.58,
+				0.15
+			],
+			[
+				0.6,
+				0.125
+			],
+			[
+				0.62,
+				0.1
+			],
+			[
+				2.83,
+				0.09
+			],
+			[
+				2.83,
+				0.098
+			],
+			[
+				2.9,
+				0.098
+			],
+			[
+				2.91,
+				0.087
+			],
+			[
+				3.505,
+				0.084
+			],
+			[
+				3.595,
+				0.12
+			],
+			[
+				4.035,
+				0.12
+			],
+			[
+				4.125,
+				0.082
+			],
+			[
+				5.48,
+				0.074
+			],
+			[
+				5.48,
+				0.1
+			],
+			[
+				5.5,
+				0.108
+			],
+			[
+				5.81,
+				0.108
+			],
+			[
+				5.83,
+				0.094
+			]
+		],
+		"parts": [
+			{
+				"name": "brake_port",
+				"_doc": "multi-port muzzle brake: three rows of ports round the brake",
+				"type": "obox",
+				"c": [
+					0.105,
+					5.57,
+					2.24
+				],
+				"size": [
+					0.012,
+					0.045,
+					0.045
+				],
+				"paint": "grille",
+				"edge_wear": false,
+				"mirror": true
+			},
+			{
+				"name": "brake_port",
+				"type": "obox",
+				"c": [
+					0.0,
+					5.57,
+					2.345
+				],
+				"size": [
+					0.045,
+					0.045,
+					0.012
+				],
+				"paint": "grille",
+				"edge_wear": false
+			},
+			{
+				"name": "brake_port",
+				"type": "obox",
+				"c": [
+					0.0,
+					5.57,
+					2.135
+				],
+				"size": [
+					0.045,
+					0.045,
+					0.012
+				],
+				"paint": "grille",
+				"edge_wear": false
+			},
+			{
+				"name": "brake_port",
+				"type": "obox",
+				"c": [
+					0.105,
+					5.655,
+					2.24
+				],
+				"size": [
+					0.012,
+					0.045,
+					0.045
+				],
+				"paint": "grille",
+				"edge_wear": false,
+				"mirror": true
+			},
+			{
+				"name": "brake_port",
+				"type": "obox",
+				"c": [
+					0.0,
+					5.655,
+					2.345
+				],
+				"size": [
+					0.045,
+					0.045,
+					0.012
+				],
+				"paint": "grille",
+				"edge_wear": false
+			},
+			{
+				"name": "brake_port",
+				"type": "obox",
+				"c": [
+					0.0,
+					5.655,
+					2.135
+				],
+				"size": [
+					0.045,
+					0.045,
+					0.012
+				],
+				"paint": "grille",
+				"edge_wear": false
+			},
+			{
+				"name": "brake_port",
+				"type": "obox",
+				"c": [
+					0.105,
+					5.74,
+					2.24
+				],
+				"size": [
+					0.012,
+					0.045,
+					0.045
+				],
+				"paint": "grille",
+				"edge_wear": false,
+				"mirror": true
+			},
+			{
+				"name": "brake_port",
+				"type": "obox",
+				"c": [
+					0.0,
+					5.74,
+					2.345
+				],
+				"size": [
+					0.045,
+					0.045,
+					0.012
+				],
+				"paint": "grille",
+				"edge_wear": false
+			},
+			{
+				"name": "brake_port",
+				"type": "obox",
+				"c": [
+					0.0,
+					5.74,
+					2.135
+				],
+				"size": [
+					0.045,
+					0.045,
+					0.012
+				],
+				"paint": "grille",
+				"edge_wear": false
+			}
+		]
+	},
+	"running_gear": {
+		"_doc": "DESIGNED (build_gx_t4_axis_medium.build_wheels_gx_m4): six large (0.94 m) steel-rimmed double road wheels per side, side by side (not interleaved: the T3 medium has eight interleaved stations, the T2 heavy seven), carried in pairs on three external bogie units, a rear drive sprocket and a front idler, no return rollers (the top run rests on the wheels, under the skirts); 0.70 m track",
+		"hull_x": 0.98,
+		"wheel_x": 1.49,
+		"track": {
+			"x": [
+				1.14,
+				1.84
+			],
+			"thickness": 0.08,
+			"link_pitch": 0.155,
+			"points": 64,
+			"sag": 0.0,
+			"faces": [
+				0,
+				1,
+				2
+			],
+			"grouser": {
+				"len": 0.1,
+				"h": [
+					0.03,
+					0.022
+				],
+				"inset": 0.0,
+				"skip_inner_cap": true
+			},
+			"horn": {
+				"x": [
+					1.49
+				],
+				"w": 0.065,
+				"len": 0.09,
+				"h": 0.1,
+				"min_up": 0.3
+			}
+		},
+		"road_wheels": {
+			"r": 0.47,
+			"z": 0.55,
+			"y": [
+				2.425,
+				1.455,
+				0.485,
+				-0.485,
+				-1.455,
+				-2.425
+			],
+			"width": 0.12,
+			"pairs": [
+				[
+					"a"
+				],
+				[
+					"a"
+				]
+			],
+			"_doc": "every station carries the outer disc a (round 2: the hidden inner disc c is no longer built, budget); a: steel rim (dark) on a thin rubber cushion ring (near black), dished disc, hub with bolts",
+			"discs": {
+				"a": {
+					"x": 1.68,
+					"segs": 18,
+					"profile": [
+						[
+							0.06,
+							-0.05
+						],
+						[
+							0.12,
+							0.0
+						],
+						[
+							0.33,
+							0.03
+						],
+						[
+							0.385,
+							0.012
+						],
+						[
+							0.4,
+							0.0
+						],
+						[
+							0.47,
+							0.0
+						],
+						[
+							0.47,
+							0.12
+						]
+					],
+					"paints": [
+						"steel_dark",
+						"base",
+						"base",
+						"rubber",
+						"steel_dark",
+						"steel_dark"
+					],
+					"cap0": "steel_dark",
+					"bolts": true
+				},
+				"c": {
+					"x": 1.3,
+					"segs": 8,
+					"profile": [
+						[
+							0.4,
+							0.0
+						],
+						[
+							0.47,
+							0.0
+						],
+						[
+							0.47,
+							0.12
+						]
+					],
+					"paints": [
+						"steel_dark",
+						"steel_dark"
+					],
+					"cap0": "base"
+				}
+			},
+			"bolts": {
+				"n": 8,
+				"rc": 0.085,
+				"size": 0.022,
+				"height": 0.012
+			}
+		},
+		"suspension": {
+			"_doc": "short arm from each hub up to its bogie (hidden behind the discs); bogies: beam between the two hubs, spring housing along it, bracket and pivot to the hull side, visible in the gaps between the wheels",
+			"arm_r": 0.045,
+			"pivot": [
+				0.0,
+				0.24
+			],
+			"arm_x": 1.49,
+			"axle": false,
+			"bogies": {
+				"pairs": [
+					[
+						0,
+						1
+					],
+					[
+						2,
+						3
+					],
+					[
+						4,
+						5
+					]
+				],
+				"x": 1.49,
+				"beam_dz": 0.0,
+				"beam_w": 0.14,
+				"beam_h": 0.14,
+				"housing_dz": 0.18,
+				"housing_r": 0.085,
+				"housing_len": 0.62,
+				"bracket_dz": 0.18
+			}
+		},
+		"return_rollers": {
+			"r": 0.065,
+			"yz": [],
+			"x": [
+				1.24,
+				1.37
+			]
+		},
+		"sprocket": {
+			"_doc": "rear drive sprocket: two toothed rings, dished disc with holes (build_panther._sprocket at a negative y)",
+			"y": -3.3,
+			"z": 0.72,
+			"track_r": 0.36,
+			"r": 0.39,
+			"root_r": 0.345,
+			"inner_r": 0.29,
+			"teeth": 17,
+			"rings": [
+				1.38,
+				1.49
+			],
+			"ring_w": 0.03,
+			"disc_out": 1.62,
+			"disc_profile": [
+				[
+					0.08,
+					-0.06
+				],
+				[
+					0.13,
+					-0.04
+				],
+				[
+					0.16,
+					0.0
+				],
+				[
+					0.29,
+					0.05
+				],
+				[
+					0.3,
+					0.08
+				]
+			],
+			"disc_paints": [
+				"steel_dark",
+				"steel_dark",
+				"base",
+				"base"
+			],
+			"holes": 8,
+			"hole_rc": 0.215,
+			"hole_r": 0.05,
+			"segs": 14
+		},
+		"idler": {
+			"_doc": "front idler: spoked double ring (build_panther._idler at a positive y)",
+			"y": 3.25,
+			"z": 0.7,
+			"r": 0.32,
+			"inner_r": 0.265,
+			"rings": [
+				1.38,
+				1.49
+			],
+			"ring_w": 0.035,
+			"spokes": 8,
+			"spoke_r": 0.022,
+			"hub_r": 0.08,
+			"spoke_rings": [
+				1
+			],
+			"hub_out": 1.6,
+			"hub_profile": [
+				[
+					0.06,
+					-0.05
+				],
+				[
+					0.1,
+					-0.03
+				],
+				[
+					0.13,
+					0.0
+				],
+				[
+					0.13,
+					0.1
+				]
+			],
+			"segs": 16
+		}
+	}
+}

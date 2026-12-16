@@ -1,0 +1,27 @@
+{
+	"_doc": "Variants spec of the garage-only gx_ax_medium4: no variant parts (no _variants.glb); it only holds the data_proposal, the stand-in data shape the builder's CHECK lines use (no data/tanks file).",
+	"data_proposal": {
+		"_doc": "stand-in data shape (no data/tanks file; garage-only). Read off the built mesh: HULLBOX / TURRETBOX lines.",
+		"tank": {
+			"shape": {
+				"hull": {
+					"length_m": 7.28,
+					"width_m": 3.8,
+					"height_m": 1.9
+				},
+				"turret": {
+					"pivot_offset_m": 0.1,
+					"ring_height_m": 1.9,
+					"height_m": 0.8,
+					"length_m": 3.0,
+					"width_m": 2.1,
+					"box_offset_m": -0.45
+				},
+				"muzzle": {
+					"height_m": 2.3,
+					"barrel_length_m": 5.95
+				}
+			}
+		}
+	}
+}

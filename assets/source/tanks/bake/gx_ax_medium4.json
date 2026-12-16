@@ -1,0 +1,58 @@
+{
+	"_doc": "Garage-only late medium (gx_ax_medium4, design/models/gx_t4_axis_medium). Camo option and edge wear as gx_ax_heavy2 / tiger1 (edge_angle_deg 31 for the 14-18 segment tubes and wheels); the pig's-head mantlet and the front plate read as a casting: cast grain on the turret's front 0.55 m. Hull roof 1.90 m: the spec's weather heights. Builder: build_gx_t4_axis_medium.py.",
+	"id": "gx_ax_medium4",
+	"builder": {
+		"script": "build_gx_t4_axis_medium.py",
+		"spec": "specs/gx_ax_medium4.json"
+	},
+	"camo_option": {
+		"kind": "spray3",
+		"colours": {
+			"base": "dunkelgelb",
+			"a": "olivgruen",
+			"b": "rotbraun"
+		},
+		"a": {
+			"scale": 1.5,
+			"threshold": [
+				0.875,
+				0.885
+			],
+			"warp": 0.5,
+			"seed": 11
+		},
+		"b": {
+			"scale": 1.3,
+			"threshold": [
+				0.92,
+				0.928
+			],
+			"warp": 0.5,
+			"seed": 23
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"edge_wear": {
+		"chip_colour": [
+			74,
+			52,
+			40
+		],
+		"edge_angle_deg": 31.0,
+		"_doc": "edge_angle_deg 31 as bake/tiger1.json: 14-16 segment tubes and wheels keep their facet lines out of the edge wear"
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Turret"
+			],
+			"front_m": 0.55
+		}
+	]
+}
