@@ -1,8 +1,8 @@
 {
-	"_doc": "Garage-only late heavy casemate (gx_ax_heavy4_cm, design/models/gx_t4_axis_heavy), designed by the game. Hull as bake/gx_ax_heavy4.json; superstructure camo continuous with the hull (no Turret noise shift). Builder: build_gx_heavy.py.",
+	"_doc": "Garage-only late heavy casemate (gx_ax_heavy4_cm, design/models/gx_t4_axis_heavy), designed by the game. Hull as bake/gx_ax_heavy4.json; superstructure camo continuous with the hull (no Turret noise shift). Builder: build_gx_t4_axis_heavy.py (build_gx_heavy.py + camo fold outside the camo slot).",
 	"id": "gx_ax_heavy4_cm",
 	"builder": {
-		"script": "build_gx_heavy.py",
+		"script": "build_gx_t4_axis_heavy.py",
 		"spec": "specs/gx_ax_heavy4_cm.json"
 	},
 	"camo_option": {

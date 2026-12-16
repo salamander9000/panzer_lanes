@@ -1,8 +1,8 @@
 {
-	"_doc": "Garage-only late heavy (gx_ax_heavy4 + _variants: Gun_gx_how_ax4, design/models/gx_t4_axis_heavy), designed by the game. As bake/tiger1.json / gx_ax_heavy2.json: default albedo = the spec's dunkelgelb + ger_late_patches (turret ger_late_turret), camo option = the pz4g spray3 with the Turret noise shift; edge_angle_deg 31 for the 16-20 segment tubes and wheels. Rolled-plate hull and turret: no cast (the cast bell mantlet is small). Hull roof 2.02 m: default weather heights. Builder: build_gx_heavy.py.",
+	"_doc": "Garage-only late heavy (gx_ax_heavy4 + _variants: Gun_gx_how_ax4, design/models/gx_t4_axis_heavy), designed by the game. As bake/tiger1.json / gx_ax_heavy2.json: default albedo = the spec's dunkelgelb + ger_late_patches (turret ger_late_turret), camo option = the pz4g spray3 with the Turret noise shift; edge_angle_deg 31 for the 16-20 segment tubes and wheels. Rolled-plate hull and turret: no cast (the cast bell mantlet is small). Hull roof 2.02 m: default weather heights. Builder: build_gx_t4_axis_heavy.py (build_gx_heavy.py + camo fold outside the camo slot).",
 	"id": "gx_ax_heavy4",
 	"builder": {
-		"script": "build_gx_heavy.py",
+		"script": "build_gx_t4_axis_heavy.py",
 		"spec": "specs/gx_ax_heavy4.json",
 		"variants": "specs/gx_ax_heavy4_variants.json"
 	},

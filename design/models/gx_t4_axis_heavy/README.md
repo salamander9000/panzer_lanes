@@ -24,8 +24,8 @@ Specs `assets/source/tanks/specs/gx_ax_heavy4.json` + `gx_ax_heavy4_variants.jso
 `gx_ax_heavy4_cm.json` + `gx_ax_heavy4_cm_variants.json` (only the `data_proposal`, no `_variants.glb`); bake configs
 `assets/source/tanks/bake/gx_ax_heavy4.json` / `gx_ax_heavy4_cm.json`; textures `assets/textures/tanks/<id>/` (albedo, camo
 albedo, normal, ORM, `<id>_body.tres`, `<id>_body_camo.tres`); `.glb.import` of all three glbs map `<id>_body` and
-`tank_track` like `gx_ax_heavy2.glb.import`. Builder: the existing `assets/source/tanks/build_gx_heavy.py` (Tiger running gear,
-interleaved rows) unchanged; no new module was needed.
+`tank_track` like `gx_ax_heavy2.glb.import`. Builder: `assets/source/tanks/build_gx_t4_axis_heavy.py` (new, garage-only; camo fix
+below): a thin module over the existing `build_gx_heavy.py` (Tiger running gear, interleaved rows), everything imported unchanged.
 
 ## Look at these first
 
@@ -62,6 +62,14 @@ a big rear roof hatch, spare links on the rear sides, a folded travel lock on th
 
 Paint: Dunkelgelb + the palette's late patches (turret `ger_late_turret`), the A25 bake recipe, as `tiger1` / `panther` /
 `gx_tiger1_cm`; numbers `412` (turret) / `432` (casemate), crosses on the 25 deg side plates and the rear plate.
+
+**Camo fix (evidence follow-up, recipe `/data/art/work/panzer_lanes/garage_t4/axis_camo_fix.md`).** The camo is a world-metre box
+projection into the palette's 6.4 x 4.8 m camo slot, so patch size was already identical to tiger1 / panther (same band shapes in
+same-scale renders, same atlas colours). Two things made the T4 read bolder: `Palette.camo_uv` *clamps* outside +-3.2 m (streaks
+on 5 % of the hull, 7 % of the turret and 61-70 % of the gun area, tiger1 0 / 1 / 21 %), and the bigger unbroken T4 plates show
+longer stretches of the same bands. Fix in our own files: `build_gx_t4_axis_heavy.py` folds the projection back into the slot
+instead of clamping, and the spec key `camo_scale` 1.3 shrinks the patches to 1/1.3 so the fragment size reads like tiger1 at
+garage and game zoom (`camofix/camo_compare.png` in the scratch folder).
 
 ## Designed parts (ADR 0017; everything here is designed)
 
@@ -100,7 +108,7 @@ all eight Axis casemates (stug3, Jagdpanzer IV, Jagdpanther, the three gx cm, gx
 ```bash
 # specs are committed JSON; their first version was written by the scratch generator
 # /data/art/work/panzer_lanes/garage_t4/gx_t4_axis_heavy/tools/make_specs_t4.py
-B="blender -b --factory-startup -P assets/source/tanks/build_gx_heavy.py --"
+B="blender -b --factory-startup -P assets/source/tanks/build_gx_t4_axis_heavy.py --"
 $B --spec assets/source/tanks/specs/gx_ax_heavy4.json --out assets/models/tanks/gx_ax_heavy4.glb
 $B --spec assets/source/tanks/specs/gx_ax_heavy4.json --variants assets/source/tanks/specs/gx_ax_heavy4_variants.json \
    --out assets/models/tanks/gx_ax_heavy4_variants.glb
@@ -133,6 +141,10 @@ godot --headless --path . --script res://assets/source/tanks/check_textures.gd -
   (tiger1 mantlet 20.9 cm over after flooring): the round bell mantlet became a blunt rounded-rectangle cast mantlet 1.06 -> 0.88 m
   wide (mount face unchanged at trunnion + 0.25 m), tiger1 now k 0.51, `test_garage_seams` 32 / 32 passing. Rebuilt and rebaked
   both models; renders `round2/`. Left: the backlog above (guide horns, atlas density) and the taste items.
+- Camo follow-up (evidence artist: T4 camo read as much larger / a different scheme than tiger1 / panther): cause and fix above
+  (fold instead of clamp + `camo_scale` 1.3, new module `build_gx_t4_axis_heavy.py`, bake configs point at it); geometry
+  unchanged; rebaked both, `check_textures` 0 failures, `test_garage_seams` 32 / 32. Renders
+  `/data/art/work/panzer_lanes/garage_t4/gx_t4_axis_heavy/camofix/`.
 
 ## Scratch tools (not in git)
 

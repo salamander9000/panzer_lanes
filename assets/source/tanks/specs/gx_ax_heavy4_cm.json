@@ -133,6 +133,8 @@
 		}
 	},
 	"turret_camo_shift": 0.0,
+	"camo_scale": 1.3,
+	"_doc_camo": "camo (build_gx_t4_axis_heavy.py): the box projection FOLDS back into the palette camo slot instead of clamping at +-3.2 m (clamping streaked the nose, tail, turret front and the front of the long gun), and camo_scale 1.3 shrinks the patches 1/1.3 (garage-t4 camo fix: the same world-size pattern read bolder than tiger1 / panther on the T4's larger unbroken plates; recipe /data/art/work/panzer_lanes/garage_t4/axis_camo_fix.md)",
 	"node_camo": {
 		"Gun": "ger_late_turret",
 		"WheelsL": null,
