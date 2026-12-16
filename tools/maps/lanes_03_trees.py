@@ -30,6 +30,7 @@ WALL_DEPTH_VAR = 0.5
 PROBE = 0.6
 SMALL_SHARE_WALL = 0.22  # share of small trees in the wall row of a forest edge (young trees at the edge)
 SMALL_SHARE_LATTICE = 0.10  # share in the lattice (undergrowth)
+RING_CLEAR_M = 2.5  # a forest tree's crown keeps this far from every objective ring (round 3b, critic: the forest north of Depot N reached over the ring)
 BACKDROP_DEPTH = 24.0  # the view-only forest strip beyond the bounds (m)
 WALL_CRUSH = {"vk_wall_stone_low": "wall_low", "vk_wall_brick_high": "wall_brick", "vk_wall_stone_high": "wall_reinforced", "wall_stone_low": "wall_low", "wall_stone_high": "wall_reinforced"}
 
@@ -266,6 +267,7 @@ def convert(m, forests, bounds, map_id="lanes_03"):
 			group_of[pid] = gid
 	parts = [(o["id"], o["points"]) for o in m["obstacles"] if o.get("look") == "forest"]
 	spots = {pid: sp for pid, sp in forest_spots(map_id, parts)}
+	rings = [(o["pos"][0], o["pos"][1], float(o["radius_m"])) for o in m.get("objectives", []) if o.get("radius_m")]
 	out_obs, stats = [], {"forest_small": 0, "forest_large": 0, "lone_small": 0, "lone_large": 0, "walls": 0, "fences": 0}
 	counters = {}
 	for o in m["obstacles"]:
@@ -274,6 +276,10 @@ def convert(m, forests, bounds, map_id="lanes_03"):
 			gid = group_of.get(o["id"], o["id"])
 			short = gid[len("forest_"):] if gid.startswith("forest_") else gid
 			for pos, key, cls, prop, scale, wall in spots[o["id"]]:
+				cano = 2.0 * reach_of(prop) * scale
+				if any(math.hypot(pos[0] - ox, pos[1] - oz) < orad + cano / 2.0 + RING_CLEAR_M for ox, oz, orad in rings):
+					stats["ring_culled"] = stats.get("ring_culled", 0) + 1  # the crown would reach over an objective ring: 2.5 m of clear ground round every ring
+					continue
 				k = counters.get(gid, 0) + 1
 				counters[gid] = k
 				t = tree_obstacle("tree_%s_%04d" % (short, k), pos, cls, prop, scale, mix01(key + "y") * 360.0, gid)

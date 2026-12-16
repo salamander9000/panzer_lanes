@@ -169,6 +169,16 @@ static func _set_road(m: ShaderMaterial, cfg: Dictionary, has_track: bool) -> vo
 		m.set_shader_parameter("street_misc", Vector4(float(st["tint_mix"]), float(st["cobble"]), maxf(float(st["cobble_scale_m"]), 0.05), float(st["mottle_keep"])))
 	else:
 		m.set_shader_parameter("street_cfg", Vector4(0.0, 1.0, 1.0, 0.0))
+	m.set_shader_parameter("street_stone", Vector4(maxf(float(st.get("stone_cell_m", 0.0)), 0.0), float(st.get("stone_joint", 0.1)), float(st.get("stone_joint_dark", 0.5)), float(st.get("stone_var", 0.2))))
+	var sq: Dictionary = r.get("square", {})   # the market square's paving (kind `square` of splat.track.kinds): an even stone pattern, lighter than the street cobble
+	var k_square := float(cfg["splat"]["track"].get("kinds", {}).get("square", 0))
+	if k_square > 0.0 and _has_all(sq, ["tint", "tint_mix", "cell_m", "joint", "joint_dark", "stone_var", "fade_near_m", "fade_far_m"]):
+		m.set_shader_parameter("square_cfg", Vector4(1.0 if has_track else 0.0, maxf(float(sq["cell_m"]), 0.2), float(sq["joint"]), float(sq["joint_dark"])))
+		m.set_shader_parameter("square_misc", Vector4(float(sq["tint_mix"]), float(sq["stone_var"]), float(sq["fade_near_m"]), float(sq["fade_far_m"])))
+		m.set_shader_parameter("square_tint", _v3(sq["tint"]))
+		m.set_shader_parameter("square_cut", (float(cfg["splat"]["track"]["kinds"].get("street", 100)) + k_square) * 0.5 / 255.0)
+	else:
+		m.set_shader_parameter("square_cfg", Vector4(0.0, 1.0, 0.0, 0.0))
 	if r.has("main"):   # the main road: pale gravel, clean edges, subtle tracks (off without the `main` object)
 		var mn: Dictionary = r["main"]
 		m.set_shader_parameter("main_cfg", Vector4(1.0 if has_track else 0.0, float(mn["edge_share"]), float(mn["noise_share"]), float(mn["hblend_share"])))

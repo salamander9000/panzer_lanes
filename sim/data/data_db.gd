@@ -299,7 +299,7 @@ const _OBSTACLE_LOOKS: String = "house|barn|ruin|wall|hedge|fence|tree|forest|ro
 const _GROUND_LOOKS_BASE: String = "road|ford|bridge|field|mud|woods_floor|village"
 ## Ground looks added by island-villages round 2 (the broad road, village streets, footpaths, yards, gardens): a map may use them; `view/world.json` `map.ground_looks` /
 ## `map.terrain.splat.decals` hold an entry for each (checked when present) but a world.json from before them is still valid (frozen test fixtures).
-const _GROUND_LOOKS_EXTRA: String = "road_main|street|path|yard|garden"
+const _GROUND_LOOKS_EXTRA: String = "road_main|street|path|yard|garden|square"
 const _GROUND_LOOKS: String = _GROUND_LOOKS_BASE + "|" + _GROUND_LOOKS_EXTRA
 const _OBJECTIVE_KINDS: String = "hq|depot|supply|repair|observation|bunker|spawn"
 

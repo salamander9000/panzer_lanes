@@ -152,16 +152,17 @@ def render_town(new, side, nums, out):
 	R2.overlay(cv, [R2.corridor_poly([tuple(p) for p in r["points"]], r["clear_width_m"] / 2.0) for r in roads.values()], (255, 255, 255, 55))
 	sq = town["square"]
 	cx, cz = sq["c"]
-	cv.poly([(cx - 20, cz - 20), (cx + 20, cz - 20), (cx + 20, cz + 20), (cx - 20, cz + 20)], None, (150, 40, 40, 255), 2)
+	hw, hd = sq["size"][0] / 2.0, sq["size"][1] / 2.0
+	cv.poly([(cx - hw, cz - hd), (cx + hw, cz - hd), (cx + hw, cz + hd), (cx - hw, cz + hd)], None, (150, 40, 40, 255), 2)
 	cv.circle(cx, cz, 14.0, None, (190, 120, 30, 255), 1.5)
-	cv.text(cx, cz, "square 40 x 40 m\nmiddle empty", size=10, bold=True, fill=(150, 40, 40))
+	cv.text(cx, cz, "market square %d x %d m\nmiddle empty (objective disc r 14 m)" % (sq["size"][0], sq["size"][1]), size=10, bold=True, fill=(150, 40, 40))
 	for o in new["obstacles"]:
 		if not o["id"].startswith("town_") or o.get("kind") != "box":
 			continue
 		look = o["look"]
 		if look in ("house", "barn"):
 			po = rm.box_poly(o["center"], o["size"], o.get("heading_deg", 0.0))
-			col = (150, 60, 60, 255) if o["id"] in ("town_church", "town_hall") else HOUSE_COL
+			col = (150, 60, 60, 255) if o["id"] in ("town_ef_1", "town_wf_1") else HOUSE_COL
 			cv.poly(po, col, (60, 24, 20, 255), 1.5)
 			br = o.get("breakable")
 			if br:
@@ -176,7 +177,7 @@ def render_town(new, side, nums, out):
 	for o in new["obstacles"]:
 		if o["id"].startswith("town_tw_"):
 			cv.poly(rm.box_poly(o["center"], o["size"], o.get("heading_deg", 0.0)), (176, 176, 176, 255), (20, 20, 20, 255), 1.4)
-	names = {"town_church": "church (tower N)", "town_hall": "town hall"}
+	names = {"town_ef_1": "church (tower N)", "town_wf_1": "town hall"}
 	for o in new["obstacles"]:
 		if o["id"] in names:
 			cv.text(o["center"][0], o["center"][1], names[o["id"]], size=10, bold=True, fill=(255, 255, 255), plate=False)

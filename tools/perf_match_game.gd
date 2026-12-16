@@ -75,6 +75,69 @@ var _ab_state: int = 0
 var _ab_rows: Array[Dictionary] = [{}, {}, {}, {}]   # state -> col -> Array of floats
 var _ready_us: int = 0                      # this node's _ready (just before the duel scene is built)
 var _first_frame_seen: bool = false
+var _brk_at: float = -1.0                   # --break-at=S: S s after the start, N standing trees near the player's tank break at once (--break-n=N), through the sim's debug break + the live view handler (animated)
+var _brk_n: int = 30
+var _brk_done: bool = false
+var _brk_trace: Array = []                  # [seconds, frame ms]
+
+
+func _break_probe() -> void:
+	if _brk_at < 0.0 or _prev_frame_start_us == 0:
+		return
+	var t := float(_frame_start_us - _wall_start_us) / 1.0e6
+	_brk_trace.append([t, float(_frame_start_us - _prev_frame_start_us) / 1000.0])
+	if not _brk_done and t >= _brk_at:
+		_brk_done = true
+		_brk_trace_at = t
+		var m: Match = _duel.get("_match")
+		var tank := m.state.tanks[0]
+		var cands: Array = []
+		for ob in m.state.map.obstacles:
+			if ob.breakable_kind == &"tree" and not ob.broken:
+				cands.append([ob.poly.centroid.distance_to(tank.pos), ob])
+		cands.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		var evs: Array = []
+		for i in mini(_brk_n, cands.size()):
+			evs.append_array(Scenery.debug_break(m.state, cands[i][1], 45.0))
+		var t0 := Time.get_ticks_usec()
+		for e: SimEvent in evs:
+			_duel.call("_on_scenery_broken", e.data, true)
+		print("PERF break: %d trees broken at %.1f s (nearest to the player's tank at %s; farthest %.0f m), handlers took %.1f ms" % [evs.size(), t, str(tank.pos), float(cands[mini(_brk_n, cands.size()) - 1][0]), float(Time.get_ticks_usec() - t0) / 1000.0])
+	if _brk_done and t >= _brk_at + 6.0 and _brk_at >= 0.0:
+		_brk_at = -1.0
+		var pre: Array = []
+		var post: Array = []
+		var first: Array = []
+		for r in _brk_trace:
+			var rt := float(r[0])
+			if rt >= _brk_trace_start() and rt < _brk_trace_break():
+				pre.append(float(r[1]))
+			elif rt >= _brk_trace_break() and rt < _brk_trace_break() + 1.0:
+				first.append(float(r[1]))
+			elif rt >= _brk_trace_break() + 1.0:
+				post.append(float(r[1]))
+		print("PERF break frames: before %s | first second %s | next 5 s %s" % [_summ(pre), _summ(first), _summ(post)])
+
+
+func _brk_trace_break() -> float:
+	return float(_brk_trace_at)
+
+
+var _brk_trace_at: float = 0.0
+
+
+func _brk_trace_start() -> float:
+	return maxf(0.0, _brk_trace_at - 6.0)
+
+
+func _summ(v: Array) -> String:
+	if v.is_empty():
+		return "-"
+	v.sort()
+	var sum := 0.0
+	for x in v:
+		sum += float(x)
+	return "n %d mean %.1f p99 %.1f max %.1f ms" % [v.size(), sum / v.size(), float(v[mini(v.size() - 1, int(v.size() * 0.99))]), float(v[v.size() - 1])]
 
 
 func _ready() -> void:
@@ -91,6 +154,8 @@ func _ready() -> void:
 	_ab = a.has("ab")
 	_draw_prof = a.has("draw-prof")
 	_ab_s = float(a.get("ab-s", 10.0))
+	_brk_at = float(a.get("break-at", -1.0))
+	_brk_n = int(a.get("break-n", 30))
 	_tick_goal = int(_minutes * 60.0 * 30.0)   # the sim runs at 30 Hz (data/rules/sim.json tick_hz)
 	_duel = DUEL_SCENE.instantiate()
 	_hooked = _duel.has_method("_pm")   # the duel's marker (an old build patched for --perf-autoplay has no frame hooks)
@@ -103,7 +168,8 @@ func _ready() -> void:
 	RenderingServer.viewport_set_measure_render_time(_vp, true)
 	get_tree().process_frame.connect(func() -> void:
 		_prev_frame_start_us = _frame_start_us
-		_frame_start_us = Time.get_ticks_usec())
+		_frame_start_us = Time.get_ticks_usec()
+		_break_probe())
 	RenderingServer.frame_pre_draw.connect(func() -> void:
 		_pre_draw_us = Time.get_ticks_usec()
 		_draw_close())

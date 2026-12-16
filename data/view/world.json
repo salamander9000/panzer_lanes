@@ -66,6 +66,7 @@
       "road": {"color": [0.5, 0.45, 0.36, 1.0], "y_m": 0.035},
       "road_main": {"color": [0.55, 0.5, 0.4, 1.0], "y_m": 0.037},
       "street": {"color": [0.52, 0.48, 0.4, 1.0], "y_m": 0.033},
+      "square": {"color": [0.72, 0.68, 0.58, 1.0], "y_m": 0.034},
       "path": {"color": [0.42, 0.36, 0.26, 1.0], "y_m": 0.028},
       "yard": {"color": [0.48, 0.42, 0.33, 1.0], "y_m": 0.027},
       "garden": {"color": [0.36, 0.42, 0.22, 1.0], "y_m": 0.026},
@@ -91,6 +92,7 @@
           "road": {"layer": "road", "strength": 0.9, "round_m": 0.0, "soft_m": 1.6, "merge": "roads"},
           "road_main": {"layer": "road", "strength": 1.0, "round_m": 0.0, "soft_m": 0.8, "merge": "roads", "verge": {"layer": "dirt", "strength": 0.55, "width_m": 0.9}},
           "street": {"layer": "rock", "strength": 0.5, "round_m": 0.6, "soft_m": 0.5, "layer2": "village", "strength2": 0.6, "merge": "streets", "verge": {"layer": "dirt", "strength": 0.45, "width_m": 0.8}},
+          "square": {"layer": "rock", "strength": 0.5, "round_m": 0.6, "soft_m": 0.5, "layer2": "village", "strength2": 0.6, "merge": "streets", "verge": {"layer": "dirt", "strength": 0.3, "width_m": 0.6}},
           "bridge": {"layer": "road", "strength": 1.0, "round_m": 0.0, "soft_m": -1.0},
           "ford": {"layer": "dirt", "strength": 0.7, "water_depth": 0.4, "round_m": 0.0, "soft_m": -1.0}
         },
@@ -101,7 +103,7 @@
         "bank": {"width_m": 6.0, "layer": "mud", "strength": 1.0},
         "scree": {"width_m": 3.2, "layer": "dirt", "strength": 0.55},
         "water": {"deep_m": 9.0, "shore_m": 1.2},
-        "track": {"enabled": true, "max_lat_m": 10.0, "reach_m": 3.0, "decal_looks": ["road", "road_main", "street"], "kinds": {"road_main": 180, "street": 100}, "chain_decals": true, "fillet_m": 7.0}
+        "track": {"enabled": true, "max_lat_m": 10.0, "reach_m": 3.0, "decal_looks": ["road", "road_main", "street", "square"], "kinds": {"road_main": 180, "street": 100, "square": 125}, "chain_decals": true, "fillet_m": 7.0}
       },
       "layers": {
         "grass": {"albedo": "res://assets/textures/world/ground/grass_hd_albedo.png", "normal": "res://assets/textures/world/ground/grass_hd_normal.png", "scale_m": 3.0, "roughness": 0.92, "detail": 1.4, "normal_strength": 1.2, "tint": [0.9, 1.0, 0.97], "saturation": 0.88, "brightness": 0.9, "contrast": 1.1, "fallback_color": [0.29, 0.34, 0.22]},
@@ -115,7 +117,8 @@
       },
       "macro": {"texture": "res://assets/textures/world/ground/macro_noise.png", "scale_m": 260.0, "gain": 3.5, "strength": 0.18, "detail_scale_m": 47.0, "detail_strength": 0.08, "mid_scale_m": 13.0, "mid_strength": 0.08},
       "road": {"enabled": true, "rut_pos_m": 1.15, "rut_width_m": 0.5, "rut_darken": 0.62, "rut_depth_m": 0.05, "rut_tint": [0.66, 0.58, 0.5], "wander_m": 0.3, "wander_scale_m": 14.0, "break": 0.6, "outer_pos_m": 3.0, "outer_strength": 0.25, "centre_width_m": 0.55, "centre_strength": 0.3, "centre_tint": [0.8, 1.0, 0.6], "dust": 0.08, "dust_scale_m": 6.0, "fade_near_m": 150.0, "fade_far_m": 330.0, "fade_min": 0.3, "width_var": 0.3, "gauge_var_m": 0.3, "gauge_scale_m": 11.0, "break_floor": 0.0,
-        "street": {"edge_share": 0.25, "noise_share": 0.3, "kerb_dark": 0.4, "tint": [0.17, 0.155, 0.14], "tint_mix": 0.92, "cobble": 0.1, "cobble_scale_m": 0.3, "mottle_keep": 0.3},
+        "street": {"edge_share": 0.25, "noise_share": 0.3, "kerb_dark": 0.4, "tint": [0.17, 0.155, 0.14], "tint_mix": 1.0, "cobble": 0.0, "cobble_scale_m": 0.3, "mottle_keep": 0.0, "stone_cell_m": 0.5, "stone_joint": 0.1, "stone_joint_dark": 0.55, "stone_var": 0.22},
+        "square": {"tint": [0.36, 0.33, 0.29], "tint_mix": 1.0, "cell_m": 0.9, "joint": 0.045, "joint_dark": 0.42, "stone_var": 0.16, "fade_near_m": 90.0, "fade_far_m": 190.0},
         "lane": {"edge_share": 0.7, "noise_share": 0.5, "hblend_share": 0.5, "verge_dark": 0.25},
         "main": {"edge_share": 0.35, "noise_share": 0.25, "hblend_share": 0.3, "rut_share": 0.75, "tint": [0.44, 0.36, 0.23], "tint_mix": 0.5, "verge_dark": 0.3},
         "edge": {"distort_mult": 2.4, "scale_m": 7.0, "amp_m": 0.7, "breakup_mult": 1.6}},
