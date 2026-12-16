@@ -69,7 +69,12 @@ same-scale renders, same atlas colours). Two things made the T4 read bolder: `Pa
 on 5 % of the hull, 7 % of the turret and 61-70 % of the gun area, tiger1 0 / 1 / 21 %), and the bigger unbroken T4 plates show
 longer stretches of the same bands. Fix in our own files: `build_gx_t4_axis_heavy.py` folds the projection back into the slot
 instead of clamping, and the spec key `camo_scale` 1.3 shrinks the patches to 1/1.3 so the fragment size reads like tiger1 at
-garage and game zoom (`camofix/camo_compare.png` in the scratch folder).
+garage and game zoom. Final gate F1 correction: the fold ran per vertex, so long faces interpolated across the fold lines (stretched
+lozenges); the module now cuts every `base` face at the fold planes first (`bisect_plane`, no outline change, +352 / +408 tris),
+`camo_offset_m` -0.057 puts the two unavoidable fold lines at y +2.48 (glacis top edge) and -2.37 (about 1 m from the flank ends),
+`turret_camo_shift` 0.1 keeps the turret inside one slot. Palette UV per metre along / across on the large flank and deck faces:
+0.099-0.102 / 0.092-0.102, ratio 0.98-1.10 (1.10 = the 25 deg flanks, as panther; tiger1 0.87-1.07); check script
+`/data/art/work/panzer_lanes/garage_t4/gx_t4_axis_heavy/tools/camo_uv_ratio.py`, compare sheet `camofix2/camo_compare2.png`.
 
 ## Designed parts (ADR 0017; everything here is designed)
 
@@ -90,7 +95,7 @@ garage and game zoom (`camofix/camo_compare.png` in the scratch folder).
 |---|---|
 | Builder CHECK lines (ring, gun axis, muzzle, roof, turret height vs the stand-in `data_proposal`; howitzer axis) | all `ok`, no WARN (roof 2.012 vs 2.02: the hidden body prism sits 8 mm under the upper hull roof) |
 | Determinism (two builds, sha256) | byte-identical: base, variants, casemate |
-| Triangles (builder, round 2) | `gx_ax_heavy4` 14,390 (Hull 3494, Turret 2072, Gun 884, Tracks 2x1144, Wheels 2840 + 2812); `Gun_gx_how_ax4` 1,332; `gx_ax_heavy4_cm` 14,092 (Hull 3056, Turret 2212, Gun 884, Tracks 2x1144, Wheels 2840 + 2812). Budget 10-14.3k base (with kits to 17k): within about 1 % of the base bar after the round 2 trim (gun 14 segments, outer wheel row 18) |
+| Triangles (builder, round 2; camo cut edges since F1: heavy4 14,742 = Hull 3810 / Turret 2080 / Gun 912, casemate 14,500, howitzer 1,496) | `gx_ax_heavy4` 14,390 (Hull 3494, Turret 2072, Gun 884, Tracks 2x1144, Wheels 2840 + 2812); `Gun_gx_how_ax4` 1,332; `gx_ax_heavy4_cm` 14,092 (Hull 3056, Turret 2212, Gun 884, Tracks 2x1144, Wheels 2840 + 2812). Budget 10-14.3k base (with kits to 17k): within about 1 % of the base bar after the round 2 trim (gun 14 segments, outer wheel row 18) |
 | Bake (`texture_bake.py`, 2048, CUDA; round 2) | islands / density: 1812 / 125 px/m (heavy4 + howitzer), 1685 / 126 px/m (casemate); lower than the T3 pieces (137-149) because the hulls are bigger; atlases checked not black (medians albedo 114,97,60, normal 128,128,255) |
 | `check_textures.gd` (committed, garage-only mode) | 0 failures: external `<id>_body.tres` on every body surface incl. `Gun_gx_how_ax4`, tracks on `tank_track.tres`, VRAM-compressed maps, 16.0 / 21.3 MB with camo |
 | `check_weathering.gd` | Hull mean alpha 0.787 / 0.776, Turret 0.962, Gun ~0.96, howitzer 0.964, tracks 0.34-0.35, wheels 0.58 (factor 0.6 as tiger1) |
@@ -145,6 +150,10 @@ godot --headless --path . --script res://assets/source/tanks/check_textures.gd -
   (fold instead of clamp + `camo_scale` 1.3, new module `build_gx_t4_axis_heavy.py`, bake configs point at it); geometry
   unchanged; rebaked both, `check_textures` 0 failures, `test_garage_seams` 32 / 32. Renders
   `/data/art/work/panzer_lanes/garage_t4/gx_t4_axis_heavy/camofix/`.
+- Final gate F1 (S3, camo stretched along the hull by the per-vertex fold): faces cut at the fold planes, fold lines placed near the
+  flank ends, turret inside one slot (above); rebaked both, ratio check 0.98-1.10, `check_textures` 0 failures,
+  `test_garage_seams` 32 / 32. Renders `camofix2/`. Known: in pure side view the rear mirror line shows one symmetric shape about
+  1 m from the tail.
 
 ## Scratch tools (not in git)
 
