@@ -61,8 +61,15 @@ coordinates outside the 6.4 x 4.8 m camo slot (straight streaks), and the same-s
 Fix, in this group's files only: `build_gx_t4_axis_light.py` wraps `camo_uv` so a coordinate outside the slot is mirrored back
 into it (fold, identity inside +-3.15 / +-2.35 m), and multiplies the coordinates by the spec key `camo_scale` first
 (`specs/gx_ax_light4.json`: **1.3**, `_doc_camo`; the Axis heavy value, checked against luchs / gx_ax_scout / tiger1 / panther:
-the patch size now matches them at default and far zoom). Geometry and triangles unchanged; re-baked (atlas median albedo 110, 94, 60, normal
-128, 128, 255, 0 % black). Compare: `/data/art/work/panzer_lanes/garage_t4/gx_t4_axis_light/camofix/camo_compare.png`.
+the patch size now matches them at default and far zoom). Final-gate correction (the per-vertex fold interpolated across fold lines on long faces: one turret roof face measured
+along / across 0.52): the module now also cuts every `base` face at the fold planes before the projection (the corrected
+heavy-group module, copied), `camo_offset_m` -0.12 puts the two hull folds at y +2.54 (low on the pike nose) and -2.30 (rear
+edge of the engine deck), and `turret_camo_shift` 0.98 (was 1.9) keeps the whole turret in one slot (no fold on it). Palette UV
+per metre on the large camo faces (`gx_t4_axis_heavy/tools/camo_uv_ratio.py`, baked glbs): along 0.100-0.102, across
+0.092-0.102, ratio 0.98-1.11 (base glb, 49 faces; 1.11 = the 25 deg leaning sponson sides, 1 / cos 25) and 0.98-1.08 (variants
+turret). Outline unchanged; the cut adds 150 hull triangles (built 15,050, baked 14,836). Re-baked: median albedo 109, 94, 60,
+normal 128, 128, 255, 0 % black. Compares: `/data/art/work/panzer_lanes/garage_t4/gx_t4_axis_light/camofix/camo_compare.png`
+(first fix), `camofix2/camo_compare.png` (face cut).
 
 ## Rebuild
 
@@ -92,7 +99,7 @@ godot --headless --path . --import
 | Check | Result |
 |---|---|
 | Builds (headless, twice) | byte-identical; CHECK ring / gun axis / muzzle / roof / turret height all `ok`; no WARN |
-| Triangles (baked, decals removed) | round 2: 14,686: Hull 4,000, Turret 1,550, Gun 720, TrackL/R 1,470, WheelsL/R 2,738; `Gun_gx_ac_ax4` 888 (round 1 14,140; scout 13,942; budget 10-14.3k, with built-in kit up to ~17k: the side kit costs ~1.1k, trimmed by ~0.5k elsewhere: no splash ring, 4-sided panel bolts, simpler wheel hub, 10-segment inner discs, 14-segment idler) |
+| Triangles (baked, decals removed) | after the camo cut: 14,836 (Hull 4,150, the rest as round 2); round 2: 14,686: Hull 4,000, Turret 1,550, Gun 720, TrackL/R 1,470, WheelsL/R 2,738; `Gun_gx_ac_ax4` 888 (round 1 14,140; scout 13,942; budget 10-14.3k, with built-in kit up to ~17k: the side kit costs ~1.1k, trimmed by ~0.5k elsewhere: no splash ring, 4-sided panel bolts, simpler wheel hub, 10-segment inner discs, 14-segment idler) |
 | Bake (2048; camo fix on CUDA) | 2,386 islands, 143 px/m, 5 markings (sponson crosses, rear cross, turret 401 both sides) |
 | `check_textures.gd` | 0 failures (16.0 MB VRAM, 21.3 MB with camo; no data file: assembled check skipped) |
 | `check_weathering.gd` | round 2: Hull 0.77 / Turret 0.84 (round 1 0.95) / Gun 0.95 / autocannon 0.95 / tracks 0.36 / wheels 0.56 |
@@ -107,6 +114,7 @@ godot --headless --path . --import
 | 1 (critic, `garage_t4/critic_r1_gx_t4_axis_light.md`) | all four slots ready for David, no fix-now. Backlog S4: spare-link racks read as dark windows / grilles; sponson sides plainer than the scout; heading-150 far gun read (camera geometry, as B389); deck clearance -6 deg / antenna; drum outside the armour. Taste: SPG-like rear 3/4, pike nose, tier step by height not length, turret paler / less weathered than the hull | (round 2, polish asked by the orchestrator) sponson sides: spare road wheel, bolted panels, weld seams, grab handles, right stowage box (pick handle dropped for the wheel); every spare-link rack (glacis, right sponson, turret sides) in worn metal with two grouser bars and a horn per link; turret on the hull's camo pattern (`ger_late_patches`, was `ger_late_turret`) and weathered like the hull (factor 1.0 + dust floor 0.15: mean alpha 0.84, was 0.95). Silhouette, guns and joins unchanged | clearance / drum placement, heading-150 far read and the taste items (below) |
 | 2 | (no critic round: polish only) | | |
 | camo fix | orchestrator (final evidence): Axis T4 camo bolder / larger than tiger1 / panther at the game camera | fold instead of clamp + `camo_scale` 1.3 (recipe above), re-bake; `check_textures` 0 failures, `test_garage_seams` 32/32 | |
+| camo cut | final gate: per-vertex fold stretched the camo on long faces (turret roof ratio 0.52) | faces cut at the fold planes, `camo_offset_m` -0.12, turret shift 0.98; ratio 0.98-1.11; `check_textures` 0 failures, `test_garage_seams` 32/32 | |
 
 Proposed `design/BUGS.md` rows (backlog, critic R1): art S4 `gx_ax_light4` gun depression over the engine deck only -6 deg
 (autocannon -4) at traverse 150-195 deg, the hull whip antenna crosses the barrel at ~210 deg (garage shows no traverse);

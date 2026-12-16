@@ -141,8 +141,9 @@
 		}
 	},
 	"camo_scale": 1.3,
-	"_doc_camo": "garage-t4 Axis camo fix: build_gx_t4_axis_light.py folds the camo projection back into the 6.4 x 4.8 m slot instead of clamping it, and multiplies the coordinates by camo_scale first (smaller patches) so the big plain T4 plates read like luchs / gx_ax_scout / tiger1 at the game camera",
-	"turret_camo_shift": 1.9,
+	"camo_offset_m": -0.12,
+	"_doc_camo": "garage-t4 Axis camo fix: build_gx_t4_axis_light.py folds the camo projection back into the 6.4 x 4.8 m slot instead of clamping it, multiplies the coordinates by camo_scale first (smaller patches, so the big plain T4 plates read like luchs / gx_ax_scout / tiger1 at the game camera) and cuts every base face at the fold planes. camo_offset_m -0.12 puts the two hull folds at y +2.54 (low on the pike nose) and -2.30 (the rear edge of the engine deck); turret_camo_shift 0.98 (was 1.9) keeps the whole turret (y -2.40..0.68) inside one slot, no fold on it",
+	"turret_camo_shift": 0.98,
 	"node_camo": {
 		"Turret": "ger_late_patches",
 		"Gun": null,
