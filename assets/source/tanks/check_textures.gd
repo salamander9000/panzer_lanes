@@ -19,6 +19,9 @@ extends SceneTree
 ##    TankDef.compose + VariantAssembly.assemble): all body surfaces keep the body material, and the number of mesh
 ##    surfaces (= draw calls of the main pass; the shadow pass draws them again) is printed, min / max over the loadouts.
 ## The detail texture (tank_detail.png, shared by every tank) is not counted. Exit code 1 on any failure.
+## Garage-only models (`gx_*` ids with no data/tanks file and no data/view/models.json entry; the modular garage's game-design
+## models): the same checks, except that a missing `<id>_variants.glb` is only noted (a casemate tank has none) and the assembled
+## loadout check is skipped (no tank data). A real tank still fails without its variants glb.
 
 const BODY_DIR := "res://assets/textures/tanks/"
 const TRACK_MAT := "res://assets/textures/tanks/tank_track.tres"
@@ -63,21 +66,37 @@ func _check_tank(db: DataDB, id: String) -> void:
 		elif m.shader == null or m.shader.resource_path != BAKED_SHADER:
 			_fail("%s: not on %s" % [p, BAKED_SHADER])
 	var vram := _check_textures(id)
-	var base_scene := load("res://assets/models/tanks/%s.glb" % id) as PackedScene
-	var var_scene := load("res://assets/models/tanks/%s_variants.glb" % id) as PackedScene
-	if base_scene == null or var_scene == null:
+	var base_path := "res://assets/models/tanks/%s.glb" % id
+	var var_path := "res://assets/models/tanks/%s_variants.glb" % id
+	var base_scene: PackedScene = load(base_path) as PackedScene if ResourceLoader.exists(base_path) else null
+	var var_scene: PackedScene = load(var_path) as PackedScene if ResourceLoader.exists(var_path) else null
+	# A garage-only model (gx_*, no data/tanks file, no entry in data/view/models.json) may have no variants glb (a casemate
+	# tank, a one-gun hull): that is not a failure. Every other id keeps both files mandatory.
+	var garage_only := _is_garage_only(db, id)
+	if base_scene == null or (var_scene == null and not garage_only):
 		_fail("cannot load %s.glb / %s_variants.glb (run godot --import first)" % [id, id])
 		return
 	var base := base_scene.instantiate()
 	print("  %s.glb" % id)
 	_check_meshes(base, id, body_path, false)
 	base.free()
-	var variants := var_scene.instantiate()
-	print("  %s_variants.glb" % id)
-	_check_meshes(variants, id, body_path, false)
-	variants.free()
+	if var_scene != null:
+		var variants := var_scene.instantiate()
+		print("  %s_variants.glb" % id)
+		_check_meshes(variants, id, body_path, false)
+		variants.free()
+	else:
+		print("  (garage-only model without %s_variants.glb: variants check skipped)" % id)
 	_check_assembled(db, id, body_path, base_scene)
 	print("  texture VRAM of one %s: %.2f MB (albedo + normal + ORM) / with the camo albedo %.2f MB" % [id, vram[0] / 1048576.0, vram[1] / 1048576.0])
+
+
+## A garage-only model: a `gx_*` id (design/specs/modular_garage.md) that has neither a data/tanks file nor an entry in
+## data/view/models.json. Only this relaxes the "_variants.glb must exist" check; every texture / mesh check stays.
+func _is_garage_only(db: DataDB, id: String) -> bool:
+	if not id.begins_with("gx_") or db.has_tank(id):
+		return false
+	return not (db.view("models").get("models", {}) as Dictionary).has(id)
 
 
 ## Walks [param root]; checks every mesh surface. [param quiet]: no per-mesh lines (the assembled check). Returns the number

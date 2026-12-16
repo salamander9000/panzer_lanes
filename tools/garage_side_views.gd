@@ -6,6 +6,9 @@ extends SceneTree
 ##   --out=<dir>      output folder (default /data/panzer_lanes/review/garage_seams)
 ##   --csv-only       only the CSV (no rendering; works headless)
 ##   --no-csv         only the images
+##   --tier=<n>       only the builds in which some part (hull, turret, gun, or the casemate's hull) is of tier n, incl. the mixed older / newer
+##                    rows and the casemates, so the sheet and the CSV of a new tier stay small (e.g. `--tier=4`); the old free mix and the fixed
+##                    "tiny turret" / "free mix" samples are left out. Without it: every combination, as before.
 
 const C = preload("res://tests/unit/garage_seam_combos.gd")
 
@@ -16,6 +19,8 @@ const CAP_M: float = 0.8
 var _out: String = "/data/panzer_lanes/review/garage_seams"
 var _csv_only: bool = false
 var _no_csv: bool = false
+## Only the builds with a part of this tier (-1 = all).
+var _tier: int = -1
 var _art: GarageArt
 var _view: SubViewport
 var _holder: Node3D
@@ -31,6 +36,13 @@ func _initialize() -> void:
 			_csv_only = true
 		elif a == "--no-csv":
 			_no_csv = true
+		elif a.begins_with("--tier="):
+			var v := a.substr(7)
+			if not v.is_valid_int() or int(v) < 0:
+				push_error("garage_side_views: --tier needs a whole number (0-5), got '%s'" % v)
+				quit(2)
+				return
+			_tier = int(v)
 	_art = GarageArt.new()
 	_run.call_deferred()
 
@@ -81,20 +93,24 @@ func _collect_rows() -> void:
 		var mid := {"family": "medium", "tier": 3 if f == "axis" else 2}
 		for t in turrets:
 			for h in hulls:
+				if not _wanted([h, t]):
+					continue
 				_add_row("turret on hull", f, "hull=%s turret=%s" % [h["art_id"], t["art_id"]],
 					{"kind": "art", "faction": f, "build": C.build_dict(h, t, {"family": "light", "tier": 0})})
 			for g in guns:
-				if C.turret_gun_ok(rules, t, g):
+				if C.turret_gun_ok(rules, t, g) and _wanted([t, g]):
 					_add_row("gun on turret", f, "turret=%s gun=%s" % [t["art_id"], g["art_id"]],
 						{"kind": "art", "faction": f, "build": C.build_dict(mid, t, g)})
 		for c in C.casemates(_art, f):
 			for g in guns:
-				if C.casemate_gun_ok(rules, g):
+				if C.casemate_gun_ok(rules, g) and _wanted([c, g]):
 					var hl := {"family": c["family"], "tier": c["tier"]}
 					_add_row("casemate", f, "%s gun=%s" % [c["art_id"], g["art_id"]],
 						{"kind": "art", "faction": f, "build": C.build_dict(hl, {"family": "light", "tier": 0}, g, true)})
-	# the old free mix (garage.gd): every hull / turret / gun role of both factions
+	# the old free mix (garage.gd): every hull / turret / gun role of both factions (no tiers: not part of a --tier run)
 	for f: String in GarageScene.FACTIONS:
+		if _tier >= 0:
+			break
 		var ids: Array[String] = []
 		for role: String in GarageScene.ROLES:
 			ids.append(str((GarageScene.FACTIONS[f] as Dictionary)[role]))
@@ -102,6 +118,16 @@ func _collect_rows() -> void:
 			for t in ids:
 				for g in ids:
 					_add_row("free mix", f, "hull=%s turret=%s gun=%s" % [h, t, g], {"kind": "free", "hull": h, "turret": t, "gun": g})
+
+
+## True when no `--tier` is set or some of [param parts] (items of [method garage_seam_combos.parts] / `casemates`) is of that tier.
+func _wanted(parts: Array) -> bool:
+	if _tier < 0:
+		return true
+	for p: Dictionary in parts:
+		if _tier in (p.get("tiers", [p["tier"]]) as Array):
+			return true
+	return false
 
 
 func _add_row(category: String, faction: String, name: String, spec: Dictionary) -> void:
@@ -192,6 +218,8 @@ func _samples() -> Array[Dictionary]:
 	add.call("real casemate", _worst("casemate", "gun_upper", "axis", "casemate"))
 	add.call("wedge proxy", _worst("casemate", "gun_upper", "axis", "wedge"))
 	add.call("wedge proxy, Allied olive", _worst("casemate", "gun_upper", "allies", "wedge"))
+	if _tier >= 0:
+		return picks   # the fixed samples below are not about a tier
 	var tiny := {"kind": "art", "faction": "axis", "build": C.build_dict({"family": "heavy", "tier": 3}, {"family": "light", "tier": 0}, {"family": "light", "tier": 0})}
 	picks.append({"title": "tiny turret on a heavy hull (size contrast stays): axis Tiger hull, Pz II turret + gun", "spec": tiny, "m": _measure(tiny)})
 	var free := {"kind": "free", "hull": "pz2", "turret": "pz2", "gun": "tiger1"}
@@ -230,6 +258,9 @@ func _render_all() -> void:
 	_view.add_child(_cam)
 	_cam.current = true
 	var samples := _samples() if not _rows.is_empty() else _samples_without_report()
+	if samples.is_empty():
+		print("garage_side_views: no build to show (tier filter %d)" % _tier)
+		return
 	var sheet_rows: Array[Dictionary] = []
 	var idx := 0
 	for s in samples:

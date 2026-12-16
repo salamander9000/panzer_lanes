@@ -1,7 +1,9 @@
 extends RefCounted
 ## The part combinations of the modular garage, enumerated from the data (`data/view/garage_playground.json` through [GarageArt], compatibility from
 ## `data/garage/playground.json` > rules.incompatible), for tests/unit/test_garage_seams.gd and tools/garage_side_views.gd. Nothing is listed by hand,
-## so every entry that is added later is covered. No class_name: use `preload("res://tests/unit/garage_seam_combos.gd")`.
+## so every entry that is added later is covered: [method parts] lists every distinct hull / turret / gun entry of every tier (T0-T5) and
+## the tests cross them completely (every turret on every hull, every allowed gun on every turret, every casemate with every allowed gun), so a T4
+## hull meets the T0-T3 turrets, a T4 turret the T0-T3 guns and a T4 gun the T0-T3 turrets automatically. No class_name: use `preload("res://tests/unit/garage_seam_combos.gd")`.
 
 const FACTIONS: Array[String] = ["axis", "allies"]
 const SLOT_FAMILIES: Dictionary = {
@@ -26,8 +28,8 @@ static func denied(rules: Array, mount: String, gun: String) -> bool:
 	return false
 
 
-## The distinct parts of [param slot] for [param faction]: `{key: "model|part", art_id, family, tier, families: every family it appears in}`; the
-## first family / tier of each is the one to build it with. The shared T0 starter counts as light T0.
+## The distinct parts of [param slot] for [param faction]: `{key: "model|part", art_id, family, tier, families: every family it appears in, tiers: every
+## tier it appears at}`; the first family / tier of each is the one to build it with. The shared T0 starter counts as light T0.
 static func parts(art: GarageArt, faction: String, slot: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var by_key := {}
@@ -40,10 +42,13 @@ static func parts(art: GarageArt, faction: String, slot: String) -> Array[Dictio
 				continue
 			var key := "%s|%s" % [e["model"], e["part"]]
 			if not by_key.has(key):
-				by_key[key] = {"key": key, "art_id": str(e["art_id"]), "family": fam, "tier": tier, "families": [fam]}
+				by_key[key] = {"key": key, "art_id": str(e["art_id"]), "family": fam, "tier": tier, "families": [fam], "tiers": [tier]}
 				out.append(by_key[key])
-			elif fam not in (by_key[key]["families"] as Array):
-				(by_key[key]["families"] as Array).append(fam)
+			else:
+				if fam not in (by_key[key]["families"] as Array):
+					(by_key[key]["families"] as Array).append(fam)
+				if tier not in (by_key[key]["tiers"] as Array):
+					(by_key[key]["tiers"] as Array).append(tier)
 	return out
 
 
@@ -66,6 +71,14 @@ static func casemates(art: GarageArt, faction: String) -> Array[Dictionary]:
 			out.append({"key": key, "art_id": ("casemate " + str(ce["art_id"])) if real else ("wedge on " + str(h["art_id"])),
 				"family": fam, "tier": tier, "real": real})
 	return out
+
+
+## The first casemate of [param faction] that is still the wedge proxy (`{family, tier}`), or `{}` when every casemate has real art.
+static func wedge_casemate(art: GarageArt, faction: String) -> Dictionary:
+	for c in casemates(art, faction):
+		if not bool(c["real"]):
+			return {"family": c["family"], "tier": c["tier"]}
+	return {}
 
 
 ## The build dictionary of the sim shape `{hull, turret, gun, engine, radio, casemate}` for [method GarageArt.build].

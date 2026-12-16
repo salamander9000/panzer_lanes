@@ -2,6 +2,8 @@ extends GutTest
 ## GarageKits (design/specs/modular_garage.md "Kits (as built)", bug B382): the garage draws the `Kit_*` parts the match draws on the shown
 ## hull / turret variant of the same model, with the glb transforms and the metas the Allied olive pass reads.
 
+const T = preload("res://tests/unit/garage_tiers.gd")
+
 var _art: GarageArt
 
 
@@ -126,7 +128,7 @@ func test_a_build_without_kits_is_unchanged() -> void:
 
 
 func test_wedge_proxy_keeps_the_hull_kits_and_has_no_turret_kit() -> void:
-	var tank := _art.build("axis", _b(["medium", 4], ["medium", 4], ["medium", 2], true))   # Panther hull + wedge proxy
+	var tank := _art.build("axis", _b(["medium", T.first_placeholder()], ["medium", T.first_placeholder()], ["medium", 2], true))   # Panther hull + wedge proxy (placeholder tier)
 	assert_not_null(tank.find_child("Casemate", true, false))
 	assert_eq(_kits_under(tank, "Hull"), ["Kit_schuerzen_hull"] as Array[String])
 	tank.free()

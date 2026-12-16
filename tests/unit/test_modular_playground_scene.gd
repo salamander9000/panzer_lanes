@@ -5,6 +5,7 @@ extends GutTest
 
 const SCENE: String = "res://game/garage/playground.tscn"
 const VIEW: String = "res://data/view/garage_playground.json"
+const T = preload("res://tests/unit/garage_tiers.gd")
 
 
 func _scene() -> ModularPlaygroundScene:
@@ -143,7 +144,7 @@ func test_casemate_removes_the_turret_and_shows_the_proxy() -> void:
 	assert_eq(s.art_ids()["casemate"], "gx_ax_heavy1_cm")
 	assert_null(s.tank_model().find_child("Casemate", true, false), "real art, no wedge")
 	assert_true(s.caption_text().contains("Early heavy casemate (game design)"), s.caption_text())
-	s.select_option("hull", "heavy", 4)   # T4-T5 have no casemate art: the wedge proxy
+	s.select_option("hull", "heavy", T.first_placeholder())   # the placeholder tiers have no casemate art: the wedge proxy
 	assert_null(s.tank_model().find_child("Turret", true, false), "no turret with the casemate")
 	assert_not_null(s.tank_model().find_child("Casemate", true, false))
 	assert_not_null(s.tank_model().find_child("Gun", true, false))
@@ -205,11 +206,11 @@ func test_stand_in_labels_are_shown() -> void:
 	s.select_option("hull", "light", 1)   # T1 light has its own (game design) model now
 	assert_false(s.slot_info("hull").contains("(stand-in"), s.slot_info("hull"))
 	assert_true(s.slot_info("hull").contains("Panzer II Patrol (game design)"), s.slot_info("hull"))
-	s.select_option("hull", "light", 4)   # T4-T5 keep the placeholders
+	s.select_option("hull", "light", T.first_placeholder())   # the placeholder tiers keep the labels
 	assert_true(s.slot_info("hull").contains("(stand-in: later tier, art not built)"), s.slot_info("hull"))
 	s.select_option("hull", "medium", 1)
 	assert_false(s.slot_info("hull").contains("(stand-in"), s.slot_info("hull"))
-	s.select_option("hull", "medium", 4)
+	s.select_option("hull", "medium", T.first_placeholder())
 	assert_true(s.caption_text().contains("Panther model (stand-in: later tier, art not built)"), s.caption_text())
 
 
@@ -514,7 +515,7 @@ func test_new_family_models_are_stand_ins_per_faction_and_the_faction_toggle_kee
 	assert_eq(s.model_ids()["gun"], "crusader")   # howitzer T1: the Crusader's howitzer part
 	assert_eq(s.art_ids()["gun"], "crusader.G01")
 	assert_not_null(s.tank_model().find_child("Muzzle", true, false))
-	s.select_option("gun", "howitzer", 4)
+	s.select_option("gun", "howitzer", T.first_placeholder())
 	assert_eq(s.model_ids()["gun"], "m7_priest")
 	assert_true(s.slot_info("gun").contains("M7 Priest model (stand-in"), s.slot_info("gun"))
 	s.set_faction("axis")

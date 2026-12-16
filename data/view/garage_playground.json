@@ -1,7 +1,7 @@
 {
 	"id": "garage_playground",
 	"source": "estimated",
-	"note": "View data of the modular progression playground (game/garage/playground.gd, game/garage/garage_art.gd), design/specs/modular_garage.md; the sim never reads it. factions.<f>.starter + hull / turret / gun .<family>[tier 1..5] (index 0 = null: only the light family has a T0, the starter) + casemate.<family>[tier] map each slot independently to art: model = tank id (assets/models/tanks/<model>.glb), part = a mesh node of <model>_variants.glb (Hull_<v> / Turret_<v> / Gun_<id>; omitted = the base model's own), art_id = the audit tile id of the modular art proposals (design/proposals/modular_*.md; pz2.T02 etc.; a plain model id = the base render), stand_in true = a labelled placeholder (label = the UI text; none left at T1-T3), gx_* models = garage-only game-design models (assets/models/tanks/gx_*.glb, built for the modular garage, not in the match; names end \"(game design)\"; gx_*_cm = a whole casemate tank), name = display name (else names[art_id], names[model]). casemate entries: {proxy: true} = the wedge proxy (look: top-level casemate), else {name, art_id, hull, turret} = real art: its own hull part + a turret part (own_transform: sits at the part's own transform, not the hull's turret ring) and the chosen gun. casemate (top level): look of the proxy wedge (scales of the hull's own turret size). allied_paint: see its note.",
+	"note": "View data of the modular progression playground (game/garage/playground.gd, game/garage/garage_art.gd), design/specs/modular_garage.md; the sim never reads it. factions.<f>.starter + hull / turret / gun .<family>[tier 1..5] (index 0 = null: only the light family has a T0, the starter) + casemate.<family>[tier] map each slot independently to art: model = tank id (assets/models/tanks/<model>.glb), part = a mesh node of <model>_variants.glb (Hull_<v> / Turret_<v> / Gun_<id>; omitted = the base model's own), art_id = the audit tile id of the modular art proposals (design/proposals/modular_*.md; pz2.T02 etc.; a plain model id = the base render), stand_in true = a labelled placeholder (label = the UI text; none left at T1-T4), gx_* models = garage-only game-design models (assets/models/tanks/gx_*.glb, built for the modular garage, not in the match; names end \"(game design)\"; gx_*_cm = a whole casemate tank), name = display name (else names[art_id], names[model]). casemate entries: {proxy: true} = the wedge proxy (look: top-level casemate), else {name, art_id, hull, turret} = real art: its own hull part + a turret part (own_transform: sits at the part's own transform, not the hull's turret ring) and the chosen gun. casemate (top level): look of the proxy wedge (scales of the hull's own turret size). allied_paint: see its note.",
 	"kits": {
 		"enabled": true,
 		"note": "Cosmetic Kit_* parts of the garage (game/garage/garage_kits.gd, design/specs/modular_garage.md Kits (as built)): shown = the kits the match draws on the shown hull / turret variant of the same model, i.e. the union of model_parts of the hull steps (data/tanks) of every tank drawn with that model and variant; enabled false = no kits."
@@ -58,7 +58,7 @@
 					{"model": "gx_pz2_patrol", "art_id": "gx_pz2_patrol", "name": "Panzer II Patrol (game design)"},
 					{"model": "luchs", "art_id": "luchs"},
 					{"model": "gx_ax_scout", "art_id": "gx_ax_scout", "name": "Fast scout (game design)"},
-					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_ax_light4", "art_id": "gx_ax_light4", "name": "Luchs II (game design)"},
 					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"medium": [
@@ -66,7 +66,7 @@
 					{"model": "pz3", "art_id": "pz3"},
 					{"model": "pz4g", "art_id": "pz4g"},
 					{"model": "panther", "art_id": "panther"},
-					{"model": "panther", "art_id": "panther", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_ax_medium4", "art_id": "gx_ax_medium4", "name": "Standard medium (game design)"},
 					{"model": "panther", "art_id": "panther", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"heavy": [
@@ -74,7 +74,7 @@
 					{"model": "gx_ax_heavy1", "art_id": "gx_ax_heavy1", "name": "Early heavy (game design)"},
 					{"model": "gx_ax_heavy2", "art_id": "gx_ax_heavy2", "name": "Heavy prototype (game design)"},
 					{"model": "tiger1", "art_id": "tiger1"},
-					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_ax_heavy4", "art_id": "gx_ax_heavy4", "name": "Fortress heavy (game design)"},
 					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				]
 			},
@@ -84,7 +84,7 @@
 					{"model": "pz2", "part": "Turret_f_37", "art_id": "pz2.T02"},
 					{"model": "luchs", "art_id": "luchs"},
 					{"model": "luchs", "part": "Turret_l_50", "art_id": "luchs.T02"},
-					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_ax_light4", "art_id": "gx_ax_light4", "name": "Luchs II (game design)"},
 					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"medium": [
@@ -92,7 +92,7 @@
 					{"model": "pz3", "art_id": "pz3"},
 					{"model": "pz4g", "art_id": "pz4g"},
 					{"model": "panther", "art_id": "panther"},
-					{"model": "panther", "art_id": "panther", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_ax_medium4", "art_id": "gx_ax_medium4", "name": "Standard medium (game design)"},
 					{"model": "panther", "art_id": "panther", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"heavy": [
@@ -100,7 +100,7 @@
 					{"model": "gx_ax_heavy1", "art_id": "gx_ax_heavy1", "name": "Early heavy (game design)"},
 					{"model": "gx_ax_heavy2", "art_id": "gx_ax_heavy2", "name": "Heavy prototype (game design)"},
 					{"model": "tiger1", "art_id": "tiger1"},
-					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_ax_heavy4", "art_id": "gx_ax_heavy4", "name": "Fortress heavy (game design)"},
 					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				]
 			},
@@ -110,7 +110,7 @@
 					{"model": "pz2", "part": "Gun_kwk36_l45_37", "art_id": "pz2.G01"},
 					{"model": "pz3", "art_id": "pz3"},
 					{"model": "luchs", "part": "Gun_kwk39_l60", "art_id": "luchs.G02"},
-					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_ax_light4", "art_id": "gx_ax_light4", "name": "Late light gun (game design)"},
 					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"medium": [
@@ -118,7 +118,7 @@
 					{"model": "pz4g", "part": "Gun_kwk40_l43", "art_id": "pz4g.G02"},
 					{"model": "pz4g", "art_id": "pz4g"},
 					{"model": "panther", "art_id": "panther"},
-					{"model": "panther", "art_id": "panther", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_ax_medium4", "art_id": "gx_ax_medium4", "name": "Late medium gun (game design)"},
 					{"model": "panther", "art_id": "panther", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"heavy": [
@@ -126,7 +126,7 @@
 					{"model": "stug3", "art_id": "stug3"},
 					{"model": "tiger1", "art_id": "tiger1"},
 					{"model": "panther", "part": "Gun_pak43_3_l71_jagdpanther", "art_id": "panther.G02"},
-					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_ax_heavy4", "art_id": "gx_ax_heavy4", "name": "Heavy long gun (game design)"},
 					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"autocannon": [
@@ -134,7 +134,7 @@
 					{"model": "gx_pz2_patrol", "part": "Gun_gx_ac_ax1", "art_id": "gx_pz2_patrol.G_ax1", "name": "Light autocannon (game design)"},
 					{"model": "luchs", "art_id": "luchs"},
 					{"model": "gx_pz2_patrol", "part": "Gun_gx_ac_ax3", "art_id": "gx_pz2_patrol.G_ax3", "name": "Twin autocannon (game design)"},
-					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_ax_light4", "part": "Gun_gx_ac_ax4", "art_id": "gx_ax_light4.G_ac4", "name": "Heavy autocannon (game design)"},
 					{"model": "luchs", "art_id": "luchs", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"howitzer": [
@@ -142,7 +142,7 @@
 					{"model": "pz3", "part": "Gun_kwk37_l24", "art_id": "pz3.G01"},
 					{"model": "stug3", "part": "Gun_stuh42_105", "art_id": "stug3.G03"},
 					{"model": "pz4g", "part": "Gun_stuh43_150", "art_id": "pz4g.G05"},
-					{"model": "wespe", "art_id": "wespe", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_ax_heavy4", "part": "Gun_gx_how_ax4", "art_id": "gx_ax_heavy4.G_how4", "name": "Heavy howitzer (game design)"},
 					{"model": "wespe", "art_id": "wespe", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				]
 			},
@@ -167,7 +167,7 @@
 						"hull": {"model": "panther", "part": "Hull_jagdpanther", "art_id": "panther.H01"},
 						"turret": {"model": "panther", "part": "Turret_jagdpanther", "art_id": "panther.T02", "own_transform": true}
 					},
-					{"proxy": true},
+					{"art_id": "gx_ax_medium4_cm", "name": "Standard casemate (game design)", "hull": {"model": "gx_ax_medium4_cm", "art_id": "gx_ax_medium4_cm"}, "turret": {"model": "gx_ax_medium4_cm", "art_id": "gx_ax_medium4_cm"}},
 					{"proxy": true}
 				],
 				"heavy": [
@@ -175,7 +175,7 @@
 					{"art_id": "gx_ax_heavy1_cm", "name": "Early heavy casemate (game design)", "hull": {"model": "gx_ax_heavy1_cm", "art_id": "gx_ax_heavy1_cm"}, "turret": {"model": "gx_ax_heavy1_cm", "art_id": "gx_ax_heavy1_cm"}},
 					{"art_id": "gx_ax_heavy2_cm", "name": "Heavy prototype casemate (game design)", "hull": {"model": "gx_ax_heavy2_cm", "art_id": "gx_ax_heavy2_cm"}, "turret": {"model": "gx_ax_heavy2_cm", "art_id": "gx_ax_heavy2_cm"}},
 					{"art_id": "gx_tiger1_cm", "name": "Tiger casemate (game design)", "hull": {"model": "gx_tiger1_cm", "art_id": "gx_tiger1_cm"}, "turret": {"model": "gx_tiger1_cm", "art_id": "gx_tiger1_cm"}},
-					{"proxy": true},
+					{"art_id": "gx_ax_heavy4_cm", "name": "Fortress casemate (game design)", "hull": {"model": "gx_ax_heavy4_cm", "art_id": "gx_ax_heavy4_cm"}, "turret": {"model": "gx_ax_heavy4_cm", "art_id": "gx_ax_heavy4_cm"}},
 					{"proxy": true}
 				]
 			}
@@ -193,7 +193,7 @@
 					{"model": "gx_stuart_patrol", "art_id": "gx_stuart_patrol", "name": "Stuart Patrol (game design)"},
 					{"model": "m24", "art_id": "m24"},
 					{"model": "gx_al_scout", "art_id": "gx_al_scout", "name": "Fast scout (game design)"},
-					{"model": "m24", "art_id": "m24", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_al_light4", "art_id": "gx_al_light4", "name": "Ranger light (game design)"},
 					{"model": "m24", "art_id": "m24", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"medium": [
@@ -201,7 +201,7 @@
 					{"model": "crusader", "art_id": "crusader"},
 					{"model": "m4_75", "art_id": "m4_75"},
 					{"model": "comet", "art_id": "comet"},
-					{"model": "comet", "art_id": "comet", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_al_medium4", "art_id": "gx_al_medium4", "name": "Vanguard medium (game design)"},
 					{"model": "comet", "art_id": "comet", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"heavy": [
@@ -209,7 +209,7 @@
 					{"model": "matilda2", "art_id": "matilda2"},
 					{"model": "churchill", "art_id": "churchill"},
 					{"model": "pershing", "art_id": "pershing"},
-					{"model": "pershing", "art_id": "pershing", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_al_heavy4", "art_id": "gx_al_heavy4", "name": "Bastion heavy (game design)"},
 					{"model": "pershing", "art_id": "pershing", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				]
 			},
@@ -219,7 +219,7 @@
 					{"model": "gx_stuart_patrol", "art_id": "gx_stuart_patrol", "name": "Stuart Patrol (game design)"},
 					{"model": "m24", "art_id": "m24"},
 					{"model": "m4_75", "part": "Turret_m10", "art_id": "m4_75.T02"},
-					{"model": "m24", "art_id": "m24", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_al_light4", "art_id": "gx_al_light4", "name": "Ranger light (game design)"},
 					{"model": "m24", "art_id": "m24", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"medium": [
@@ -227,7 +227,7 @@
 					{"model": "crusader", "art_id": "crusader"},
 					{"model": "m4_75", "art_id": "m4_75"},
 					{"model": "comet", "art_id": "comet"},
-					{"model": "comet", "art_id": "comet", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_al_medium4", "art_id": "gx_al_medium4", "name": "Vanguard medium (game design)"},
 					{"model": "comet", "art_id": "comet", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"heavy": [
@@ -235,7 +235,7 @@
 					{"model": "matilda2", "art_id": "matilda2"},
 					{"model": "churchill", "art_id": "churchill"},
 					{"model": "pershing", "art_id": "pershing"},
-					{"model": "pershing", "art_id": "pershing", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_al_heavy4", "art_id": "gx_al_heavy4", "name": "Bastion heavy (game design)"},
 					{"model": "pershing", "art_id": "pershing", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				]
 			},
@@ -245,7 +245,7 @@
 					{"model": "matilda2", "art_id": "matilda2"},
 					{"model": "crusader", "art_id": "crusader"},
 					{"model": "m24", "art_id": "m24"},
-					{"model": "m24", "art_id": "m24", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_al_light4", "art_id": "gx_al_light4", "name": "Long light gun (game design)"},
 					{"model": "m24", "art_id": "m24", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"medium": [
@@ -253,7 +253,7 @@
 					{"model": "m4_75", "art_id": "m4_75"},
 					{"model": "comet", "art_id": "comet"},
 					{"model": "m4_75", "part": "Gun_m1a1_76", "art_id": "m4_75.G01"},
-					{"model": "comet", "art_id": "comet", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_al_medium4", "art_id": "gx_al_medium4", "name": "Long medium gun (game design)"},
 					{"model": "comet", "art_id": "comet", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"heavy": [
@@ -261,7 +261,7 @@
 					{"model": "m4_75", "part": "Gun_m7_3in", "art_id": "m4_75.G05"},
 					{"model": "pershing", "art_id": "pershing"},
 					{"model": "m4_75", "part": "Gun_m3_90_m36", "art_id": "m4_75.G03"},
-					{"model": "pershing", "art_id": "pershing", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_al_heavy4", "art_id": "gx_al_heavy4", "name": "Heavy long gun (game design)"},
 					{"model": "pershing", "art_id": "pershing", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"autocannon": [
@@ -269,7 +269,7 @@
 					{"model": "stuart", "part": "Gun_m2hb_twin", "art_id": "stuart.G01"},
 					{"model": "gx_stuart_patrol", "part": "Gun_gx_ac_al2", "art_id": "gx_stuart_patrol.G_al2", "name": "Autocannon (game design)"},
 					{"model": "gx_stuart_patrol", "part": "Gun_gx_ac_al3", "art_id": "gx_stuart_patrol.G_al3", "name": "Twin autocannon (game design)"},
-					{"model": "stuart", "art_id": "stuart", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_al_light4", "part": "Gun_gx_ac_al4", "art_id": "gx_al_light4.G_ac4", "name": "Heavy autocannon (game design)"},
 					{"model": "stuart", "art_id": "stuart", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
 				"howitzer": [
@@ -277,7 +277,7 @@
 					{"model": "crusader", "part": "Gun_qf3in_how", "art_id": "crusader.G01"},
 					{"model": "churchill", "part": "Gun_qf95_how", "art_id": "churchill.G02"},
 					{"model": "m4_75", "part": "Gun_m4_105", "art_id": "m4_75.G04"},
-					{"model": "m7_priest", "art_id": "m7_priest", "stand_in": true, "label": "stand-in: later tier, art not built"},
+					{"model": "gx_al_heavy4", "part": "Gun_gx_how_al4", "art_id": "gx_al_heavy4.G_how4", "name": "Heavy assault howitzer (game design)"},
 					{"model": "m7_priest", "art_id": "m7_priest", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				]
 			},
@@ -287,7 +287,7 @@
 					{"art_id": "gx_crusader_cm", "name": "Early casemate (game design)", "hull": {"model": "gx_crusader_cm", "art_id": "gx_crusader_cm"}, "turret": {"model": "gx_crusader_cm", "art_id": "gx_crusader_cm"}},
 					{"art_id": "gx_m4_75_cm", "name": "Medium casemate (game design)", "hull": {"model": "gx_m4_75_cm", "art_id": "gx_m4_75_cm"}, "turret": {"model": "gx_m4_75_cm", "art_id": "gx_m4_75_cm"}},
 					{"art_id": "gx_comet_cm", "name": "Late casemate (game design)", "hull": {"model": "gx_comet_cm", "art_id": "gx_comet_cm"}, "turret": {"model": "gx_comet_cm", "art_id": "gx_comet_cm"}},
-					{"proxy": true},
+					{"art_id": "gx_al_medium4_cm", "name": "Vanguard casemate (game design)", "hull": {"model": "gx_al_medium4_cm", "art_id": "gx_al_medium4_cm"}, "turret": {"model": "gx_al_medium4_cm", "art_id": "gx_al_medium4_cm"}},
 					{"proxy": true}
 				],
 				"heavy": [
@@ -295,7 +295,7 @@
 					{"art_id": "gx_matilda2_cm", "name": "Early heavy casemate (game design)", "hull": {"model": "gx_matilda2_cm", "art_id": "gx_matilda2_cm"}, "turret": {"model": "gx_matilda2_cm", "art_id": "gx_matilda2_cm"}},
 					{"art_id": "gx_churchill_cm", "name": "Heavy casemate (game design)", "hull": {"model": "gx_churchill_cm", "art_id": "gx_churchill_cm"}, "turret": {"model": "gx_churchill_cm", "art_id": "gx_churchill_cm"}},
 					{"art_id": "gx_pershing_cm", "name": "Late heavy casemate (game design)", "hull": {"model": "gx_pershing_cm", "art_id": "gx_pershing_cm"}, "turret": {"model": "gx_pershing_cm", "art_id": "gx_pershing_cm"}},
-					{"proxy": true},
+					{"art_id": "gx_al_heavy4_cm", "name": "Bastion casemate (game design)", "hull": {"model": "gx_al_heavy4_cm", "art_id": "gx_al_heavy4_cm"}, "turret": {"model": "gx_al_heavy4_cm", "art_id": "gx_al_heavy4_cm"}},
 					{"proxy": true}
 				]
 			}

@@ -4,6 +4,7 @@ extends GutTest
 ## combinations come from `data/view/garage_playground.json` and `data/garage/playground.json` (tests/unit/garage_seam_combos.gd), so new entries are covered.
 
 const C = preload("res://tests/unit/garage_seam_combos.gd")
+const T = preload("res://tests/unit/garage_tiers.gd")
 
 ## What counts as touching, metres.
 const TOL: float = 0.02
@@ -84,6 +85,38 @@ func _check_pair(tank: Node3D, label: String) -> float:
 		gut.p("buried gun: %s (%.2f m behind the front)" % [label, float(fit["burial"])])
 	assert_lte(float(fit["burial"]), BURIAL_HARD_MAX_M, "no gun buried deeper than %.1f m: %s" % [BURIAL_HARD_MAX_M, label])
 	return margin
+
+
+# --- coverage of the enumeration --------------------------------------------------------------------------------------
+
+## Every hull / turret / gun entry of the view data (every tier T0-T5, both factions) and every casemate is in the enumeration the tests below
+## cross, so a new tier is covered without a test change: T4 hulls on the older turrets, T4 turrets with the older guns, T4 guns on the older turrets.
+func test_the_enumeration_lists_every_entry_of_the_data() -> void:
+	var n := 0
+	for f: String in C.FACTIONS:
+		var fac: Dictionary = _art.view()["factions"][f]
+		for slot: String in C.SLOT_FAMILIES:
+			var keys := {}
+			for p in C.parts(_art, f, slot):
+				keys[p["key"]] = true
+			var rows: Array = [fac["starter"][slot]]
+			for fam: String in C.SLOT_FAMILIES[slot]:
+				rows.append_array(fac[slot][fam])
+			for r: Variant in rows:
+				if r is Dictionary:
+					assert_true(keys.has("%s|%s" % [(r as Dictionary)["model"], (r as Dictionary).get("part", "")]), "%s %s %s is enumerated" % [f, slot, str(r)])
+					n += 1
+		var cms := {}
+		for c in C.casemates(_art, f):
+			cms[c["key"]] = true
+		for fam: String in ["medium", "heavy"]:
+			for tier in range(1, T.MAX_TIER + 1):
+				var ce := _art.casemate_entry(f, fam, tier)
+				var h := _art.entry(f, "hull", fam, tier)
+				var key := ("wedge:%s|%s" % [h["model"], h["part"]]) if bool(ce.get("proxy", false)) else ("real:" + str(ce["art_id"]))
+				assert_true(cms.has(key), "%s casemate %s T%d is enumerated (%s)" % [f, fam, tier, key])
+				n += 1
+	assert_gt(n, 100)
 
 
 # --- turret on hull ---------------------------------------------------------------------------------------------------
@@ -727,6 +760,18 @@ func test_a_gun_shorter_than_the_mantlet_zone_seats_by_its_rear_half() -> void:
 
 # --- the cache and the grid -------------------------------------------------------------------------------------------
 
+## A casemate build on a hull whose casemate is still the wedge proxy in the data (the placeholder tiers); when every casemate has real art,
+## the heavy casemate of the top tier is forced to the wedge in a copy of the view (this test is about the memo of a wedge, not about the data).
+func _wedge_build() -> Dictionary:
+	var w := C.wedge_casemate(_art, "axis")
+	if w.is_empty():
+		var view: Dictionary = _art.view().duplicate(true)
+		view["factions"]["axis"]["casemate"]["heavy"][T.MAX_TIER] = {"proxy": true}
+		_art = GarageArt.new(view)
+		w = {"family": "heavy", "tier": T.MAX_TIER}
+	return C.build_dict(w, {"family": "light", "tier": 0}, {"family": "light", "tier": 1}, true)
+
+
 func test_the_same_combination_is_fitted_once() -> void:
 	GarageFit.clear_caches()
 	var build := C.build_dict({"family": "medium", "tier": 3}, {"family": "light", "tier": 0}, {"family": "light", "tier": 2})
@@ -741,7 +786,7 @@ func test_the_same_combination_is_fitted_once() -> void:
 	assert_eq(C.node(a, "Turret").transform, C.node(b, "Turret").transform)
 	assert_not_same(a.get_meta("garage_fit"), b.get_meta("garage_fit"), "each tank has its own record")
 	# a wedge is a new mesh every build but the same size: it is remembered too
-	var wedge := C.build_dict({"family": "heavy", "tier": 4}, {"family": "light", "tier": 0}, {"family": "light", "tier": 1}, true)   # T4-T5 keep the wedge proxy
+	var wedge := _wedge_build()
 	var w1 := _art.build("axis", wedge)
 	var memo_n := GarageFit._memo.size()
 	var w2 := _art.build("axis", wedge)

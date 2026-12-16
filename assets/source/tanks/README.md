@@ -27,6 +27,7 @@ Options: `--detail high|low` (default high), `--shading soft|crisp|faceted` (def
 | `build_tank.py` | the builder |
 | `render_views.py` | approval renders: game camera (from `data/view/camera.json`), close-ups, side view with the real-dimension outline, wireframe, turret/gun extreme poses; `--weathering preview` mixes towards dust / mud by the vertex alpha |
 | `check_weathering.gd` | headless Godot: vertex colour alpha (weathering mask) per mesh of imported glbs |
+| `check_textures.gd` | headless Godot: baked-texture contract of a tank (`-- <id> [<id> ...]`), see [Checking garage-only models](#checking-garage-only-models-gx_) |
 | `texture_bake.py`, `bake/` | texture bake post-process (atlas, albedo / normal / ORM, camo option), see [Texture bake](#texture-bake) |
 | `bake_look.py` | Cycles look check of a baked tank (close-ups, game camera at ~100 / ~200 px hull) |
 | `look_shots.gd` / `.tscn` | in-game look screenshots (game light, real TankView, variants, camo, light test option) |
@@ -503,6 +504,23 @@ In-game look shots (real GPU, the game light and sky, the real `TankView` with v
   unwrap (island count, density).
 - **Not done yet**: hidden faces (hull floor, turret underside) still take atlas space; the decal geometry could be
   dropped from the builders once every tank is baked.
+
+## Checking garage-only models (`gx_*`)
+
+The modular garage's game-design models (`gx_*.glb`, no `data/tanks` file, not in `data/view/models.json`; spec
+[modular_garage](../../../design/specs/modular_garage.md)) run through the same checks:
+
+```bash
+godot --headless --path . --script res://assets/source/tanks/check_textures.gd -- gx_ax_heavy2 gx_tiger1_cm gx_al_scout
+godot --headless --path . --script res://assets/source/tanks/check_weathering.gd -- gx_ax_heavy2 gx_ax_heavy2_variants
+```
+
+`check_textures.gd` does everything it does for a real tank (materials, UV atlas, tangents, the four textures and their
+import settings) on `<id>.glb` and, when it exists, `<id>_variants.glb`. For an id that starts with `gx_` and has neither a
+data file nor a models.json entry, a missing `<id>_variants.glb` is only noted (a casemate tank or a one-gun hull has none)
+and the loadout-assembly check is skipped (it needs the tank data). Any other id (a real tank, a typo) still fails without
+its variants glb. `check_variants.gd` needs tank data and does not apply to `gx_*`: the garage tests check the node
+contract and the parts named in `data/view/garage_playground.json` (`tests/unit/test_garage_art_complete.gd`).
 
 ## Not built yet (for the next tanks)
 
