@@ -1,6 +1,6 @@
 # 0070. Crushing by weight and speed, forests as destructible trees, animated destruction, a central town (lanes_03 round 3)
 
-- Status: Proposed for play (task `island-town-crushing`, branch only until David has played it)
+- Status: Accepted for play (merged to main 2026-12-16 at David's request; taste sign-off pending, A68)
 - Date: 2026-12-15
 - Decided by: David ("ok go" on the round-3 brief, 2026-12-15: all visible trees destructible incl. forests, trunk
   colliders, crush by hull weight and impact speed with the class rules below, animated destruction, a central town

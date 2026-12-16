@@ -1,8 +1,8 @@
 # Destructible scenery and villages (lanes_03 prototype)
 
 - Status: rounds 1-2 built by task `island-villages` (2026-12-13 / 14) and **merged to main 2026-12-15** for David's
-  performance test (A66, taste sign-off open). **Round 3** (task `island-town-crushing`, 2026-12-15, branch only until
-  David has played it): crushing by hull weight and speed, forests as individual destructible trees, animated
+  performance test (A66, taste sign-off open). **Round 3** (task `island-town-crushing`, 2026-12-15, merged to main 2026-12-16 at David's
+  request): crushing by hull weight and speed, forests as individual destructible trees, animated
   destruction, a central town; contract in [Round 3](#round-3-2026-12-15-crushing-forests-as-trees-animated-destruction-town).
 - Task history: `island-villages` (2026-12-13), first prototype for David's review.
 - David (2026-12-13 play feedback): the centre's cliffs and rocks are hard to drive through; above and below the lanes
