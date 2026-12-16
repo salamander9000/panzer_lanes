@@ -1,0 +1,80 @@
+{
+	"_doc": "GARAGE ONLY gx_al_medium4 (Allied medium hull / turret / gun T4, designed by the game): baked directly in the US olive drab of m4_75 (the garage's unified Allied olive; the spec paints olive_drab swatches, so no paint.tones and no _albedo_olive.png): m4_75 camo option, thin worn-olive welded edges. Cast grain on the turret's cast front (front 0.75 m of the Turret node) and the gun mantlet. Deck 1.72 m, skirts 0.67-1.33 m: mud / splash / dust-cut heights a step above bake/gx_comet_cm.json.",
+	"id": "gx_al_medium4",
+	"builder": {
+		"script": "build_gx_t4_allied_medium.py",
+		"spec": "specs/gx_al_medium4.json"
+	},
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [
+				16,
+				16,
+				15
+			]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [
+				0.49,
+				0.497
+			],
+			"warp": 0.35,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"edge_wear": {
+		"_doc": "round 3: welded M10 / M4A2 edges: thin (<= 1.5 cm), broken, worn olive instead of cream",
+		"edge_width": [
+			0.004,
+			0.015
+		],
+		"worn_toward": [
+			125,
+			118,
+			90
+		],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Gun"
+			]
+		},
+		{
+			"nodes": [
+				"Turret"
+			],
+			"front_m": 0.75
+		}
+	],
+	"weather": {
+		"_doc": "deck 1.72 m, skirts 0.67-1.33 m (TEXTURE_GUIDE 4.4): mud up the skirts, splash to the guards, dust cut on the decks",
+		"mud_z": [
+			0.4,
+			1.15
+		],
+		"splash_z": 1.45,
+		"top_cut_z": [
+			1.65,
+			2.2,
+			0.45
+		]
+	},
+	"film": {
+		"z": [
+			0.4,
+			1.45
+		]
+	}
+}

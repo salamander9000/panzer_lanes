@@ -1,0 +1,6520 @@
+{
+	"_doc": "gx_al_medium4: garage-only Allied medium hull T4 + medium turret T4 + medium gun T4 (modular garage, ADR 0065; DESIGNED by the game, ADR 0017: a stylised, Centurion-inspired early post-war medium, not a replica; no real designation or calibre). Built with build_gx_t4_allied_medium.py (the British build path + bogie parts in the Wheels nodes). Spec written by /data/art/work/panzer_lanes/garage_t4/gx_t4_allied_medium/tools/make_specs.py. `data` points at this file: its `shape` block is the model's own shape (garage-only, never a sim value).",
+	"id": "gx_al_medium4",
+	"data": "assets/source/tanks/specs/gx_al_medium4.json",
+	"palette": "assets/source/tanks/palette.json",
+	"shading": "soft",
+	"gun_ids": {
+		"_doc": "role -> gun id (garage-only, no data file)",
+		"base": "gx_al_medium_gun4"
+	},
+	"blueprint": {
+		"ring_y": 0.4,
+		"ring_z": 1.72,
+		"gun_axis_z": 2.14,
+		"hull_length": 7.24,
+		"hull_width": 3.49,
+		"hull_roof_z": 1.72,
+		"_note": "designed (no drawing): every value is the spec's own design value"
+	},
+	"shape": {
+		"_doc": "the model's own shape (read by the builder as its data file; garage-only, never a sim value)",
+		"hull": {
+			"height_m": 1.72,
+			"length_m": 7.24,
+			"width_m": 3.49
+		},
+		"turret": {
+			"pivot_offset_m": 0.4,
+			"ring_height_m": 1.72,
+			"height_m": 0.78
+		},
+		"muzzle": {
+			"height_m": 2.14,
+			"barrel_length_m": 5.4
+		}
+	},
+	"ring_x": 0.0,
+	"trunnion_y": 1.38,
+	"paint": {
+		"base": "olive_drab",
+		"camo": null,
+		"edge_break": 0.15,
+		"weathering": {
+			"_doc": "realism recipe (ADR 0035) with the palette.json defaults; the high mud band ends at 1.25 m (fenders 1.30-1.35, skirts 0.67-1.33: the skirts take the mud, the bins above stay clean); running gear factor 0.45 (as gx_comet_cm round 2)",
+			"mud_high": [
+				0.45,
+				0.7,
+				1.25
+			],
+			"nodes": {
+				"WheelsL": 0.45,
+				"WheelsR": 0.45
+			}
+		},
+		"markings": {
+			"_doc": "plain Allied white stars (no unit codes), like the Allied gx models",
+			"stars": [
+				{
+					"_doc": "flat star on the engine-deck access plate: reads from above (rule 14)",
+					"c": [
+						0,
+						-1.95,
+						1.7449999999999999
+					],
+					"u": [
+						1,
+						0,
+						0
+					],
+					"up": [
+						0,
+						1,
+						0
+					],
+					"size": 0.36,
+					"sub": 0
+				},
+				{
+					"_doc": "white star on the middle skirt panel (each side)",
+					"c": [
+						1.746,
+						0.78,
+						1.02
+					],
+					"u": [
+						0,
+						1,
+						0
+					],
+					"up": [
+						0,
+						0,
+						1
+					],
+					"size": 0.42,
+					"sub": 0
+				},
+				{
+					"_doc": "white star on the middle skirt panel (each side)",
+					"c": [
+						-1.746,
+						0.78,
+						1.02
+					],
+					"u": [
+						0,
+						-1,
+						0
+					],
+					"up": [
+						0,
+						0,
+						1
+					],
+					"size": 0.42,
+					"sub": 0
+				},
+				{
+					"_doc": "white star on each side bin",
+					"c": [
+						1.482,
+						-0.25,
+						2.08
+					],
+					"u": [
+						0,
+						1,
+						0
+					],
+					"up": [
+						0,
+						0,
+						1
+					],
+					"size": 0.32,
+					"sub": 0,
+					"node": "Turret"
+				},
+				{
+					"_doc": "white star on each side bin",
+					"c": [
+						-1.482,
+						-0.25,
+						2.08
+					],
+					"u": [
+						0,
+						-1,
+						0
+					],
+					"up": [
+						0,
+						0,
+						1
+					],
+					"size": 0.32,
+					"sub": 0,
+					"node": "Turret"
+				}
+			]
+		}
+	},
+	"node_camo": {},
+	"vertex_shade": [
+		{
+			"_doc": "dark collar at the turret base (ring band; rule 13)",
+			"node": "Turret",
+			"z0": 0.02,
+			"z1": 0.12,
+			"k0": 0.45,
+			"k1": 1.0
+		},
+		{
+			"_doc": "turret: tops lighter than walls",
+			"node": "Turret",
+			"axis": "nz",
+			"z0": 0.0,
+			"z1": 0.9,
+			"k0": 0.86,
+			"k1": 1.0
+		},
+		{
+			"_doc": "hull: tops lighter than sides",
+			"node": "Hull",
+			"axis": "nz",
+			"z0": 0.2,
+			"z1": 0.9,
+			"k0": 0.84,
+			"k1": 1.0
+		},
+		{
+			"_doc": "hull roof / deck a step darker than the turret roof (value step turret / hull from above; rule 13)",
+			"node": "Hull",
+			"z0": 1.56,
+			"z1": 1.73,
+			"k0": 1.0,
+			"k1": 0.78
+		},
+		{
+			"_doc": "running gear full value (discs lighter than the dark rubber)",
+			"node": "WheelsL",
+			"z0": -9,
+			"z1": 9,
+			"k0": 1.0,
+			"k1": 1.0
+		},
+		{
+			"node": "WheelsR",
+			"z0": -9,
+			"z1": 9,
+			"k0": 1.0,
+			"k1": 1.0
+		},
+		{
+			"_doc": "gun full value (the tube is worn olive so it reads over the hull)",
+			"node": "Gun",
+			"z0": -9,
+			"z1": 9,
+			"k0": 1.0,
+			"k1": 1.0
+		}
+	],
+	"hull": [
+		{
+			"name": "lower_hull",
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): long welded hull between the tracks (x +-1.05): belly 0.46, lower nose 45 deg up to the nose edge (y 3.62, z 0.98), sharply angled upper glacis (~60 deg from vertical) up to the roof at y 2.36, flat roof and engine deck z 1.72, small chamfer and vertical rear plate y -3.52. Overall 7.24 m (nose to rear fender tips), the T3 hull 6.28",
+			"type": "prism_x",
+			"x": [
+				-1.05,
+				1.05
+			],
+			"bevel": 0.02,
+			"profile_yz": [
+				[
+					-3.3,
+					0.46
+				],
+				[
+					3.1,
+					0.46
+				],
+				[
+					3.62,
+					0.98
+				],
+				[
+					2.36,
+					1.72
+				],
+				[
+					-3.4,
+					1.72
+				],
+				[
+					-3.52,
+					1.62
+				],
+				[
+					-3.52,
+					0.76
+				]
+			]
+		},
+		{
+			"name": "suspension_recess",
+			"_doc": "dark lower hull side behind the running gear (bogie brackets in shadow)",
+			"type": "box",
+			"min": [
+				1.0450000000000002,
+				-3.05,
+				0.46
+			],
+			"max": [
+				1.056,
+				2.95,
+				1.3
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true
+		},
+		{
+			"name": "nose_edge",
+			"_doc": "heavy rounded nose bar where the two glacis plates meet (cast nose of the late mediums)",
+			"type": "cyl",
+			"p0": [
+				-1.03,
+				3.5900000000000003,
+				0.97
+			],
+			"p1": [
+				1.03,
+				3.5900000000000003,
+				0.97
+			],
+			"r": 0.05,
+			"segs": 8,
+			"paint": "olive_drab"
+		},
+		{
+			"name": "fender",
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): full-length track guard over the top run (x 1.05..1.74, z 1.30..1.35), the skirts hang under its edge",
+			"type": "box",
+			"min": [
+				1.04,
+				-3.42,
+				1.3
+			],
+			"max": [
+				1.74,
+				3.05,
+				1.35
+			],
+			"mirror": true
+		},
+		{
+			"name": "front_mudguard",
+			"type": "convex",
+			"points": [
+				[
+					1.04,
+					3.05,
+					1.35
+				],
+				[
+					1.04,
+					3.3,
+					1.31
+				],
+				[
+					1.04,
+					3.5,
+					1.18
+				],
+				[
+					1.04,
+					3.47,
+					1.13
+				],
+				[
+					1.04,
+					3.28,
+					1.26
+				],
+				[
+					1.04,
+					3.05,
+					1.3
+				],
+				[
+					1.74,
+					3.05,
+					1.35
+				],
+				[
+					1.74,
+					3.3,
+					1.31
+				],
+				[
+					1.74,
+					3.5,
+					1.18
+				],
+				[
+					1.74,
+					3.47,
+					1.13
+				],
+				[
+					1.74,
+					3.28,
+					1.26
+				],
+				[
+					1.74,
+					3.05,
+					1.3
+				]
+			],
+			"paint": "olive_drab",
+			"bevel": 0.012,
+			"mirror": true,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): front mudguard sloping down over the idler"
+		},
+		{
+			"name": "rear_flap",
+			"type": "convex",
+			"points": [
+				[
+					1.04,
+					-3.42,
+					1.35
+				],
+				[
+					1.04,
+					-3.56,
+					1.3
+				],
+				[
+					1.04,
+					-3.64,
+					1.12
+				],
+				[
+					1.04,
+					-3.6,
+					1.1
+				],
+				[
+					1.04,
+					-3.52,
+					1.26
+				],
+				[
+					1.04,
+					-3.42,
+					1.3
+				],
+				[
+					1.74,
+					-3.42,
+					1.35
+				],
+				[
+					1.74,
+					-3.56,
+					1.3
+				],
+				[
+					1.74,
+					-3.64,
+					1.12
+				],
+				[
+					1.74,
+					-3.6,
+					1.1
+				],
+				[
+					1.74,
+					-3.52,
+					1.26
+				],
+				[
+					1.74,
+					-3.42,
+					1.3
+				]
+			],
+			"paint": "olive_drab",
+			"bevel": 0.01,
+			"mirror": true
+		},
+		{
+			"name": "fender_lip",
+			"type": "obox",
+			"c": [
+				1.73,
+				-0.18,
+				1.32
+			],
+			"size": [
+				0.025,
+				6.46,
+				0.07
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "skirt_panel",
+			"type": "skirt_plate",
+			"x_out": [
+				1.7449999999999999,
+				1.7449999999999999
+			],
+			"z_lean": [
+				0.0,
+				1.0
+			],
+			"thickness": 0.022,
+			"poly_yz": [
+				[
+					3.04,
+					1.33
+				],
+				[
+					1.55,
+					1.33
+				],
+				[
+					1.55,
+					0.67
+				],
+				[
+					2.78,
+					0.67
+				]
+			],
+			"inner_paint": "olive_drab_dark",
+			"mirror": true,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): full-length side skirt (four bolted panels a side, z 0.67..1.33): covers the upper half of the paired road wheels and the return rollers; the lower half of each wheel pair, the idler and the sprocket stay visible"
+		},
+		{
+			"name": "skirt_rib",
+			"type": "obox",
+			"c": [
+				1.76,
+				2.155,
+				0.72
+			],
+			"size": [
+				0.02,
+				1.09,
+				0.05
+			],
+			"paint": "olive_drab",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				1.741,
+				1.65,
+				1.285
+			],
+			"dir": [
+				1.0,
+				0.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false,
+			"mirror": true
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				1.741,
+				2.155,
+				1.285
+			],
+			"dir": [
+				1.0,
+				0.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false,
+			"mirror": true
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				1.741,
+				2.66,
+				1.285
+			],
+			"dir": [
+				1.0,
+				0.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false,
+			"mirror": true
+		},
+		{
+			"name": "skirt_panel",
+			"type": "skirt_plate",
+			"x_out": [
+				1.7449999999999999,
+				1.7449999999999999
+			],
+			"z_lean": [
+				0.0,
+				1.0
+			],
+			"thickness": 0.022,
+			"poly_yz": [
+				[
+					1.52,
+					1.33
+				],
+				[
+					0.03,
+					1.33
+				],
+				[
+					0.03,
+					0.67
+				],
+				[
+					1.52,
+					0.67
+				]
+			],
+			"inner_paint": "olive_drab_dark",
+			"mirror": true
+		},
+		{
+			"name": "skirt_rib",
+			"type": "obox",
+			"c": [
+				1.76,
+				0.775,
+				0.72
+			],
+			"size": [
+				0.02,
+				1.37,
+				0.05
+			],
+			"paint": "olive_drab",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				1.741,
+				0.13,
+				1.285
+			],
+			"dir": [
+				1.0,
+				0.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false,
+			"mirror": true
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				1.741,
+				0.775,
+				1.285
+			],
+			"dir": [
+				1.0,
+				0.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false,
+			"mirror": true
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				1.741,
+				1.42,
+				1.285
+			],
+			"dir": [
+				1.0,
+				0.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false,
+			"mirror": true
+		},
+		{
+			"name": "skirt_panel",
+			"type": "skirt_plate",
+			"x_out": [
+				1.7449999999999999,
+				1.7449999999999999
+			],
+			"z_lean": [
+				0.0,
+				1.0
+			],
+			"thickness": 0.022,
+			"poly_yz": [
+				[
+					0.0,
+					1.33
+				],
+				[
+					-1.49,
+					1.33
+				],
+				[
+					-1.49,
+					0.67
+				],
+				[
+					0.0,
+					0.67
+				]
+			],
+			"inner_paint": "olive_drab_dark",
+			"mirror": true
+		},
+		{
+			"name": "skirt_rib",
+			"type": "obox",
+			"c": [
+				1.76,
+				-0.745,
+				0.72
+			],
+			"size": [
+				0.02,
+				1.37,
+				0.05
+			],
+			"paint": "olive_drab",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				1.741,
+				-1.39,
+				1.285
+			],
+			"dir": [
+				1.0,
+				0.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false,
+			"mirror": true
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				1.741,
+				-0.745,
+				1.285
+			],
+			"dir": [
+				1.0,
+				0.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false,
+			"mirror": true
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				1.741,
+				-0.1,
+				1.285
+			],
+			"dir": [
+				1.0,
+				0.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false,
+			"mirror": true
+		},
+		{
+			"name": "skirt_panel",
+			"type": "skirt_plate",
+			"x_out": [
+				1.7449999999999999,
+				1.7449999999999999
+			],
+			"z_lean": [
+				0.0,
+				1.0
+			],
+			"thickness": 0.022,
+			"poly_yz": [
+				[
+					-1.52,
+					1.33
+				],
+				[
+					-3.1,
+					1.33
+				],
+				[
+					-2.96,
+					0.67
+				],
+				[
+					-1.52,
+					0.67
+				]
+			],
+			"inner_paint": "olive_drab_dark",
+			"mirror": true
+		},
+		{
+			"name": "skirt_rib",
+			"type": "obox",
+			"c": [
+				1.76,
+				-2.24,
+				0.72
+			],
+			"size": [
+				0.02,
+				1.32,
+				0.05
+			],
+			"paint": "olive_drab",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				1.741,
+				-2.86,
+				1.285
+			],
+			"dir": [
+				1.0,
+				0.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false,
+			"mirror": true
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				1.741,
+				-2.24,
+				1.285
+			],
+			"dir": [
+				1.0,
+				0.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false,
+			"mirror": true
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				1.741,
+				-1.62,
+				1.285
+			],
+			"dir": [
+				1.0,
+				0.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false,
+			"mirror": true
+		},
+		{
+			"name": "skirt_hanger",
+			"type": "obox",
+			"c": [
+				1.71,
+				0.0,
+				1.31
+			],
+			"size": [
+				0.05,
+				6.1,
+				0.04
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "headlamp",
+			"type": "lathe",
+			"p0": [
+				0.84,
+				2.47,
+				1.73
+			],
+			"dir": [
+				0,
+				1,
+				0
+			],
+			"segs": 8,
+			"profile": [
+				[
+					0.03,
+					0.0
+				],
+				[
+					0.075,
+					0.01
+				],
+				[
+					0.085,
+					0.06
+				],
+				[
+					0.085,
+					0.09
+				],
+				[
+					0.07,
+					0.115
+				]
+			],
+			"paints": "olive_drab",
+			"cap1": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "lamp_post",
+			"type": "obox",
+			"c": [
+				0.84,
+				2.5,
+				1.66
+			],
+			"size": [
+				0.04,
+				0.04,
+				0.1
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "lamp_guard",
+			"type": "cyl",
+			"p0": [
+				0.73,
+				2.47,
+				1.655
+			],
+			"p1": [
+				0.73,
+				2.66,
+				1.8
+			],
+			"r": 0.012,
+			"segs": 4,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "lamp_guard",
+			"type": "cyl",
+			"p0": [
+				0.95,
+				2.47,
+				1.655
+			],
+			"p1": [
+				0.95,
+				2.66,
+				1.8
+			],
+			"r": 0.012,
+			"segs": 4,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "lamp_guard",
+			"type": "cyl",
+			"p0": [
+				0.73,
+				2.66,
+				1.8
+			],
+			"p1": [
+				0.95,
+				2.66,
+				1.8
+			],
+			"r": 0.012,
+			"segs": 4,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "headlamp",
+			"type": "lathe",
+			"p0": [
+				-0.84,
+				2.47,
+				1.73
+			],
+			"dir": [
+				0,
+				1,
+				0
+			],
+			"segs": 8,
+			"profile": [
+				[
+					0.03,
+					0.0
+				],
+				[
+					0.075,
+					0.01
+				],
+				[
+					0.085,
+					0.06
+				],
+				[
+					0.085,
+					0.09
+				],
+				[
+					0.07,
+					0.115
+				]
+			],
+			"paints": "olive_drab",
+			"cap1": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "lamp_post",
+			"type": "obox",
+			"c": [
+				-0.84,
+				2.5,
+				1.66
+			],
+			"size": [
+				0.04,
+				0.04,
+				0.1
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "lamp_guard",
+			"type": "cyl",
+			"p0": [
+				-0.73,
+				2.47,
+				1.655
+			],
+			"p1": [
+				-0.73,
+				2.66,
+				1.8
+			],
+			"r": 0.012,
+			"segs": 4,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "lamp_guard",
+			"type": "cyl",
+			"p0": [
+				-0.95,
+				2.47,
+				1.655
+			],
+			"p1": [
+				-0.95,
+				2.66,
+				1.8
+			],
+			"r": 0.012,
+			"segs": 4,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "lamp_guard",
+			"type": "cyl",
+			"p0": [
+				-0.73,
+				2.66,
+				1.8
+			],
+			"p1": [
+				-0.95,
+				2.66,
+				1.8
+			],
+			"r": 0.012,
+			"segs": 4,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "glacis_lifting_eye",
+			"type": "convex",
+			"points": [
+				[
+					-0.955,
+					2.5152,
+					1.6288
+				],
+				[
+					-0.955,
+					2.5557,
+					1.6978
+				],
+				[
+					-0.955,
+					2.4117,
+					1.6896
+				],
+				[
+					-0.955,
+					2.4523,
+					1.7586
+				],
+				[
+					-1.005,
+					2.5152,
+					1.6288
+				],
+				[
+					-1.005,
+					2.5557,
+					1.6978
+				],
+				[
+					-1.005,
+					2.4117,
+					1.6896
+				],
+				[
+					-1.005,
+					2.4523,
+					1.7586
+				]
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "glacis_lifting_eye",
+			"type": "convex",
+			"points": [
+				[
+					1.005,
+					2.5152,
+					1.6288
+				],
+				[
+					1.005,
+					2.5557,
+					1.6978
+				],
+				[
+					1.005,
+					2.4117,
+					1.6896
+				],
+				[
+					1.005,
+					2.4523,
+					1.7586
+				],
+				[
+					0.955,
+					2.5152,
+					1.6288
+				],
+				[
+					0.955,
+					2.5557,
+					1.6978
+				],
+				[
+					0.955,
+					2.4117,
+					1.6896
+				],
+				[
+					0.955,
+					2.4523,
+					1.7586
+				]
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "splash_strip",
+			"type": "convex",
+			"points": [
+				[
+					0.75,
+					2.72,
+					1.5086
+				],
+				[
+					0.75,
+					2.7555,
+					1.5689
+				],
+				[
+					0.75,
+					2.6898,
+					1.5263
+				],
+				[
+					0.75,
+					2.7253,
+					1.5867
+				],
+				[
+					-0.75,
+					2.72,
+					1.5086
+				],
+				[
+					-0.75,
+					2.7555,
+					1.5689
+				],
+				[
+					-0.75,
+					2.6898,
+					1.5263
+				],
+				[
+					-0.75,
+					2.7253,
+					1.5867
+				]
+			],
+			"paint": "olive_drab",
+			"edge_wear": false,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): splash strip across the upper glacis ahead of the driver"
+		},
+		{
+			"name": "tow_cable",
+			"type": "convex",
+			"points": [
+				[
+					0.65,
+					3.2772,
+					1.1813
+				],
+				[
+					0.65,
+					3.3,
+					1.2201
+				],
+				[
+					0.65,
+					3.2384,
+					1.2041
+				],
+				[
+					0.65,
+					3.2612,
+					1.2429
+				],
+				[
+					-0.65,
+					3.2772,
+					1.1813
+				],
+				[
+					-0.65,
+					3.3,
+					1.2201
+				],
+				[
+					-0.65,
+					3.2384,
+					1.2041
+				],
+				[
+					-0.65,
+					3.2612,
+					1.2429
+				]
+			],
+			"paint": "steel_dark",
+			"edge_wear": false,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): tow cable looped across the lower glacis, eyes on the shackle brackets"
+		},
+		{
+			"name": "tow_cable",
+			"type": "convex",
+			"points": [
+				[
+					0.65,
+					3.191,
+					1.2319
+				],
+				[
+					0.65,
+					3.2138,
+					1.2707
+				],
+				[
+					0.65,
+					3.1522,
+					1.2547
+				],
+				[
+					0.65,
+					3.175,
+					1.2935
+				],
+				[
+					-0.65,
+					3.191,
+					1.2319
+				],
+				[
+					-0.65,
+					3.2138,
+					1.2707
+				],
+				[
+					-0.65,
+					3.1522,
+					1.2547
+				],
+				[
+					-0.65,
+					3.175,
+					1.2935
+				]
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "tow_cable_eye",
+			"type": "convex",
+			"points": [
+				[
+					0.72,
+					3.2837,
+					1.1775
+				],
+				[
+					0.72,
+					3.3141,
+					1.2292
+				],
+				[
+					0.72,
+					3.1457,
+					1.2585
+				],
+				[
+					0.72,
+					3.1761,
+					1.3103
+				],
+				[
+					0.64,
+					3.2837,
+					1.1775
+				],
+				[
+					0.64,
+					3.3141,
+					1.2292
+				],
+				[
+					0.64,
+					3.1457,
+					1.2585
+				],
+				[
+					0.64,
+					3.1761,
+					1.3103
+				]
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "cable_bracket",
+			"type": "convex",
+			"points": [
+				[
+					0.7916,
+					3.2665,
+					1.1876
+				],
+				[
+					0.7916,
+					3.307,
+					1.2566
+				],
+				[
+					0.7916,
+					3.163,
+					1.2484
+				],
+				[
+					0.7916,
+					3.2035,
+					1.3174
+				],
+				[
+					0.7316,
+					3.2665,
+					1.1876
+				],
+				[
+					0.7316,
+					3.307,
+					1.2566
+				],
+				[
+					0.7316,
+					3.163,
+					1.2484
+				],
+				[
+					0.7316,
+					3.2035,
+					1.3174
+				]
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "tow_cable_eye",
+			"type": "convex",
+			"points": [
+				[
+					-0.64,
+					3.2837,
+					1.1775
+				],
+				[
+					-0.64,
+					3.3141,
+					1.2292
+				],
+				[
+					-0.64,
+					3.1457,
+					1.2585
+				],
+				[
+					-0.64,
+					3.1761,
+					1.3103
+				],
+				[
+					-0.72,
+					3.2837,
+					1.1775
+				],
+				[
+					-0.72,
+					3.3141,
+					1.2292
+				],
+				[
+					-0.72,
+					3.1457,
+					1.2585
+				],
+				[
+					-0.72,
+					3.1761,
+					1.3103
+				]
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "cable_bracket",
+			"type": "convex",
+			"points": [
+				[
+					-0.7316,
+					3.2665,
+					1.1876
+				],
+				[
+					-0.7316,
+					3.307,
+					1.2566
+				],
+				[
+					-0.7316,
+					3.163,
+					1.2484
+				],
+				[
+					-0.7316,
+					3.2035,
+					1.3174
+				],
+				[
+					-0.7916,
+					3.2665,
+					1.1876
+				],
+				[
+					-0.7916,
+					3.307,
+					1.2566
+				],
+				[
+					-0.7916,
+					3.163,
+					1.2484
+				],
+				[
+					-0.7916,
+					3.2035,
+					1.3174
+				]
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "tow_shackle",
+			"type": "obox",
+			"c": [
+				0.62,
+				3.42,
+				0.76
+			],
+			"size": [
+				0.1,
+				0.1,
+				0.18
+			],
+			"paint": "olive_drab_dark",
+			"rot": [
+				-45,
+				0,
+				0
+			],
+			"bevel": 0.01,
+			"edge_wear": false
+		},
+		{
+			"name": "tow_shackle",
+			"type": "obox",
+			"c": [
+				-0.62,
+				3.42,
+				0.76
+			],
+			"size": [
+				0.1,
+				0.1,
+				0.18
+			],
+			"paint": "olive_drab_dark",
+			"rot": [
+				-45,
+				0,
+				0
+			],
+			"bevel": 0.01,
+			"edge_wear": false
+		},
+		{
+			"name": "driver_hatch",
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): driver's two-piece hatch at the front right of the roof, with three periscopes ahead of it",
+			"type": "obox",
+			"c": [
+				0.52,
+				1.92,
+				1.734
+			],
+			"size": [
+				0.62,
+				0.46,
+				0.028
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.006
+		},
+		{
+			"name": "driver_hatch_seam",
+			"type": "obox",
+			"c": [
+				0.52,
+				1.92,
+				1.749
+			],
+			"size": [
+				0.012,
+				0.44,
+				0.006
+			],
+			"paint": "grille",
+			"edge_wear": false
+		},
+		{
+			"name": "driver_hinge",
+			"type": "obox",
+			"c": [
+				0.52,
+				1.7,
+				1.754
+			],
+			"size": [
+				0.58,
+				0.04,
+				0.03
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "driver_periscope",
+			"type": "obox",
+			"c": [
+				0.3,
+				2.2,
+				1.76
+			],
+			"size": [
+				0.14,
+				0.1,
+				0.08
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.008
+		},
+		{
+			"name": "driver_periscope_glass",
+			"type": "obox",
+			"c": [
+				0.3,
+				2.252,
+				1.77
+			],
+			"size": [
+				0.1,
+				0.006,
+				0.035
+			],
+			"paint": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "driver_periscope",
+			"type": "obox",
+			"c": [
+				0.52,
+				2.2,
+				1.76
+			],
+			"size": [
+				0.14,
+				0.1,
+				0.08
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.008
+		},
+		{
+			"name": "driver_periscope_glass",
+			"type": "obox",
+			"c": [
+				0.52,
+				2.252,
+				1.77
+			],
+			"size": [
+				0.1,
+				0.006,
+				0.035
+			],
+			"paint": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "driver_periscope",
+			"type": "obox",
+			"c": [
+				0.74,
+				2.2,
+				1.76
+			],
+			"size": [
+				0.14,
+				0.1,
+				0.08
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.008
+		},
+		{
+			"name": "driver_periscope_glass",
+			"type": "obox",
+			"c": [
+				0.74,
+				2.252,
+				1.77
+			],
+			"size": [
+				0.1,
+				0.006,
+				0.035
+			],
+			"paint": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "ammo_hatch",
+			"type": "obox",
+			"c": [
+				-0.52,
+				1.9,
+				1.732
+			],
+			"size": [
+				0.56,
+				0.44,
+				0.024
+			],
+			"paint": "olive_drab",
+			"bevel": 0.005
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				-0.76,
+				1.72,
+				1.74
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.014
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				-0.76,
+				2.08,
+				1.74
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.014
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				-0.28,
+				1.72,
+				1.74
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.014
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				-0.28,
+				2.08,
+				1.74
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.016,
+					0.0
+				],
+				[
+					0.016,
+					0.014
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "ring_band",
+			"_doc": "dark ring round the turret base on the roof (turret / hull read from above, rule 13)",
+			"type": "cyl",
+			"p0": [
+				0,
+				0.4,
+				1.716
+			],
+			"p1": [
+				0,
+				0.4,
+				1.726
+			],
+			"r": 1.04,
+			"segs": 32,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_lifting_eye",
+			"type": "obox",
+			"c": [
+				0.92,
+				1.3,
+				1.76
+			],
+			"size": [
+				0.04,
+				0.1,
+				0.08
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "front_bin",
+			"type": "convex",
+			"points": [
+				[
+					1.11,
+					2.05,
+					1.345
+				],
+				[
+					1.11,
+					2.05,
+					1.56
+				],
+				[
+					1.11,
+					2.62,
+					1.56
+				],
+				[
+					1.11,
+					2.8,
+					1.46
+				],
+				[
+					1.11,
+					2.8,
+					1.345
+				],
+				[
+					1.71,
+					2.05,
+					1.345
+				],
+				[
+					1.71,
+					2.05,
+					1.56
+				],
+				[
+					1.71,
+					2.62,
+					1.56
+				],
+				[
+					1.71,
+					2.8,
+					1.46
+				],
+				[
+					1.71,
+					2.8,
+					1.345
+				]
+			],
+			"paint": "olive_drab",
+			"bevel": 0.012,
+			"mirror": true,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): low stowage bins on the front track guards, front edge chamfered"
+		},
+		{
+			"name": "front_bin_hasp",
+			"type": "obox",
+			"c": [
+				1.718,
+				2.22,
+				1.5
+			],
+			"size": [
+				0.025,
+				0.07,
+				0.09
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "front_bin_hasp",
+			"type": "obox",
+			"c": [
+				1.718,
+				2.52,
+				1.5
+			],
+			"size": [
+				0.025,
+				0.07,
+				0.09
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "front_bin_lid",
+			"type": "obox",
+			"c": [
+				1.425,
+				2.33,
+				1.562
+			],
+			"size": [
+				0.58,
+				0.54,
+				0.008
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "shovel_handle",
+			"type": "obox",
+			"c": [
+				-1.42,
+				0.55,
+				1.375
+			],
+			"size": [
+				0.05,
+				1.05,
+				0.04
+			],
+			"paint": "wood",
+			"edge_wear": false,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): pioneer tools on the left guard under the turret bins (shovel, pick, crowbar in dark clamps)"
+		},
+		{
+			"name": "shovel_blade",
+			"type": "obox",
+			"c": [
+				-1.42,
+				-0.12,
+				1.37
+			],
+			"size": [
+				0.22,
+				0.3,
+				0.025
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "pick_handle",
+			"type": "obox",
+			"c": [
+				-1.2,
+				0.2,
+				1.375
+			],
+			"size": [
+				0.05,
+				0.95,
+				0.04
+			],
+			"paint": "wood",
+			"edge_wear": false
+		},
+		{
+			"name": "pick_head",
+			"type": "obox",
+			"c": [
+				-1.2,
+				0.68,
+				1.38
+			],
+			"size": [
+				0.4,
+				0.05,
+				0.05
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "crowbar",
+			"type": "obox",
+			"c": [
+				-1.62,
+				0.2,
+				1.37
+			],
+			"size": [
+				0.035,
+				1.4,
+				0.035
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "tool_clamp",
+			"type": "obox",
+			"c": [
+				-1.4,
+				0.95,
+				1.38
+			],
+			"size": [
+				0.52,
+				0.04,
+				0.05
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "tool_clamp",
+			"type": "obox",
+			"c": [
+				-1.4,
+				-0.05,
+				1.38
+			],
+			"size": [
+				0.52,
+				0.04,
+				0.05
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "tool_clamp",
+			"type": "obox",
+			"c": [
+				-1.4,
+				-0.45,
+				1.38
+			],
+			"size": [
+				0.52,
+				0.04,
+				0.05
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "canvas_roll",
+			"type": "cyl",
+			"p0": [
+				1.4,
+				0.25,
+				1.45
+			],
+			"p1": [
+				1.4,
+				1.15,
+				1.45
+			],
+			"r": 0.1,
+			"segs": 10,
+			"paint": "olive_drab_dark",
+			"edge_wear": false,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): rolled canvas strapped along the right guard (round 2: replaces the cable coil, critic R1: read as a loose ring)"
+		},
+		{
+			"name": "canvas_strap",
+			"type": "cyl",
+			"p0": [
+				1.4,
+				0.43,
+				1.45
+			],
+			"p1": [
+				1.4,
+				0.47,
+				1.45
+			],
+			"r": 0.106,
+			"segs": 10,
+			"paint": "wood_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "canvas_clamp",
+			"type": "obox",
+			"c": [
+				1.4,
+				0.45,
+				1.362
+			],
+			"size": [
+				0.26,
+				0.05,
+				0.024
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "canvas_strap",
+			"type": "cyl",
+			"p0": [
+				1.4,
+				0.93,
+				1.45
+			],
+			"p1": [
+				1.4,
+				0.97,
+				1.45
+			],
+			"r": 0.106,
+			"segs": 10,
+			"paint": "wood_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "canvas_clamp",
+			"type": "obox",
+			"c": [
+				1.4,
+				0.95,
+				1.362
+			],
+			"size": [
+				0.26,
+				0.05,
+				0.024
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "jerrycan",
+			"type": "obox",
+			"c": [
+				1.4,
+				-0.55,
+				1.53
+			],
+			"size": [
+				0.32,
+				0.16,
+				0.36
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.015,
+			"edge_wear": false,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): two jerrycans in a rack on the right guard"
+		},
+		{
+			"name": "jerrycan_handle",
+			"type": "obox",
+			"c": [
+				1.4,
+				-0.55,
+				1.725
+			],
+			"size": [
+				0.14,
+				0.05,
+				0.03
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "jerrycan",
+			"type": "obox",
+			"c": [
+				1.4,
+				-0.95,
+				1.53
+			],
+			"size": [
+				0.32,
+				0.16,
+				0.36
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.015,
+			"edge_wear": false
+		},
+		{
+			"name": "jerrycan_handle",
+			"type": "obox",
+			"c": [
+				1.4,
+				-0.95,
+				1.725
+			],
+			"size": [
+				0.14,
+				0.05,
+				0.03
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "jerry_rack",
+			"type": "obox",
+			"c": [
+				1.4,
+				-0.75,
+				1.45
+			],
+			"size": [
+				0.36,
+				0.62,
+				0.03
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin",
+			"type": "convex",
+			"points": [
+				[
+					1.09,
+					-3.32,
+					1.345
+				],
+				[
+					1.09,
+					-3.32,
+					1.68
+				],
+				[
+					1.09,
+					-1.85,
+					1.345
+				],
+				[
+					1.09,
+					-1.85,
+					1.68
+				],
+				[
+					1.72,
+					-3.32,
+					1.345
+				],
+				[
+					1.72,
+					-3.32,
+					1.68
+				],
+				[
+					1.72,
+					-1.85,
+					1.345
+				],
+				[
+					1.72,
+					-1.85,
+					1.68
+				]
+			],
+			"paint": "olive_drab",
+			"bevel": 0.012,
+			"mirror": true,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): long stowage bins on the rear track guards beside the engine deck"
+		},
+		{
+			"name": "rear_bin_lid",
+			"type": "obox",
+			"c": [
+				1.45,
+				-2.585,
+				1.682
+			],
+			"size": [
+				0.6,
+				1.44,
+				0.008
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin_hasp",
+			"type": "obox",
+			"c": [
+				1.728,
+				-2.15,
+				1.61
+			],
+			"size": [
+				0.025,
+				0.07,
+				0.09
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin_hasp",
+			"type": "obox",
+			"c": [
+				1.728,
+				-2.95,
+				1.61
+			],
+			"size": [
+				0.025,
+				0.07,
+				0.09
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin_rail",
+			"type": "cyl",
+			"p0": [
+				1.74,
+				-1.98,
+				1.5
+			],
+			"p1": [
+				1.74,
+				-3.2,
+				1.5
+			],
+			"r": 0.012,
+			"segs": 4,
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "bulkhead_seam",
+			"type": "obox",
+			"c": [
+				0.0,
+				-0.98,
+				1.723
+			],
+			"size": [
+				2.08,
+				0.03,
+				0.008
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "grille_well",
+			"type": "obox",
+			"c": [
+				0.62,
+				-1.8,
+				1.722
+			],
+			"size": [
+				0.72,
+				1.3,
+				0.006
+			],
+			"paint": "grille",
+			"edge_wear": false,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): louvred engine air grilles either side of the centre access plate"
+		},
+		{
+			"name": "grille_frame",
+			"type": "obox",
+			"c": [
+				0.62,
+				-1.8,
+				1.732
+			],
+			"size": [
+				0.78,
+				1.36,
+				0.016
+			],
+			"paint": "olive_drab",
+			"bevel": 0.004,
+			"edge_wear": false
+		},
+		{
+			"name": "louvre",
+			"type": "obox",
+			"c": [
+				0.62,
+				-1.26,
+				1.75
+			],
+			"size": [
+				0.68,
+				0.05,
+				0.022
+			],
+			"rot": [
+				-25,
+				0,
+				0
+			],
+			"paint": "olive_drab",
+			"edge_wear": false,
+			"repeat": {
+				"count": 10,
+				"step": [
+					0,
+					-0.12,
+					0
+				]
+			}
+		},
+		{
+			"name": "grille_well",
+			"type": "obox",
+			"c": [
+				-0.62,
+				-1.8,
+				1.722
+			],
+			"size": [
+				0.72,
+				1.3,
+				0.006
+			],
+			"paint": "grille",
+			"edge_wear": false
+		},
+		{
+			"name": "grille_frame",
+			"type": "obox",
+			"c": [
+				-0.62,
+				-1.8,
+				1.732
+			],
+			"size": [
+				0.78,
+				1.36,
+				0.016
+			],
+			"paint": "olive_drab",
+			"bevel": 0.004,
+			"edge_wear": false
+		},
+		{
+			"name": "louvre",
+			"type": "obox",
+			"c": [
+				-0.62,
+				-1.26,
+				1.75
+			],
+			"size": [
+				0.68,
+				0.05,
+				0.022
+			],
+			"rot": [
+				-25,
+				0,
+				0
+			],
+			"paint": "olive_drab",
+			"edge_wear": false,
+			"repeat": {
+				"count": 10,
+				"step": [
+					0,
+					-0.12,
+					0
+				]
+			}
+		},
+		{
+			"name": "access_plate",
+			"type": "obox",
+			"c": [
+				0.0,
+				-1.8,
+				1.732
+			],
+			"size": [
+				0.4,
+				1.3,
+				0.024
+			],
+			"paint": "olive_drab",
+			"bevel": 0.005
+		},
+		{
+			"name": "access_handle",
+			"type": "obox",
+			"c": [
+				0.0,
+				-1.2,
+				1.752
+			],
+			"size": [
+				0.16,
+				0.03,
+				0.03
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				-0.16,
+				-2.38,
+				1.74
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.015,
+					0.0
+				],
+				[
+					0.015,
+					0.014
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				-0.16,
+				-1.8,
+				1.74
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.015,
+					0.0
+				],
+				[
+					0.015,
+					0.014
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				-0.16,
+				-1.22,
+				1.74
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.015,
+					0.0
+				],
+				[
+					0.015,
+					0.014
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				0.16,
+				-2.38,
+				1.74
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.015,
+					0.0
+				],
+				[
+					0.015,
+					0.014
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				0.16,
+				-1.8,
+				1.74
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.015,
+					0.0
+				],
+				[
+					0.015,
+					0.014
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				0.16,
+				-1.22,
+				1.74
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.015,
+					0.0
+				],
+				[
+					0.015,
+					0.014
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_louvre_well",
+			"type": "obox",
+			"c": [
+				0.0,
+				-2.95,
+				1.722
+			],
+			"size": [
+				1.92,
+				0.68,
+				0.006
+			],
+			"paint": "grille",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_louvre",
+			"type": "obox",
+			"c": [
+				0,
+				-2.67,
+				1.75
+			],
+			"size": [
+				1.88,
+				0.05,
+				0.022
+			],
+			"rot": [
+				-25,
+				0,
+				0
+			],
+			"paint": "olive_drab",
+			"edge_wear": false,
+			"repeat": {
+				"count": 6,
+				"step": [
+					0,
+					-0.11,
+					0
+				]
+			}
+		},
+		{
+			"name": "deck_lifting_eye",
+			"type": "obox",
+			"c": [
+				0.98,
+				-3.3,
+				1.76
+			],
+			"size": [
+				0.04,
+				0.1,
+				0.08
+			],
+			"paint": "olive_drab_dark",
+			"mirror": true,
+			"edge_wear": false
+		},
+		{
+			"name": "silencer",
+			"type": "cyl",
+			"p0": [
+				0.22,
+				-3.66,
+				1.42
+			],
+			"p1": [
+				0.92,
+				-3.66,
+				1.42
+			],
+			"r": 0.12,
+			"segs": 12,
+			"paint": "steel_dark",
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): two transverse silencers across the upper rear plate, rusty outlets at the outer ends"
+		},
+		{
+			"name": "silencer_outlet",
+			"type": "cyl",
+			"p0": [
+				0.92,
+				-3.66,
+				1.42
+			],
+			"p1": [
+				1.0,
+				-3.7,
+				1.36
+			],
+			"r": 0.05,
+			"segs": 8,
+			"paint": "exhaust_rust",
+			"edge_wear": false
+		},
+		{
+			"name": "silencer_bracket",
+			"type": "obox",
+			"c": [
+				0.35,
+				-3.6,
+				1.42
+			],
+			"size": [
+				0.05,
+				0.16,
+				0.3
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "silencer_bracket",
+			"type": "obox",
+			"c": [
+				0.8,
+				-3.6,
+				1.42
+			],
+			"size": [
+				0.05,
+				0.16,
+				0.3
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "silencer_guard",
+			"type": "obox",
+			"c": [
+				0.57,
+				-3.79,
+				1.42
+			],
+			"size": [
+				0.74,
+				0.02,
+				0.05
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "tail_lamp",
+			"type": "obox",
+			"c": [
+				0.85,
+				-3.56,
+				1.12
+			],
+			"size": [
+				0.2,
+				0.08,
+				0.12
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.008
+		},
+		{
+			"name": "rear_shackle",
+			"type": "obox",
+			"c": [
+				0.55,
+				-3.56,
+				0.7
+			],
+			"size": [
+				0.1,
+				0.1,
+				0.16
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.01,
+			"edge_wear": false
+		},
+		{
+			"name": "silencer",
+			"type": "cyl",
+			"p0": [
+				-0.22,
+				-3.66,
+				1.42
+			],
+			"p1": [
+				-0.92,
+				-3.66,
+				1.42
+			],
+			"r": 0.12,
+			"segs": 12,
+			"paint": "steel_dark"
+		},
+		{
+			"name": "silencer_outlet",
+			"type": "cyl",
+			"p0": [
+				-0.92,
+				-3.66,
+				1.42
+			],
+			"p1": [
+				-1.0,
+				-3.7,
+				1.36
+			],
+			"r": 0.05,
+			"segs": 8,
+			"paint": "exhaust_rust",
+			"edge_wear": false
+		},
+		{
+			"name": "silencer_bracket",
+			"type": "obox",
+			"c": [
+				-0.35,
+				-3.6,
+				1.42
+			],
+			"size": [
+				0.05,
+				0.16,
+				0.3
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "silencer_bracket",
+			"type": "obox",
+			"c": [
+				-0.8,
+				-3.6,
+				1.42
+			],
+			"size": [
+				0.05,
+				0.16,
+				0.3
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "silencer_guard",
+			"type": "obox",
+			"c": [
+				-0.57,
+				-3.79,
+				1.42
+			],
+			"size": [
+				0.74,
+				0.02,
+				0.05
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "tail_lamp",
+			"type": "obox",
+			"c": [
+				-0.85,
+				-3.56,
+				1.12
+			],
+			"size": [
+				0.2,
+				0.08,
+				0.12
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.008
+		},
+		{
+			"name": "rear_shackle",
+			"type": "obox",
+			"c": [
+				-0.55,
+				-3.56,
+				0.7
+			],
+			"size": [
+				0.1,
+				0.1,
+				0.16
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.01,
+			"edge_wear": false
+		},
+		{
+			"name": "tow_pintle",
+			"type": "obox",
+			"c": [
+				0.0,
+				-3.58,
+				0.82
+			],
+			"size": [
+				0.16,
+				0.12,
+				0.14
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.012
+		},
+		{
+			"name": "rear_door",
+			"type": "obox",
+			"c": [
+				0.0,
+				-3.535,
+				1.14
+			],
+			"size": [
+				0.7,
+				0.03,
+				0.34
+			],
+			"paint": "olive_drab",
+			"bevel": 0.006
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				-0.31,
+				-3.546,
+				0.99
+			],
+			"dir": [
+				0.0,
+				-1.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.015,
+					0.0
+				],
+				[
+					0.015,
+					0.014
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				-0.31,
+				-3.546,
+				1.29
+			],
+			"dir": [
+				0.0,
+				-1.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.015,
+					0.0
+				],
+				[
+					0.015,
+					0.014
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				0.31,
+				-3.546,
+				0.99
+			],
+			"dir": [
+				0.0,
+				-1.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.015,
+					0.0
+				],
+				[
+					0.015,
+					0.014
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				0.31,
+				-3.546,
+				1.29
+			],
+			"dir": [
+				0.0,
+				-1.0,
+				0.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.015,
+					0.0
+				],
+				[
+					0.015,
+					0.014
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "phone_box",
+			"type": "obox",
+			"c": [
+				0.62,
+				-3.57,
+				0.96
+			],
+			"size": [
+				0.2,
+				0.1,
+				0.2
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.01,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): infantry telephone box, right rear"
+		}
+	],
+	"turret": [
+		{
+			"name": "shell",
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): large turret, cast front and welded sides: a broad cast nose bulging at the gun height (front y 1.58) with chamfered cheeks, sides leaning in above and below the bulge, roof 0.78 above the ring; 2.34 m wide over the shell, 2.96 m over the side bins, 3.36 m long with the rear bin (the T3 turret 2.28 wide, 2.4 long)",
+			"type": "convex",
+			"mirror_points": true,
+			"points": [
+				[
+					0.52,
+					1.4,
+					1.73
+				],
+				[
+					1.04,
+					0.98,
+					1.73
+				],
+				[
+					1.08,
+					-0.55,
+					1.73
+				],
+				[
+					0.88,
+					-0.98,
+					1.73
+				],
+				[
+					0.58,
+					1.58,
+					2.06
+				],
+				[
+					1.14,
+					1.04,
+					2.06
+				],
+				[
+					1.17,
+					-0.56,
+					2.06
+				],
+				[
+					0.96,
+					-1.03,
+					2.06
+				],
+				[
+					0.52,
+					1.44,
+					2.36
+				],
+				[
+					1.09,
+					0.93,
+					2.36
+				],
+				[
+					1.11,
+					-0.55,
+					2.36
+				],
+				[
+					0.92,
+					-1.01,
+					2.36
+				],
+				[
+					0.42,
+					1.22,
+					2.5
+				],
+				[
+					0.98,
+					0.83,
+					2.5
+				],
+				[
+					1.0,
+					-0.52,
+					2.5
+				],
+				[
+					0.84,
+					-0.96,
+					2.5
+				]
+			],
+			"bevel": 0.03,
+			"bevel_segs": 2,
+			"edge_wear": false
+		},
+		{
+			"name": "ring_collar",
+			"_doc": "turret ring collar under the turret base (dark gap turret / hull)",
+			"type": "cyl",
+			"p0": [
+				0,
+				0.4,
+				1.714
+			],
+			"p1": [
+				0,
+				0.4,
+				1.76
+			],
+			"r": 0.98,
+			"segs": 32,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "gun_opening",
+			"type": "obox",
+			"c": [
+				0.0,
+				1.57,
+				2.14
+			],
+			"size": [
+				0.74,
+				0.04,
+				0.46
+			],
+			"paint": "grille",
+			"edge_wear": false,
+			"_doc": "dark opening behind the mantlet in the cast front"
+		},
+		{
+			"name": "side_bin",
+			"type": "convex",
+			"points": [
+				[
+					1.0,
+					0.98,
+					1.86
+				],
+				[
+					1.0,
+					0.98,
+					2.34
+				],
+				[
+					1.0,
+					-0.92,
+					1.86
+				],
+				[
+					1.0,
+					-0.92,
+					2.34
+				],
+				[
+					1.48,
+					0.7,
+					1.86
+				],
+				[
+					1.48,
+					0.7,
+					2.3
+				],
+				[
+					1.48,
+					-0.92,
+					1.86
+				],
+				[
+					1.48,
+					-0.92,
+					2.3
+				]
+			],
+			"paint": "olive_drab",
+			"bevel": 0.014,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): wide stowage bins along both turret sides (x to +-1.48, z 1.86..2.34; the front ends chamfered to the cheeks): they widen the turret from above"
+		},
+		{
+			"name": "side_bin_seam",
+			"type": "obox",
+			"c": [
+				1.483,
+				0.2,
+				2.08
+			],
+			"size": [
+				0.008,
+				0.012,
+				0.42
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "side_bin_lid",
+			"type": "obox",
+			"c": [
+				1.25,
+				-0.11,
+				2.325
+			],
+			"size": [
+				0.46,
+				1.58,
+				0.008
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "side_bin_hasp",
+			"type": "obox",
+			"c": [
+				1.49,
+				0.45,
+				2.22
+			],
+			"size": [
+				0.025,
+				0.07,
+				0.1
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "side_bin_hasp",
+			"type": "obox",
+			"c": [
+				1.49,
+				-0.66,
+				2.22
+			],
+			"size": [
+				0.025,
+				0.07,
+				0.1
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "side_bin_rail",
+			"type": "cyl",
+			"p0": [
+				1.495,
+				0.55,
+				1.93
+			],
+			"p1": [
+				1.495,
+				-0.8,
+				1.93
+			],
+			"r": 0.012,
+			"segs": 4,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "smoke_discharger",
+			"type": "cyl",
+			"p0": [
+				1.14,
+				0.66,
+				2.33
+			],
+			"p1": [
+				1.14,
+				0.82,
+				2.49
+			],
+			"r": 0.04,
+			"segs": 8,
+			"paint": "olive_drab_dark",
+			"edge_wear": false,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): three smoke dischargers on each side bin front"
+		},
+		{
+			"name": "smoke_discharger",
+			"type": "cyl",
+			"p0": [
+				1.26,
+				0.66,
+				2.33
+			],
+			"p1": [
+				1.26,
+				0.82,
+				2.49
+			],
+			"r": 0.04,
+			"segs": 8,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "smoke_discharger",
+			"type": "cyl",
+			"p0": [
+				1.38,
+				0.66,
+				2.33
+			],
+			"p1": [
+				1.38,
+				0.82,
+				2.49
+			],
+			"r": 0.04,
+			"segs": 8,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "discharger_base",
+			"type": "obox",
+			"c": [
+				1.26,
+				0.68,
+				2.335
+			],
+			"size": [
+				0.36,
+				0.12,
+				0.03
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "side_bin",
+			"type": "convex",
+			"points": [
+				[
+					-1.0,
+					0.98,
+					1.86
+				],
+				[
+					-1.0,
+					0.98,
+					2.34
+				],
+				[
+					-1.0,
+					-0.92,
+					1.86
+				],
+				[
+					-1.0,
+					-0.92,
+					2.34
+				],
+				[
+					-1.48,
+					0.7,
+					1.86
+				],
+				[
+					-1.48,
+					0.7,
+					2.3
+				],
+				[
+					-1.48,
+					-0.92,
+					1.86
+				],
+				[
+					-1.48,
+					-0.92,
+					2.3
+				]
+			],
+			"paint": "olive_drab",
+			"bevel": 0.014
+		},
+		{
+			"name": "side_bin_seam",
+			"type": "obox",
+			"c": [
+				-1.483,
+				0.2,
+				2.08
+			],
+			"size": [
+				0.008,
+				0.012,
+				0.42
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "side_bin_lid",
+			"type": "obox",
+			"c": [
+				-1.25,
+				-0.11,
+				2.325
+			],
+			"size": [
+				0.46,
+				1.58,
+				0.008
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "side_bin_hasp",
+			"type": "obox",
+			"c": [
+				-1.49,
+				0.45,
+				2.22
+			],
+			"size": [
+				0.025,
+				0.07,
+				0.1
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "side_bin_hasp",
+			"type": "obox",
+			"c": [
+				-1.49,
+				-0.66,
+				2.22
+			],
+			"size": [
+				0.025,
+				0.07,
+				0.1
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "side_bin_rail",
+			"type": "cyl",
+			"p0": [
+				-1.495,
+				0.55,
+				1.93
+			],
+			"p1": [
+				-1.495,
+				-0.8,
+				1.93
+			],
+			"r": 0.012,
+			"segs": 4,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "smoke_discharger",
+			"type": "cyl",
+			"p0": [
+				-1.14,
+				0.66,
+				2.33
+			],
+			"p1": [
+				-1.14,
+				0.82,
+				2.49
+			],
+			"r": 0.04,
+			"segs": 8,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "smoke_discharger",
+			"type": "cyl",
+			"p0": [
+				-1.26,
+				0.66,
+				2.33
+			],
+			"p1": [
+				-1.26,
+				0.82,
+				2.49
+			],
+			"r": 0.04,
+			"segs": 8,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "smoke_discharger",
+			"type": "cyl",
+			"p0": [
+				-1.38,
+				0.66,
+				2.33
+			],
+			"p1": [
+				-1.38,
+				0.82,
+				2.49
+			],
+			"r": 0.04,
+			"segs": 8,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "discharger_base",
+			"type": "obox",
+			"c": [
+				-1.26,
+				0.68,
+				2.335
+			],
+			"size": [
+				0.36,
+				0.12,
+				0.03
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin",
+			"type": "convex",
+			"points": [
+				[
+					-1.3,
+					-1.52,
+					1.86
+				],
+				[
+					-1.3,
+					-1.52,
+					2.4
+				],
+				[
+					-1.3,
+					-0.86,
+					1.86
+				],
+				[
+					-1.3,
+					-0.86,
+					2.4
+				],
+				[
+					1.3,
+					-1.52,
+					1.86
+				],
+				[
+					1.3,
+					-1.52,
+					2.4
+				],
+				[
+					1.3,
+					-0.86,
+					1.86
+				],
+				[
+					1.3,
+					-0.86,
+					2.4
+				]
+			],
+			"paint": "olive_drab",
+			"bevel": 0.014,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): big rear stowage bin across the turret rear, meeting the side bins (a U of bins from above)"
+		},
+		{
+			"name": "rear_bin_lid",
+			"type": "obox",
+			"c": [
+				0.0,
+				-1.19,
+				2.405
+			],
+			"size": [
+				2.56,
+				0.62,
+				0.008
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin_hasp",
+			"type": "obox",
+			"c": [
+				-0.95,
+				-1.528,
+				2.3
+			],
+			"size": [
+				0.07,
+				0.025,
+				0.1
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin_hasp",
+			"type": "obox",
+			"c": [
+				0.0,
+				-1.528,
+				2.3
+			],
+			"size": [
+				0.07,
+				0.025,
+				0.1
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "rear_bin_hasp",
+			"type": "obox",
+			"c": [
+				0.95,
+				-1.528,
+				2.3
+			],
+			"size": [
+				0.07,
+				0.025,
+				0.1
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "jerrycan",
+			"type": "obox",
+			"c": [
+				0.6,
+				-1.605,
+				2.11
+			],
+			"size": [
+				0.32,
+				0.16,
+				0.42
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.015,
+			"edge_wear": false,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): two jerrycans strapped to the rear bin"
+		},
+		{
+			"name": "jerrycan_handle",
+			"type": "obox",
+			"c": [
+				0.6,
+				-1.605,
+				2.335
+			],
+			"size": [
+				0.14,
+				0.05,
+				0.03
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "jerry_strap",
+			"type": "obox",
+			"c": [
+				0.6,
+				-1.69,
+				2.11
+			],
+			"size": [
+				0.34,
+				0.01,
+				0.04
+			],
+			"paint": "wood_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "jerrycan",
+			"type": "obox",
+			"c": [
+				-0.6,
+				-1.605,
+				2.11
+			],
+			"size": [
+				0.32,
+				0.16,
+				0.42
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.015,
+			"edge_wear": false
+		},
+		{
+			"name": "jerrycan_handle",
+			"type": "obox",
+			"c": [
+				-0.6,
+				-1.605,
+				2.335
+			],
+			"size": [
+				0.14,
+				0.05,
+				0.03
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "jerry_strap",
+			"type": "obox",
+			"c": [
+				-0.6,
+				-1.69,
+				2.11
+			],
+			"size": [
+				0.34,
+				0.01,
+				0.04
+			],
+			"paint": "wood_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "tarp_roll",
+			"type": "cyl",
+			"p0": [
+				-0.95,
+				-1.2,
+				2.48
+			],
+			"p1": [
+				0.95,
+				-1.2,
+				2.48
+			],
+			"r": 0.08,
+			"segs": 12,
+			"paint": "olive_drab_dark",
+			"edge_wear": false,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): rolled canvas tarp strapped on the rear bin"
+		},
+		{
+			"name": "tarp_strap",
+			"type": "cyl",
+			"p0": [
+				-0.57,
+				-1.2,
+				2.48
+			],
+			"p1": [
+				-0.53,
+				-1.2,
+				2.48
+			],
+			"r": 0.086,
+			"segs": 12,
+			"paint": "wood_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "tarp_strap",
+			"type": "cyl",
+			"p0": [
+				0.53,
+				-1.2,
+				2.48
+			],
+			"p1": [
+				0.57,
+				-1.2,
+				2.48
+			],
+			"r": 0.086,
+			"segs": 12,
+			"paint": "wood_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "cupola",
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): commander's cupola, right rear of the roof, eight periscopes, MG on a pintle",
+			"type": "lathe",
+			"p0": [
+				0.5,
+				-0.3,
+				2.49
+			],
+			"dir": [
+				0,
+				0,
+				1
+			],
+			"segs": 18,
+			"profile": [
+				[
+					0.36,
+					0.0
+				],
+				[
+					0.36,
+					0.12
+				],
+				[
+					0.31,
+					0.15
+				],
+				[
+					0.24,
+					0.165
+				],
+				[
+					0.0,
+					0.18
+				]
+			],
+			"paints": [
+				"olive_drab",
+				"olive_drab",
+				"olive_drab_dark",
+				"olive_drab_dark"
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				0.7956,
+				-0.1775,
+				2.625
+			],
+			"size": [
+				0.1,
+				0.07,
+				0.06
+			],
+			"paint": "olive_drab_dark",
+			"rot": [
+				0,
+				0,
+				112.5
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				0.6225,
+				-0.0044,
+				2.625
+			],
+			"size": [
+				0.1,
+				0.07,
+				0.06
+			],
+			"paint": "olive_drab_dark",
+			"rot": [
+				0,
+				0,
+				157.5
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				0.3775,
+				-0.0044,
+				2.625
+			],
+			"size": [
+				0.1,
+				0.07,
+				0.06
+			],
+			"paint": "olive_drab_dark",
+			"rot": [
+				0,
+				0,
+				202.5
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				0.2044,
+				-0.1775,
+				2.625
+			],
+			"size": [
+				0.1,
+				0.07,
+				0.06
+			],
+			"paint": "olive_drab_dark",
+			"rot": [
+				0,
+				0,
+				247.5
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				0.2044,
+				-0.4225,
+				2.625
+			],
+			"size": [
+				0.1,
+				0.07,
+				0.06
+			],
+			"paint": "olive_drab_dark",
+			"rot": [
+				0,
+				0,
+				292.5
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				0.3775,
+				-0.5956,
+				2.625
+			],
+			"size": [
+				0.1,
+				0.07,
+				0.06
+			],
+			"paint": "olive_drab_dark",
+			"rot": [
+				0,
+				0,
+				337.5
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				0.6225,
+				-0.5956,
+				2.625
+			],
+			"size": [
+				0.1,
+				0.07,
+				0.06
+			],
+			"paint": "olive_drab_dark",
+			"rot": [
+				0,
+				0,
+				382.5
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_periscope",
+			"type": "obox",
+			"c": [
+				0.7956,
+				-0.4225,
+				2.625
+			],
+			"size": [
+				0.1,
+				0.07,
+				0.06
+			],
+			"paint": "olive_drab_dark",
+			"rot": [
+				0,
+				0,
+				427.5
+			],
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_mg_post",
+			"type": "cyl",
+			"p0": [
+				0.7,
+				-0.25,
+				2.67
+			],
+			"p1": [
+				0.7,
+				-0.25,
+				2.8
+			],
+			"r": 0.02,
+			"segs": 6,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_mg",
+			"type": "obox",
+			"c": [
+				0.7,
+				-0.18,
+				2.83
+			],
+			"size": [
+				0.08,
+				0.36,
+				0.08
+			],
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "cupola_mg_barrel",
+			"type": "cyl",
+			"p0": [
+				0.7,
+				0.0,
+				2.84
+			],
+			"p1": [
+				0.7,
+				0.48,
+				2.84
+			],
+			"r": 0.018,
+			"segs": 6,
+			"paint": "steel_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "loader_hatch",
+			"type": "obox",
+			"c": [
+				-0.46,
+				-0.3,
+				2.514
+			],
+			"size": [
+				0.44,
+				0.54,
+				0.026
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.006
+		},
+		{
+			"name": "loader_hinge",
+			"type": "obox",
+			"c": [
+				-0.46,
+				-0.3,
+				2.532
+			],
+			"size": [
+				0.46,
+				0.035,
+				0.02
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "sight_hood",
+			"type": "obox",
+			"c": [
+				-0.4,
+				0.8,
+				2.55
+			],
+			"size": [
+				0.18,
+				0.22,
+				0.1
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.01,
+			"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): gunner's sight hood, front left of the roof"
+		},
+		{
+			"name": "sight_glass",
+			"type": "obox",
+			"c": [
+				-0.4,
+				0.912,
+				2.56
+			],
+			"size": [
+				0.13,
+				0.006,
+				0.045
+			],
+			"paint": "glass",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_periscope",
+			"type": "obox",
+			"c": [
+				-0.62,
+				0.2,
+				2.535
+			],
+			"size": [
+				0.14,
+				0.12,
+				0.08
+			],
+			"paint": "olive_drab_dark",
+			"bevel": 0.008
+		},
+		{
+			"name": "vent",
+			"type": "cyl",
+			"p0": [
+				0.05,
+				-0.7,
+				2.49
+			],
+			"p1": [
+				0.05,
+				-0.7,
+				2.56
+			],
+			"r": 0.09,
+			"segs": 12,
+			"paint": "olive_drab"
+		},
+		{
+			"name": "vent_cap",
+			"type": "cyl",
+			"p0": [
+				0.05,
+				-0.7,
+				2.56
+			],
+			"p1": [
+				0.05,
+				-0.7,
+				2.575
+			],
+			"r": 0.11,
+			"segs": 12,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "aerial_base",
+			"type": "cyl",
+			"p0": [
+				-0.7,
+				-0.8,
+				2.49
+			],
+			"p1": [
+				-0.7,
+				-0.8,
+				2.59
+			],
+			"r": 0.045,
+			"segs": 8,
+			"paint": "olive_drab_dark"
+		},
+		{
+			"name": "aerial",
+			"type": "cyl",
+			"p0": [
+				-0.7,
+				-0.8,
+				2.59
+			],
+			"p1": [
+				-0.7,
+				-0.8,
+				3.8
+			],
+			"r": 0.006,
+			"segs": 4,
+			"paint": "steel_dark",
+			"r1": 0.004,
+			"edge_wear": false
+		},
+		{
+			"name": "aerial_base",
+			"type": "cyl",
+			"p0": [
+				0.1,
+				-0.92,
+				2.49
+			],
+			"p1": [
+				0.1,
+				-0.92,
+				2.57
+			],
+			"r": 0.04,
+			"segs": 8,
+			"paint": "olive_drab_dark"
+		},
+		{
+			"name": "lifting_eye",
+			"type": "obox",
+			"c": [
+				0.78,
+				0.62,
+				2.53
+			],
+			"size": [
+				0.04,
+				0.1,
+				0.08
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "lifting_eye",
+			"type": "obox",
+			"c": [
+				0.74,
+				-0.82,
+				2.53
+			],
+			"size": [
+				0.04,
+				0.1,
+				0.08
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_rail",
+			"type": "cyl",
+			"p0": [
+				0.93,
+				0.55,
+				2.55
+			],
+			"p1": [
+				0.95,
+				-0.4,
+				2.55
+			],
+			"r": 0.014,
+			"segs": 4,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "lifting_eye",
+			"type": "obox",
+			"c": [
+				-0.78,
+				0.62,
+				2.53
+			],
+			"size": [
+				0.04,
+				0.1,
+				0.08
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "lifting_eye",
+			"type": "obox",
+			"c": [
+				-0.74,
+				-0.82,
+				2.53
+			],
+			"size": [
+				0.04,
+				0.1,
+				0.08
+			],
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "roof_rail",
+			"type": "cyl",
+			"p0": [
+				-0.93,
+				0.55,
+				2.55
+			],
+			"p1": [
+				-0.95,
+				-0.4,
+				2.55
+			],
+			"r": 0.014,
+			"segs": 4,
+			"paint": "olive_drab_dark",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				-0.3,
+				1.02,
+				2.496
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				-0.1,
+				1.02,
+				2.496
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				0.1,
+				1.02,
+				2.496
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		},
+		{
+			"name": "bolt",
+			"type": "lathe",
+			"p0": [
+				0.3,
+				1.02,
+				2.496
+			],
+			"dir": [
+				0.0,
+				0.0,
+				1.0
+			],
+			"segs": 6,
+			"profile": [
+				[
+					0.018,
+					0.0
+				],
+				[
+					0.018,
+					0.016
+				]
+			],
+			"cap1": "base",
+			"paint": "base",
+			"edge_wear": false
+		}
+	],
+	"gun": {
+		"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): medium gun T4 (fictional, no calibre): a long tube (trunnion -> muzzle 4.42 m; the T3 medium gun 3.40, the T3 heavy gun 4.12) with a **fume-extractor bulge** at mid-barrel (r 0.152, 0.6 m long, dark end bands; round 2: +2.4 cm so it reads at heading 150), a recoil sleeve at the mantlet and only a plain **dark muzzle collar** (round 2) (no brake: the T3 heavy gun carries a large brake, the T3 medium gun a bare thin tube). Tube r 0.078 -> 0.067 (the passed comet / pershing radii), painted worn olive so it reads over the olive hull",
+		"segs": 14,
+		"cap1": "grille",
+		"profile": [
+			[
+				1.78,
+				0.17
+			],
+			[
+				1.97,
+				0.122
+			],
+			[
+				1.97,
+				0.092
+			],
+			[
+				2.44,
+				0.088
+			],
+			[
+				2.46,
+				0.078
+			],
+			[
+				3.72,
+				0.073
+			],
+			[
+				3.72,
+				0.086
+			],
+			[
+				3.8,
+				0.086
+			],
+			[
+				3.88,
+				0.152
+			],
+			[
+				4.38,
+				0.152
+			],
+			[
+				4.46,
+				0.086
+			],
+			[
+				4.52,
+				0.086
+			],
+			[
+				4.52,
+				0.071
+			],
+			[
+				5.64,
+				0.067
+			],
+			[
+				5.64,
+				0.086
+			],
+			[
+				5.8,
+				0.086
+			],
+			[
+				5.8,
+				0.042
+			]
+		],
+		"paints": [
+			"olive_drab",
+			"olive_drab",
+			"olive_drab",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"olive_drab_dark",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"olive_drab_dark",
+			"olive_drab_worn",
+			"olive_drab_worn",
+			"steel_dark",
+			"steel_dark",
+			"grille"
+		],
+		"parts": [
+			{
+				"name": "mantlet",
+				"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): medium gun T4 mantlet: a tall, narrow cast slab (0.88 x 0.58 m) with well-rounded front edges and a conical collar round the tube; it stands 0.22 m proud of the turret front (the T3 guns: the wide curved M4-style mantlet and the big rounded heavy mantlet)",
+				"type": "convex",
+				"points": [
+					[
+						0.44,
+						1.36,
+						2.33
+					],
+					[
+						0.4324,
+						1.36,
+						2.3683
+					],
+					[
+						0.4107,
+						1.36,
+						2.4007
+					],
+					[
+						0.3783,
+						1.36,
+						2.4224
+					],
+					[
+						0.34,
+						1.36,
+						2.43
+					],
+					[
+						-0.34,
+						1.36,
+						2.43
+					],
+					[
+						-0.3783,
+						1.36,
+						2.4224
+					],
+					[
+						-0.4107,
+						1.36,
+						2.4007
+					],
+					[
+						-0.4324,
+						1.36,
+						2.3683
+					],
+					[
+						-0.44,
+						1.36,
+						2.33
+					],
+					[
+						-0.44,
+						1.36,
+						1.95
+					],
+					[
+						-0.4324,
+						1.36,
+						1.9117
+					],
+					[
+						-0.4107,
+						1.36,
+						1.8793
+					],
+					[
+						-0.3783,
+						1.36,
+						1.8576
+					],
+					[
+						-0.34,
+						1.36,
+						1.85
+					],
+					[
+						0.34,
+						1.36,
+						1.85
+					],
+					[
+						0.3783,
+						1.36,
+						1.8576
+					],
+					[
+						0.4107,
+						1.36,
+						1.8793
+					],
+					[
+						0.4324,
+						1.36,
+						1.9117
+					],
+					[
+						0.44,
+						1.36,
+						1.95
+					],
+					[
+						0.44,
+						1.68,
+						2.3
+					],
+					[
+						0.4301,
+						1.68,
+						2.3497
+					],
+					[
+						0.4019,
+						1.68,
+						2.3919
+					],
+					[
+						0.3597,
+						1.68,
+						2.4201
+					],
+					[
+						0.31,
+						1.68,
+						2.43
+					],
+					[
+						-0.31,
+						1.68,
+						2.43
+					],
+					[
+						-0.3597,
+						1.68,
+						2.4201
+					],
+					[
+						-0.4019,
+						1.68,
+						2.3919
+					],
+					[
+						-0.4301,
+						1.68,
+						2.3497
+					],
+					[
+						-0.44,
+						1.68,
+						2.3
+					],
+					[
+						-0.44,
+						1.68,
+						1.98
+					],
+					[
+						-0.4301,
+						1.68,
+						1.9303
+					],
+					[
+						-0.4019,
+						1.68,
+						1.8881
+					],
+					[
+						-0.3597,
+						1.68,
+						1.8599
+					],
+					[
+						-0.31,
+						1.68,
+						1.85
+					],
+					[
+						0.31,
+						1.68,
+						1.85
+					],
+					[
+						0.3597,
+						1.68,
+						1.8599
+					],
+					[
+						0.4019,
+						1.68,
+						1.8881
+					],
+					[
+						0.4301,
+						1.68,
+						1.9303
+					],
+					[
+						0.44,
+						1.68,
+						1.98
+					],
+					[
+						0.41,
+						1.75,
+						2.26
+					],
+					[
+						0.3986,
+						1.75,
+						2.3174
+					],
+					[
+						0.3661,
+						1.75,
+						2.3661
+					],
+					[
+						0.3174,
+						1.75,
+						2.3986
+					],
+					[
+						0.26,
+						1.75,
+						2.41
+					],
+					[
+						-0.26,
+						1.75,
+						2.41
+					],
+					[
+						-0.3174,
+						1.75,
+						2.3986
+					],
+					[
+						-0.3661,
+						1.75,
+						2.3661
+					],
+					[
+						-0.3986,
+						1.75,
+						2.3174
+					],
+					[
+						-0.41,
+						1.75,
+						2.26
+					],
+					[
+						-0.41,
+						1.75,
+						2.02
+					],
+					[
+						-0.3986,
+						1.75,
+						1.9626
+					],
+					[
+						-0.3661,
+						1.75,
+						1.9139
+					],
+					[
+						-0.3174,
+						1.75,
+						1.8814
+					],
+					[
+						-0.26,
+						1.75,
+						1.87
+					],
+					[
+						0.26,
+						1.75,
+						1.87
+					],
+					[
+						0.3174,
+						1.75,
+						1.8814
+					],
+					[
+						0.3661,
+						1.75,
+						1.9139
+					],
+					[
+						0.3986,
+						1.75,
+						1.9626
+					],
+					[
+						0.41,
+						1.75,
+						2.02
+					],
+					[
+						0.36,
+						1.79,
+						2.23
+					],
+					[
+						0.3486,
+						1.79,
+						2.2874
+					],
+					[
+						0.3161,
+						1.79,
+						2.3361
+					],
+					[
+						0.2674,
+						1.79,
+						2.3686
+					],
+					[
+						0.21,
+						1.79,
+						2.38
+					],
+					[
+						-0.21,
+						1.79,
+						2.38
+					],
+					[
+						-0.2674,
+						1.79,
+						2.3686
+					],
+					[
+						-0.3161,
+						1.79,
+						2.3361
+					],
+					[
+						-0.3486,
+						1.79,
+						2.2874
+					],
+					[
+						-0.36,
+						1.79,
+						2.23
+					],
+					[
+						-0.36,
+						1.79,
+						2.05
+					],
+					[
+						-0.3486,
+						1.79,
+						1.9926
+					],
+					[
+						-0.3161,
+						1.79,
+						1.9439
+					],
+					[
+						-0.2674,
+						1.79,
+						1.9114
+					],
+					[
+						-0.21,
+						1.79,
+						1.9
+					],
+					[
+						0.21,
+						1.79,
+						1.9
+					],
+					[
+						0.2674,
+						1.79,
+						1.9114
+					],
+					[
+						0.3161,
+						1.79,
+						1.9439
+					],
+					[
+						0.3486,
+						1.79,
+						1.9926
+					],
+					[
+						0.36,
+						1.79,
+						2.05
+					]
+				],
+				"edge_wear": false
+			},
+			{
+				"name": "coax_port",
+				"type": "cyl",
+				"p0": [
+					-0.25,
+					1.765,
+					2.2
+				],
+				"p1": [
+					-0.25,
+					1.8,
+					2.2
+				],
+				"r": 0.035,
+				"segs": 8,
+				"paint": "grille",
+				"edge_wear": false
+			},
+			{
+				"name": "sight_port",
+				"type": "obox",
+				"c": [
+					0.23,
+					1.765,
+					2.29
+				],
+				"size": [
+					0.1,
+					0.03,
+					0.07
+				],
+				"paint": "grille",
+				"edge_wear": false
+			},
+			{
+				"name": "mantlet_lifting_eye",
+				"type": "obox",
+				"c": [
+					0.0,
+					1.55,
+					2.45
+				],
+				"size": [
+					0.04,
+					0.1,
+					0.06
+				],
+				"paint": "olive_drab_dark",
+				"edge_wear": false
+			},
+			{
+				"name": "bolt",
+				"type": "lathe",
+				"p0": [
+					-0.25,
+					1.788,
+					2.31
+				],
+				"dir": [
+					0.0,
+					1.0,
+					-0.0
+				],
+				"segs": 6,
+				"profile": [
+					[
+						0.016,
+						0.0
+					],
+					[
+						0.016,
+						0.014
+					]
+				],
+				"cap1": "base",
+				"paint": "base",
+				"edge_wear": false
+			},
+			{
+				"name": "bolt",
+				"type": "lathe",
+				"p0": [
+					0.25,
+					1.788,
+					2.31
+				],
+				"dir": [
+					0.0,
+					1.0,
+					-0.0
+				],
+				"segs": 6,
+				"profile": [
+					[
+						0.016,
+						0.0
+					],
+					[
+						0.016,
+						0.014
+					]
+				],
+				"cap1": "base",
+				"paint": "base",
+				"edge_wear": false
+			},
+			{
+				"name": "bolt",
+				"type": "lathe",
+				"p0": [
+					-0.25,
+					1.788,
+					1.97
+				],
+				"dir": [
+					0.0,
+					1.0,
+					-0.0
+				],
+				"segs": 6,
+				"profile": [
+					[
+						0.016,
+						0.0
+					],
+					[
+						0.016,
+						0.014
+					]
+				],
+				"cap1": "base",
+				"paint": "base",
+				"edge_wear": false
+			},
+			{
+				"name": "bolt",
+				"type": "lathe",
+				"p0": [
+					0.25,
+					1.788,
+					1.97
+				],
+				"dir": [
+					0.0,
+					1.0,
+					-0.0
+				],
+				"segs": 6,
+				"profile": [
+					[
+						0.016,
+						0.0
+					],
+					[
+						0.016,
+						0.014
+					]
+				],
+				"cap1": "base",
+				"paint": "base",
+				"edge_wear": false
+			}
+		]
+	},
+	"running_gear": {
+		"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): paired-wheel bogie suspension: three bogie units a side, each with two pairs of dual road wheels (r 0.36, 0.78 m apart in a unit, 1.22 m between units: the wheels read in pairs under the skirts), four small return rollers hidden by the skirts, front idler (3.22, 0.70) r 0.30, rear sprocket (-3.18, 0.72), 0.58 m track. The T3 Christie hull has five big single wheels and no skirts",
+		"track": {
+			"x": [
+				1.08,
+				1.66
+			],
+			"thickness": 0.07,
+			"link_pitch": 0.15,
+			"points": 132,
+			"sag": 0.0,
+			"faces": [
+				0,
+				1,
+				2
+			],
+			"grouser": {
+				"len": 0.085,
+				"h": [
+					0.035,
+					0.018
+				],
+				"inset": 0.03,
+				"skip_inner_cap": true
+			},
+			"horn": {
+				"x": [],
+				"w": 0.05,
+				"len": 0.08,
+				"h": 0.08,
+				"min_up": 0.85
+			}
+		},
+		"loop_circles": [
+			[
+				3.22,
+				0.7,
+				0.3
+			],
+			[
+				2.45,
+				1.1,
+				0.1
+			],
+			[
+				1.05,
+				1.1,
+				0.1
+			],
+			[
+				-0.35,
+				1.1,
+				0.1
+			],
+			[
+				-1.75,
+				1.1,
+				0.1
+			],
+			[
+				2.44,
+				0.43,
+				0.36
+			],
+			[
+				1.66,
+				0.43,
+				0.36
+			],
+			[
+				0.44,
+				0.43,
+				0.36
+			],
+			[
+				-0.34,
+				0.43,
+				0.36
+			],
+			[
+				-1.56,
+				0.43,
+				0.36
+			],
+			[
+				-2.34,
+				0.43,
+				0.36
+			],
+			[
+				-3.18,
+				0.72,
+				0.3
+			]
+		],
+		"sprocket": {
+			"y": -3.18,
+			"z": 0.72,
+			"track_r": 0.3,
+			"r": 0.34,
+			"root_r": 0.3,
+			"inner_r": 0.13,
+			"teeth": 12,
+			"ring_x": [
+				1.6,
+				1.15
+			],
+			"ring_w": 0.05,
+			"hub_out": 1.63,
+			"segs": 16,
+			"hub_profile": [
+				[
+					0.07,
+					-0.03
+				],
+				[
+					0.16,
+					0.0
+				],
+				[
+					0.19,
+					0.05
+				],
+				[
+					0.19,
+					0.46
+				]
+			],
+			"hub_paints": "olive_drab"
+		},
+		"idler": {
+			"y": 3.22,
+			"z": 0.7,
+			"r": 0.3
+		},
+		"return_rollers": {
+			"yz": [],
+			"r": 0.0
+		},
+		"wheels": [
+			{
+				"_doc": "road wheels, outer disc of each dual wheel: dished disc, hub cap, dark tyre; 18 segments",
+				"x_out": 1.645,
+				"y": [
+					2.44,
+					1.66,
+					0.44,
+					-0.34,
+					-1.56,
+					-2.34
+				],
+				"z": 0.43,
+				"segs": 18,
+				"hub_paint": "olive_drab_dark",
+				"profile": [
+					[
+						0.085,
+						-0.05
+					],
+					[
+						0.12,
+						-0.028
+					],
+					[
+						0.23,
+						-0.018
+					],
+					[
+						0.275,
+						-0.008
+					],
+					[
+						0.36,
+						0.008
+					],
+					[
+						0.36,
+						0.15
+					]
+				],
+				"paints": [
+					"olive_drab",
+					"olive_drab",
+					"olive_drab_dark",
+					"rubber",
+					"rubber"
+				]
+			},
+			{
+				"_doc": "road wheels, inner disc behind the guide-horn gap (hidden: 12 segments, one band)",
+				"x_out": 1.645,
+				"y": [
+					2.44,
+					1.66,
+					0.44,
+					-0.34,
+					-1.56,
+					-2.34
+				],
+				"z": 0.43,
+				"segs": 8,
+				"hub_paint": "rubber",
+				"profile": [
+					[
+						0.36,
+						0.2
+					],
+					[
+						0.36,
+						0.4
+					]
+				],
+				"paints": [
+					"rubber"
+				]
+			},
+			{
+				"_doc": "return rollers (under the skirts)",
+				"x_out": 1.52,
+				"y": [
+					2.45,
+					1.05,
+					-0.35,
+					-1.75
+				],
+				"z": 1.1,
+				"segs": 6,
+				"profile": [
+					[
+						0.05,
+						-0.02
+					],
+					[
+						0.1,
+						0.0
+					],
+					[
+						0.1,
+						0.3
+					]
+				],
+				"paints": [
+					"olive_drab",
+					"rubber"
+				]
+			},
+			{
+				"_doc": "front idler: spoked-look disc with a rim",
+				"x_out": 1.645,
+				"y": [
+					3.22
+				],
+				"z": 0.7,
+				"segs": 18,
+				"profile": [
+					[
+						0.08,
+						-0.04
+					],
+					[
+						0.12,
+						-0.03
+					],
+					[
+						0.18,
+						-0.02
+					],
+					[
+						0.22,
+						-0.02
+					],
+					[
+						0.25,
+						0.0
+					],
+					[
+						0.3,
+						0.015
+					],
+					[
+						0.3,
+						0.42
+					]
+				],
+				"paints": [
+					"olive_drab",
+					"olive_drab",
+					"olive_drab_dark",
+					"olive_drab",
+					"olive_drab",
+					"olive_drab_dark"
+				]
+			}
+		],
+		"bogie_parts": [
+			{
+				"name": "bogie_bracket",
+				"type": "convex",
+				"points": [
+					[
+						1.05,
+						1.79,
+						0.56
+					],
+					[
+						1.05,
+						2.31,
+						0.56
+					],
+					[
+						1.05,
+						2.25,
+						0.92
+					],
+					[
+						1.05,
+						1.85,
+						0.92
+					],
+					[
+						1.05,
+						2.05,
+						0.98
+					],
+					[
+						1.24,
+						1.79,
+						0.56
+					],
+					[
+						1.24,
+						2.31,
+						0.56
+					],
+					[
+						1.24,
+						2.25,
+						0.92
+					],
+					[
+						1.24,
+						1.85,
+						0.92
+					],
+					[
+						1.24,
+						2.05,
+						0.98
+					]
+				],
+				"paint": "olive_drab_dark",
+				"bevel": 0.012,
+				"edge_wear": false,
+				"_doc": "DESIGNED by the game (garage-only, ADR 0017 designed part): bogie unit (right side; the builder mirrors it): bracket bolted to the hull side between the two wheel pairs, two bell-crank arms to the wheel hubs, a horizontal spring cylinder between them, bump stop"
+			},
+			{
+				"name": "bogie_spring",
+				"type": "cyl",
+				"p0": [
+					1.17,
+					1.73,
+					0.6
+				],
+				"p1": [
+					1.17,
+					2.37,
+					0.6
+				],
+				"r": 0.085,
+				"segs": 8,
+				"paint": "olive_drab_dark",
+				"edge_wear": false
+			},
+			{
+				"name": "bogie_arm",
+				"type": "convex",
+				"points": [
+					[
+						1.22,
+						2.13,
+						0.66
+					],
+					[
+						1.22,
+						2.13,
+						0.56
+					],
+					[
+						1.22,
+						2.44,
+						0.48
+					],
+					[
+						1.22,
+						2.44,
+						0.38
+					],
+					[
+						1.27,
+						2.13,
+						0.66
+					],
+					[
+						1.27,
+						2.13,
+						0.56
+					],
+					[
+						1.27,
+						2.44,
+						0.48
+					],
+					[
+						1.27,
+						2.44,
+						0.38
+					]
+				],
+				"paint": "olive_drab",
+				"edge_wear": false
+			},
+			{
+				"name": "bogie_arm",
+				"type": "convex",
+				"points": [
+					[
+						1.22,
+						1.97,
+						0.66
+					],
+					[
+						1.22,
+						1.97,
+						0.56
+					],
+					[
+						1.22,
+						1.66,
+						0.48
+					],
+					[
+						1.22,
+						1.66,
+						0.38
+					],
+					[
+						1.27,
+						1.97,
+						0.66
+					],
+					[
+						1.27,
+						1.97,
+						0.56
+					],
+					[
+						1.27,
+						1.66,
+						0.48
+					],
+					[
+						1.27,
+						1.66,
+						0.38
+					]
+				],
+				"paint": "olive_drab",
+				"edge_wear": false
+			},
+			{
+				"name": "bump_stop",
+				"type": "obox",
+				"c": [
+					1.2,
+					2.05,
+					0.92
+				],
+				"size": [
+					0.1,
+					0.2,
+					0.07
+				],
+				"paint": "olive_drab_dark",
+				"edge_wear": false
+			},
+			{
+				"name": "hub_cap",
+				"type": "lathe",
+				"p0": [
+					1.74,
+					2.44,
+					0.43
+				],
+				"dir": [
+					-1,
+					0,
+					0
+				],
+				"segs": 8,
+				"profile": [
+					[
+						0.06,
+						0.0
+					],
+					[
+						0.075,
+						0.05
+					]
+				],
+				"paints": "olive_drab_dark",
+				"cap0": "olive_drab_dark",
+				"edge_wear": false
+			},
+			{
+				"name": "hub_cap",
+				"type": "lathe",
+				"p0": [
+					1.74,
+					1.66,
+					0.43
+				],
+				"dir": [
+					-1,
+					0,
+					0
+				],
+				"segs": 8,
+				"profile": [
+					[
+						0.06,
+						0.0
+					],
+					[
+						0.075,
+						0.05
+					]
+				],
+				"paints": "olive_drab_dark",
+				"cap0": "olive_drab_dark",
+				"edge_wear": false
+			},
+			{
+				"name": "bogie_bracket",
+				"type": "convex",
+				"points": [
+					[
+						1.05,
+						-0.21,
+						0.56
+					],
+					[
+						1.05,
+						0.31,
+						0.56
+					],
+					[
+						1.05,
+						0.25,
+						0.92
+					],
+					[
+						1.05,
+						-0.15,
+						0.92
+					],
+					[
+						1.05,
+						0.05,
+						0.98
+					],
+					[
+						1.24,
+						-0.21,
+						0.56
+					],
+					[
+						1.24,
+						0.31,
+						0.56
+					],
+					[
+						1.24,
+						0.25,
+						0.92
+					],
+					[
+						1.24,
+						-0.15,
+						0.92
+					],
+					[
+						1.24,
+						0.05,
+						0.98
+					]
+				],
+				"paint": "olive_drab_dark",
+				"bevel": 0.012,
+				"edge_wear": false
+			},
+			{
+				"name": "bogie_spring",
+				"type": "cyl",
+				"p0": [
+					1.17,
+					-0.27,
+					0.6
+				],
+				"p1": [
+					1.17,
+					0.37,
+					0.6
+				],
+				"r": 0.085,
+				"segs": 8,
+				"paint": "olive_drab_dark",
+				"edge_wear": false
+			},
+			{
+				"name": "bogie_arm",
+				"type": "convex",
+				"points": [
+					[
+						1.22,
+						0.13,
+						0.66
+					],
+					[
+						1.22,
+						0.13,
+						0.56
+					],
+					[
+						1.22,
+						0.44,
+						0.48
+					],
+					[
+						1.22,
+						0.44,
+						0.38
+					],
+					[
+						1.27,
+						0.13,
+						0.66
+					],
+					[
+						1.27,
+						0.13,
+						0.56
+					],
+					[
+						1.27,
+						0.44,
+						0.48
+					],
+					[
+						1.27,
+						0.44,
+						0.38
+					]
+				],
+				"paint": "olive_drab",
+				"edge_wear": false
+			},
+			{
+				"name": "bogie_arm",
+				"type": "convex",
+				"points": [
+					[
+						1.22,
+						-0.03,
+						0.66
+					],
+					[
+						1.22,
+						-0.03,
+						0.56
+					],
+					[
+						1.22,
+						-0.34,
+						0.48
+					],
+					[
+						1.22,
+						-0.34,
+						0.38
+					],
+					[
+						1.27,
+						-0.03,
+						0.66
+					],
+					[
+						1.27,
+						-0.03,
+						0.56
+					],
+					[
+						1.27,
+						-0.34,
+						0.48
+					],
+					[
+						1.27,
+						-0.34,
+						0.38
+					]
+				],
+				"paint": "olive_drab",
+				"edge_wear": false
+			},
+			{
+				"name": "bump_stop",
+				"type": "obox",
+				"c": [
+					1.2,
+					0.05,
+					0.92
+				],
+				"size": [
+					0.1,
+					0.2,
+					0.07
+				],
+				"paint": "olive_drab_dark",
+				"edge_wear": false
+			},
+			{
+				"name": "hub_cap",
+				"type": "lathe",
+				"p0": [
+					1.74,
+					0.44,
+					0.43
+				],
+				"dir": [
+					-1,
+					0,
+					0
+				],
+				"segs": 8,
+				"profile": [
+					[
+						0.06,
+						0.0
+					],
+					[
+						0.075,
+						0.05
+					]
+				],
+				"paints": "olive_drab_dark",
+				"cap0": "olive_drab_dark",
+				"edge_wear": false
+			},
+			{
+				"name": "hub_cap",
+				"type": "lathe",
+				"p0": [
+					1.74,
+					-0.34,
+					0.43
+				],
+				"dir": [
+					-1,
+					0,
+					0
+				],
+				"segs": 8,
+				"profile": [
+					[
+						0.06,
+						0.0
+					],
+					[
+						0.075,
+						0.05
+					]
+				],
+				"paints": "olive_drab_dark",
+				"cap0": "olive_drab_dark",
+				"edge_wear": false
+			},
+			{
+				"name": "bogie_bracket",
+				"type": "convex",
+				"points": [
+					[
+						1.05,
+						-2.21,
+						0.56
+					],
+					[
+						1.05,
+						-1.69,
+						0.56
+					],
+					[
+						1.05,
+						-1.75,
+						0.92
+					],
+					[
+						1.05,
+						-2.15,
+						0.92
+					],
+					[
+						1.05,
+						-1.95,
+						0.98
+					],
+					[
+						1.24,
+						-2.21,
+						0.56
+					],
+					[
+						1.24,
+						-1.69,
+						0.56
+					],
+					[
+						1.24,
+						-1.75,
+						0.92
+					],
+					[
+						1.24,
+						-2.15,
+						0.92
+					],
+					[
+						1.24,
+						-1.95,
+						0.98
+					]
+				],
+				"paint": "olive_drab_dark",
+				"bevel": 0.012,
+				"edge_wear": false
+			},
+			{
+				"name": "bogie_spring",
+				"type": "cyl",
+				"p0": [
+					1.17,
+					-2.27,
+					0.6
+				],
+				"p1": [
+					1.17,
+					-1.63,
+					0.6
+				],
+				"r": 0.085,
+				"segs": 8,
+				"paint": "olive_drab_dark",
+				"edge_wear": false
+			},
+			{
+				"name": "bogie_arm",
+				"type": "convex",
+				"points": [
+					[
+						1.22,
+						-1.87,
+						0.66
+					],
+					[
+						1.22,
+						-1.87,
+						0.56
+					],
+					[
+						1.22,
+						-1.56,
+						0.48
+					],
+					[
+						1.22,
+						-1.56,
+						0.38
+					],
+					[
+						1.27,
+						-1.87,
+						0.66
+					],
+					[
+						1.27,
+						-1.87,
+						0.56
+					],
+					[
+						1.27,
+						-1.56,
+						0.48
+					],
+					[
+						1.27,
+						-1.56,
+						0.38
+					]
+				],
+				"paint": "olive_drab",
+				"edge_wear": false
+			},
+			{
+				"name": "bogie_arm",
+				"type": "convex",
+				"points": [
+					[
+						1.22,
+						-2.03,
+						0.66
+					],
+					[
+						1.22,
+						-2.03,
+						0.56
+					],
+					[
+						1.22,
+						-2.34,
+						0.48
+					],
+					[
+						1.22,
+						-2.34,
+						0.38
+					],
+					[
+						1.27,
+						-2.03,
+						0.66
+					],
+					[
+						1.27,
+						-2.03,
+						0.56
+					],
+					[
+						1.27,
+						-2.34,
+						0.48
+					],
+					[
+						1.27,
+						-2.34,
+						0.38
+					]
+				],
+				"paint": "olive_drab",
+				"edge_wear": false
+			},
+			{
+				"name": "bump_stop",
+				"type": "obox",
+				"c": [
+					1.2,
+					-1.95,
+					0.92
+				],
+				"size": [
+					0.1,
+					0.2,
+					0.07
+				],
+				"paint": "olive_drab_dark",
+				"edge_wear": false
+			},
+			{
+				"name": "hub_cap",
+				"type": "lathe",
+				"p0": [
+					1.74,
+					-1.56,
+					0.43
+				],
+				"dir": [
+					-1,
+					0,
+					0
+				],
+				"segs": 8,
+				"profile": [
+					[
+						0.06,
+						0.0
+					],
+					[
+						0.075,
+						0.05
+					]
+				],
+				"paints": "olive_drab_dark",
+				"cap0": "olive_drab_dark",
+				"edge_wear": false
+			},
+			{
+				"name": "hub_cap",
+				"type": "lathe",
+				"p0": [
+					1.74,
+					-2.34,
+					0.43
+				],
+				"dir": [
+					-1,
+					0,
+					0
+				],
+				"segs": 8,
+				"profile": [
+					[
+						0.06,
+						0.0
+					],
+					[
+						0.075,
+						0.05
+					]
+				],
+				"paints": "olive_drab_dark",
+				"cap0": "olive_drab_dark",
+				"edge_wear": false
+			}
+		],
+		"cull_hidden": {
+			"_doc": "round 2 (critic R1, triangles): wheel / roller / bogie faces wholly above z 0.70 within |y| <= 2.80 are deleted: the skirts (bottom 0.67) and the guards hide them from every side (upper wheel rims, return rollers, the track's top run between the skirt ends); idler, sprocket and the track round them stay whole",
+			"z_min": 0.7,
+			"y_abs_max": 2.8,
+			"tracks": true
+		}
+	}
+}
