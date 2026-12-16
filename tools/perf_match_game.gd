@@ -427,6 +427,13 @@ func _finish() -> void:
 			_warmup_s, _warm_worst_ms])
 	print("   video mem at the end %.0f MB (textures %.0f, buffers %.0f)" % [Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 			Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0])
+	var fog_node: Variant = _duel.get("_fog")
+	if fog_node != null and fog_node.get("phase_us") is Dictionary:   # the fog's own phase timing (FogView.phase_us): where its mask updates spend their time
+		var upd := maxi(int(fog_node.get("updates")), 1)
+		var parts: PackedStringArray = []
+		for k: String in (fog_node.get("phase_us") as Dictionary):
+			parts.append("%s %.2f" % [k, float((fog_node.get("phase_us") as Dictionary)[k]) / 1000.0 / float(upd)])
+		print("   fog: %d mask updates, %d shapes cast, ms per update: %s" % [upd, int(fog_node.get("shapes_cast")), ", ".join(parts)])
 	var duel_match: Variant = _duel.get("_match")
 	if duel_match != null:
 		var m := duel_match as Match

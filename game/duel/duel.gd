@@ -922,6 +922,7 @@ func _build_world() -> void:
 	_world_root.add_child(_fog)
 	_fog.setup(_match, _player_id, _cfg["fog"], _fog_arg)
 	_ring.suppressed = _fog.is_active() and bool(_cfg["fog"]["hide_sight_ring"])
+	_fog.view_rect_provider = _fog_view_rect
 	_fog.refresh()
 	_forward = ForwardMarker.new()
 	_views[_player_id].hull_root.add_child(_forward)
@@ -1478,6 +1479,21 @@ func _scenery_gate(p: Vector2) -> bool:
 		if cam.is_position_in_frustum(ViewUtil.v3(p + o, float(a["gate_height_m"]))):
 			return true
 	return false
+
+
+## The part of the ground the camera shows, in world metres (the box of the ground points under the four screen corners; an empty rectangle when a corner looks past the horizon): the fog
+## casts no new shape for a viewer whose sight is entirely off it ([member FogView.view_rect_provider]).
+func _fog_view_rect() -> Rect2:
+	var size := get_viewport().get_visible_rect().size
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for c: Vector2 in [Vector2.ZERO, Vector2(size.x, 0.0), Vector2(0.0, size.y), size]:
+		var g := _cam.ground_under(c)
+		if g == Vector2.INF:
+			return Rect2()
+		lo = lo.min(g)
+		hi = hi.max(g)
+	return Rect2(lo, hi - lo)
 
 
 ## `world.json map.scenery.anim` ({} when a test config has none).

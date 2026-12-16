@@ -304,7 +304,7 @@ Files: `game/view/scenery_view.gd` (animations), `scenery_anim.gd` (timeline + c
 (tree draw data, backdrop forests), `map_view.gd`, `fx_view.gd` (bounded dust, ram shake), `fog_view.gd` + `fog_shape_cache.gd`, `game/ui/minimap.gd`, `game/ui/preview_cull.gd`,
 `tank_view.gd` + `tank_motion.gd` (kick, rumble, dozer blade), `game/audio/scenery_audio.gd` + `duel_audio.gd`, `game/duel/duel.gd` (glue); data `world.json map.scenery.anim`,
 `effects.json` (`scenery_break.*`, `scenery_budget`, `shake.scenery_*`), `audio.json` (`scenery_*` cues, `scenery`), `models.json` (`motion.kick_* / rumble_*`, `dozer_blade`); tools
-`tools/scenery_anim_look.gd`; tests `tests/unit/test_scenery_anim.gd` (63).
+`tools/scenery_anim_look.gd`; tests `tests/unit/test_scenery_anim.gd` (62).
 
 - **Play or settle.** `SceneryView.break_obstacle(d, animate)` plays the break when `anim_enabled` (the duel sets it from `anim.enabled`), the pool has room (`anim.max_active` 24, a wall or house may use `reserve_big` 6 more) and
   `anim_gate(pos)` says the spot is on screen **and** seen (the duel: camera frustum + 6 m margin, `SightView.point_seen`). Otherwise (offscreen, fog, over budget, `--break-scenery`, a
@@ -368,6 +368,20 @@ Files: `game/view/scenery_view.gd` (animations), `scenery_anim.gd` (timeline + c
   reaches the obstacle (`FogShapeCache.invalidate_near`), and the lit-blocker test reads the sight polygons near each viewer (`Vision.sight_polys_in`, the sim's index) instead of all
   `high_polys()`. PreviewCull keeps its own 24 m grid over **collision box + canopy square** (`ObstacleDef.sight()`; a canopy stops shells), skips flagged trees at query time (no
   maintenance per tree break) and replays `MapDef.break_log` for walls / houses (no rebuild; a rebuild only when the list and the log disagree).
+- **Fog on thousands of canopies (perf blocker fix).** The first round-3 build spent 52-74 ms a frame in `ring_fog` on the real GPU (main 7 ms): every mask update tested every sight polygon near
+  *any* viewer against *every* viewer's shape (33 ms per update on the real map, ~1500 canopies x 25 viewers), and each lit blocker was a `Polygon2D` node. Now (`tools/fog_profile.gd`
+  measures it on a real bot match, 16.5 -> 3.2 ms a frame headless): (1) **per-viewer lit sets**, `FogShapeCache.lit_of`, made when a viewer's shape is cast and kept until it is cast again
+  (a tree break marks only the shapes whose circle reaches it via `invalidate_near`, so only those make their set again; test); the union (`lit_union`) is rebuilt only when `lit_version`
+  moved. (2) **One mesh** for all lit blockers (`FogView._rebuild_lit_mesh`: fan triangles of the grown polygons, grown polygons memoised per obstacle; one `MeshInstance2D`, no node per
+  canopy). (3) **Off-screen viewers are not cast again**: `FogView.view_rect_provider` (the duel passes the ground box of the screen corners) and `fog.json cull_margin_m`; a viewer with a
+  shape whose sight circle misses the box keeps its last shape (drawn moved along with it) and is cast first when the camera comes near; the own tank and viewers without a shape are always
+  cast.
+  (4) **`FogCaster`** (`game/view/fog_caster.gd`): the sim's cast adds 8 rays per blocker in the circle and nearly all canopies of a forest are hidden behind nearer ones, so a shape cost 4-14 ms.
+  Before the cast, blockers hidden behind nearer ones in every direction they span are dropped (occluder coverage from inscribed circles in 2 degree bins, a hidden polygon tested by its
+  bounding circle: never drops one that could be hit first; nothing is cast through it when the viewer stands in or beside a blocker); the sim's `VisionShape` runs unchanged on a private
+  `MatchState` whose map answers with the thinned list (`FogMap`), the real state is never touched. `tests/unit/test_fog_caster.gd` (7): hidden / partly hidden / overlapping cases, order,
+  and the thinned shape against the sim's on the real map (outline identical on sample points). (5) `fog.json`: `update_hz` 20 -> 12, `shape_budget` 3 -> 2 (the one visible trade; the
+  mask refreshes 12 x a second). Result on the real GPU A/B (perf.md "After the fog fix"): ring_fog 3.0 ms/frame = main (3.1), fps 73.5 = 72.5, 1 % low equal. `FogView.phase_us` times the phases of an update (`viewers`, `shapes`, `shift`, `lit_query`, `lit_nodes`). Real-GPU A/B: `review/island_town_crushing_2026-12-15/checks/perf.md`.
 - **Real-sim check.** `tools/scenery_real_check.gd` (headless, `-- --map=<converted lanes_03>`; `--render` adds the strip `13_ram_line_real.png`) swaps the converted map into a temporary
   data dir, steps a real match (a Tiger rams a tree line, a Stuart meets a large tree), feeds the sim's events through the same handlers as the duel (SceneryView, minimap, cull, dust,
   hull kick) and compares view and sim tree for tree (standing drawn = standing in the sim, 4 pool slots per broken tree, no static minimap redraw, no cull rebuild, `map.version` 0).

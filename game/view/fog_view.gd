@@ -27,11 +27,19 @@ var _blur_pending: bool = false
 var _polys: Node2D = null
 var _pool: Array[Polygon2D] = []             # free viewer polygon nodes
 var _polys_by_key: Dictionary = {}           # viewer key -> its Polygon2D
-var _lit_pool: Array[Polygon2D] = []         # the lit blockers' polygons
+var _lit_node: MeshInstance2D = null         # the lit blockers: ONE mesh of all their grown polygons (hundreds of tree canopies are one draw, not hundreds of Polygon2D nodes)
+var _lit_mesh: ArrayMesh = null
+var _grown: Dictionary = {}                  # ConvexPoly -> its grown polygon (obstacles do not move: made once)
+var _lit_version: int = -1                   # FogShapeCache.lit_version the mesh was built for
 var _reveal_pool: Array[Polygon2D] = []      # the lit discs of revealed enemy guns (artillery mode)
 var _lit: Array[ConvexPoly] = []
 var _lit_dirty: bool = true
+## `() -> Rect2`: the part of the world the camera shows, in world metres (x, z); a viewer whose sight circle is off it is not cast again until it is on screen (its last shape stays,
+## moved along with it). Invalid or an empty rectangle = everything counts. The duel sets it ([method Duel._fog_view_rect]).
+var view_rect_provider: Callable = Callable()
 var _cache: FogShapeCache = FogShapeCache.new()
+## Casts the shapes from a thinned blocker set (blockers hidden behind nearer ones are not offered to the sim's cast): see [FogCaster].
+var caster: FogCaster = FogCaster.new()
 var _smoke_sig: Array = []
 var _signature: Array = []
 var _since_s: float = 1.0e9
@@ -39,6 +47,8 @@ var _since_s: float = 1.0e9
 var last_update_ms: float = 0.0
 ## Mask updates since the match started.
 var updates: int = 0
+## Microseconds spent per phase of the mask updates so far (`viewers`, `shapes`, `shift`, `lit_query`, `lit_nodes`, `other`): the profile of the fog's cost (tools/fog_profile.gd, `--fps-log`).
+var phase_us: Dictionary = {"viewers": 0, "shapes": 0, "shift": 0, "lit_query": 0, "lit_nodes": 0, "other": 0}
 ## Sight shapes cast (VisionShape) since the match started: with the cache fewer than viewers x updates.
 var shapes_cast: int = 0
 
@@ -155,7 +165,7 @@ func update(delta: float) -> void:
 	var sig := _signature_of(_match.state)
 	if sig == _signature:   # nothing moved: still go on while shapes are due that the budget left over (smoke change, new viewers)
 		var sources_unused: Dictionary = {}
-		if not _cache.pending(_viewers_of(_match.state, sources_unused), float(_cfg["min_move_m"])):
+		if not _cache.pending(_viewers_of(_match.state, sources_unused), float(_cfg["min_move_m"]), _view_rect()):
 			return
 	_signature = sig
 	_since_s = 0.0
@@ -181,20 +191,6 @@ func _viewers_of(state: MatchState, sources: Dictionary) -> Array[FogShapeCache.
 	return viewers
 
 
-## The sight polygons of the standing `high` obstacles (canopies for trees) inside the sight circles of [param viewers], through the map's spatial index: the lit-blocker test only needs
-## those, so a forest of thousands of trees costs what is near the viewers, not the whole list. Each polygon once.
-func _sight_polys_near(state: MatchState, viewers: Array[FogShapeCache.Viewer]) -> Array[ConvexPoly]:
-	var seen: Dictionary = {}
-	var out: Array[ConvexPoly] = []
-	for v in viewers:
-		var r := v.range_m + 1.0
-		for poly in Vision.sight_polys_in(state, v.pos.x - r, v.pos.y - r, v.pos.x + r, v.pos.y + r):
-			if not seen.has(poly):
-				seen[poly] = true
-				out.append(poly)
-	return out
-
-
 ## Redraws the mask now from the sim state (also the first frame, where every shape is computed). Later updates recompute only the shapes of
 ## [FogShapeCache] that are due and shift the others (see there), and touch the polygons that changed.
 func refresh(full: bool = true) -> void:
@@ -206,6 +202,8 @@ func refresh(full: bool = true) -> void:
 	var tol := float(_cfg["refine_tol_m"])
 	var sources: Dictionary = {}   # key -> TankState / UnitState
 	var viewers := _viewers_of(state, sources)
+	var t_a := Time.get_ticks_usec()
+	phase_us["viewers"] += t_a - t0
 	var live: Array[int] = []
 	for v in viewers:
 		live.append(v.key)
@@ -213,43 +211,55 @@ func refresh(full: bool = true) -> void:
 	for k in _cache.prune(live):
 		_poly_free(k)
 		changed = true
-	var due := _cache.select(viewers, 1000000 if full else int(_cfg["shape_budget"]), 0.0 if full else float(_cfg["min_move_m"]))
+	var due := _cache.select(viewers, 1000000 if full else int(_cfg["shape_budget"]), 0.0 if full else float(_cfg["min_move_m"]), Rect2() if full else _view_rect())
 	var by_key: Dictionary = {}
 	for v in viewers:
 		by_key[v.key] = v
 	for k in due:
 		var v: FogShapeCache.Viewer = by_key[k]
 		var src: Object = sources[k]
-		var shape := VisionShape.viewer_shape(state, src as TankState, segs, true, tol) if k < FogShapeCache.UNIT_KEY else VisionShape.unit_shape(state, src as UnitState, segs, true, tol)
+		var shape := caster.viewer_shape(state, src as TankState, segs, tol) if k < FogShapeCache.UNIT_KEY else caster.unit_shape(state, src as UnitState, segs, tol)
 		_cache.store(shape, v)
 		shapes_cast += 1
 		var node := _poly_for(k)
 		node.polygon = shape
 		node.visible = shape.size() >= 3
 		changed = true
+	var t_b := Time.get_ticks_usec()
+	phase_us["shapes"] += t_b - t_a
 	for v in viewers:   # everything else is the last shape, moved with its viewer
 		if not due.has(v.key):
 			_poly_for(v.key).position = _cache.shift_of(v.key, v.pos)
 		else:
 			_poly_for(v.key).position = Vector2.ZERO
+	var t_c := Time.get_ticks_usec()
+	phase_us["shift"] += t_c - t_b
+	var t_d := t_c
 	if changed or _lit_dirty:
-		var lit := _cache.lit_blockers(_sight_polys_near(state, viewers), viewers)
-		if lit != _lit:
-			_lit = lit
-			var grow := float(_cfg["lit_grow_m"])
-			for i in lit.size():
-				var n := _lit_poly(i)
-				n.polygon = VisionShape.grow(lit[i], grow)
-				n.visible = true
-			for i in range(lit.size(), _lit_pool.size()):
-				_lit_pool[i].visible = false
+		var radius_pad := 1.0
+		for v in viewers:   # only a viewer that was cast again has its lit set made again (the others keep theirs)
+			if not _cache.lit_known(v.key):
+				var at := _cache.pos_of(v.key)
+				if at != Vector2.INF:
+					var r := v.range_m + radius_pad
+					_cache.lit_of(v.key, Vision.sight_polys_in(state, at.x - r, at.y - r, at.x + r, at.y + r))
+		t_d = Time.get_ticks_usec()
+		phase_us["lit_query"] += t_d - t_c
+		if _cache.lit_version != _lit_version:
+			_lit_version = _cache.lit_version
+			_lit = _cache.lit_union(viewers)
+			_rebuild_lit_mesh(_lit)
 		_lit_dirty = false
+		phase_us["lit_nodes"] += Time.get_ticks_usec() - t_d
+	var t_e := Time.get_ticks_usec()
 	_light_revealed(state)
 	_mat.set_shader_parameter("blind", VisionShape.personal_mask(state, _viewer_id))
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_blur_pending = true
 	updates += 1
-	last_update_ms = float(Time.get_ticks_usec() - t0) / 1000.0
+	var t_f := Time.get_ticks_usec()
+	phase_us["other"] += t_f - t_e
+	last_update_ms = float(t_f - t0) / 1000.0
 
 
 ## A lit disc (`fog.json` `reveal_lit_m`) at each enemy tank the team sees only because it is revealed ([ArtyView.revealed_enemies]; the sim's sight shapes
@@ -292,13 +302,43 @@ func _poly_free(key: int) -> void:
 		_pool.append(p)
 
 
-func _lit_poly(i: int) -> Polygon2D:
-	while _lit_pool.size() <= i:
-		var p := Polygon2D.new()
-		p.color = Color.WHITE
-		_polys.add_child(p)
-		_lit_pool.append(p)
-	return _lit_pool[i]
+## The lit blockers as one mesh: the fan triangles of every grown polygon of [param lit] (O(lit) per change, one draw call whatever their number).
+func _rebuild_lit_mesh(lit: Array[ConvexPoly]) -> void:
+	if _lit_node == null:
+		_lit_mesh = ArrayMesh.new()
+		_lit_node = MeshInstance2D.new()
+		_lit_node.mesh = _lit_mesh
+		_polys.add_child(_lit_node)
+	_lit_mesh.clear_surfaces()
+	var verts := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var grow := float(_cfg["lit_grow_m"])
+	for poly in lit:
+		var g: PackedVector2Array = _grown.get(poly, PackedVector2Array())
+		if g.is_empty():
+			g = VisionShape.grow(poly, grow)
+			_grown[poly] = g
+		var base := verts.size()
+		verts.append_array(g)
+		for i in range(1, g.size() - 1):
+			idx.append(base)
+			idx.append(base + i)
+			idx.append(base + i + 1)
+	if idx.is_empty():
+		return
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_INDEX] = idx
+	_lit_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+
+## The world rectangle the camera shows ([member view_rect_provider]); an empty rectangle when there is none.
+func _view_rect() -> Rect2:
+	if not view_rect_provider.is_valid():
+		return Rect2()
+	var r: Rect2 = view_rect_provider.call()
+	return r.grow(float(_cfg.get("cull_margin_m", 0.0))) if r.has_area() else Rect2()
 
 
 ## What the picture depends on: where the viewer's team's living tanks stand and where their turret pivot is (to 5 cm), who is alive, the team's wave units (match mode), the
