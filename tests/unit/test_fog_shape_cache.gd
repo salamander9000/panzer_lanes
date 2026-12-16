@@ -148,3 +148,68 @@ func test_lit_blockers_equal_the_sims_on_a_real_match() -> void:
 	var got := cache.lit_blockers(Vision.high_polys(s), viewers)
 	assert_gt(want.size(), 0, "the team lights some blockers")
 	assert_eq(got, want, "the same blockers in the same order")
+
+
+func test_per_viewer_lit_sets_equal_the_all_viewers_test_and_are_kept_until_the_shape_is_cast_again() -> void:
+	var db := DataDB.new()
+	assert_eq(db.load_dir("res://data"), PackedStringArray())
+	var m := Match.new(db, MatchSeats.make_setup(db, "lanes_01", 5, ["germany", "allies"]), 1, false)
+	var brains: Array[MatchBot] = []
+	for seat in m.state.tanks.size():
+		brains.append(MatchBot.new(db, m, seat, "normal"))
+	for n in 900:
+		var commands: Dictionary = {}
+		for b in brains:
+			commands[b.seat_id] = b.command_for_tick(m)
+		m.step(commands)
+	var s := m.state
+	var cache := FogShapeCache.new()
+	var viewers: Array[FogShapeCache.Viewer] = []
+	for t in s.tanks:
+		if t.team == 0 and t.alive:
+			var v := V.make(t.id, t.pos, t.pivot(), Vision.own_range(s, t))
+			cache.store(VisionShape.viewer_shape(s, t), v)
+			viewers.append(v)
+	for u in Vision.unit_viewers(s, 0):
+		var v := V.make(FogShapeCache.UNIT_KEY + u.id, u.pos, u.pos, u.def.sight_m)
+		cache.store(VisionShape.unit_shape(s, u), v)
+		viewers.append(v)
+	var want := cache.lit_blockers(Vision.high_polys(s), viewers)
+	for v in viewers:
+		assert_false(cache.lit_known(v.key))
+		var at := cache.pos_of(v.key)
+		var r := v.range_m + 1.0
+		cache.lit_of(v.key, Vision.sight_polys_in(s, at.x - r, at.y - r, at.x + r, at.y + r))
+		assert_true(cache.lit_known(v.key))
+	var got := cache.lit_union(viewers)
+	assert_gt(want.size(), 0)
+	assert_eq(got.size(), want.size(), "the same number of lit blockers as the all-viewers test")
+	for poly in want:
+		assert_true(got.has(poly), "and the same ones")
+	var tests := cache.lit_tests
+	cache.lit_of(viewers[0].key, [] as Array[ConvexPoly])
+	assert_eq(cache.lit_tests, tests, "a known lit set is not made again")
+	cache.store(VisionShape.viewer_shape(s, s.tanks[viewers[0].key]), viewers[0])
+	assert_false(cache.lit_known(viewers[0].key), "a shape that was cast again makes its lit set again")
+	assert_true(cache.lit_known(viewers[1].key), "the others keep theirs")
+
+
+func test_select_casts_nothing_for_a_viewer_off_screen_but_always_for_the_own_tank_and_new_viewers() -> void:
+	var c := FogShapeCache.new()
+	var own := _v(0, 0, 0, 40.0, true)
+	var near := _v(1, 30, 0, 40.0)
+	var far := _v(2, 500, 0, 40.0)
+	for v in [own, near, far]:
+		c.store(_square(v.pos), v)
+	var moved: Array[FogShapeCache.Viewer] = [_v(0, 3, 0, 40.0, true), _v(1, 33, 0, 40.0), _v(2, 503, 0, 40.0)]
+	var screen := Rect2(Vector2(-60, -50), Vector2(150, 100))
+	var due := c.select(moved, 10, 0.5, screen)
+	assert_true(due.has(0), "the own tank is always cast")
+	assert_true(due.has(1), "on screen: cast")
+	assert_false(due.has(2), "off screen: its last shape is drawn moved along with it")
+	assert_true(c.select(moved, 10, 0.5).has(2), "without a rectangle everything counts")
+	assert_true(c.pending(moved, 0.5, screen), "something is due on screen")
+	var fresh: Array[FogShapeCache.Viewer] = [_v(0, 3, 0, 40.0, true), _v(1, 33, 0, 40.0), _v(2, 503, 0, 40.0), _v(9, 900, 0, 40.0)]
+	assert_true(c.select(fresh, 10, 0.5, screen).has(9), "a viewer without a shape is cast once whatever the screen shows")
+	var back: Array[FogShapeCache.Viewer] = [_v(0, 3, 0, 40.0, true), _v(1, 33, 0, 40.0), _v(2, 503, 0, 40.0)]
+	assert_true(c.select(back, 10, 0.5, Rect2(Vector2(440, -50), Vector2(150, 100))).has(2), "the camera comes near: it is cast first")

@@ -134,3 +134,71 @@ func test_a_revealed_enemy_gun_gets_a_lit_disc_while_it_is_revealed() -> void:
 	state.tick = enemy.revealed_until_tick   # the reveal is over
 	fog.update(1.0)
 	assert_eq(lit.call(), 0, "no longer revealed: dark again")
+
+
+# --- thousands of tree canopies (round 3): one mesh, per-viewer lit sets, local updates on a tree break --------------------------------------------
+
+func _forest_fog() -> Array:
+	var m := Match.new(_db, MatchSeats.make_setup(_db, "lanes_03", 3, ["germany", "allies"]), 1, false)
+	var brains: Array[MatchBot] = []
+	for seat in m.state.tanks.size():
+		brains.append(MatchBot.new(_db, m, seat, "normal"))
+	for n in 600:
+		var commands: Dictionary = {}
+		for b in brains:
+			commands[b.seat_id] = b.command_for_tick(m)
+		m.step(commands)
+	var fog: FogView = autofree(FogView.new())
+	add_child(fog)
+	fog.setup(m, 0, _db.view("fog"), 1)
+	fog.refresh(true)
+	return [fog, m]
+
+
+func test_lit_blockers_are_one_mesh_not_a_node_each() -> void:
+	var r := _forest_fog()
+	var fog: FogView = r[0]
+	assert_gt(fog._lit.size(), 3, "the team's sight touches several obstacles")
+	assert_not_null(fog._lit_mesh)
+	assert_eq(fog._lit_mesh.get_surface_count(), 1, "all of them in one surface")
+	var polygons := 0
+	for c in fog._polys.get_children():
+		if c is Polygon2D:
+			polygons += 1
+	assert_lte(polygons, 60, "Polygon2D nodes: the viewers' shapes only (%d)" % polygons)
+	assert_eq(fog._lit_mesh.get_surface_count(), 1)
+
+
+func test_a_tree_break_far_from_every_viewer_changes_nothing_and_a_near_one_only_its_viewers() -> void:
+	var r := _forest_fog()
+	var fog: FogView = r[0]
+	var m: Match = r[1]
+	var viewers: Array[FogShapeCache.Viewer] = fog._viewers_of(m.state, {})
+	var far_tree: ObstacleDef = null
+	var near_tree: ObstacleDef = null
+	for ob in m.state.map.obstacles:
+		if ob.breakable_kind != &"tree" or ob.crush_class == &"":
+			continue
+		var d := INF
+		for v in viewers:
+			d = minf(d, v.pos.distance_to(ob.poly.centroid) - v.range_m)
+		if d > 60.0 and far_tree == null:
+			far_tree = ob
+		if d < -10.0 and near_tree == null:
+			near_tree = ob
+	assert_not_null(far_tree)
+	assert_not_null(near_tree)
+	var tests := fog._cache.lit_tests
+	var version := fog._cache.lit_version
+	m.state.map.break_tree(far_tree)
+	assert_eq(fog.scenery_changed(far_tree.poly.centroid, 4.0), 0, "no shape reaches it: nothing is marked")
+	fog.update(1.0)
+	assert_eq(fog._cache.lit_tests, tests, "no lit set is made again")
+	assert_eq(fog._cache.lit_version, version, "and the lit blockers are not rebuilt")
+	m.state.map.break_tree(near_tree)
+	var marked := fog.scenery_changed(near_tree.poly.centroid, 4.0)
+	assert_gt(marked, 0)
+	assert_lt(marked, viewers.size(), "not every viewer (%d of %d)" % [marked, viewers.size()])
+	fog.update(1.0)
+	assert_gt(fog._cache.lit_tests, tests)
+	assert_lte(fog._cache.lit_tests - tests, int(fog._cfg["shape_budget"]) + 1, "only the viewers that were cast again make their lit set again")
