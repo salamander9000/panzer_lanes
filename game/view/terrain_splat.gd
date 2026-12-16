@@ -58,6 +58,7 @@ var _track_on: bool = false
 var _track_reach: float = 3.0
 var _track_fillet: float = 0.0
 var _track_max: float = 10.0   # metres that byte 254 of the lateral distance stands for
+var _kind_rank: Dictionary = {}   # kind byte -> rank (round 3b): main road 1 < street 2 < market square 3 < lane 9; a street / the square wins over a lower rank wherever both bands reach a pixel, the rest nearest-wins as before
 var _cover: PackedFloat32Array = PackedFloat32Array()   # the merged coverage of the decal group being painted (see _paint_group)
 var _cover_lo: PackedInt32Array = PackedInt32Array()     # per row: the first / last pixel column a cover write may have touched
 var _cover_hi: PackedInt32Array = PackedInt32Array()
@@ -87,6 +88,11 @@ static func rasterise(map: MapDef, terrain_cfg: Dictionary) -> TerrainSplat:
 	s._track_on = bool(track.get("enabled", false))
 	if s._track_on:
 		s._track_max = float(track["max_lat_m"])
+		var kinds_cfg: Dictionary = track.get("kinds", {})
+		for look: String in ["road_main", "street", "square"]:   # the rank of a kind: main road < street < market square (a lane is never overridden)
+			if kinds_cfg.has(look):
+				s._kind_rank[int(kinds_cfg[look])] = ["road_main", "street", "square"].find(look) + 1
+		s._kind_rank[LANE_KIND] = 9
 		s._track_reach = float(track["reach_m"])
 		s._track_fillet = float(track.get("fillet_m", 0.0))
 		s.c.resize(s.size.x * s.size.y * 4)
@@ -567,8 +573,13 @@ func _paint_lanes(map: MapDef, lane_cfg: Dictionary, soft: float) -> void:
 ## ([param ox], [param oz]) / [param len] the direction away from the centre line, [param kind] 255 lane / 0 decal.
 func _track_pixel(i4: int, lat: float, ox: float, oz: float, len: float, kind: int) -> void:
 	var r := 255 - mini(int(lat / _track_max * 254.0 + 0.5), 254)   # 1 (far) .. 255 (on the line)
-	if r <= c[i4]:
-		return
+	if c[i4] > 0:
+		var rc := int(_kind_rank.get(int(c[i4 + 3]), 0))
+		var rn := int(_kind_rank.get(kind, 0))
+		if rc >= 2 and rc < 9 and rn < rc:
+			return   # a street / the square is not overpainted by a main road or a plain road
+		if not (rn >= 2 and rn > rc) and r <= c[i4]:
+			return
 	c[i4] = r
 	var inv := 1.0 / maxf(len, 1.0e-6)
 	c[i4 + 1] = clampi(int(round(128.0 + ox * inv * 127.0)), 1, 255) if len > 1.0e-6 else 128

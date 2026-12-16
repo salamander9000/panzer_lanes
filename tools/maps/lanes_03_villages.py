@@ -65,6 +65,7 @@ ROLES = {
 	"outbuilding": dict(look="barn", kit="vk_outbuilding", size=(6.0, 5.0, 4.5), solid=True),
 	"wall": dict(look="wall", kit="vk_wall_stone_high", h=WALL_H),
 	"wall_brick": dict(look="wall", kit="vk_wall_brick_high", h=WALL_H),
+	"wall_low": dict(look="wall", kit="vk_wall_stone_low", h=1.0),  # round 3b: low yard / garden walls (breakable span, `crush: wall_low`)
 	"fence_rail": dict(look="fence", kit="vk_fence_rail", h=1.2, t=0.3),
 	"fence_paling": dict(look="fence", kit="vk_fence_paling", h=1.2, t=0.25),
 	"hedge": dict(look="hedge", kit="hedge_bocage", h=1.4, t=2.2),
@@ -784,8 +785,8 @@ def layout_north():
 	p.post((-36.5, -153.9), 90.0)
 	p.wall_fit("wall_pe", (36.9, -145.2), (36.9, -153.2), 0.3)
 	p.post((36.9, -154.1), 90.0)
-	p.wall_fit("wall_sw", (-17.1, -149.5), (-7.5, -149.5), 0.8)
-	p.wall_fit("wall_se", (16.9, -150.8), (7.5, -150.8), 0.7)
+	p.wall_fit("wall_sw", (-17.1, -149.5), (-7.5, -149.5), 0.8, role="wall_low")
+	p.wall_fit("wall_se", (16.9, -150.8), (7.5, -150.8), 0.7, role="wall_low")
 	# --- farm buildings behind the terraces (barn on the back of each plot, a lean-to against it) ---
 	p.piece("tn_w_barn", "barn_timber", (-51.2, -157.5), 180.0)
 	p.piece("tn_e_barn", "barn_timber", (51.5, -159.2), 180.0)
@@ -855,10 +856,10 @@ def layout_south():
 	# --- court closures: hedges end on house corners / barn faces; gates (gateposts) at the entries ---
 	p.wall_fit("wall_f1e", (-17.2, -124.8), (-17.2, -116.3), 0.3)
 	p.fixed("vk_gateposts_stone", (-31.0, -119.5), 0.0)  # the cart gate between the house and the lean-to (10 m opening)
-	p.wall_fit("wall_f2n", (48.2, -152.8), (57.1, -152.8), 0.5)
+	p.wall_fit("wall_f2n", (48.2, -152.8), (57.1, -152.8), 0.5, role="wall_low")
 	p.run("hedge", "hc2_s", (48.4, -141.2), 90.0, [1.5, ("gap", 6.9)])
 	# --- hedged orchard plot, hedged field with an orchard, a cottage fronting the lane ---
-	p.run("wall", "wall_on", (-3.9, -159.0), 90.0, [8.0, 6.9, 8.0])
+	p.run("wall", "wall_on", (-3.9, -159.0), 90.0, [8.0, 6.9, 8.0], role="wall_low")
 	p.link("hedge", "ho_w", (-4.0, -158.0), (-4.0, -149.4), end_gap=0.1)
 	p.link("hedge", "ho_e", (19.7, -158.0), (19.7, -149.4), end_gap=0.1)
 	p.run("hedge", "ho_s", (-3.9, -148.0), 90.0, [5.5, ("gap", 8.0), 9.4])

@@ -77,6 +77,11 @@ uniform vec4 main_misc = vec4(0.3, 0.55, 0.25, 0.0);       // rut strength share
 uniform vec3 main_tint = vec3(0.8, 0.74, 0.6);             // pale ochre-grey of the main road (linear multiplier of the layer's luminance)
 uniform vec3 street_tint = vec3(0.5, 0.52, 0.55);          // dark grey stone of village streets
 uniform vec4 street_misc = vec4(0.6, 0.25, 0.5, 0.5);      // tint mix, cobble contrast, cobble scale (m), share of the layer's own mottle that stays
+uniform vec4 street_stone = vec4(0.0, 0.55, 0.1, 0.5);    // street cobble stones: cell (m, 0 = off), joint width (share of a cell), joint darkening, brightness variation per stone
+uniform vec4 square_cfg = vec4(0.0, 0.9, 0.045, 0.4);     // the market square (kind byte between street and main road): enabled, stone cell (m), joint width (share of a cell), joint darkening
+uniform vec4 square_misc = vec4(0.9, 0.15, 90.0, 190.0);  // tint mix, brightness variation per stone, pattern fade from camera distance near to far (m)
+uniform vec3 square_tint = vec3(0.36, 0.33, 0.29);        // light warm stone of the square paving
+uniform float square_cut = 0.45;                          // picture-C kind byte / 255 between street and square
 uniform vec4 kind_cuts = vec4(0.2, 0.55, 0.85, 0.0);      // picture-C kind byte / 255 between road | street, street | main road, main road | lane (midpoints of `splat.track.kinds`)
 uniform vec4 lane_cfg = vec4(0.8, 0.6, 0.6, 0.25);         // wave lanes (kind 255): share of the border distortion / noise break-up / height blend that stays, darker verge line at the edge
 uniform float lane_on = 0.0;                               // 1 = lanes get that treatment (off: they are plain road)
@@ -279,13 +284,39 @@ void fragment() {
 	if (lanek > 0.5) {   // a wave lane: a thin darker verge line where the road's coverage falls off, so the road has an edge
 		col *= 1.0 - lane_cfg.w * smoothstep(0.1, 0.35, wa.w) * (1.0 - smoothstep(0.45, 0.75, wa.w));
 	}
-	if (street > 0.5) {   // village street: dark grey stone with a cobble mottle and a crisp kerb line where the coverage falls off
+	if (street > 0.5 && square_cfg.x > 0.5 && texture(splat_c_kind, uv0).a >= square_cut) {   // the market square: even rows of stone with fine joints, lighter than the street cobble, no mottle blotches
 		float cov = wa.w + wb.y + wb.z;
 		float ls = dot(col, vec3(0.2126, 0.7152, 0.0722));
-		col = mix(col, street_tint * (0.55 + mix(0.3, ls, street_misc.w)), street_misc.x * smoothstep(0.3, 0.7, cov));   // street_misc.w: how much of the layer's own mottle stays
+		col = mix(col, square_tint * (0.88 + 0.12 * ls), square_misc.x * smoothstep(0.08, 0.3, cov));
+		vec2 q = p / square_cfg.y;
+		float row = floor(q.y);
+		float gx = fract(q.x + 0.5 * mod(row, 2.0));
+		float gy = fract(q.y);
+		float joint = square_cfg.z;
+		float jm = (1.0 - smoothstep(joint, joint * 2.2, min(gx, 1.0 - gx) * 1.15)) + (1.0 - smoothstep(joint, joint * 2.2, min(gy, 1.0 - gy)));
+		float sid = fract(sin(dot(vec2(floor(q.x + 0.5 * mod(row, 2.0)), row), vec2(12.9898, 78.233))) * 43758.5453);
+		float pf = 1.0 - smoothstep(square_misc.z, square_misc.w, -VERTEX.z);   // the pattern fades out with the camera distance (no shimmer far away)
+		col *= 1.0 + square_misc.y * (sid - 0.5) * 2.0 * pf * smoothstep(0.1, 0.4, cov);
+		col *= 1.0 - square_cfg.w * clamp(jm, 0.0, 1.0) * pf * smoothstep(0.1, 0.4, cov);
+		col *= 1.0 - street_cfg.w * smoothstep(0.2, 0.5, cov) * (1.0 - smoothstep(0.6, 0.9, cov));   // the same kerb line at the edge
+	} else if (street > 0.5) {   // village street: dark grey stone with a cobble mottle and a crisp kerb line where the coverage falls off
+		float cov = wa.w + wb.y + wb.z;
+		float ls = dot(col, vec3(0.2126, 0.7152, 0.0722));
+		col = mix(col, street_tint * (0.55 + mix(0.3, ls, street_misc.w)), street_misc.x * smoothstep(0.08, 0.3, cov));   // street_misc.w: how much of the layer's own mottle stays
 		float cn = texture(macro_tex, p / street_misc.z).r - 0.5;
-		col *= 1.0 + street_misc.y * cn * macro_gain * smoothstep(0.4, 0.8, cov);
+		col *= 1.0 + street_misc.y * cn * macro_gain * smoothstep(0.1, 0.4, cov);
 		col *= 1.0 - street_cfg.w * smoothstep(0.2, 0.5, cov) * (1.0 - smoothstep(0.6, 0.9, cov));
+		if (street_stone.x > 0.05) {   // cobbles: staggered stones with dark joints and a brightness variation per stone (not mottle blotches)
+			vec2 q = p / street_stone.x;
+			float row = floor(q.y);
+			vec2 sq = vec2(q.x + 0.5 * mod(row, 2.0), q.y);
+			vec2 fq = fract(sq);
+			float jm = (1.0 - smoothstep(street_stone.y, street_stone.y * 2.2, min(fq.x, 1.0 - fq.x) * 1.4)) + (1.0 - smoothstep(street_stone.y, street_stone.y * 2.2, min(fq.y, 1.0 - fq.y)));
+			float sid = fract(sin(dot(floor(sq), vec2(12.9898, 78.233))) * 43758.5453);
+			float pf = 1.0 - smoothstep(square_misc.z * 0.5, square_misc.w * 0.6, -VERTEX.z);
+			col *= 1.0 + street_stone.w * (sid - 0.5) * 2.0 * pf * smoothstep(0.1, 0.4, cov);
+			col *= 1.0 - street_stone.z * clamp(jm, 0.0, 1.0) * pf * smoothstep(0.1, 0.4, cov);
+		}
 	}
 	if (detail_cfg.y > 0.0) {   // fine bump normal on top, fading out with the distance
 		float fd = 1.0 - smoothstep(detail_cfg.z, detail_cfg.w, -VERTEX.z);

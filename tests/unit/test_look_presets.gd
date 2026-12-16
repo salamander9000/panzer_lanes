@@ -202,13 +202,14 @@ func _new_world() -> Dictionary:
 	# island-villages round 2 (road hierarchy, fence look, clutter off the roads): not part of the cliffs / ground looks either, put back to the old values
 	var old_map := _old_world()["map"] as Dictionary
 	var decals := m["terrain"]["splat"]["decals"] as Dictionary
-	for look in ["road_main", "street", "path", "yard", "garden"]:
+	for look in ["road_main", "street", "path", "yard", "garden", "square"]:   # `square` = round 3b: the market square paving
 		decals.erase(look)
 		(m["ground_looks"] as Dictionary).erase(look)
 	decals["road"] = old_map["terrain"]["splat"]["decals"]["road"]
 	m["terrain"]["splat"]["track"]["decal_looks"] = ["road"]
 	(m["terrain"]["splat"]["track"] as Dictionary).erase("kinds")
 	(m["terrain"]["road"] as Dictionary).erase("street")
+	(m["terrain"]["road"] as Dictionary).erase("square")
 	(m["terrain"]["road"] as Dictionary).erase("main")
 	(m["terrain"]["road"] as Dictionary).erase("lane")   # lanes: a defined edge (round 3); the splat's own `lane` values (margin, softness) go back too
 	var expected_lane: Dictionary = LookPresets.apply(_old_world(), PackedStringArray(["cliffs_a", "ground_c"]), OLD_PRESETS)["map"]["terrain"]["splat"]["lane"]

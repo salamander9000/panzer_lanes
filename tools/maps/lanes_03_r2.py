@@ -902,6 +902,9 @@ def round3_checks(b, m3, roads):
 			errs.append("round 3: tree %s stands outside / on the bounds" % o["id"])
 		if br.get("group") and br["group"] not in groups and not any(g.startswith(br["group"]) for g in groups):
 			errs.append("round 3: tree %s names the group %s without an outline" % (o["id"], br["group"]))
+		for ob_ in m3.get("objectives", []):
+			if ob_.get("radius_m") and math.hypot(x - ob_["pos"][0], z - ob_["pos"][1]) < float(ob_["radius_m"]) + br["canopy_m"] / 2.0 + 2.0 and br.get("group"):
+				errs.append("round 3: the crown of %s reaches over the ring of %s (>= 2 m clear)" % (o["id"], ob_["id"]))
 		po = gm.box_poly((x, z), o["size"], 0.0)
 		for oid, pq in grid.get((int(x // cell), int(z // cell)), []):
 			if gm.bbox_gap(po, pq) < 0.2 and gm.poly_dist(po, pq) < 0.2:

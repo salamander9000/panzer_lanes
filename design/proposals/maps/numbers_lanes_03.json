@@ -4,7 +4,7 @@
   460
  ],
  "lane_total_m": 904,
- "trees": 222,
+ "trees": 217,
  "islands": 9,
  "heal_is_hq_ring": false,
  "spawn_to_depot": {
@@ -94,7 +94,7 @@
    "t_heavy_s": 97.2
   },
   "crossing_best_s": 15.4,
-  "crossing_mean_s": 22.2,
+  "crossing_mean_s": 22.1,
   "crossing_samples": [
    [
     -230,
@@ -118,71 +118,71 @@
    ],
    [
     -190,
-    27.4
+    27.5
    ],
    [
     -180,
-    26.5
+    26.6
    ],
    [
     -170,
-    25.8
+    26.0
    ],
    [
     -160,
-    25.0
+    25.1
    ],
    [
     -150,
-    24.3
+    24.4
    ],
    [
     -140,
-    23.7
+    23.8
    ],
    [
     -130,
-    23.2
+    23.3
    ],
    [
     -120,
-    22.8
+    22.6
    ],
    [
     -110,
-    22.0
+    21.7
    ],
    [
     -100,
-    21.1
+    20.8
    ],
    [
     -90,
-    20.3
+    20.0
    ],
    [
     -80,
-    19.5
+    19.2
    ],
    [
     -80,
-    19.5
+    19.2
    ],
    [
     -70,
-    18.7
+    18.4
    ],
    [
     -60,
-    17.6
+    17.2
    ],
    [
     -50,
-    17.1
+    16.6
    ],
    [
     -50,
-    17.1
+    16.6
    ],
    [
     -40,
@@ -190,7 +190,7 @@
    ],
    [
     -30,
-    15.7
+    15.9
    ],
    [
     -20,
@@ -247,7 +247,7 @@
    "t_heavy_s": 97.2
   },
   "crossing_best_s": 15.4,
-  "crossing_mean_s": 22.3,
+  "crossing_mean_s": 22.1,
   "crossing_samples": [
    [
     20,
@@ -255,7 +255,7 @@
    ],
    [
     30,
-    15.7
+    15.9
    ],
    [
     40,
@@ -263,67 +263,67 @@
    ],
    [
     50,
-    17.0
+    16.6
    ],
    [
     50,
-    17.0
+    16.6
    ],
    [
     60,
-    17.7
+    17.2
    ],
    [
     70,
-    18.8
+    18.4
    ],
    [
     80,
-    19.7
+    19.2
    ],
    [
     80,
-    19.7
+    19.2
    ],
    [
     90,
-    20.5
+    20.0
    ],
    [
     100,
-    21.3
+    20.8
    ],
    [
     110,
-    22.2
+    21.7
    ],
    [
     120,
-    22.9
+    22.6
    ],
    [
     130,
-    23.3
+    23.1
    ],
    [
     140,
-    23.8
+    23.6
    ],
    [
     150,
-    24.4
+    24.2
    ],
    [
     160,
-    25.2
+    25.0
    ],
    [
     170,
-    26.0
+    25.8
    ],
    [
     180,
-    26.6
+    26.5
    ],
    [
     190,
@@ -403,8 +403,8 @@
    "east": 15.4
   },
   "crossing_mean_s": {
-   "west": 22.2,
-   "east": 22.3
+   "west": 22.1,
+   "east": 22.1
   },
   "nearest_enemy_to_heal_m": {
    "west": 109.3,
@@ -447,12 +447,12 @@
    "east": 471
   },
   "enemy_spawn_to_front_pillbox_2_m": {
-   "west": 477,
+   "west": 478,
    "east": 477
   },
   "enemy_spawn_to_front_pillbox_3_m": {
    "west": 483,
-   "east": 482
+   "east": 484
   },
   "enemy_spawn_to_front_pillbox_4_m": {
    "west": 485,
@@ -476,8 +476,8 @@
   "east": 15.4
  },
  "crossing_mean_s": {
-  "west": 22.2,
-  "east": 22.3
+  "west": 22.1,
+  "east": 22.1
  },
  "v2": {
   "front_own": {
@@ -498,14 +498,14 @@
    "west": {
     "pillbox_front_w_n_inner": 472,
     "pillbox_front_w_n_lane": 485,
-    "pillbox_front_w_s_inner": 477,
+    "pillbox_front_w_s_inner": 478,
     "pillbox_front_w_s_lane": 483
    },
    "east": {
     "pillbox_front_e_n_inner": 471,
     "pillbox_front_e_n_lane": 487,
     "pillbox_front_e_s_inner": 477,
-    "pillbox_front_e_s_lane": 482
+    "pillbox_front_e_s_lane": 484
    }
   },
   "street_width_m": {
@@ -526,16 +526,6 @@
    ],
    [
     50.3,
-    252,
-    0
-   ],
-   [
-    50.3,
-    -252,
-    0
-   ],
-   [
-    50.3,
     -252,
     0
    ],
@@ -548,9 +538,19 @@
     45.8,
     255,
     -33
+   ],
+   [
+    43.4,
+    86,
+    9
+   ],
+   [
+    42.5,
+    -90,
+    7
    ]
   ],
-  "trees_lone": 222,
+  "trees_lone": 217,
   "lone_trees_pruned": 0,
   "forest_blocks": 17,
   "forest_parts": 281,
@@ -654,9 +654,9 @@
   "flank_pockets": 6,
   "flank_exits": 2,
   "breakable": {
-   "trees": 222,
-   "walls": 13,
-   "houses": 38,
+   "trees": 217,
+   "walls": 15,
+   "houses": 36,
    "barns": 5,
    "farm_houses_solid": 0,
    "broken_state_fairness": {
@@ -690,7 +690,7 @@
     },
     "crossing_mean_s": {
      "west": 22.0,
-     "east": 22.0
+     "east": 21.9
     },
     "nearest_enemy_to_heal_m": {
      "west": 109.3,
@@ -937,11 +937,11 @@
     },
     "crossing_e": {
      "width_m": 28.0,
-     "clear_half_m": 15.0
+     "clear_half_m": 15.4
     },
     "crossing_w": {
      "width_m": 28.0,
-     "clear_half_m": 15.4
+     "clear_half_m": 15.0
     },
     "east_north_leg": {
      "width_m": 28.0,
@@ -1009,46 +1009,46 @@
    "junctions": {
     "-215,0": 26.7,
     "215,0": 26.7,
-    "-62,-18": 22.3,
+    "-62,-18": 21.6,
     "0,-22": 22.8,
-    "62,-18": 22.4
+    "62,-18": 25.0
    }
   },
   "cover_masses": 32,
   "round3": {
    "trees": {
-    "tree_small": 961,
-    "tree_large": 4877
+    "tree_small": 956,
+    "tree_large": 4870
    },
    "tree_groups": 23,
    "backdrop_forests": 4,
-   "obstacles": 5981,
+   "obstacles": 5968,
    "crush": {
-    "tree_large": 4877,
-    "tree_small": 961,
-    "wall_reinforced": 11,
-    "wall_brick": 2,
+    "tree_large": 4870,
+    "tree_small": 956,
+    "wall_reinforced": 5,
+    "wall_low": 10,
     "fence": 6
    }
   },
   "town": {
    "street_kerb_min_m": 1.05,
    "opposing_pass_hull_gap_m": {
-    "cross_map+1": 12.37,
+    "cross_map+1": 1000000000.0,
     "cross_map-1": 12.85,
     "crossing_c+1": 10.45,
     "crossing_c-1": 10.45,
     "crossing_w+1": 1000000000.0,
-    "crossing_w-1": 10.36,
-    "crossing_e+1": 10.41,
+    "crossing_w-1": 10.08,
+    "crossing_e+1": 10.4,
     "crossing_e-1": 1000000000.0
    },
-   "buildings": 26,
-   "breakable_houses": 26,
-   "walls": 2,
+   "buildings": 24,
+   "breakable_houses": 24,
+   "walls": 4,
    "houses_solid": [],
-   "sheds": 2,
-   "garden_trees": 9,
+   "sheds": 1,
+   "garden_trees": 4,
    "routes": [
     "town_square_nw_se",
     "town_square_ne_sw"

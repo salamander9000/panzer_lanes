@@ -33,10 +33,11 @@ TOWN_CONTRACT = {
 	"shop_b": ("house", "vt_shop_b", 9.0, 8.0, 9.5, 2.4, 4.5, 1.0),
 	"workshop": ("barn", "vt_workshop", 12.0, 9.0, 6.5, 3.4, 3.2, 1.0),
 }
+TOWN_WALL_ROLES = {"wall_low": dict(look="wall", kit="vk_wall_stone_low", h=1.0), "wall_brick": None}  # round 3b: low garden walls (breakable, `crush: wall_low`)
 TOWN_DECOR = ("vt_market_stall", "vt_fountain", "vt_bench", "vt_lamp")  # decorative contract ids (`blocks: none`)
 KERB = 1.4  # facades stand this far outside the clear corridor of their street (m)
-SQUARE = (0.0, 8.0, 40.0, 40.0)  # market square: centre x, z, width, depth
-SQUARE_KEEP_R = 14.0  # nothing stands within this radius of the square's middle (the future objective)
+SQUARE = (0.0, 16.0, 60.0, 40.0)  # market square: centre x, z, width (E-W, x -30..30), depth (N-S, z -4..36); Sc (28 m clear) runs through it, M along its north edge
+SQUARE_KEEP_R = 14.0  # (m)  # nothing stands within this radius of the square's middle (the future objective)
 ROW_GAP = 0.6  # closed joint between terrace neighbours (m)
 TOWN_BOX = (-80.0, -72.0, 80.0, 70.0)  # the extent of the town (for the checks and the renders)
 
@@ -121,6 +122,8 @@ class Town(VL.Plan):
 		super().__init__("Market town")
 		self.roads = roads
 		self.line = {k: Line(resample(r["pts"], 1.0)) for k, r in roads.items()}
+		self.line["sq_south"] = Line([(-70.0, SQUARE[1] + SQUARE[3] / 2.0), (70.0, SQUARE[1] + SQUARE[3] / 2.0)])  # the square's south edge, travelling east
+		self.rows = {}
 		self.clear = {k: r["width_m"] / 2.0 for k, r in roads.items()}
 		self.extra_dressing = []  # (prop, centre, heading_deg): view-only decor of the square and the streets
 		self.tree_spots = []  # (x, z, id suffix) garden / yard trees (small)
@@ -145,7 +148,12 @@ class Town(VL.Plan):
 			pn = (-t[1] * side, t[0] * side)
 			c = (q[0] + pn[0] * (off + d / 2.0), q[1] + pn[1] * (off + d / 2.0))
 			door = VL.compass(-pn[0], -pn[1])
-			pc = self.piece(pid, role, (gm.r1(c[0]), gm.r1(c[1])), door, rem=(rems[k] if rems else None), scale=(kw, kd))
+			rem = None
+			if rems and rems[k]:  # remnant toward +1 / -1 along the direction of travel -> the box's local side
+				hr = math.radians(VL.norm_deg(door - 180.0))
+				rem = 1 if ((math.cos(hr) * t[0] + math.sin(hr) * t[1]) > 0) == (rems[k] > 0) else -1
+			pc = self.piece(pid, role, (gm.r1(c[0]), gm.r1(c[1])), door, rem=rem, scale=(kw, kd))
+			pc["row"], pc["t"], pc["gap"], pc["rem_dir"] = prefix, t, gap, (rems[k] if rems else 0)
 			out.append(pc)
 			cur = sm + w / 2.0 + gap
 		return out, cur
@@ -158,34 +166,36 @@ class Town(VL.Plan):
 # the layout
 # --------------------------------------------------------------------------------------------------------------
 def build_plan(roads):
-	"""The town plan: pieces (buildings), rows along the roads, decor, routes. West of the middle street Sc the town hall and the shops, east the church."""
+	"""The town plan (round 3b): the market square (60 x 40 m, Sc runs through it, M along its north edge) framed on the west by the town hall and shops, on the east by the
+	church and a shop, on the south by two terraces either side of Sc; rows along M / Sc north of it and along the bypass streets south of it."""
 	p = Town(roads)
 	ln = p.line
-	off_m = p.clear["cross_map"] + KERB  # facade offset from M's centre line
+	off_m = p.clear["cross_map"] + KERB
 	off_c = p.clear["crossing_c"] + KERB
 	off_o = p.clear["crossing_w"] + KERB
-	off_sq = 21.5  # the square's frontage: the civic buildings stand on the square's edge
-	one = (1.0, 1.0)
-	# ---- the market square: the town hall on the west side (door east), the church on the east side (door west, tower at the north end) ----
-	hall = p.piece("hall", "hall", (0.0, 0.0), 90.0, scale=one)
-	hall["c"] = (-off_sq - hall["size"][1] / 2.0, SQUARE[1])
-	church = p.piece("church", "church", (0.0, 0.0), 270.0, rem=-1, scale=one)
-	church["c"] = (off_sq + church["size"][1] / 2.0, 12.5)
-	# ---- the middle street Sc south of the square (facades step in to the street) and north of M ----
-	p.row_on("scw_s", "crossing_c", +1, off_c, ln["crossing_c"].s_of_z(28.8), ["shop_b", "shop_a", "shop_b"])
-	p.row_on("sce_s", "crossing_c", -1, off_c, ln["crossing_c"].s_of_z(30.6), ["workshop", "shop_a", "shop_b"])
-	p.row_on("scw_n", "crossing_c", +1, off_c, ln["crossing_c"].s_of_z(-67.0), ["shop_a", "shop_b", "shop_a"])
-	p.row_on("sce_n", "crossing_c", -1, off_c, ln["crossing_c"].s_of_z(-67.0), ["shop_b", "shop_a", "shop_b"])
-	# ---- M: north side (doors south) and south side (doors north) beside the square ----
+	x_w = SQUARE[2] / 2.0  # the square's side fronts stand on x = +-30
+	z_n, z_s = SQUARE[1] - SQUARE[3] / 2.0, SQUARE[1] + SQUARE[3] / 2.0
+	# ---- west front (doors east): the town hall, two shops, wall to wall; remnants: hall north, shop_a south, shop_b south ----
+	p.row_on("wf", "crossing_c", +1, x_w, ln["crossing_c"].s_of_z(-1.0), ["hall", "shop_a", "shop_b"], rems=[-1, +1, -1])
+	# ---- east front (doors west): the church (tower end north) and a shop ----
+	p.row_on("ef", "crossing_c", -1, x_w, ln["crossing_c"].s_of_z(-2.5), ["church", "shop_b"], rems=[-1, +1])
+	# ---- south front (doors north), either side of the middle street's mouth ----
+	p.row_on("sfw", "sq_south", +1, 1.2, ln["sq_south"].s_of_x(-29.8), ["workshop"], rems=[-1])
+	p.row_on("sfe", "sq_south", +1, 1.2, ln["sq_south"].s_of_x(20.4), ["shop_a"], rems=[+1])
+	# ---- the middle street Sc south of the square, north of M ----
+	p.row_on("scw_s", "crossing_c", +1, off_c, ln["crossing_c"].s_of_z(55.0), ["shop_b"])
+	p.row_on("sce_s", "crossing_c", -1, off_c, ln["crossing_c"].s_of_z(55.0), ["shop_a"])
+	p.row_on("scw_n", "crossing_c", +1, off_c, ln["crossing_c"].s_of_z(-67.0), ["shop_a", "shop_b", "shop_a"], rems=[+1, -1, +1])
+	p.row_on("sce_n", "crossing_c", -1, off_c, ln["crossing_c"].s_of_z(-67.0), ["shop_b", "shop_a", "shop_b"], rems=[+1, -1, +1])
+	# ---- M north side (doors south) ----
 	p.row_on("mw_n", "cross_map", -1, off_m, ln["cross_map"].s_of_x(-44.0), ["cottage"])
 	p.row_on("me_n", "cross_map", -1, off_m, ln["cross_map"].s_of_x(32.6), ["timber"])
-	p.row_on("mw_s", "cross_map", +1, off_m, ln["cross_map"].s_of_x(-47.9), ["farmhouse"])
-	p.row_on("me_s", "cross_map", +1, off_m, ln["cross_map"].s_of_x(36.8), ["cottage"])
-	# ---- the outer crossings (bypass streets): houses facing the road, on the town side ----
-	p.row_on("sw_n", "crossing_w", -1, off_o, ln["crossing_w"].s_of_z(-67.0), ["timber"])  # travelling south, left = east = the town side
-	p.row_on("sw_s", "crossing_w", -1, off_o, ln["crossing_w"].s_of_z(19.4), ["cottage", "timber", "farmhouse"])
-	p.row_on("se_n", "crossing_e", +1, off_o, ln["crossing_e"].s_of_z(-67.0), ["cottage"])  # right = west = the town side
-	p.row_on("se_s", "crossing_e", +1, off_o, ln["crossing_e"].s_of_z(31.0), ["farmhouse", "cottage", "timber"])
+	# ---- the outer crossings (bypass streets): houses facing the road, on the town side; none beside the square (its fronts back onto the bypass) ----
+	cw, ce = "crossing_w", "crossing_e"
+	p.row_on("sw_n", cw, -1, off_o, ln[cw].s_of_z(-67.0), ["timber"])
+	p.row_on("sw_s", cw, -1, off_o, ln[cw].s_of_z(38.5), ["cottage", "timber", "cottage"])
+	p.row_on("se_n", ce, +1, off_o, ln[ce].s_of_z(-67.0), ["cottage"])
+	p.row_on("se_s", ce, +1, off_o, ln[ce].s_of_z(38.5), ["farmhouse", "cottage"])
 	return p
 
 
@@ -258,12 +268,57 @@ def wall_gap(p, prefix, p0, p1, role="wall_brick", gate=7.4):
 # emit: plan -> builder items
 # --------------------------------------------------------------------------------------------------------------
 YARDS = {  # garden decals and the rectangles garden trees may stand in: id -> (x0, z0, x1, z1)
-	"sw": (-41.5, 8.0, -24.8, 62.5), "se": (24.8, 31.0, 40.0, 62.5), "nw": (-39.0, -69.0, -24.8, -46.5), "ne": (24.8, -69.0, 38.0, -46.5),
-	"hall": (-46.0, 5.0, -34.0, 18.0), "church": (35.0, 4.5, 50.0, 27.0)}
-YARD_WALLS = {  # id -> (p0, p1) wall with a tank gate (spans of 6.5-8 m), closing the yard's lane end
-	"sw_s": ((-41.5, 63.6), (-24.8, 63.6)), "se_s": ((24.8, 63.6), (40.5, 63.6))}
-YARD_PIECES = {"sw": ("outbuilding", "lean_to", "outbuilding"), "se": ("lean_to", "outbuilding"), "nw": ("outbuilding",), "ne": ("lean_to",), "church": ()}  # solid sheds per yard
-COBBLE = {"cross_map": (-62.0, 62.0, "x", 20.0), "crossing_c": (-64.0, 64.0, "z", 20.0), "crossing_w": (-64.0, 64.0, "z", 17.0), "crossing_e": (-64.0, 64.0, "z", 17.0)}
+	"wr": (-49.0, -1.2, -41.0, 36.4), "er": (43.0, -2.6, 49.5, 37.3), "swy": (-30.0, 46.8, -16.0, 54.0), "sey": (16.0, 46.8, 30.0, 54.0), "swb": (-47.0, 47.0, -32.0, 66.0), "seb": (32.0, 47.0, 46.0, 66.0),
+	"nw": (-39.0, -69.0, -24.8, -46.5), "ne": (24.8, -69.0, 38.0, -46.5)}
+YARD_PIECES = {"nw": ("outbuilding",), "ne": ("lean_to",), "swb": ("outbuilding", "lean_to"), "seb": ("lean_to", "outbuilding")}  # solid sheds per yard
+SQUARE_LOOK = "square"  # the market square's paving (round 3b: its own ground look and surface kind, finer than the street cobble)
+COBBLE = {"cross_map": (-62.0, 62.0, "x", 34.8), "crossing_c": (-64.0, 64.0, "z", 30.8), "crossing_w": (-64.0, 64.0, "z", 30.8), "crossing_e": (-64.0, 64.0, "z", 30.8)}  # the whole clear corridor + the kerbs: no lawn in front of a facade
+WALL_SPAN = 6.6  # length of a garden wall run (one breakable span, 6.5-8 m)
+WALL_ROWS = {"wf": (True, True), "scw_n": (False, False), "sce_n": (False, False)}  # rows with garden walls -> (a wall at the start of the row, at its end); plot lines between neighbours always
+
+
+def row_walls(plan, placed):
+	"""Low garden walls (`wall_low`, breakable spans of 7.2 m) running back from the rear face of a terrace on a plot line: between two neighbours whose gable remnants both
+	face that line, and at the end of a row whose end house's remnant faces outward (the drive strips of the houses stay clear). Returns the number of walls."""
+	by_id = {o["id"]: o for o in placed}
+	rows = {}
+	for pc in plan.pieces:
+		if pc.get("row"):
+			rows.setdefault(pc["row"], []).append(pc)
+	n = 0
+	for prefix, pcs in sorted(rows.items()):
+		if prefix not in WALL_ROWS:
+			continue
+		toward = []
+		for pc in pcs:
+			o = by_id.get("town_" + pc["id"])
+			if o is None or "breakable" not in o:
+				toward.append(0)
+				continue
+			hr = math.radians(o["h"])
+			toward.append(1 if (math.cos(hr) * pc["t"][0] + math.sin(hr) * pc["t"][1]) * o["rem_side"] > 0 else -1)
+		for i in range(len(pcs) + 1):
+			prev = pcs[i - 1] if i > 0 else None
+			nxt = pcs[i] if i < len(pcs) else None
+			ok_prev = prev is None or toward[i - 1] == 1
+			ok_next = nxt is None or toward[i] == -1
+			if not (ok_prev and ok_next) or (prev is None and nxt is None):
+				continue
+			if (prev is None and not WALL_ROWS[prefix][0]) or (nxt is None and not WALL_ROWS[prefix][1]):
+				continue
+			ref = prev or nxt
+			t = ref["t"]
+			dv = VL.dirv(ref["door"])
+			w_ref, d_ref = ref["size"][0], ref["size"][1]
+			if prev is not None:
+				fp = (prev["c"][0] + dv[0] * prev["size"][1] / 2.0 + t[0] * (prev["size"][0] / 2.0 + prev["gap"] / 2.0), prev["c"][1] + dv[1] * prev["size"][1] / 2.0 + t[1] * (prev["size"][0] / 2.0 + prev["gap"] / 2.0))
+			else:
+				fp = (nxt["c"][0] + dv[0] * nxt["size"][1] / 2.0 - t[0] * (nxt["size"][0] / 2.0 + 0.5), nxt["c"][1] + dv[1] * nxt["size"][1] / 2.0 - t[1] * (nxt["size"][0] / 2.0 + 0.5))
+			deep = max(pc["size"][1] for pc in (prev, nxt) if pc is not None)
+			p0 = (fp[0] - dv[0] * (deep + 0.6), fp[1] - dv[1] * (deep + 0.6))
+			p1 = (p0[0] - dv[0] * WALL_SPAN, p0[1] - dv[1] * WALL_SPAN)
+			n += plan.link("wall", "tw_%s_%d" % (prefix, i), p0, p1, "wall_low", end_gap=0.0)
+	return n
 
 
 def _window_polys(pieces_obs):
@@ -296,12 +351,26 @@ def emit_ground(b, roads):
 	for rid in sorted(COBBLE):
 		pts, w = _cobble_pts(roads, rid)
 		smp = resample(pts, 6.0)
-		for a, c in zip(smp, smp[1:]):
-			k += 1
-			dx, dz = c[0] - a[0], c[1] - a[1]
-			ln = math.hypot(dx, dz)
-			b.ground("town_st_%s_%03d" % (rid.replace("crossing_", "x"), k), "street", (a[0] + c[0]) / 2.0, (a[1] + c[1]) / 2.0, w, ln + 6.0, math.degrees(math.atan2(dx, -dz)), mirror=False)
-	b.ground("town_square", "street", SQUARE[0], SQUARE[1], SQUARE[2], SQUARE[3], 0.0, mirror=False)
+		n_par = int(math.ceil(w / 10.5))  # a road decal is baked as a band round its centre line (+-10 m): wide streets are laid as parallel strips
+		sw = w / n_par
+		for j in range(n_par):
+			lat = (j - (n_par - 1) / 2.0) * sw
+			off = []
+			for i, q in enumerate(smp):
+				a_, c_ = smp[max(0, i - 1)], smp[min(len(smp) - 1, i + 1)]
+				dx, dz = c_[0] - a_[0], c_[1] - a_[1]
+				ln_ = math.hypot(dx, dz) or 1.0
+				off.append((q[0] - dz / ln_ * lat, q[1] + dx / ln_ * lat))
+			for i in range(len(off) - 1):
+				a, c = off[i], off[i + 1]
+				k += 1
+				dx, dz = c[0] - a[0], c[1] - a[1]
+				ln = math.hypot(dx, dz)
+				b.ground("town_st_%s%d_%03d" % (rid.replace("crossing_", "x"), j, k), "street", (a[0] + c[0]) / 2.0, (a[1] + c[1]) / 2.0, sw + 0.3, ln + 6.0, math.degrees(math.atan2(dx, -dz)), mirror=False)
+	n_strip = int(round(SQUARE[3] / 10.0))  # the paving as strips 10 m deep: a road decal is baked as a band round its centre line (track.max_lat_m 10 m)
+	for k_ in range(n_strip):
+		zc = SQUARE[1] - SQUARE[3] / 2.0 + (k_ + 0.5) * SQUARE[3] / n_strip
+		b.ground("town_sq_%s" % "abcdefgh"[k_], SQUARE_LOOK, SQUARE[0], zc, SQUARE[2], SQUARE[3] / n_strip + 0.4, 0.0, mirror=False)
 
 
 def emit(b, plan, roads):
@@ -340,11 +409,10 @@ def emit(b, plan, roads):
 		if "prop" in o:
 			d["prop"] = o["prop"]
 		info["pieces"][o["id"]] = {"look": o["look"], "prop": o.get("prop"), "center": [gm.r1(o["c"][0]), gm.r1(o["c"][1])], "size": list(o["size"]), "heading_deg": o["h"]}
-	# ---- walls closing the yards' lane ends (breakable spans with a gate) ----
+	# ---- low garden walls on the plot lines behind the terraces ----
 	plan.runs = []
 	plan.posts = []
-	for wid, (p0, p1) in sorted(YARD_WALLS.items()):
-		wall_gap(plan, "tw_" + wid, p0, p1)
+	row_walls(plan, placed)
 	for rn in plan.runs:
 		r = VL.ROLES[rn["role"]]
 		o = dict(id="town_" + rn["id"], look=r["look"], c=rn["c"], size=rn["size"], h=gm.r1(rn["h"]), height="high", height_m=r["h"])
@@ -439,13 +507,13 @@ def emit(b, plan, roads):
 				zc += 1.5
 			if best:
 				yard_dr.append((best[0], best[1], best[2]))
-	# ---- decor (view-only): stalls, benches, lamps along the square's sides and a fountain at its south-west corner, off every drive line ----
+	# ---- decor (view-only): stalls, benches, lamps along the square's fronts and a fountain in its south-west corner, off every drive line (Sc x +-14, M) ----
 	dec = []
-	for k_, z in enumerate((-2.0, 4.0, 10.0, 16.0, 22.0)):
-		dec.append(("vt_market_stall", (-17.6, z + 1.0), 90.0)) if k_ % 2 == 0 else dec.append(("vt_bench", (-17.8, z + 1.0), 90.0))
-		dec.append(("vt_market_stall", (17.6, z + 3.0), 270.0)) if k_ % 2 == 1 else dec.append(("vt_bench", (17.8, z + 3.0), 270.0))
-	dec.append(("vt_fountain", (-17.0, 26.0), 0.0))
-	for x, z in ((-17.5, -3.0), (17.5, -3.0), (-17.5, 27.5), (17.5, 27.5), (-17.5, 12.0), (17.5, 12.0)):
+	for k_, z in enumerate((2.0, 8.0, 14.0, 20.0, 26.0)):
+		dec.append(("vt_market_stall", (-22.5, z), 90.0) if k_ % 2 == 0 else ("vt_bench", (-27.6, z), 90.0))
+		dec.append(("vt_market_stall", (22.5, z + 2.0), 270.0) if k_ % 2 == 1 else ("vt_bench", (27.6, z + 2.0), 270.0))
+	dec.append(("vt_fountain", (-22.0, 31.0), 0.0))
+	for x, z in ((-28.0, -2.5), (28.0, -2.5), (-28.0, 34.5), (28.0, 34.5), (-16.5, 34.5), (16.5, 34.5), (-28.0, 15.0), (28.0, 15.0)):
 		dec.append(("vt_lamp", (x, z), 0.0))
 	for k_, (pr, c, h) in enumerate(dec + yard_dr + [("vk_gateposts_stone", c, h) for pr_, c, h in plan.posts]):
 		info["dressing"].append(dict(id="town_dr_%d" % (k_ + 1), prop=pr, center=[gm.r1(c[0]), gm.r1(c[1])], heading_deg=gm.r1(h)))
@@ -463,7 +531,7 @@ def drive_routes(roads):
 	them), filleted (R 30 m) like the village routes. The roads themselves (M, Sc, the outer crossings) are the plan's existing routes."""
 	out = []
 	for rid, sx in (("town_square_nw_se", -1.0), ("town_square_ne_sw", 1.0)):
-		ctrl = [(sx * 46.0, -19.6), (sx * 30.0, -20.6), (sx * 16.0, -12.0), (sx * 6.0, 2.0), (-sx * 2.0, 14.0), (-sx * 7.0, 26.0), (-sx * 7.5, 40.0), (-sx * 4.0, 56.0), (0.0, 66.0)]
+		ctrl = [(sx * 46.0, -19.6), (sx * 30.0, -20.6), (sx * 18.0, -10.0), (sx * 8.0, 4.0), (-sx * 2.0, 16.0), (-sx * 7.0, 28.0), (-sx * 7.5, 42.0), (-sx * 4.0, 56.0), (0.0, 66.0)]
 		pts = VL.fillet(ctrl, 30.0, 2.0)
 		out.append({"id": rid, "kind": "town", "points": [[gm.r1(x), gm.r1(z)] for x, z in resample(pts, 5.0)], "width_m": TOWN_ROUTE_W})
 	return out
@@ -519,7 +587,7 @@ def checks(m, info, roads):
 		if gm.bbox_gap(sq, po) == 0.0 and gm.poly_overlap(sq, po):
 			errs.append("town: %s stands inside the market square" % o["id"])
 	# 4. facades face a street or the square: the door point has a clear way to the nearest street centre line (or the square) of <= 22 m
-	targets = [q for pts in line.values() for q in pts[::2]] + [(cx + dx, cz + dz) for dx in (-w / 2, 0.0, w / 2) for dz in (-d / 2, 0.0, d / 2)]
+	targets = [q for pts in line.values() for q in pts[::2]] + [(cx + dx, cz + dz) for dx in (-w / 2, -w / 4, 0.0, w / 4, w / 2) for dz in (-d / 2, -d / 4, 0.0, d / 4, d / 2)]
 	for o in houses:
 		if not o["id"].startswith("town_") or o["id"].startswith("town_yp_"):
 			continue

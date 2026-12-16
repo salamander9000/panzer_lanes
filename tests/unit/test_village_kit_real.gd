@@ -163,7 +163,7 @@ func test_breaking_everything_swaps_houses_and_walls_for_the_kits_broken_glbs() 
 		if ob.breakable_kind == &"house":
 			assert_eq(glbs, 1, "%s: one broken glb in place of the house" % ob.id)
 			houses += 1
-		elif ob.breakable_kind == &"wall" and String(_raw_of(ob.id).get("prop", "")).begins_with("vk_"):
+		elif ob.breakable_kind == &"wall" and String(_raw_of(ob.id).get("prop", "")).begins_with("vk_") and String(_raw_of(ob.id).get("prop", "")) != "vk_wall_stone_low":   # the low wall has no broken tile in the kit (the view keeps its rubble dressing)
 			assert_eq(glbs, (mv.kit.breakable_items[ob.id] as Array).size(), "%s: a broken tile per tile" % ob.id)
 			walls += 1
 	assert_gt(houses, 15)
@@ -182,7 +182,7 @@ func test_broken_wall_tiles_and_ruins_are_tinted_so_they_read_at_the_play_camera
 	add_child(wv)
 	var mv := wv.map_view
 	for ob in _map.obstacles.duplicate():
-		if ob.breakable_kind == &"wall" and String(_raw_of(ob.id).get("prop", "")).begins_with("vk_"):
+		if ob.breakable_kind == &"wall" and String(_raw_of(ob.id).get("prop", "")).begins_with("vk_") and String(_raw_of(ob.id).get("prop", "")) != "vk_wall_stone_low":
 			mv.on_scenery_broken({"id": ob.id, "dir_deg": 0.0})
 			var mi := mv.scenery.holder_of(ob.id).get_child(0) as MeshInstance3D
 			var src := mi.mesh.surface_get_material(0) as BaseMaterial3D
