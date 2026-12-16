@@ -1,0 +1,49 @@
+{
+	"_doc": "gx_ax_light4 (garage-only Axis light T4 'Luchs II', designed by the game). The T3 neighbours' recipe (panther / tiger1 / gx_ax_scout): default albedo = the spec's dunkelgelb + ger_late_patches / ger_late_turret; camo option = the pz4g spray3; German chip colour. Welded plates throughout: no cast grain. Roof 1.90 m: default weather heights. Builder: build_gx_t4_axis_light.py with specs/gx_ax_light4.json (+ the variants glb: Turret_lx2 / Gun_gx_lg_ax4 = the base parts, Gun_gx_ac_ax4 = the autocannon T4).",
+	"id": "gx_ax_light4",
+	"camo_option": {
+		"kind": "spray3",
+		"colours": {
+			"base": "dunkelgelb",
+			"a": "olivgruen",
+			"b": "rotbraun"
+		},
+		"a": {
+			"scale": 1.5,
+			"threshold": [
+				0.875,
+				0.885
+			],
+			"warp": 0.5,
+			"seed": 41
+		},
+		"b": {
+			"scale": 1.3,
+			"threshold": [
+				0.92,
+				0.928
+			],
+			"warp": 0.5,
+			"seed": 53
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"edge_wear": {
+		"chip_colour": [
+			74,
+			52,
+			40
+		]
+	},
+	"builder": {
+		"script": "build_gx_t4_axis_light.py",
+		"spec": "specs/gx_ax_light4.json",
+		"variants": "specs/gx_ax_light4_variants.json"
+	}
+}
