@@ -1,0 +1,737 @@
+{
+ "_doc": "gx_al_light4_variants.glb (ADR 0025 convention, garage only): base copies (Hull_gx_al4, Turret_gx_al4, Gun_gx_lg_al4, extras base) plus the designed Allied autocannon T4 Gun_gx_ac_al4 (+ Muzzle_gx_ac_al4) in the gun frame of the base Gun. Fictional game weapons: no real calibres or designations.",
+ "hulls": {
+  "gx_al4": "base"
+ },
+ "turrets": {
+  "gx_al4": "base"
+ },
+ "gun_turret": {
+  "gx_lg_al4": "gx_al4",
+  "gx_ac_al4": "gx_al4"
+ },
+ "kits": {},
+ "guns": {
+  "gx_lg_al4": "base",
+  "gx_ac_al4": {
+   "_doc": "DESIGNED (garage-only game design, ADR 0017 / 0067): T4 (top) of the Allied autocannon garage family: one long fictional heavy autocannon (no real weapon or calibre) with a large flat pan magazine standing on an armoured receiver housing ahead of a cast rotor mount, a thick recoil sleeve, a slotted cooling jacket and a multi-baffle muzzle brake. Read against T3 (twin ribbed barrels, flank boxes) and T2 (one shorter ribbed barrel, small box magazine): one long line ~0.6-0.7 m longer than T3 with a 0.6 m round disc over the mount and a heavy end blob. Gun frame = gx_al_light4's Gun (origin on the trunnion, ring +0.88, axis 0.36 above the ring), barrel +y.",
+   "segs": 12,
+   "trunnion_y": 1.13,
+   "designed": true,
+   "profile": null,
+   "tip_y": 3.6,
+   "parts": [
+    {
+     "name": "rotor_mount",
+     "type": "convex",
+     "bevel": 0.012,
+     "edge_wear": false,
+     "points": [
+      [
+       -0.4,
+       1.03,
+       1.98
+      ],
+      [
+       -0.3736,
+       1.03,
+       1.9164
+      ],
+      [
+       -0.31,
+       1.03,
+       1.89
+      ],
+      [
+       -0.4,
+       1.03,
+       2.24
+      ],
+      [
+       -0.3736,
+       1.03,
+       2.3036
+      ],
+      [
+       -0.31,
+       1.03,
+       2.33
+      ],
+      [
+       0.4,
+       1.03,
+       1.98
+      ],
+      [
+       0.3736,
+       1.03,
+       1.9164
+      ],
+      [
+       0.31,
+       1.03,
+       1.89
+      ],
+      [
+       0.4,
+       1.03,
+       2.24
+      ],
+      [
+       0.3736,
+       1.03,
+       2.3036
+      ],
+      [
+       0.31,
+       1.03,
+       2.33
+      ],
+      [
+       -0.4,
+       1.23,
+       1.98
+      ],
+      [
+       -0.3736,
+       1.23,
+       1.9164
+      ],
+      [
+       -0.31,
+       1.23,
+       1.89
+      ],
+      [
+       -0.4,
+       1.23,
+       2.24
+      ],
+      [
+       -0.3736,
+       1.23,
+       2.3036
+      ],
+      [
+       -0.31,
+       1.23,
+       2.33
+      ],
+      [
+       0.4,
+       1.23,
+       1.98
+      ],
+      [
+       0.3736,
+       1.23,
+       1.9164
+      ],
+      [
+       0.31,
+       1.23,
+       1.89
+      ],
+      [
+       0.4,
+       1.23,
+       2.24
+      ],
+      [
+       0.3736,
+       1.23,
+       2.3036
+      ],
+      [
+       0.31,
+       1.23,
+       2.33
+      ],
+      [
+       -0.34,
+       1.31,
+       2.01
+      ],
+      [
+       -0.3166,
+       1.31,
+       1.9534
+      ],
+      [
+       -0.26,
+       1.31,
+       1.93
+      ],
+      [
+       -0.34,
+       1.31,
+       2.21
+      ],
+      [
+       -0.3166,
+       1.31,
+       2.2666
+      ],
+      [
+       -0.26,
+       1.31,
+       2.29
+      ],
+      [
+       0.34,
+       1.31,
+       2.01
+      ],
+      [
+       0.3166,
+       1.31,
+       1.9534
+      ],
+      [
+       0.26,
+       1.31,
+       1.93
+      ],
+      [
+       0.34,
+       1.31,
+       2.21
+      ],
+      [
+       0.3166,
+       1.31,
+       2.2666
+      ],
+      [
+       0.26,
+       1.31,
+       2.29
+      ]
+     ],
+     "_doc": "cast rotor mount +-0.40 m (rounded-rectangle sections), from 10 cm behind to 18 cm ahead of the trunnion"
+    },
+    {
+     "name": "receiver_housing",
+     "type": "obox",
+     "c": [
+      0,
+      1.49,
+      2.14
+     ],
+     "size": [
+      0.3,
+      0.38,
+      0.28
+     ],
+     "bevel": 0.02,
+     "_doc": "armoured receiver housing ahead of the mount, carrying the magazine"
+    },
+    {
+     "name": "receiver_cover",
+     "type": "obox",
+     "c": [
+      0,
+      1.49,
+      2.285
+     ],
+     "size": [
+      0.24,
+      0.3,
+      0.012
+     ],
+     "paint": "olive_drab_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "feed_neck",
+     "type": "cyl",
+     "p0": [
+      0,
+      1.51,
+      2.28
+     ],
+     "p1": [
+      0,
+      1.51,
+      2.36
+     ],
+     "r": 0.09,
+     "segs": 10,
+     "paint": "steel_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "pan_magazine",
+     "type": "lathe",
+     "p0": [
+      0,
+      1.53,
+      2.36
+     ],
+     "dir": [
+      0,
+      0,
+      1
+     ],
+     "segs": 20,
+     "profile": [
+      [
+       0.37,
+       0.0
+      ],
+      [
+       0.38,
+       0.02
+      ],
+      [
+       0.38,
+       0.1
+      ],
+      [
+       0.355,
+       0.13
+      ],
+      [
+       0.32,
+       0.148
+      ],
+      [
+       0.1,
+       0.165
+      ],
+      [
+       0.0,
+       0.165
+      ]
+     ],
+     "cap0": "steel_dark",
+     "paints": [
+      "steel_dark",
+      "steel_dark",
+      "metal_worn",
+      "rubber",
+      "rubber",
+      "rubber"
+     ],
+     "edge_wear": false,
+     "_doc": "large flat pan magazine (0.76 m disc, 0.165 m high) in dark gunmetal (top in the dark rubber cell: non-metallic and capped at 30 % dust in the bake, so it stays a dark disc from above; black / steel_dark tops baked mid grey under the top dust) with a pale worn rim: the T4 read from above (round 2: +23 % diameter, +4 cm, dark instead of olive, critic r1)"
+    },
+    {
+     "name": "pan_hub",
+     "type": "lathe",
+     "p0": [
+      0,
+      1.53,
+      2.525
+     ],
+     "dir": [
+      0,
+      0,
+      1
+     ],
+     "segs": 10,
+     "profile": [
+      [
+       0.08,
+       0.0
+      ],
+      [
+       0.08,
+       0.03
+      ],
+      [
+       0.0,
+       0.035
+      ]
+     ],
+     "paints": "rubber",
+     "cap0": "rubber",
+     "edge_wear": false
+    },
+    {
+     "name": "sight_box",
+     "type": "obox",
+     "c": [
+      -0.28,
+      1.25,
+      2.28
+     ],
+     "size": [
+      0.1,
+      0.18,
+      0.1
+     ],
+     "paint": "olive_drab_dark",
+     "bevel": 0.008,
+     "edge_wear": false
+    },
+    {
+     "name": "ammo_chute",
+     "type": "obox",
+     "c": [
+      0.24,
+      1.43,
+      2.06
+     ],
+     "size": [
+      0.16,
+      0.26,
+      0.14
+     ],
+     "bevel": 0.01,
+     "_doc": "spare-belt box on the right of the housing"
+    },
+    {
+     "name": "recoil_sleeve",
+     "type": "cyl",
+     "p0": [
+      0,
+      1.68,
+      2.12
+     ],
+     "p1": [
+      0,
+      2.03,
+      2.12
+     ],
+     "r": 0.1,
+     "segs": 12,
+     "_doc": "thick recoil sleeve"
+    },
+    {
+     "name": "recoil_collar",
+     "type": "cyl",
+     "p0": [
+      0,
+      1.99,
+      2.12
+     ],
+     "p1": [
+      0,
+      2.06,
+      2.12
+     ],
+     "r": 0.11,
+     "segs": 12,
+     "paint": "olive_drab_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "cooling_jacket",
+     "type": "cyl",
+     "p0": [
+      0,
+      2.06,
+      2.12
+     ],
+     "p1": [
+      0,
+      2.95,
+      2.12
+     ],
+     "r": 0.074,
+     "segs": 12,
+     "paint": "steel_dark",
+     "edge_wear": false,
+     "_doc": "slotted cooling jacket (dark slots on top and sides)"
+    },
+    {
+     "name": "jacket_slot",
+     "type": "obox",
+     "c": [
+      0,
+      2.17,
+      2.191
+     ],
+     "size": [
+      0.03,
+      0.08,
+      0.012
+     ],
+     "paint": "black",
+     "edge_wear": false
+    },
+    {
+     "name": "jacket_slot",
+     "type": "obox",
+     "c": [
+      0.071,
+      2.17,
+      2.12
+     ],
+     "size": [
+      0.012,
+      0.08,
+      0.03
+     ],
+     "paint": "black",
+     "edge_wear": false,
+     "mirror": true
+    },
+    {
+     "name": "jacket_slot",
+     "type": "obox",
+     "c": [
+      0,
+      2.31,
+      2.191
+     ],
+     "size": [
+      0.03,
+      0.08,
+      0.012
+     ],
+     "paint": "black",
+     "edge_wear": false
+    },
+    {
+     "name": "jacket_slot",
+     "type": "obox",
+     "c": [
+      0.071,
+      2.31,
+      2.12
+     ],
+     "size": [
+      0.012,
+      0.08,
+      0.03
+     ],
+     "paint": "black",
+     "edge_wear": false,
+     "mirror": true
+    },
+    {
+     "name": "jacket_slot",
+     "type": "obox",
+     "c": [
+      0,
+      2.45,
+      2.191
+     ],
+     "size": [
+      0.03,
+      0.08,
+      0.012
+     ],
+     "paint": "black",
+     "edge_wear": false
+    },
+    {
+     "name": "jacket_slot",
+     "type": "obox",
+     "c": [
+      0.071,
+      2.45,
+      2.12
+     ],
+     "size": [
+      0.012,
+      0.08,
+      0.03
+     ],
+     "paint": "black",
+     "edge_wear": false,
+     "mirror": true
+    },
+    {
+     "name": "jacket_slot",
+     "type": "obox",
+     "c": [
+      0,
+      2.59,
+      2.191
+     ],
+     "size": [
+      0.03,
+      0.08,
+      0.012
+     ],
+     "paint": "black",
+     "edge_wear": false
+    },
+    {
+     "name": "jacket_slot",
+     "type": "obox",
+     "c": [
+      0.071,
+      2.59,
+      2.12
+     ],
+     "size": [
+      0.012,
+      0.08,
+      0.03
+     ],
+     "paint": "black",
+     "edge_wear": false,
+     "mirror": true
+    },
+    {
+     "name": "jacket_slot",
+     "type": "obox",
+     "c": [
+      0,
+      2.73,
+      2.191
+     ],
+     "size": [
+      0.03,
+      0.08,
+      0.012
+     ],
+     "paint": "black",
+     "edge_wear": false
+    },
+    {
+     "name": "jacket_slot",
+     "type": "obox",
+     "c": [
+      0.071,
+      2.73,
+      2.12
+     ],
+     "size": [
+      0.012,
+      0.08,
+      0.03
+     ],
+     "paint": "black",
+     "edge_wear": false,
+     "mirror": true
+    },
+    {
+     "name": "jacket_slot",
+     "type": "obox",
+     "c": [
+      0,
+      2.87,
+      2.191
+     ],
+     "size": [
+      0.03,
+      0.08,
+      0.012
+     ],
+     "paint": "black",
+     "edge_wear": false
+    },
+    {
+     "name": "jacket_slot",
+     "type": "obox",
+     "c": [
+      0.071,
+      2.87,
+      2.12
+     ],
+     "size": [
+      0.012,
+      0.08,
+      0.03
+     ],
+     "paint": "black",
+     "edge_wear": false,
+     "mirror": true
+    },
+    {
+     "name": "barrel",
+     "type": "cyl",
+     "p0": [
+      0,
+      2.95,
+      2.12
+     ],
+     "p1": [
+      0,
+      3.28,
+      2.12
+     ],
+     "r": 0.052,
+     "segs": 10,
+     "paint": "steel_dark",
+     "edge_wear": false
+    },
+    {
+     "name": "muzzle_brake",
+     "type": "lathe",
+     "p0": [
+      0,
+      3.28,
+      2.12
+     ],
+     "dir": [
+      0,
+      1,
+      0
+     ],
+     "segs": 12,
+     "profile": [
+      [
+       0.1,
+       0.0
+      ],
+      [
+       0.1,
+       0.08
+      ],
+      [
+       0.072,
+       0.08
+      ],
+      [
+       0.072,
+       0.12
+      ],
+      [
+       0.1,
+       0.12
+      ],
+      [
+       0.1,
+       0.2
+      ],
+      [
+       0.072,
+       0.2
+      ],
+      [
+       0.072,
+       0.24
+      ],
+      [
+       0.1,
+       0.24
+      ],
+      [
+       0.1,
+       0.32
+      ]
+     ],
+     "paints": [
+      "track_steel",
+      "black",
+      "black",
+      "track_steel",
+      "black",
+      "black",
+      "track_steel",
+      "track_steel",
+      "track_steel"
+     ],
+     "cap0": "track_steel",
+     "cap1": "black",
+     "edge_wear": false,
+     "_doc": "multi-baffle muzzle brake one value step lighter than the jacket (the end blob at the game camera)"
+    }
+   ]
+  }
+ },
+ "data_proposal": {
+  "_doc": "garage only: no data file; ring -> muzzle of the designed autocannon (ring y 0.25) for its Muzzle node",
+  "guns": {
+   "gx_ac_al4": {
+    "barrel_length_m": 3.35
+   }
+  }
+ }
+}

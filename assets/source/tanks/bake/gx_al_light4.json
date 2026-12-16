@@ -1,0 +1,71 @@
+{
+	"_doc": "GARAGE ONLY gx_al_light4 (designed Allied light hull / turret / light gun T4, autocannon T4 in the variants glb): the m24 / gx_al_scout look (US olive drab baked directly, welded edge wear, US stars). Welded hull and turret (no cast grain); cast mantlet / rotor mount in the Gun nodes. Canvas tarp and bedroll in 'british_green' toned as a light faded canvas (as gx_al_scout). Deck 1.76 m: the default mud / dust heights (tuned on the 1.74 m Pz IV). Round 2: rubber_max 0.1 (dark pan magazine top, near-black tyres).",
+	"id": "gx_al_light4",
+	"builder": {
+		"script": "build_m24.py",
+		"spec": "specs/gx_al_light4.json",
+		"variants": "specs/gx_al_light4_variants.json"
+	},
+	"paint": {
+		"tones": {
+			"british_green": [
+				140,
+				132,
+				96
+			]
+		}
+	},
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [
+				16,
+				16,
+				15
+			]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [
+				0.49,
+				0.497
+			],
+			"warp": 0.35,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Gun",
+				"Gun_gx_lg_al4",
+				"Gun_gx_ac_al4"
+			]
+		}
+	],
+	"edge_wear": {
+		"_doc": "round 3: welded M10 / M4A2 edges: thin (<= 1.5 cm), broken, worn olive instead of cream",
+		"edge_width": [
+			0.004,
+			0.015
+		],
+		"worn_toward": [
+			125,
+			118,
+			90
+		],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	},
+	"weather": {
+		"_doc": "round 2 (critic r1): rubber cells (tyres, and the autocannon T4 pan magazine top) take at most 10 % dust / mud (default 30 %) so the magazine stays a dark disc from above and the tyres near-black",
+		"rubber_max": 0.1
+	}
+}
