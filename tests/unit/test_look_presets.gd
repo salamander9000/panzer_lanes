@@ -202,7 +202,7 @@ func _new_world() -> Dictionary:
 	# island-villages round 2 (road hierarchy, fence look, clutter off the roads): not part of the cliffs / ground looks either, put back to the old values
 	var old_map := _old_world()["map"] as Dictionary
 	var decals := m["terrain"]["splat"]["decals"] as Dictionary
-	for look in ["road_main", "street", "path", "yard", "garden", "square"]:   # `square` = round 3b: the market square paving
+	for look in ["road_main", "street", "path", "yard", "garden", "square", "verge"]:   # `square` = round 3b: the market square paving
 		decals.erase(look)
 		(m["ground_looks"] as Dictionary).erase(look)
 	decals["road"] = old_map["terrain"]["splat"]["decals"]["road"]

@@ -342,32 +342,69 @@ def _cobble_pts(roads, rid):
 	return pts, w
 
 
+ROAD_W = {"cross_map": 16.0, "crossing_c": 14.0, "crossing_w": 14.0, "crossing_e": 14.0}  # cobbled roadway width of each town street (round 3c: the rest of the corridor is verge + pavement, all of it stays drivable)
+VERGE_W = 2.5  # packed-earth / worn-grass verge between the roadway and the pavement
+SQUARE_ZONE = (-4.0, 36.0)  # Sc has no roadway / pavement inside the market square (z range)
+
+
+def _offset(smp, lat):
+	out = []
+	for i, q in enumerate(smp):
+		a_, c_ = smp[max(0, i - 1)], smp[min(len(smp) - 1, i + 1)]
+		dx, dz = c_[0] - a_[0], c_[1] - a_[1]
+		ln_ = math.hypot(dx, dz) or 1.0
+		out.append((q[0] - dz / ln_ * lat, q[1] + dx / ln_ * lat))
+	return out
+
+
 def emit_ground(b, roads):
-	"""The town's ground decals (call it after the roads are painted: later decals draw above): gardens, then the cobbled streets (`street`) along M, Sc and
-	the outer crossings through the town, then the market square."""
+	"""The town's ground decals (call it after the roads are painted: later decals draw above): gardens, then per town street a cobbled roadway (`street`, 14-16 m),
+	packed-earth verges (`verge`) and flagged pavements (`square`) out to the kerb line at the corridor edge (the whole corridor stays clear and drivable: splat only),
+	then the market square paving (`square`, strips 10 m deep: a road decal is baked as a band round its centre line)."""
 	for yid, (x0, z0, x1, z1) in sorted(YARDS.items()):
 		b.ground("town_garden_" + yid, "garden", (x0 + x1) / 2.0, (z0 + z1) / 2.0, x1 - x0, z1 - z0, 0.0, mirror=False)
+	lines = {rid: resample(roads[rid]["pts"], 1.0) for rid in COBBLE}
+
+	def other_zone(q, rid):  # inside the roadway + verge of another town street: no pavement / verge there
+		for oid, pts in lines.items():
+			if oid == rid:
+				continue
+			if min(math.hypot(q[0] - c[0], q[1] - c[1]) for c in pts[::3]) < ROAD_W[oid] / 2.0 + VERGE_W + 1.0:
+				return True
+		return False
+
 	k = 0
 	for rid in sorted(COBBLE):
 		pts, w = _cobble_pts(roads, rid)
 		smp = resample(pts, 6.0)
-		n_par = int(math.ceil(w / 10.5))  # a road decal is baked as a band round its centre line (+-10 m): wide streets are laid as parallel strips
-		sw = w / n_par
-		for j in range(n_par):
-			lat = (j - (n_par - 1) / 2.0) * sw
-			off = []
-			for i, q in enumerate(smp):
-				a_, c_ = smp[max(0, i - 1)], smp[min(len(smp) - 1, i + 1)]
-				dx, dz = c_[0] - a_[0], c_[1] - a_[1]
-				ln_ = math.hypot(dx, dz) or 1.0
-				off.append((q[0] - dz / ln_ * lat, q[1] + dx / ln_ * lat))
-			for i in range(len(off) - 1):
-				a, c = off[i], off[i + 1]
-				k += 1
-				dx, dz = c[0] - a[0], c[1] - a[1]
-				ln = math.hypot(dx, dz)
-				b.ground("town_st_%s%d_%03d" % (rid.replace("crossing_", "x"), j, k), "street", (a[0] + c[0]) / 2.0, (a[1] + c[1]) / 2.0, sw + 0.3, ln + 6.0, math.degrees(math.atan2(dx, -dz)), mirror=False)
-	n_strip = int(round(SQUARE[3] / 10.0))  # the paving as strips 10 m deep: a road decal is baked as a band round its centre line (track.max_lat_m 10 m)
+		rw = ROAD_W[rid]
+		half = roads[rid]["width_m"] / 2.0 + KERB
+		pw = half - rw / 2.0 - VERGE_W
+		keep = [not (rid == "crossing_c" and SQUARE_ZONE[0] - 1.0 <= q[1] <= SQUARE_ZONE[1] + 1.0) for q in smp]  # Sc: nothing inside the square
+		for part, lat, width, look, cross in (("rw", 0.0, rw, "street", False), ("vg-", -(rw / 2.0 + VERGE_W / 2.0), VERGE_W, "verge", True), ("vg+", rw / 2.0 + VERGE_W / 2.0, VERGE_W, "verge", True),
+				("pv-", -(rw / 2.0 + VERGE_W + pw / 2.0), pw, "square", True), ("pv+", rw / 2.0 + VERGE_W + pw / 2.0, pw, "square", True)):
+			off = _offset(smp, lat)
+			run, runs = [], []
+			for i, q in enumerate(off):
+				ok = keep[i] and not (cross and other_zone(smp[i], rid))
+				if ok:
+					run.append(q)
+				elif run:
+					runs.append(run)
+					run = []
+			if run:
+				runs.append(run)
+			for r_i, rn in enumerate(runs):
+				if len(rn) < 2:
+					continue
+				for i in range(len(rn) - 1):
+					a, c = rn[i], rn[i + 1]
+					k += 1
+					dx, dz = c[0] - a[0], c[1] - a[1]
+					ln = math.hypot(dx, dz)
+					b.ground("town_%s_%s_%d_%03d" % (part.replace("-", "m").replace("+", "p"), rid.replace("crossing_", "x"), r_i, k), look, (a[0] + c[0]) / 2.0, (a[1] + c[1]) / 2.0, width + 0.3, ln + 3.0,
+						math.degrees(math.atan2(dx, -dz)), mirror=False)
+	n_strip = int(round(SQUARE[3] / 10.0))
 	for k_ in range(n_strip):
 		zc = SQUARE[1] - SQUARE[3] / 2.0 + (k_ + 0.5) * SQUARE[3] / n_strip
 		b.ground("town_sq_%s" % "abcdefgh"[k_], SQUARE_LOOK, SQUARE[0], zc, SQUARE[2], SQUARE[3] / n_strip + 0.4, 0.0, mirror=False)
