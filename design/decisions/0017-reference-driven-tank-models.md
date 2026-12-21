@@ -65,6 +65,8 @@ The method gets its own agents ([WORKFLOW, Team](../process/WORKFLOW.md#team)):
 ## Amendment (2026-12-21, David): Opus 5.6, no critic-expert
 - `modeller` and `critic` run on Claude Opus 5.6; the coding agents (`coder`, `tester`, `reviewer`, and the built-in
   `general` and `explore`) on Claude Sonnet 5.6.
+- Same day: the rest follows. `orchestrator` and the project default model on Opus 5.6; `artist`, `balancer`,
+  `historian`, `playtester` and `small_model` on Sonnet 5.6.
 - `critic-expert` (Fable) is removed: no need for it any more. `critic` runs every round and its `ready for David` is
   the final gate. This replaces the `critic-expert` rules in the two amendments above.
 - Consequence: the Claude modeller and critic share one model, so the independent eye is the fresh session, the

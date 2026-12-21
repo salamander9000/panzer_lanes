@@ -1,7 +1,7 @@
 ---
 description: Plays panzer_lanes through the Godot MCP runtime on the hidden Xvfb display - runs the game, drives a tank and fights a bot, buys in the shop, captures a depot, takes screenshots and reports visual, UX and runtime bugs with screenshot paths. Never edits files. Use at the Feature check / Full verification levels (gpt-playtester for routine runs).
 mode: subagent
-model: anthropic/claude-sonnet-5-5
+model: anthropic/claude-sonnet-5-6
 color: "#e5c07b"
 permissions:
   - action: subagent

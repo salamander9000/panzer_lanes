@@ -1,7 +1,7 @@
 ---
 description: Balance analyst for panzer_lanes. Runs batches of headless AI-vs-AI duels (tank vs tank, head-on / flanked) and full bot matches with tools/batch.sh, analyses win rates, time to kill, hits by armour face, ricochets, gold curve, tier-up timings, match length and snowball, and proposes data changes with expected effects. Read-only; the primary agent decides what to apply.
 mode: subagent
-model: anthropic/claude-sonnet-5-5
+model: anthropic/claude-sonnet-5-6
 color: "#61afef"
 permissions:
   - action: subagent

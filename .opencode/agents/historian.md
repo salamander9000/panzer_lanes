@@ -1,7 +1,7 @@
 ---
 description: Tank-history researcher for panzer_lanes. Finds real figures for US/UK/USSR/German tanks 1943-45 (armour in mm and slope per face incl. roof, gun penetration tables, speeds, turret traverse, reload, crew, weight) with sources, and may update data/ JSON directly, then validates. Gameplay numbers may be tuned away from history. Brief it with which tanks, guns or topic to research.
 mode: subagent
-model: anthropic/claude-sonnet-5-5
+model: anthropic/claude-sonnet-5-6
 color: "#d19a66"
 permissions:
   - action: subagent
