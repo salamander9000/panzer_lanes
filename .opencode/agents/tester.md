@@ -1,7 +1,7 @@
 ---
 description: Independent verify-only subagent for panzer_lanes. Runs data validation, the GUT suite, determinism checks and edge cases (armour/penetration borders, ricochets, simultaneous kills) against a described change, and returns PASS/FAIL with evidence. Never edits files. Brief it with what changed and what correct looks like.
 mode: subagent
-model: anthropic/claude-sonnet-5-5
+model: anthropic/claude-sonnet-5-6
 color: "#98c379"
 permissions:
   - action: subagent

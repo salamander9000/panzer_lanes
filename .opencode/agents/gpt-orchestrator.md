@@ -93,7 +93,7 @@ ADRs and GDD sections your brief names.
 
 ## Delegation
 
-- You are the GPT twin: delegate to the `gpt-` twins (`gpt-coder`, `gpt-tester`, `gpt-reviewer`, `gpt-playtester`, `gpt-historian`, `gpt-balancer`, `gpt-modeller`, `gpt-critic`, `gpt-artist`) unless the brief says to use the Claude ones; `explore` stays as is and `critic-expert` has no GPT twin. The `gpt-` agents follow the same rules as their twins.
+- You are the GPT twin: delegate to the `gpt-` twins (`gpt-coder`, `gpt-tester`, `gpt-reviewer`, `gpt-playtester`, `gpt-historian`, `gpt-balancer`, `gpt-modeller`, `gpt-critic`, `gpt-artist`) unless the brief says to use the Claude ones; `explore` stays as is. The `gpt-` agents follow the same rules as their twins.
 
 - Keep your own context for coordination; delegate bulk work: `explore` to find code, `coder` to implement (it
   runs the Smoke checks itself), `historian` for researched tank data, `balancer` for AI-vs-AI statistics,
@@ -105,9 +105,7 @@ ADRs and GDD sections your brief names.
      `design/process/CRITIC_GUIDE.md`); tell it which parts are real (from drawings) and which the game designs (a fit or
      conversion that never existed), and how many fix rounds it has (one unless your brief says more);
   2. give its critic pack (render paths, reference paths, round number, earlier findings) to a **new** `critic`
-     session every round; `critic-expert` is expensive: at most **one** run per model (a batch of variants counts as
-     one), only as the final gate for a tank or tank variant David will approve, after `critic` says ready; its
-     fix-now findings are checked by `critic`, not by another `critic-expert` run;
+     session every round, including the last one before David;
   3. send the critic's fix-now findings back to the same `modeller` session; findings it marks as taste, and any
      that reverse an earlier critic, go to David with the renders, not into another round;
   4. stop at `ready for David` or when the rounds are used up; the backlog becomes `design/BUGS.md` rows.

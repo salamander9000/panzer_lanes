@@ -32,7 +32,7 @@ some CC0 / CC BY assets, not its code.
 | `tools/` | Scripts: validate data, run tests, batches, screenshots, Godot launcher, worktrees, doc link check, agent twin sync. |
 | `assets/` | Art and sound (binaries in Git LFS, `.gitattributes`); every build script in `assets/source/<category>/` (the tank builder lives there). |
 | `addons/gut/` | GUT test framework (vendored, don't edit). |
-| `.opencode/agents/` | Subagent prompts. Edit the Claude original, then `tools/sync_agent_twins.sh` regenerates the `gpt-*` twins and `critic-expert`. |
+| `.opencode/agents/` | Subagent prompts. Edit the Claude original, then `tools/sync_agent_twins.sh` regenerates the `gpt-*` twins. |
 | `design/GDD.md` | The game as currently decided (decision table linking the ADRs). |
 | `design/STATUS.md`, `ROADMAP.md` | Where things stand; phases and backlog. |
 | `design/APPROVALS.md`, `QUESTIONS.md`, `IDEAS.md`, `BUGS.md` | David's sign-offs; open questions; idea inbox; known bugs. |
@@ -74,7 +74,7 @@ some CC0 / CC BY assets, not its code.
 
 The main session (Opus) is the **architect**: owns GDD / ROADMAP / ADRs / specs, talks to David, briefs
 `orchestrator` subagents ([BRIEF_TEMPLATE](design/process/BRIEF_TEMPLATE.md)). Orchestrators delegate to `coder`,
-`tester`, `reviewer`, `playtester`, `historian`, `balancer`, `modeller` (every 3D model), `critic` / `critic-expert`
+`tester`, `reviewer`, `playtester`, `historian`, `balancer`, `modeller` (every 3D model), `critic`
 (fresh look review of a model) and `artist` (other art), and commit their own work; no other subagent commits. `gpt-*` twins only when explicitly asked. The architect never calls the godot / blender / imagegen /
 playwright MCPs itself (their images belong in subagents). Details: [WORKFLOW](design/process/WORKFLOW.md#team).
 

@@ -1,6 +1,6 @@
 # Critic guide
 
-How the look critics (`critic`, `critic-expert`) judge a model, and how the orchestrator briefs a critic round, so every
+How the look critic (`critic`) judges a model, and how the orchestrator briefs a critic round, so every
 fresh session gives the same kind of answer. Method and why: [ADR 0017](../decisions/0017-reference-driven-tank-models.md)
 (reference-driven models, amendments: critic agents, designed parts), [ADR 0010](../decisions/0010-stylised-low-poly-own-builder.md)
 (style and its 2026-12-01 amendment), [art_style](../specs/art_style.md). Building models: [MODEL_GUIDE](MODEL_GUIDE.md);
@@ -141,16 +141,11 @@ Examples:
 - **David moved the bar**: M4 and wave units approved with S4 left open (A6, A13). Lesson: S4 polish does not block `ready for David`; and "style" means the current David-approved target.
 - Stay inside the style and the budget; do not ask for a different art direction.
 
-## 4. `critic` or `critic-expert`
+## 4. Which critic
 
-Both use the same rubric and the same report ([agents](../../.opencode/agents/)); `critic-expert` is the generated twin
-of `critic` on another, much more expensive Claude model, which does not share blind spots with the Opus modeller and
-critic (David, 2026-12-06). Always a **new session every round**.
-
-| Use | When |
-|---|---|
-| `critic` | every round: tanks and variants, wave vehicles, structures, props, first-of-a-kind assets, in-game look evidence, checking that fix-now items landed |
-| `critic-expert` | **once per model** (a batch of variants counts as one): the final gate for a tank or tank variant David will approve, after `critic` says `ready for David`. Its fix-now findings go to the modeller and a `critic` round checks them; no second `critic-expert` run unless the fix reshapes the model |
+`critic` judges every round: tanks and variants, wave vehicles, structures, props, first-of-a-kind assets, in-game look
+evidence, and whether fix-now items landed. Always a **new session every round**; its `ready for David` is the final
+gate. There is no separate expert critic any more (`critic-expert` in older reports; David, 2026-12-21).
 
 A model built by a GPT twin is better judged by a Claude critic ([ADR 0017](../decisions/0017-reference-driven-tank-models.md) amendment).
 Do not use the modeller session as critic, and do not give a critic another critic's verdict as "the answer".
@@ -160,7 +155,7 @@ Do not use the modeller session as critic, and do not give a critic another crit
 Write to `/data/art/work/panzer_lanes/<topic>/critic_round<N>.md` and return the same text. Keep it short.
 
 ```
-# Critic round <N>: <topic>   (critic | critic-expert)
+# Critic round <N>: <topic>
 ## <asset id>: ready for David | fix round | not ready
 Identity: yes|mostly|partly|no (why). Style: yes|mostly|partly|no (why).
 Proportions / designed parts / game camera / variants / build faults / rules: one line each, with the file seen.
@@ -179,8 +174,6 @@ cannot fix (B138): state it under Limits or as a question to David; it doesn't b
 single modeller round can fix; `not ready` = identity or style fails, or the game read fails for the base model. Taste and reversals never decide it.
 
 ## 6. Brief for a critic round (paste and fill)
-
-The orchestrator picks `critic` or `critic-expert` by section 4 and names it when spawning, not in the paste block.
 
 ```
 You are the critic for panzer_lanes. Fresh session, read-only. Follow design/process/CRITIC_GUIDE.md (rubric, fault vs taste, report format).

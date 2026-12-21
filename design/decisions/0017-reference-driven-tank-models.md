@@ -59,5 +59,13 @@ The method gets its own agents ([WORKFLOW, Team](../process/WORKFLOW.md#team)):
   expert kept reversing round 1 (Jagdpanzer IV brake and Saukopf, Matilda flanks). It runs every round.
 - `critic-expert` (Fable) is expensive: **once per tank model**, as the final gate after `critic` says ready; its
   fixes are checked by `critic`. It stays on a different model than the Opus modeller and critic, so the final gate
-  keeps an independent eye ([CRITIC_GUIDE](../process/CRITIC_GUIDE.md#4-critic-or-critic-expert)).
+  keeps an independent eye ([CRITIC_GUIDE](../process/CRITIC_GUIDE.md#4-which-critic)).
 - `artist` moves from Opus to Sonnet (mostly tool work: imagegen, Poly Haven, renders, sheets); `modeller` stays Opus.
+
+## Amendment (2026-12-21, David): Opus 5.6, no critic-expert
+- `modeller` and `critic` run on Claude Opus 5.6; the coding agents (`coder`, `tester`, `reviewer`, and the built-in
+  `general` and `explore`) on Claude Sonnet 5.6.
+- `critic-expert` (Fable) is removed: no need for it any more. `critic` runs every round and its `ready for David` is
+  the final gate. This replaces the `critic-expert` rules in the two amendments above.
+- Consequence: the Claude modeller and critic share one model, so the independent eye is the fresh session, the
+  references and David, not a different model.

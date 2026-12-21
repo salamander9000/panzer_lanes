@@ -14,7 +14,7 @@
   },
   "agents": {
     "explore": {
-      "model": "anthropic/claude-sonnet-5-5",
+      "model": "anthropic/claude-sonnet-5-6",
       "permissions": [
         {
           "action": "godot_*",
@@ -39,7 +39,7 @@
       ]
     },
     "general": {
-      "model": "anthropic/claude-sonnet-5-5",
+      "model": "anthropic/claude-sonnet-5-6",
       "permissions": [
         {
           "action": "godot_*",

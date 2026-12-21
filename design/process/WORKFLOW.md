@@ -40,16 +40,14 @@ commits small doc changes itself in `/data/panzer_lanes`. Subagents (`.opencode/
 | `historian` | `data/` | Real tank figures with sources (armour, slopes, guns, penetration, speeds) |
 | `balancer` | nothing | AI-vs-AI batches (`tools/batch.sh`), stats, proposed data changes |
 | `modeller` | `assets/`, `design/models|reviews|concepts/`, `CREDITS.md` | Every 3D model (tanks and variants, wave vehicles, structures): references, blueprint planes, builder specs, overlay checks, renders, glb export ([ADR 0017](../decisions/0017-reference-driven-tank-models.md)) |
-| `critic` | scratch only | Fresh-session look review of a model or a look with a fixed rubric; verdict and ranked findings. Every critic round |
-| `critic-expert` | scratch only | The same critic on an expensive model: once per tank model, as the final gate before David ([CRITIC_GUIDE](CRITIC_GUIDE.md#4-critic-or-critic-expert)) |
+| `critic` | scratch only | Fresh-session look review of a model or a look with a fixed rubric; verdict and ranked findings. Every critic round, including the last one before David ([CRITIC_GUIDE](CRITIC_GUIDE.md#4-which-critic)) |
 | `artist` | `assets/`, `design/models|reviews|concepts/`, `CREDITS.md` | Concepts, textures, palette, Poly Haven assets, in-game shots; not models |
 
 - **Models**: `modeller` builds, a critic judges, never the same session. The orchestrator runs the rounds: modeller
   round -> fresh critic on the modeller's critic pack -> the fix-now findings back to the modeller; findings marked
   as taste go to David.
-- `gpt-*` twins (same prompts on a GPT model) only when David or the brief asks; `critic-expert` is the same kind of
-  generated twin of `critic` on another Claude model. Regenerate them all with `tools/sync_agent_twins.sh` after
-  editing an original. Which model each agent runs on is the `model:` line of its file in `.opencode/agents/`.
+- `gpt-*` twins (same prompts on a GPT model) only when David or the brief asks. Regenerate them all with
+  `tools/sync_agent_twins.sh` after editing an original. Which model each agent runs on is the `model:` line of its file in `.opencode/agents/`.
 - MCP servers are visible only to the agents that need them (godot: playtester, artist, modeller; blender /
   playwright: artist, modeller; imagegen: artist). The architect, orchestrators and critics never call them: images
   belong in workers. Briefs ask for few, small screenshots and a written report; the modeller and the critics look

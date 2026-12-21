@@ -1,7 +1,7 @@
 ---
 description: Read-only code reviewer for panzer_lanes. Reviews the uncommitted diff (or a given commit range) for determinism in sim/, rules leaking into game/, hardcoded numbers, typing and style, missing tests and drift from the GDD. Use for non-trivial sim/ changes, at the Full verification level, or when the brief asks.
 mode: subagent
-model: anthropic/claude-sonnet-5-5
+model: anthropic/claude-sonnet-5-6
 color: "#c678dd"
 permissions:
   - action: subagent

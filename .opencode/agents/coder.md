@@ -1,7 +1,7 @@
 ---
 description: Implements one well-defined piece of panzer_lanes (a sim module, a bot behaviour, a scene/UI piece, a tool, a Blender builder script) plus its tests, runs the checks and reports. Never commits. Give it a complete brief - goal, files, rules from the spec/ADRs/GDD, expected behaviour, how to test.
 mode: subagent
-model: anthropic/claude-sonnet-5-5
+model: anthropic/claude-sonnet-5-6
 color: "#56b6c2"
 permissions:
   - action: subagent
