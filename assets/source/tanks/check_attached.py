@@ -17,22 +17,23 @@ What it does, per id (specs/<id>.json, assets/models/tanks/<id>.glb and <id>_var
     ~1.5 mm, bevel allowed) must cover >= LOCATE_MIN of the copy's surface area. Spec coordinates are either hull-frame or
     turret-local (kits): the per-node offset that locates most parts is used. A part that cannot be located is
     reported NOT FOUND (dropped in a conversion, moved by a builder), never guessed.
- 3. Armour for a part = the node's whole mesh (plus for a kit the base node it attaches to) minus the part itself: EVERY other
-    located part counts as armour, whatever its own verdict, so a fault is reported once, on the part that hovers (a lid on
-    a box whose box fails is judged on the box, not as free-floating). A triangle on the surface of several parts belongs to
-    the one with the smallest surface. The CONTACT FACE is chosen against the node without any located part (a door must not
-    "sit" on the hatch it hides behind): of the faces with >= 25 % of the biggest face's area, the one with the smallest
-    median gap on a coarse grid (when none finds armour: against the full mesh).
+ 3. Armour for a part = the node's whole mesh (plus for a kit the base node it attaches to) minus the part itself and the smaller
+    parts resting on it: EVERY other located part counts as armour, whatever its own verdict, so a fault is reported once,
+    on the part that hovers. A triangle on the surface of several parts belongs to the one with the smallest surface. Each part
+    is judged against a LOCAL BVH (triangles within 30 cm, own triangles absent), so a face exactly on a plate is an ordinary
+    front-face hit. The CONTACT FACE is the best-supported of all six (share of samples within SUPPORT_MM of armour, weighted
+    by area against half the biggest face; with nothing seated: smallest median gap among faces >= 25 % of the biggest).
  4. The contact face is sampled on a grid <= 1 cm (inset by max(2 mm, bevel)); each sample casts along the face's outward
-    normal (into the armour), starting 0.1 mm behind the face. Every sample is CONTACT (gap <= 1 mm; embedded counts: the first
-    hit is a back face, or the start point is inside armour by a 3-ray vote), RECEDE (armour behind it, gap > 1 mm: air between
-    the part and the armour, the hatch case) or OVERHANG (no armour within MAX_RAY: the part sticks out past the end of the
-    plate). Reported: max_recede_mm, recede_area_cm2 (area with a recede > FAIL_MM), overhang_pct / overhang_area_cm2 and the
-    outline gap (largest recede on the face's perimeter samples, and the longest perimeter run above FAIL_MM).
-    Verdict: FAIL = recede > FAIL_MM (6 mm) over >= 2 cm2 or along an outline run >= 2 cm, or an overhang >= 25 % of the
-    contact face; WARN = anything smaller that is visible (recede > WARN_MM (3 mm), any recede > FAIL_MM, any overhang);
-    FREE = fewer than 25 % of the samples within 10 cm of armour; OK; STANDOFF (declared); NOT FOUND.
-    Part class from the name: opening / stowage / standoff-like / other (--focus lists opening + stowage + markings).
+    normal (into the armour), starting 0.1 mm behind the face. Every sample is CONTACT (gap <= 1 mm; embedded counts), RECEDE
+    (armour behind it, gap > 1 mm: the hatch case) or OVERHANG (no armour within MAX_RAY, or a step down behind the plate's
+    edge: the part sticks out past its support; <= LIP_MM past supported samples is a lip). Reported: max_recede_mm,
+    recede_area_cm2, overhang_pct / overhang_area_cm2, the outline gap (largest recede on the perimeter, longest run above
+    FAIL_MM) and the clearance (nearest distance from any face to any armour) with touch.
+    Verdict: FREE = touches nothing and clearance > FAIL_MM (6 mm) all round; FAIL = recede > FAIL_MM over >= 2 cm2 or along an
+    outline run >= 2 cm, or an overhang >= 25 % of the contact face that is more than a lip; WARN = anything smaller that
+    shows (recede > WARN_MM (3 mm), any recede > FAIL_MM, any overhang, a lip); OK; STANDOFF (spec key `standoff`, or
+    `held_by` when the part touches armour within 6 mm); NOT FOUND.
+    Part class from the name: opening / stowage / fitting / standoff-like / other (--focus lists all but standoff-like + markings).
  5. Markings (spec paint.markings and the variants hulls / turrets / kits `.markings`): the footprint is sampled as the
     texture bake paints it (texture_bake.marking_sdf), rays from 5 cm outside along -normal into the node mesh. FAIL when
     samples miss, the hit normals differ > MARK_NORMAL_DEG, the depth spread > MARK_DEPTH_MM, or the bake would cut it
@@ -71,11 +72,14 @@ FREE_SHARE = 0.25
 CONTACT_MM = 1.0    # gap <= this is contact (faceting / bevel noise); above it with an armour hit = RECEDE
 FAIL_AREA_CM2 = 2.0  # FAIL: recede > FAIL_MM over at least this area ...
 FAIL_RUN_CM = 2.0    # ... or along the outline for at least this run (cm) ...
+MAX_RAY = 0.25      # longest ray; a miss = no support (gap reads MAX_RAY)
+LOCAL_REACH = MAX_RAY + 0.05  # triangles within this of the part's box form the part's local BVH (no own triangles: no start-on-surface ties)
+SUPPORT_SCORE_MIN = 0.15  # below this no face is "seated": the contact face is then the one with the smallest median gap
+LIP_MM = 15.0       # an overhang that reaches at most this far past supported samples is a lip (WARN, not FAIL)
 CLIFF_SLOPE = 1.5   # neighbouring samples whose gaps differ by more than this x their spacing (and CLIFF_MIN_MM) are separated by a step (not a ramp)
 CLIFF_MIN_MM = 20.0
 SUPPORT_MM = 10.0   # a region of the contact face with a gap this small somewhere counts as supported (the plate it hovers over the edge of)
 FAIL_OVERHANG_PCT = 25.0  # ... or an overhang (miss within MAX_RAY) of at least this share of the contact face
-MAX_RAY = 0.25      # longest ray; a miss = no support (gap reads MAX_RAY)
 SPACING = 0.01      # fine grid spacing on the contact face (m)
 MAX_FACE_SAMPLES = 6000  # a big plate is sampled coarser than SPACING so that the total stays bounded
 CONTACT_MIN_AREA = 0.5   # contact face candidates: faces with at least this share of the biggest face's area
@@ -190,9 +194,11 @@ def expand_part(p, idx, occ_name):
 	if occ_name:
 		base += "~%d" % occ_name
 	so = p.get("standoff")
+	hb = p.get("held_by")
 	return [{"name": base + tag, "type": t, "c": cc, "R": rr, "h": size / 2, "bevel": float(p.get("bevel", 0.0) or 0.0),
 			 "bevel_segs": int(p.get("bevel_segs", 1) or 1), "paint": p.get("paint", "base"),
-			 "standoff": so.strip() if isinstance(so, str) and so.strip() else None} for cc, rr, tag in copies]
+			 "standoff": so.strip() if isinstance(so, str) and so.strip() else None,
+			 "held_by": hb.strip() if isinstance(hb, str) and hb.strip() else None} for cc, rr, tag in copies]
 
 
 def expand_list(plist):
@@ -314,6 +320,27 @@ class Armour:
 			keep[removed_first] = False
 		self.gidx = np.nonzero(keep)[0]
 		self.bvh = BVHTree.FromPolygons([tuple(v) for v in self.V], [tuple(t) for t in self.T[self.gidx]], all_triangles=True)
+		TV = self.V[self.T] if len(self.T) else np.zeros((0, 3, 3))
+		self.tmin, self.tmax = TV.min(axis=1), TV.max(axis=1)  # per-triangle bounds (local BVHs)
+
+
+class LocalArmour:
+	"""BVH of the triangles near one part, WITHOUT the part's own triangles (and without the parts that rest on it), so a face lying
+	exactly on a plate is an ordinary front-face hit; `gidx` maps its triangle indices to the armour's."""
+
+	def __init__(self, arm, part, skip, reach=LOCAL_REACH):
+		M, _ = part_frame(part)
+		h = part["h"]
+		corners = np.array([list(M @ Vector((sx * h[0], sy * h[1], sz * h[2]))) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)])
+		lo, hi = corners.min(axis=0) - reach, corners.max(axis=0) + reach
+		mask = np.all(arm.tmax >= lo, axis=1) & np.all(arm.tmin <= hi, axis=1)
+		if skip:
+			mask[np.fromiter(skip, dtype=np.int64)] = False
+		self.gidx = np.nonzero(mask)[0]
+		self.bvh = None
+		if len(self.gidx):
+			uniq, inv = np.unique(arm.T[self.gidx], return_inverse=True)
+			self.bvh = BVHTree.FromPolygons([tuple(v) for v in arm.V[uniq]], [tuple(t) for t in inv.reshape(-1, 3)], all_triangles=True)
 
 
 def part_frame(part):
@@ -476,33 +503,80 @@ def drop_samples(g, near, loc, shape):
 	return (flag | hang).ravel()
 
 
-def judge(part, arm_base, arm_full, own, spacing):
+def cast_gap2(lc, arm, origin, d, skip):
+	"""cast_gap through the part's local BVH (own triangles absent) -> (gap, triangle index in `arm` or -1). Falls back to the
+	long own-skipping ray of cast_gap when nothing is near (a part sunk in a solid thicker than the local reach)."""
+	if lc.bvh is not None:
+		loc, nrm, idx, dist = lc.bvh.ray_cast(origin - d * BACKOFF, d, MAX_RAY + BACKOFF)
+		if loc is not None:
+			dist -= BACKOFF
+			tri = int(lc.gidx[idx])
+			if nrm.dot(d) > 0:
+				return 0.0, tri
+			if dist <= 0.001:
+				return max(dist, 0.0), tri
+			if inside_armour(arm, origin + d * 1e-4, skip):
+				return 0.0, tri
+			return dist, tri
+	return cast_gap(arm, origin, d, skip), -1
+
+
+def dilate8(m, k):
+	for _ in range(k):
+		n = m.copy()
+		n[1:] |= m[:-1]
+		n[:-1] |= m[1:]
+		n[:, 1:] |= m[:, :-1]
+		n[:, :-1] |= m[:, 1:]
+		n[1:, 1:] |= m[:-1, :-1]
+		n[:-1, :-1] |= m[1:, 1:]
+		n[1:, :-1] |= m[:-1, 1:]
+		n[:-1, 1:] |= m[1:, :-1]
+		m = n
+	return m
+
+
+def judge(part, arm, own, spacing, excl=frozenset(), owner_of=None):
 	"""-> result dict for one located copy.
-	The CONTACT FACE (the one that sits on the armour) is chosen against the base armour (the mesh without the located
-	checked parts): the face of area >= CONTACT_MIN_AREA of the biggest with the smallest median gap, so a part
-	hidden under a door does not pass for supported through its outer face. When no face finds base armour within
-	MAX_RAY (a lid on a box that stands on the deck far below) the choice is repeated against the full armour.
-	The gaps are then MEASURED against the full armour: every other located part of the node counts, whatever its own
-	verdict, so a fault is reported once, on the part that hovers.
-	Every contact face sample is one of: CONTACT (gap <= CONTACT_MM), RECEDE (armour hit, gap > CONTACT_MM: air between the
-	part and the armour behind it) or OVERHANG (no hit within MAX_RAY: the part sticks out past the end of the plate)."""
+	Armour = everything of the node (and of a kit's target) except the part itself and the parts resting on it (`excl`): every
+	other located part counts, whatever its own verdict. The CONTACT FACE is the best-supported of all six: score = share of its
+	coarse samples within SUPPORT_MM of armour x min(1, area / half the biggest face) (an edge face buried in a plate must not
+	beat the face that lies on it); with no seated face (score < SUPPORT_SCORE_MIN) the face with the smallest median gap among
+	those >= 25 % of the biggest. Its samples are CONTACT (gap <= CONTACT_MM), RECEDE (armour behind it, gap > CONTACT_MM) or
+	OVERHANG (no armour within MAX_RAY, or a step down behind the plate's edge); an overhang that reaches at most LIP_MM past
+	supported samples is a lip. CLEARANCE = the nearest distance from the part's surface (all six faces) to any armour; a part
+	that touches nothing (no sample within CONTACT_MM, clearance > FAIL_MM) is FREE."""
+	skip = set(own) | set(excl)
+	lc = LocalArmour(arm, part, skip)
+	M, _ = part_frame(part)
 	h = part["h"]
 	area = {a: 4 * h[(a + 1) % 3] * h[(a + 2) % 3] for a in range(3)}
 	amax = max(area.values())
-	cands = [(a, s) for a, s in FACES if area[a] >= CONTACT_MIN_AREA * amax]  # a thin end face buried in the plate must not win
-
-	def pick(arm):
-		med = []
-		for a, s in cands:
-			g, _, _ = sample_face(arm, part, a, s, own, True)
-			med.append((float(np.median(g)), float(g.mean()), a, s))
-		med.sort()
-		return med[0]
-	best = pick(arm_base)
-	if best[0] >= MAX_RAY - 1e-9:
-		best = pick(arm_full)
-	_, _, a, s = best
-	g, loc, shape = sample_face(arm_full, part, a, s, own, False, spacing)
+	faces, pts = {}, []
+	for a, s in FACES:
+		locs, _ = face_grid(part, a, s, spacing, True)
+		d = face_dir(part, a, s)
+		ps = [M @ Vector(p) for p in locs]
+		pts.extend(ps)
+		faces[(a, s)] = np.array([cast_gap2(lc, arm, p, d, skip)[0] for p in ps])
+	score = lambda f: float((faces[f] <= SUPPORT_MM / 1000.0).mean()) * min(1.0, area[f[0]] / (0.5 * amax))
+	best = sorted(FACES, key=lambda f: (-score(f), -area[f[0]], float(np.median(faces[f]))))[0]
+	if score(best) < SUPPORT_SCORE_MIN:
+		cands = [f for f in FACES if area[f[0]] >= 0.25 * amax]
+		best = min(cands, key=lambda f: (float(np.median(faces[f])), float(faces[f].mean())))
+	a, s = best
+	touch = any(float(g.min()) <= CONTACT_MM / 1000.0 for g in faces.values())
+	clear = 0.3
+	if lc.bvh is not None:
+		for p in pts:
+			r = lc.bvh.find_nearest(p, clear)
+			if r[0] is not None:
+				clear = min(clear, r[3])
+	touch = touch or clear <= CONTACT_MM / 1000.0
+	loc, shape = face_grid(part, a, s, spacing, False)
+	d = face_dir(part, a, s)
+	cast = [cast_gap2(lc, arm, M @ Vector(p), d, skip) for p in loc]
+	g = np.array([c[0] for c in cast])
 	n = len(g)
 	hit = g < MAX_RAY - 1e-9
 	over = ~hit  # OVERHANG: no armour within MAX_RAY, or (below) a drop behind the plate's edge
@@ -518,27 +592,35 @@ def judge(part, arm_base, arm_full, own, spacing):
 		run = run + 1 if v > FAIL_MM else 0
 		best_run = max(best_run, min(run, len(rr)))
 	step = float(np.linalg.norm(np.diff(loc[ring], axis=0), axis=1).mean()) if len(ring) > 1 else 0.0
+	lip_only = False
+	if over.any():
+		sup = (g <= SUPPORT_MM / 1000.0) & ~over
+		if sup.any():
+			k = max(1, int(LIP_MM / 1000.0 / max(step, 1e-3) + 1e-9))
+			lip_only = bool((~dilate8(sup.reshape(shape), k).ravel() & over).sum() == 0)
+	rests = Counter()
+	if owner_of is not None:
+		for (gap, tri), gg in zip(cast, g):
+			if tri >= 0 and gg <= SUPPORT_MM / 1000.0 and tri in owner_of:
+				rests[owner_of[tri]] += 1.0 / n
 	k = int(np.argmax(g))
-	M, _ = part_frame(part)
-	d = face_dir(part, a, s)
 	return {"face": "%s%s" % ("+" if s > 0 else "-", "xyz"[a]), "min_mm": float(g.min()) * 1000, "median_mm": float(np.median(g)) * 1000,
 			"max_mm": float(g.max()) * 1000, "n": int(n),
 			"max_recede_mm": float(rec.max()), "recede_area_cm2": float((rec > FAIL_MM).sum() * cell),
-			"overhang_pct": float(over.mean() * 100), "overhang_area_cm2": float(over.sum() * cell),
+			"overhang_pct": float(over.mean() * 100), "overhang_area_cm2": float(over.sum() * cell), "lip_only": lip_only,
 			"perim_recede_mm": float(rr.max()), "perim_run_cm": float(best_run * step * 100),
 			"unsupported_pct": float((~hit).mean() * 100),
-			"free": bool((g <= FREE_M).mean() < FREE_SHARE), "via": "",
+			"clearance_mm": float(clear * 1000), "touch": bool(touch), "free": bool((not touch) and clear > FAIL_MM / 1000.0), "via": "",
 			"worst_local_mm": [round(float(x) * 1000, 1) for x in loc[k]], "worst_pos": [round(float(x), 3) for x in (M @ Vector(loc[k]))],
-			"normal": [round(float(x), 4) for x in d]}
+			"normal": [round(float(x), 4) for x in d], "rests_on": dict(rests)}
 
 
 def judge_node(nodes, located, spacing=SPACING):
 	"""Judge every located copy of one node. -> list of result dicts (None where not located), same order as `located`
-	([(part, tri indices, ratio)]). Base armour = the node's mesh without the located checked parts (+ the attach target's
-	mesh); full armour = everything but the part itself."""
+	([(part, tri indices, ratio)]). Armour = the whole node (+ the attach target) minus the part and the parts that rest on it
+	(a lid is no support for its box: pass 1 finds what rests on what, pass 2 judges again the parts that carry something)."""
 	valid = [k for k in range(len(located)) if located[k][2] >= LOCATE_MIN]
-	removed = np.unique(np.concatenate([located[k][1] for k in valid] + [np.zeros(0, dtype=np.int64)]))
-	arm_base, arm_full = Armour(nodes, removed), Armour(nodes, None)
+	arm = Armour(nodes, None)
 	results = [None] * len(located)
 	# a triangle lying on the surface of several parts (a lid's underside is also on the box's top face) belongs to the part with
 	# the smallest surface: it is that part's own face and must not be skipped as "own" when judging the bigger one
@@ -549,22 +631,35 @@ def judge_node(nodes, located, spacing=SPACING):
 			i = int(i)
 			if i not in claim or surf(located[k][0]) < surf(located[claim[i]][0]):
 				claim[i] = k
+	own = {k: set(int(i) for i in located[k][1] if claim[int(i)] == k) for k in valid}
 	for k in valid:
-		part, idx, ratio = located[k]
-		results[k] = judge(part, arm_base, arm_full, set(int(i) for i in idx if claim[int(i)] == k), spacing)
+		results[k] = judge(located[k][0], arm, own[k], spacing, owner_of=claim)
+	# Q rests on P when P carries a tenth of Q's supported samples and Q is the smaller part; P is then judged without Q (and what rests on Q)
+	below = {k: [j for j, sh in results[k]["rests_on"].items() if j != k and sh >= 0.1 and surf(located[k][0]) < surf(located[j][0])] for k in valid}
+	for k in valid:
+		carried, todo = set(), [k]
+		while todo:
+			p_ = todo.pop()
+			for q_ in valid:
+				if p_ in below[q_] and q_ not in carried:
+					carried.add(q_)
+					todo.append(q_)
+		if carried:
+			excl = set().union(*[own[q_] for q_ in carried])
+			results[k] = judge(located[k][0], arm, own[k], spacing, excl=excl, owner_of=claim)
 	return results
 
 
 def verdict_of(res, standoff):
-	"""See the module docstring. FAIL: a recede > FAIL_MM over >= FAIL_AREA_CM2 or along a perimeter run >= FAIL_RUN_CM, or an
-	overhang of >= FAIL_OVERHANG_PCT of the contact face. WARN: anything smaller that is visible (recede > WARN_MM, any
-	recede > FAIL_MM, any overhang). FREE: fewer than FREE_SHARE of the samples within FREE_M of armour."""
+	"""See the module docstring. FREE: touches nothing and the clearance is > FAIL_MM all round. FAIL: a recede > FAIL_MM over
+	>= FAIL_AREA_CM2 or along a perimeter run >= FAIL_RUN_CM, or an overhang of >= FAIL_OVERHANG_PCT of the contact face that
+	is more than a lip. WARN: anything smaller that is visible (recede > WARN_MM, any recede > FAIL_MM, any overhang, a lip)."""
 	if standoff:
 		return "STANDOFF"
 	if res["free"]:
 		return "FREE"
 	if (res["max_recede_mm"] > FAIL_MM and (res["recede_area_cm2"] >= FAIL_AREA_CM2 or res["perim_run_cm"] >= FAIL_RUN_CM)) \
-			or res["overhang_pct"] >= FAIL_OVERHANG_PCT:
+			or (res["overhang_pct"] >= FAIL_OVERHANG_PCT and not res.get("lip_only")):
 		return "FAIL"
 	if res["max_recede_mm"] > WARN_MM or res["overhang_pct"] > 0:
 		return "WARN"
@@ -718,7 +813,9 @@ def best_offset(nm, copies, cands):
 CTX = {}  # asset id -> imported meshes and located triangles of the last check (for --render)
 
 _CLASS_TOKENS = [("standoff-like", {"skirt", "skirts", "schuerzen", "guard", "guards", "rail", "rails", "bracket", "brackets", "mudguard",
-										"cable", "cables"}),
+									"cable", "cables"}),
+				 ("fitting", {"hook", "hooks", "eye", "eyes", "lifting", "light", "lights", "lamp", "lamps", "hitch", "tow", "axe", "shovel",
+							  "pick", "crowbar", "jack", "head", "horn"}),
 				 ("opening", {"door", "doors", "hatch", "hatches", "visor", "visors", "port", "ports", "periscope", "periscopes",
 							  "hinge", "hinges", "handle", "handles", "slit", "slits", "glass"}),
 				 ("stowage", {"box", "boxes", "bin", "bins", "lid", "lids", "crate", "crates", "locker", "lockers"})]
@@ -726,8 +823,9 @@ _CLASS_TOKENS = [("standoff-like", {"skirt", "skirts", "schuerzen", "guard", "gu
 
 def part_class(name):
 	"""Class of a part from the words of its name: standoff-like (skirt, schuerzen, guard, rail, bracket, mudguard, cable),
-	opening (door, hatch, visor, port, periscope, hinge, handle, slit, glass), stowage (box, bin, lid, crate, locker), else
-	other. Tested in this order, so skirt_bracket and periscope_guard are standoff-like, jerrycan_handle an opening."""
+	fitting (hook, eye, lifting, light, lamp, hitch, tow, axe, shovel, pick, crowbar, jack, head, horn), opening (door, hatch,
+	visor, port, periscope, hinge, handle, slit, glass), stowage (box, bin, lid, crate, locker), else other. Tested in this
+	order, so skirt_bracket and periscope_guard are standoff-like, shovel_handle a fitting, jerrycan_handle an opening."""
 	toks = set(name.split("#")[0].split("~")[0].lower().split("_"))
 	for cls, words in _CLASS_TOKENS:
 		if toks & words:
@@ -821,8 +919,14 @@ def check_asset(aid, spec_path=None, glb_path=None, verbose=False):
 								"max_recede_mm": 0.0, "recede_area_cm2": 0.0, "overhang_pct": 0.0, "overhang_area_cm2": 0.0,
 								"perim_recede_mm": 0.0, "perim_run_cm": 0.0, "via": "", "worst_local_mm": [], "worst_pos": [], "normal": []})
 				else:
+					r = dict(r)
+					r.pop("rests_on", None)
 					row.update(r)
-					row["verdict"] = verdict_of(r, q["standoff"])
+					so = q["standoff"]
+					if not so and q.get("held_by") and r["touch"] and r["clearance_mm"] <= FAIL_MM:
+						so = "held by %s (touches armour, clearance %.1f mm)" % (q["held_by"], r["clearance_mm"])
+					row["standoff"] = so
+					row["verdict"] = verdict_of(r, so)
 				res["parts"].append(row)
 		# markings
 		if mlist:
@@ -955,9 +1059,9 @@ def fold(rows, keyf):
 
 
 def focus_rows(results):
-	"""Openings + stowage parts and all markings on Hull / Turret (and Hull_* / Turret_*) nodes, folded.
+	"""All detail parts but the standoff-like ones (openings, stowage, fittings, other) and all markings on Hull / Turret (and Hull_* / Turret_*) nodes, folded.
 	-> (part rows, marking rows), each worst first."""
-	parts = [r for res in results for r in res["parts"] if r["class"] in ("opening", "stowage") and in_focus_node(r["node"])]
+	parts = [r for res in results for r in res["parts"] if r["class"] != "standoff-like" and in_focus_node(r["node"])]
 	marks = [r for res in results for r in res["markings"] if in_focus_node(r["node"])]
 	pk = lambda r: (r["asset"], r["part"], tuple(r["c"]), r["verdict"], round(r["max_recede_mm"], 1), round(r["overhang_pct"], 1), round(r["perim_recede_mm"], 1))
 	mk = lambda r: (r["asset"], r["marking"], r["verdict"], r.get("normal_deg"), r.get("depth_mm"), r.get("miss_pct"))
@@ -966,10 +1070,10 @@ def focus_rows(results):
 
 def focus_lines(results, top=None):
 	parts, marks = focus_rows(results)
-	raw = Counter(r["verdict"] for res in results for r in res["parts"] if r["class"] in ("opening", "stowage") and in_focus_node(r["node"]))
+	raw = Counter(r["verdict"] for res in results for r in res["parts"] if r["class"] != "standoff-like" and in_focus_node(r["node"]))
 	c = Counter(r["verdict"] for r in parts)
 	m = Counter(r["verdict"] for r in marks)
-	lines = ["=== FOCUS: opening + stowage parts and markings on Hull / Turret / Hull_* / Turret_* (variant copies with identical numbers folded)",
+	lines = ["=== FOCUS: opening + stowage + fitting + other parts (not standoff-like) and markings on Hull / Turret / Hull_* / Turret_* (variant copies with identical numbers folded)",
 			 "parts, all copies: %s" % ", ".join("%s %d" % (k, raw[k]) for k in SEVERITY if raw[k]),
 			 "parts, folded:     %s" % ", ".join("%s %d" % (k, c[k]) for k in SEVERITY if c[k]),
 			 "markings, folded:  %s" % ", ".join("%s %d" % (k, m[k]) for k in ("FAIL", "OK") if m[k])]
@@ -1010,7 +1114,7 @@ def print_report(results, hide_ok, verbose, focus=False, top=None):
 		tot["markings"], tot["markings_fail"]))
 	cls = Counter((r["class"], r["verdict"]) for res in results for r in res["parts"])
 	print("=== by class (verdict counts): " + "; ".join("%s: %s" % (c, ", ".join("%s %d" % (v, cls[(c, v)]) for v in SEVERITY if cls[(c, v)]))
-														for c in ("opening", "stowage", "standoff-like", "other")))
+														for c in ("opening", "stowage", "fitting", "standoff-like", "other")))
 	if len(results) > 1 and not focus:
 		print("=== max-recede histogram of located parts (mm; overhang not included): ")
 		gaps = [r["max_recede_mm"] for res in results for r in res["parts"] if r["verdict"] not in ("NOT FOUND",)]
@@ -1096,11 +1200,20 @@ def render_to(path):
 	bpy.ops.render.render(write_still=True)
 
 
-def triage_view(row, q, el_deg=10.0):
-	"""Camera direction (unit, from the part towards the camera) for a grazing close-up: el_deg above the plane the part
-	sits on (the contact face's plane), from the side where the gap is worst."""
-	n_out = -Vector(row["normal"])  # the contact face points into the armour
+def free_run(arm, o, d, cap):
+	"""Distance from o along d to the first armour hit (cap when none)."""
+	loc, nrm, idx, dist = arm.bvh.ray_cast(Vector(o), Vector(d), cap)
+	return cap if loc is None else dist
+
+
+def triage_views(row, q, arm, el_deg=10.0, min_free=1.2):
+	"""Two camera directions (unit, from the part towards the camera) for grazing close-ups, 90 deg apart about the surface normal,
+	el_deg above the plane the part sits on. The outside of the armour is the side of the contact face's normal that is open;
+	view A looks from the side of the worst gap, view B from 90 deg round; an azimuth whose line of sight is blocked (< min_free m
+	of free run) is nudged in 15 deg steps. -> (dir A, dir B, free run A, free run B, centre, n_out)"""
+	d = Vector(row["normal"])  # the contact face's outward normal: points into the armour
 	cen = Vector(q["c"])
+	n_out = -d if free_run(arm, cen, -d, 1.5) >= free_run(arm, cen, d, 1.5) else d
 	t = Vector(row["worst_pos"]) - cen
 	t -= n_out * t.dot(n_out)
 	if t.length < 1e-3:  # worst gap at the centre: look along the part's longest tangent axis
@@ -1109,44 +1222,65 @@ def triage_view(row, q, el_deg=10.0):
 		t = q["R"] @ Vector([1.0 if k == ax else 0.0 for k in range(3)])
 		t -= n_out * t.dot(n_out)
 	t.normalize()
+	u2 = n_out.cross(t)
 	e = math.radians(el_deg)
-	return t * math.cos(e) + n_out * math.sin(e), cen, n_out
+
+	def vdir(phi):
+		return (t * math.cos(phi) + u2 * math.sin(phi)) * math.cos(e) + n_out * math.sin(e)
+
+	def pick(phi0):
+		best = None
+		for off in (0, 15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 90, -90, 120, -120, 150, -150, 180):
+			v = vdir(phi0 + math.radians(off))
+			f = free_run(arm, cen, v, 3.0)
+			if f >= min_free:
+				return v, f
+			if best is None or f > best[1]:
+				best = (v, f)
+		return best
+	va, fa = pick(0.0)
+	vb, fb = pick(math.pi / 2)
+	return va, vb, fa, fb, cen, n_out
 
 
-def render_triage(rows, outdir, cap=60):
-	"""One 512 x 512 grazing close-up per FAIL / FREE row (worst first, at most `cap`): the part orange, the rest of its node
-	grey, orthographic, looking along the surface the part sits on 10 deg off that plane from the side where the gap is worst,
-	frame = 3 x the part's size. Writes index.csv."""
+def render_triage(rows, outdir, cap=60, skip_assets=()):
+	"""Two 512 x 512 grazing close-ups per FAIL / FREE row (worst first, at most `cap`): the part orange, the rest of its node
+	grey, orthographic, the camera outside the armour 10 deg off the plane the part sits on, view A from the side of the worst
+	gap, view B 90 deg round the surface normal, frame = 4.5 x the part's size. Writes index.csv."""
 	import csv
 	os.makedirs(outdir, exist_ok=True)
-	pick = [r for r in rows if r["verdict"] in ("FAIL", "FREE")][:cap]
+	pick = [r for r in rows if r["verdict"] in ("FAIL", "FREE") and r["asset"] not in skip_assets][:cap]
 	with open(os.path.join(outdir, "index.csv"), "w", newline="") as f:
 		w = csv.writer(f)
-		w.writerow(["file", "asset", "node", "part", "class", "verdict", "max_recede_mm", "perim_recede_mm", "overhang_pct", "view_dir"])
+		w.writerow(["file_a", "file_b", "asset", "node", "part", "class", "verdict", "max_recede_mm", "perim_recede_mm", "overhang_pct",
+					"clearance_mm", "view_dir_a", "view_dir_b"])
 		for k, r in enumerate(pick):
 			ctx = CTX[r["asset"]]
 			nm, target = ctx["nodes"][r["node"]]
 			idx, q = ctx["parts"][(r["node"], r["part"])]
-			vdir, cen, n_out = triage_view(r, q)
+			arm = Armour([nm] + ([target] if target is not None else []), np.asarray(idx, dtype=np.int64))
+			va, vb, fa, fb, cen, n_out = triage_views(r, q, arm)
 			size = 2.0 * max(q["h"])
-			S = render_setup(512, 512)
-			near = lambda m_: np.nonzero(np.linalg.norm(m_.TV.mean(axis=1) - np.array(cen), axis=1) < max(1.5, 4 * size))[0]
 			part_set = set(int(i) for i in idx)
-			for m_, col, nmn in [(nm, GREY, "node")] + ([(target, GREY, "target")] if target is not None else []):
-				sel = near(m_)
-				if m_ is nm:
-					sel_rest = np.array([i for i in sel if int(i) not in part_set], dtype=np.int64)
-					tri_mesh("part", nm.V, nm.T[np.array(sorted(part_set), dtype=np.int64)], ORANGE)
-					sel = sel_rest
-				if len(sel):
-					tri_mesh(nmn, m_.V, m_.T[sel], col)
-			D = 4.0
-			cam = look_at(S, cen + vdir * D, cen, ortho=3.0 * size, clip=(max(0.05, D - 0.6 * size - 0.05), D + 3.0))
-			name = "%02d_%s_%s_%s.png" % (k + 1, r["asset"], r["node"], r["part"].replace("#", "_").replace("~", "_"))
-			render_to(os.path.join(outdir, name))
-			w.writerow([name, r["asset"], r["node"], r["part"], r["class"], r["verdict"], round(r["max_recede_mm"], 1),
-						round(r["perim_recede_mm"], 1), round(r["overhang_pct"], 1), "(%.3f, %.3f, %.3f)" % tuple(vdir)])
-			print("rendered", name)
+			names = []
+			for tag, vdir, free in (("a", va, fa), ("b", vb, fb)):
+				S = render_setup(512, 512)
+				near = lambda m_: np.nonzero(np.linalg.norm(m_.TV.mean(axis=1) - np.array(cen), axis=1) < max(1.5, 5 * size))[0]
+				for m_, nmn in [(nm, "node")] + ([(target, "target")] if target is not None else []):
+					sel = near(m_)
+					if m_ is nm:
+						tri_mesh("part", nm.V, nm.T[np.array(sorted(part_set), dtype=np.int64)], ORANGE)
+						sel = np.array([i for i in sel if int(i) not in part_set], dtype=np.int64)
+					if len(sel):
+						tri_mesh(nmn, m_.V, m_.T[sel], GREY)
+				D = 4.0
+				look_at(S, cen + vdir * D, cen, ortho=4.5 * size, clip=(max(0.05, D - 0.9 * min(free, 3.0)), D + 3.0))
+				names.append("%02d_%s_%s_%s_%s.png" % (k + 1, r["asset"], r["node"], r["part"].replace("#", "_").replace("~", "_"), tag))
+				render_to(os.path.join(outdir, names[-1]))
+			w.writerow([names[0], names[1], r["asset"], r["node"], r["part"], r["class"], r["verdict"], round(r["max_recede_mm"], 1),
+						round(r["perim_recede_mm"], 1), round(r["overhang_pct"], 1), round(r.get("clearance_mm", 0.0), 1),
+						"(%.3f, %.3f, %.3f)" % tuple(va), "(%.3f, %.3f, %.3f)" % tuple(vb)])
+			print("rendered", names[0], names[1])
 			sys.stdout.flush()
 	clear_scene()
 	return len(pick)
@@ -1195,7 +1329,7 @@ def render_marking_shots(aid, outdir, node="Turret", which=("number", 0), rx=102
 	spec = load_json(os.path.join(SPEC_DIR, aid + ".json"))
 	ml = [m for m in marking_list(spec["paint"]["markings"], None) if m["node_name"] == node and m["kind"] == which[0] and m["idx"] == which[1]]
 	if not ml:
-		print("no such marking")
+		print("no such marking", aid, which)
 		return []
 	m = ml[0]
 	S = render_setup(rx, ry, textured=True)
@@ -1205,7 +1339,7 @@ def render_marking_shots(aid, outdir, node="Turret", which=("number", 0), rx=102
 	out = []
 	for label, d in (("straight", n), ("grazing", (-u * math.cos(math.radians(graze_deg)) + n * math.sin(math.radians(graze_deg))).normalized())):
 		cam = look_at(S, c + d * dist, c, lens=lens, clip=(0.1, 60.0))
-		path = os.path.join(outdir, "%s_%s_%s_%s.png" % (aid, which[0], which[1], label))
+		path = os.path.join(outdir, "%s_%s%d_%s.png" % (aid, which[0], which[1], label))
 		render_to(path)
 		bpy.data.objects.remove(cam)
 		out.append(path)
@@ -1239,7 +1373,11 @@ def self_test():
 			 ("declared", dict(c=(-0.7, 0.7, 0.04), size=(0.4, 0.3, 0.02), standoff="rail holds it 3 cm up"), "STANDOFF"),
 			 ("frame", dict(c=(0.5, 0.7, 0.007), size=(0.5, 0.4, 0.014)), "OK"),  # exactly flush on the plate
 			 ("door_on_frame", dict(c=(0.5, 0.7, 0.014 + 0.016), size=(0.3, 0.2, 0.032)), "OK"),
-			 ("lid_on_floating", dict(c=(0.5, 0.0, 0.19), size=(0.3, 0.2, 0.02)), "OK")]  # support cascade: the lid rests on a box that itself floats
+			 ("lid_on_floating", dict(c=(0.5, 0.0, 0.19), size=(0.3, 0.2, 0.02)), "OK"),
+			 ("bin", dict(c=(0.0, -0.7, 0.05), size=(0.3, 0.3, 0.1)), "OK"),
+			 ("lip_strip", dict(c=(0.14, -0.7, 0.105), size=(0.04, 0.2, 0.01)), "WARN"),  # 10 mm past the bin = 25 %: a lip
+			 ("strap_on_side", dict(c=(-0.155, -0.7, 0.05), size=(0.01, 0.2, 0.06)), "OK"),  # thin strip seated on a side face
+			 ("hook_in_air", dict(c=(0.0, -0.2, 0.08), size=(0.05, 0.05, 0.05)), "FREE")]  # 55 mm clear of the plate, touches nothing  # support cascade: the lid rests on a box that itself floats
 	plist = []
 	for nm_, kw, _ in cases:
 		p = {"name": nm_, "type": "obox", "c": list(kw["c"]), "size": list(kw["size"]), "rot": list(kw.get("rot", (0, 0, 0)))}
@@ -1270,7 +1408,7 @@ def self_test():
 			"PASS" if good else "FAIL", p["name"], want[p["name"]], v, ratio * 100, r["max_mm"] if r else 0, r["median_mm"] if r else 0, "min %.1f free %s face %s" % (r["min_mm"], r["free"], r["face"]) if r else ""))
 	# markings on a flat plate / across a fold: a cross 0.3 m on the plate top; the same cross half over the plate edge
 	arm = Armour([nm], None)
-	for label, c, want_v in (("marking flat", (0.0, -0.5, 0.0), "OK"), ("marking over the edge", (0.95, 0.0, 0.0), "FAIL")):
+	for label, c, want_v in (("marking flat", (0.0, 0.5, 0.0), "OK"), ("marking over the edge", (0.95, 0.0, 0.0), "FAIL")):
 		m = {"kind": "cross", "idx": 0, "c": list(c), "u": [1, 0, 0], "up": [0, 1, 0], "size": 0.2}
 		# the plate top is z = 0; the flat cross is placed where no box stands, the second one hangs over the plate edge (x = 1)
 		r = check_marking(m, arm, np.zeros(3))
@@ -1311,6 +1449,8 @@ def main():
 	ap.add_argument("--top", type=int, help="with --focus: list at most N parts")
 	ap.add_argument("--render", metavar="DIR", help="grazing close-up per focused FAIL / FREE part (max 60, worst first) + index.csv")
 	ap.add_argument("--render-cap", type=int, default=60)
+	ap.add_argument("--render-skip", default="", help="comma list of asset ids left out of the renders (a model being rebuilt)")
+	ap.add_argument("--marking-list", default="", help="with --marking-shots: id:kind:index,... (Turret markings), default the first id's number 0")
 	ap.add_argument("--turret-shots", metavar="DIR", help="textured grazing shots of both turret sides (first id)")
 	ap.add_argument("--marking-shots", metavar="DIR", help="textured straight + grazing shots of the first Turret number (first id)")
 	a = ap.parse_args(argv)
@@ -1335,11 +1475,14 @@ def main():
 			f.write("\n".join(focus_lines(results, top=a.top)) + "\n")
 	if a.render:
 		rows = [r for r in focus_rows(results)[0]]
-		print("rendered %d triage images -> %s" % (render_triage(rows, a.render, a.render_cap), a.render))
+		skip = tuple(x for x in a.render_skip.split(",") if x)
+		print("rendered %d triage image pairs -> %s" % (render_triage(rows, a.render, a.render_cap, skip), a.render))
 	if a.turret_shots:
 		render_turret_shots(ids[0], a.turret_shots)
 	if a.marking_shots:
-		render_marking_shots(ids[0], a.marking_shots)
+		for item in [x for x in a.marking_list.split(",") if x] or [ids[0] + ":number:0"]:
+			mid, kind, mi = item.split(":")
+			render_marking_shots(mid, a.marking_shots, which=(kind, int(mi)))
 	sys.exit(exit_code(results))
 
 
