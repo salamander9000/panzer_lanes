@@ -1,7 +1,7 @@
 ---
 description: Model builder for panzer_lanes. Builds tanks and their upgrade variants, wave vehicles and structures from real scale drawings with our own Blender builder scripts (blueprint-plane method, ADR 0017), with the overlay checks, renders and glb export. Use it instead of `artist` for every 3D model. Returns file paths, numbers and short written observations, not images; it does not judge its own model ready (that is `critic` / `critic-expert`). Never commits. Give it a complete brief - which vehicle and variant, references known so far, the worktree, where results go, how many rounds, what to report.
 mode: subagent
-model: anthropic/claude-opus-5-5#high
+model: anthropic/claude-opus-5-6#high
 color: "#c678dd"
 permissions:
   - action: subagent

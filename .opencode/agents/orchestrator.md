@@ -1,7 +1,7 @@
 ---
 description: Opus orchestrator for self-contained side quests in panzer_lanes (a bug hunt, an investigation, a whole small feature, a data research + integration task, a balance pass) so the main session's context stays clean. Give it a complete brief; it delegates to coder/tester/reviewer/playtester/historian/balancer/modeller/critic/artist/explore as needed, may edit, commit and push its own work, and returns a short result.
 mode: subagent
-model: anthropic/claude-opus-5-5
+model: anthropic/claude-opus-5-6
 color: "#f5a742"
 permissions:
   - action: subagent
