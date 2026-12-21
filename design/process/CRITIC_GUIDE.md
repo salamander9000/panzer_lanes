@@ -79,6 +79,8 @@ traverse and elevation extremes, the model off the ground, wrong scale beside an
 - **Fail**: Churchill track through the guards, 1.2 cm at the front noses and up to 5.2 cm at the rear guards (R2, one fix).
 - **Fail**: gun at -8 deg (B019) / -10 deg (B118, B130) touches the engine deck: S4 while the view never depresses guns, but file it.
 - **Casemate mounts** (ADR 0037): the mount turns like a turret; check the box stays clear at traverse and elevation, nothing shows through the opening (jagdpanzer R2 collar swallowed by the dome).
+- **Hovering details** ([MODEL_GUIDE 2, rule 19](MODEL_GUIDE.md#2-get-it-right-in-round-1)): look along each main surface in the grazing close-ups. Any air behind a door, hatch, port, visor, hinge, handle or stowage box, or a marking standing off the plate or running across a fold, is a fault; a visible hover on a main surface (turret sides / rear, hull sides, glacis) is **fix-now** (S2), a hover only seen in close-ups is S3. Stand-offs declared in the spec (`standoff`: Schuerzen, rails, guards) are fine if their supports show. Ask for the `check_attached.py` output if it is not in the pack.
+  - **Fail**: Pz IV G turret side escape doors ran past the end of the flat side plate, gap 13 mm at the front to > 10 cm at the rear (2026-12-21).
 - **Check the pack before you report**: Brummbär R1 "nose tow pin" was a variant gun parked at z -100 seen in a ground-less ortho view, not a model fault. A suspect that only shows in one render is first a render question.
 - **Budget**: over ~12k triangles is an S4 backlog row unless it can be cut where the game camera can't see (M24 15.7k -> 12.4k).
 - Typical: S3 visible clip at a normal pose; S4 at pose extremes or invisible in play.
@@ -110,6 +112,7 @@ Otherwise list it under **Limits**. Open every image at a size where you could s
 | **Variants side by side** | base + every gun / kit / hull variant, at far *and* default zoom, at least two headings, plus the heading that hid the difference before | variants |
 | **Pose extremes** | traverse +-90 / 180 deg, elevation +20 and depression -10 deg, the rear arc | clipping, casemate mounts |
 | **Close-ups** | front 3/4, rear 3/4, side, top; weathered preview if textures are baked | build faults, style, detail density |
+| **Grazing close-ups** | camera nearly along the surface (5-15 deg) of both turret sides, the turret rear and both hull sides, plus the `check_attached.py` output | hovering details, markings off the plate (MODEL_GUIDE 2, rule 19) |
 | **In game** | `tools/shot.sh` or real-GPU shot with the in-game light, beside another tank | light-dependent reads (B036), team marks |
 | **Wreck** (units, structures) | wreck at the game camera next to the intact one | wreck readability (B096, B063) |
 

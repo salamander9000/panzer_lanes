@@ -278,6 +278,9 @@ turret, a recovery vehicle with a gun), and paper projects with few drawings. Fo
   vehicle against the ground and each variant against its base must read at that size.
 - **One palette, one style, real proportions**; no humans. The rules with the numbers that passed (gun tube widths,
   variant reads, bevels, cast shapes, plates, mud band) and the budgets: MODEL_GUIDE sections 2 and 4.
+- **Nothing hovers** (MODEL_GUIDE 2, rule 19): doors, hatches, visors, hinges, handles sit on the armour along their
+  whole outline; markings lie on one flat plate; stand-offs are declared (`standoff`). Run `check_attached.py` and put
+  grazing close-ups of both turret sides, the turret rear and the hull sides in every critic pack.
 
 ## Looking at your work
 

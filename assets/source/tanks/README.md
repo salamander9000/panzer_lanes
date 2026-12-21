@@ -29,6 +29,7 @@ Options: `--detail high|low` (default high), `--shading soft|crisp|faceted` (def
 | `check_weathering.gd` | headless Godot: vertex colour alpha (weathering mask) per mesh of imported glbs |
 | `check_textures.gd` | headless Godot: baked-texture contract of a tank (`-- <id> [<id> ...]`), see [Checking garage-only models](#checking-garage-only-models-gx_) |
 | `texture_bake.py`, `bake/` | texture bake post-process (atlas, albedo / normal / ORM, camo option), see [Texture bake](#texture-bake) |
+| `check_attached.py` | audit: details sit on the armour, markings on one plate, see [check_attached](#check_attached-details-sit-on-the-armour-markings-on-one-plate) |
 | `bake_look.py` | Cycles look check of a baked tank (close-ups, game camera at ~100 / ~200 px hull) |
 | `look_shots.gd` / `.tscn` | in-game look screenshots (game light, real TankView, variants, camo, light test option) |
 | `palette.json` | the one shared palette: swatches, camo patterns, track texture |
@@ -521,6 +522,70 @@ data file nor a models.json entry, a missing `<id>_variants.glb` is only noted (
 and the loadout-assembly check is skipped (it needs the tank data). Any other id (a real tank, a typo) still fails without
 its variants glb. `check_variants.gd` needs tank data and does not apply to `gx_*`: the garage tests check the node
 contract and the parts named in `data/view/garage_playground.json` (`tests/unit/test_garage_art_complete.gd`).
+
+## check_attached (details sit on the armour, markings on one plate)
+
+`check_attached.py` audits the shipped glbs against their specs: do doors, hatches, ports, visors, hinges and handles
+sit on or in the armour along their **whole outline**, and does every marking lie on **one flat plate**? Blender headless,
+read-only, deterministic, whole fleet in ~3 minutes:
+
+```bash
+blender -b --factory-startup -P assets/source/tanks/check_attached.py -- pz4g [ids ...] | --all \
+    [--json out.json] [--verbose] [--hide-ok] [--spec specs/x.json --glb x.glb]   # --spec / --glb: one id only
+    [--focus [--top N]] [--focus-file f.txt]        # only opening + stowage parts and markings on Hull / Turret, folded
+    [--render DIR [--render-cap 60]]                # grazing triage close-ups of the focused FAIL / FREE parts + index.csv
+    [--turret-shots DIR] [--marking-shots DIR]      # textured grazing shots of the first id's turret sides / first Turret number
+blender -b --factory-startup -P assets/source/tanks/check_attached.py -- --self-test   # synthetic plate + boxes, PASS / FAIL
+```
+
+Exit code 1 = a FAIL / FREE part or a failing marking, 2 = only NOT FOUND, 0 = clean. Renders use the Workbench engine
+(CPU is fine, ~0.2 s per image).
+
+- **What is checked**: every `obox` / `box` part of the spec (all copies from `repeat` / `mirror`; name `part~N` when a
+  name repeats, `#rN` repeat copy, `#mirror`) in the base glb and in every variants-glb node (kits, `Hull_*`, `Turret_*`,
+  `Gun_*`). Other types (cyl, lathe, convex, prism_x, strip_x, loft_*, skirt_plate, wall, studs) are only counted per asset.
+  Each part gets a **class** from its name: `opening` (door, hatch, visor, port, periscope, hinge, handle, slit, glass),
+  `stowage` (box, bin, lid, crate, locker), `standoff-like` (skirt, schuerzen, guard, rail, bracket, mudguard, cable;
+  tested first), `other`.
+- **Locating**: spec coordinates are matched against the glb, never trusted: a copy is *located* when the OUTWARD-facing
+  mesh triangles lying on its surface (within 1.5 mm, bevel allowed) cover >= 60 % of its area (a lid's underside and the
+  top of the bin below share a plane and a footprint; the facing tells them apart; a box built with swapped min / max is
+  inside-out, still found and tagged). The per-node offset (hull frame or turret-local; variants nodes attached to the
+  turret are shifted by that turret's ring centre) is the one that locates most parts. Not located = **NOT FOUND**.
+- **Armour for a part** = the node's whole mesh (plus the base node a kit attaches to) minus the part itself: every other
+  located part counts, whatever its own verdict (support cascade), so a fault is reported once, on the part that hovers.
+  A triangle on several parts' surfaces belongs to the one with the smallest surface. The **contact face** is chosen
+  against the node without any located part (a hatch must not "sit" on the door in front of it), among faces with
+  >= 50 % of the biggest face's area (thin edge faces of strips never win; with no support found, against the full mesh).
+- **Samples** on the contact face (grid <= 1 cm, inset max(2 mm, bevel), <= 6000 per face) cast along the face's outward
+  normal from 0.1 mm behind the face, max ray 0.25 m. Each is **contact** (gap <= 1 mm; embedded counts: the first hit is
+  a back face, or a 3-ray inside vote, needed because hulls are unions of touching solids), **recede** (armour behind it,
+  gap > 1 mm: air between part and armour, the pz4g hatch) or **overhang** (no armour within 0.25 m, or a step down
+  behind the plate's edge: neighbours whose gaps differ by more than a ramp, max(1.5 x spacing, 20 mm): the part sticks out
+  past the end of its support, a lid wider than its box). Reported: `max_recede_mm`, `recede_area_cm2` (area with recede
+  > 6 mm), `overhang_pct` / `overhang_area_cm2`, and the **outline gap** (`perim_recede_mm`, `perim_run_cm`: the largest
+  recede on the perimeter samples and the longest perimeter run above 6 mm; what a viewer sees as air behind an edge).
+- **Verdicts**: `FAIL` = recede > 6 mm over >= 2 cm2 or along an outline run >= 2 cm, or an overhang >= 25 % of the contact
+  face; `WARN` = anything smaller that shows (recede > 3 mm, any recede > 6 mm, any overhang); `FREE` = fewer than 25 % of
+  the samples within 10 cm of armour (free-floating; counts as FAIL); `OK`; `STANDOFF`; `NOT FOUND`. Constants at the top of
+  the file. Fleet distribution of the max recede (6883 located copies, 2026-12-21): 57 % touch (<= 0.5 mm), 5 % are 1-3 mm
+  (faceting, deliberate offsets), then a plateau from 3 mm up with spikes at the builders' round offsets (4 / 5 / 10 / 15
+  mm): no natural gap, so 3 / 6 mm are "invisible at the game camera / visible in a close-up".
+- **Declared stand-off**: a spec part key `"standoff": "<why it stands off and what holds it>"` (non-empty string)
+  makes its verdict STANDOFF (numbers still printed, with the reason). Use it for Schuerzen, rails, handles, guards, lifting
+  rings: a real gap with a real support. The builders read only the keys they know, so the key never changes a glb.
+- **Markings** (spec `paint.markings` and variants `hulls` / `turrets` / `kits` `.markings`): the footprint is the one the
+  texture bake paints (`texture_bake.marking_sdf`), rays from 5 cm outside along -normal into the marking's node mesh. The
+  surface the marking lies on is the node's shell, or the one part it lies on (a star on an engine hatch). FAIL when > 0.5 %
+  of the samples miss, the normals of that surface differ > 5 deg or its depth spread is > 3 mm (0.5 % outliers at each end
+  ignored), a part stands in front of > 0.5 % of the footprint (named in the line), or the bake would cut it (|depth| >
+  45 mm, normal off by more than the bake accepts). Unbaked glbs (pz4h): isolated rectangular decal quads in a marking
+  swatch (found by palette cell) standing > 1.5 mm off the plate FAIL.
+- **Triage renders** (`--render`): per focused FAIL / FREE row (worst first, <= 60) a 512 x 512 orthographic close-up,
+  the part orange, the node grey, 10 deg off the plane the part sits on, from the side of the worst gap, frame = 3 x the
+  part; `index.csv` lists file, asset, node, part, class, verdict, max recede, outline gap, overhang %, view direction.
+- **Limits**: parametric `pz4h` has no part list (decals only); parts supported by wheel or track nodes are judged against
+  their own node only; the ramp / step split is a heuristic (a one-sample strip along a plate edge can still read as recede).
 
 ## Not built yet (for the next tanks)
 
