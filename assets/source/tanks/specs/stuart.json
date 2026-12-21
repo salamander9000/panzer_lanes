@@ -514,7 +514,7 @@
    "c": [
     1.124,
     1.94,
-    1.213
+    1.2059
    ],
    "size": [
     0.012,
@@ -522,14 +522,15 @@
     0.03
    ],
    "rot": [
-    2.935673446421159,
+    -2.936,
     0,
     0
    ],
    "mirror": true,
    "bevel": 0.003,
-   "_doc": "turned-down outer edge of the mudguard",
-   "edge_wear": false
+   "_doc": "turned-down outer edge of the mudguard; 2026-12-21 attached details: follows the plate (the tilt had the wrong sign)",
+   "edge_wear": false,
+   "standoff": "turned-down edge of the mudguard: joined to the plate along its top, hangs 2 cm below it by design"
   },
   {
    "name": "driver_hatch",
@@ -884,7 +885,7 @@
    "c": [
     0.95,
     1.02,
-    1.77
+    1.757
    ],
    "size": [
     0.02,
@@ -932,92 +933,93 @@
    "p0": [
     -0.98,
     1.5,
-    1.2759999999999998
+    1.2574
    ],
    "p1": [
     -0.98,
     1.98,
-    1.2759999999999998
+    1.2328
    ],
    "r": 0.017,
    "segs": 6,
-   "paint": "wood_dark"
+   "paint": "wood_dark",
+   "_doc": "2026-12-21 attached details: lies on the mudguard"
   },
   {
    "name": "shovel_blade",
    "type": "convex",
    "paint": "steel_dark",
-   "_doc": "narrow blade tapering to a rounded point",
+   "_doc": "narrow blade tapering to a rounded point; 2026-12-21 attached details: lies on the mudguard",
    "points": [
     [
      -1.05,
      1.98,
-     1.259
+     1.2158
     ],
     [
      -1.05,
      1.98,
-     1.281
+     1.2378
     ],
     [
      -0.91,
      1.98,
-     1.259
+     1.2158
     ],
     [
      -0.91,
      1.98,
-     1.281
+     1.2378
     ],
     [
      -0.91,
      2.08,
-     1.259
+     1.2107
     ],
     [
      -0.91,
      2.08,
-     1.281
+     1.2327
     ],
     [
      -1.05,
      2.08,
-     1.259
+     1.2107
     ],
     [
      -1.05,
      2.08,
-     1.281
+     1.2327
     ],
     [
      -0.935,
      2.15,
-     1.259
+     1.2071
     ],
     [
      -0.935,
      2.15,
-     1.281
+     1.2291
     ],
     [
      -1.025,
      2.15,
-     1.259
+     1.2071
     ],
     [
      -1.025,
      2.15,
-     1.281
+     1.2291
     ],
     [
      -0.98,
      2.18,
-     1.259
+     1.2056
     ],
     [
      -0.98,
      2.18,
-     1.281
+     1.2276
     ]
    ]
   },
@@ -1027,16 +1029,17 @@
    "p0": [
     0.97,
     1.52,
-    1.2759999999999998
+    1.2564
    ],
    "p1": [
     0.97,
     2.02,
-    1.2759999999999998
+    1.2308
    ],
    "r": 0.017,
    "segs": 6,
-   "paint": "wood_dark"
+   "paint": "wood_dark",
+   "_doc": "2026-12-21 attached details: lies on the mudguard"
   },
   {
    "name": "axe_head",
@@ -1044,14 +1047,20 @@
    "c": [
     0.97,
     2.06,
-    1.281
+    1.2282
    ],
    "size": [
     0.17,
     0.06,
     0.035
    ],
-   "paint": "steel_dark"
+   "paint": "steel_dark",
+   "rot": [
+    -2.936,
+    0,
+    0
+   ],
+   "_doc": "2026-12-21 attached details: lies on the mudguard"
   },
   {
    "name": "tool_clamp",
@@ -1059,7 +1068,7 @@
    "c": [
     0.975,
     1.7,
-    1.281
+    1.2542
    ],
    "size": [
     0.1,
@@ -1067,7 +1076,13 @@
     0.05
    ],
    "mirror": true,
-   "paint": "olive_drab_dark"
+   "paint": "olive_drab_dark",
+   "rot": [
+    -2.936,
+    0,
+    0
+   ],
+   "_doc": "2026-12-21 attached details: stands on the mudguard"
   },
   {
    "name": "side_cable",
@@ -1375,9 +1390,9 @@
    "name": "rear_lower_doors",
    "type": "obox",
    "c": [
-    0,
-    -1.9300000000000002,
-    0.85
+    0.0,
+    -1.9794,
+    0.8471
    ],
    "size": [
     1.3,
@@ -1385,12 +1400,12 @@
     0.36
    ],
    "rot": [
-    -17,
+    15.84,
     0,
     0
    ],
    "bevel": 0.005,
-   "_doc": "bolted access doors on the lower rear plate (Hothead rear photo)",
+   "_doc": "bolted access doors on the lower rear plate (Hothead rear photo); 2026-12-21 attached details: parallel to the rear plate, 20 mm proud (the tilt had the wrong sign: the bottom stood 6 cm off, the top was inside the plate)",
    "edge_wear": false
   },
   {
@@ -1448,15 +1463,16 @@
    "type": "obox",
    "c": [
     1.0,
-    -1.68,
-    1.825
+    -1.645,
+    1.812
    ],
    "size": [
     0.02,
     0.1,
     0.08
    ],
-   "mirror": true
+   "mirror": true,
+   "_doc": "2026-12-21 attached details: on the flat deck, clear of its rear edge"
   }
  ],
  "turret": [
@@ -1953,16 +1969,22 @@
    "name": "turret_lifting_eye",
    "type": "obox",
    "c": [
-    0.62,
-    0.5,
-    2.25
+    0.4359,
+    0.6269,
+    2.1519
    ],
    "size": [
-    0.03,
     0.08,
+    0.03,
     0.07
    ],
-   "mirror": true
+   "mirror": true,
+   "rot": [
+    0.0,
+    -7.063,
+    45.0
+   ],
+   "_doc": "2026-12-21 attached details: ring on the front cheek plate (87840 front view x 0.46, z 2.16; side view y 0.65), standing out of the plate"
   }
  ],
  "gun": {

@@ -570,3 +570,16 @@ wrote the spec changes; builder, bake and imports as above.
   visible -> R3 continuous worn bands read as pinstripes -> R4 / R5 broken bevels too sparse, then "cream dashes /
   tape". The critics disagree on the target; David's eye decides how strong and how continuous the worn edges on an
   all-olive-drab tank should be (and whether OD value should rise further for ground contrast).
+
+## Attached-details fix (2026-12-21)
+
+Rule: MODEL_GUIDE 2 rule 19 / ADR 0072. Seats only, no change to the armour, gun or running gear; re-baked. Coordinates
+are spec metres (x right, y forward, z up).
+
+- `cmd_hatch_hinge` x2 (base `Turret`, `Turret_m34a1`, `Turret_m4_105`): y -0.59 / 0.09 -> -0.525 / 0.025, height 0.07 -> 0.06 with
+  the same top: the whole block rests on the ring.
+- Also: `Turret_t23` rear `turret_lifting_eye` (0.70, -1.10, 2.62) -> (0.670, -1.058, 2.53), on the casting (stood 8 cm off).
+- Left: `Hull_m10` / `Hull_m36` tail-light guards, tools and grousers, `tow_shackle`, `weld_bead` (backlog).
+
+`check_attached` m4_75: FAIL 173 -> 167, FREE 28 -> 26 (rest = fleet backlog, not touched). `check_textures`, `check_weathering`: 0 failures. `check_variants`: the failure on `qf17` (in `data/`, no mesh yet) is the same with the old glb.
+Before / after close-ups (scratch): `/data/art/work/panzer_lanes/attached_details/fleet/m4_75/`. Waits for a fresh critic.

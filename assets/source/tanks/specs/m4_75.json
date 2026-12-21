@@ -6288,30 +6288,32 @@
    "type": "obox",
    "c": [
     0.35,
-    -0.59,
-    2.735
+    -0.525,
+    2.7405
    ],
    "size": [
     0.26,
     0.08,
-    0.07
+    0.06
    ],
-   "paint": "olive_drab_dark"
+   "paint": "olive_drab_dark",
+   "_doc": "2026-12-21 attached details: on the ring and the leaf edge (more than half hung outside the ring)"
   },
   {
    "name": "cmd_hatch_hinge",
    "type": "obox",
    "c": [
     0.35,
-    0.09,
-    2.735
+    0.025,
+    2.7405
    ],
    "size": [
     0.26,
     0.08,
-    0.07
+    0.06
    ],
-   "paint": "olive_drab_dark"
+   "paint": "olive_drab_dark",
+   "_doc": "2026-12-21 attached details: on the ring and the leaf edge"
   },
   {
    "name": "cmd_hatch_handle",

@@ -334,3 +334,16 @@ Baked, painted, weathered textures as pz4g / m4_75 ([ADR 0039](../../decisions/0
 [TEXTURE_GUIDE](../../process/TEXTURE_GUIDE.md)), base and every variant part in one 2048² atlas
 (`assets/textures/tanks/matilda2/`, `assets/source/tanks/bake/matilda2.json`). British SCC 2 (`base_swatch` uk_scc2, tones `uk_scc2` [110,82,52], `_dark` [76,56,36], `_light` [164,142,106] for the gun tubes), white stars painted in; camo option SCC 14 blue-black patches (off, threshold 0.455); cast turret and hull nose (`cast`). Edge wear thin and broken toward a lighter SCC 2 tan (critic t1: was a cream band). Mud band for the low deck: `mud_z` [0.4, 1.0], `splash_z` 1.3, `film.z` [0.4, 1.3]. 156 px/m. On screen (123,103,82), hue 31. Tris 11204 -> 11044 (CS 11184 -> 11024). check_textures 0 failures (16.0 MB VRAM,
 21.3 with the camo albedo; 7-9 draw calls), check_variants unchanged. Review: `review/texture_rollout_2026-12-02/` `22_matilda2_closeup.png`, `62_matilda2_camo.png`.
+
+## Attached-details fix (2026-12-21)
+
+Rule: MODEL_GUIDE 2 rule 19 / ADR 0072. Seats only, no change to the armour, gun or running gear; re-baked. Coordinates
+are spec metres (x right, y forward, z up).
+
+- `turret_bin`: (0.52, -0.48, 2.10) square to the hull with an open corner -> (0.604, -0.434, 2.075) turned 45 deg, tangent to the
+  round wall (71892 top view draws it tangent, at x 0.65, y -0.36). Same size, no bracket needed.
+- Also: `driver_periscope` z 1.54 -> 1.461 (stood 7.5 cm above the roof); three `spare_link`s per side 2 cm down onto the guard.
+- Left: `mud_chute_recess` reads FREE (a dark recess plate behind the skirt opening).
+
+`check_attached` matilda2: FAIL 4 -> 3, FREE 9 -> 2 (rest = fleet backlog, not touched). `check_textures`, `check_weathering`: 0 failures. `check_variants`: the failure on `qf6_57` (in `data/`, no mesh yet) is the same with the old glb.
+Before / after close-ups (scratch): `/data/art/work/panzer_lanes/attached_details/fleet/matilda2/`. Waits for a fresh critic.
