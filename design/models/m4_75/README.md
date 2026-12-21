@@ -583,3 +583,8 @@ are spec metres (x right, y forward, z up).
 
 `check_attached` m4_75: FAIL 173 -> 167, FREE 28 -> 26 (rest = fleet backlog, not touched). `check_textures`, `check_weathering`: 0 failures. `check_variants`: the failure on `qf17` (in `data/`, no mesh yet) is the same with the old glb.
 Before / after close-ups (scratch): `/data/art/work/panzer_lanes/attached_details/fleet/m4_75/`. Waits for a fresh critic.
+
+### Round 2 (2026-12-22, after the fleet critic)
+
+- `Hull_m10` / `Hull_m36` `tail_light_guard`: two `tail_light_guard_side` plates per lamp (12 mm, designed, as on the Pershing) carry the cover on the rear plate; it stood free 9 cm off. Base tank and the other hulls unchanged; family re-baked.
+- Left: `Hull_m4a2` `tail_light_guard` (1 cm off its lamp), M10 / M36 shovel, crowbar, grousers and nose bolts (backlog).

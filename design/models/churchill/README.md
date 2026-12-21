@@ -316,3 +316,22 @@ Baked, painted, weathered textures as pz4g / m4_75 ([ADR 0039](../../decisions/0
 [TEXTURE_GUIDE](../../process/TEXTURE_GUIDE.md)), base and every variant part in one 2048² atlas
 (`assets/textures/tanks/churchill/`, `assets/source/tanks/bake/churchill.json`). British SCC 2 block as matilda2 / crusader (tones, `base_swatch`, SCC 14 camo option off, thin tan edge wear), stars painted in; cast turret. Mud band as pz3 (deck 1.66 m). The QF 75's pale brake reads ~7 % less than before the bake but still apart from the 95 mm CS stub (critic). 153 px/m. On screen (119,100,81), hue 30 (the measure counts the dark track runs over the panniers). Tris 12114 -> 11964. check_textures 0 failures (16.0 MB VRAM,
 21.3 with the camo albedo; 7-9 draw calls), check_variants unchanged; critic tier 2: ready. Review: `review/texture_rollout_2026-12-02/` `32_churchill_closeup.png`, `72_churchill_camo.png`.
+
+## Attached-details fix (2026-12-21)
+
+Rule: MODEL_GUIDE 2 rule 19 / ADR 0072. Seats only, no change to the armour, gun or running gear; re-baked. Coordinates
+are spec metres (x right, y forward, z up).
+
+- `rear_hitch` x2: (+-1.10, -3.62, 1.40) free behind the rounded guards -> (+-0.70, -3.49, 1.475), 0.46 long: lugs let into the
+  rear deck corners above the exhausts, where 71996 draws them (x 0.67, z 1.4-1.6). Rear end still y -3.72, so the length and
+  the hull insets hold. Declared stand-off (cantilever).
+- Also: `tow_hook` 4.8 cm back onto the nose plate; both turret `periscope`s 1.8 cm down and tilted 3.2 deg onto the roof.
+
+`check_attached` churchill: FAIL 2 -> 2, FREE 5 -> 0 (rest = fleet backlog, not touched). `check_textures`, `check_weathering`: 0 failures. `check_variants`: the failure on `qf6_57` (in `data/`, no mesh yet) is the same with the old glb.
+Before / after close-ups (scratch): `/data/art/work/panzer_lanes/attached_details/fleet/churchill/`. Waits for a fresh critic.
+
+### Round 2 (2026-12-22, after the fleet critic)
+
+- `sight_dome`: 3.5 cm down and tilted 3.2 deg onto the front roof, like the periscopes.
+- Scan: every cyl / lathe base rim and every loose mesh island of the glb against the rest of the mesh (`check_attached` does not measure cyl / lathe). Turret and hull: no other hover (the side tube stands on its two brackets, the exhausts on the rear plate).
+- `check_attached` totals unchanged (FAIL 2, FREE 0). Left (critic, backlog): the hitches read as square beams, the drawing has a shorter lug with a rounded eye.

@@ -3986,7 +3986,52 @@
       0
      ],
      "bevel": 0.005,
-     "edge_wear": false
+     "edge_wear": false,
+     "standoff": "cover plate over the tail light, held by two tail_light_guard_side plates on the rear plate"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      0.908,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      1.092,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
     },
     {
      "name": "tail_light",
@@ -4028,7 +4073,52 @@
       0
      ],
      "bevel": 0.005,
-     "edge_wear": false
+     "edge_wear": false,
+     "standoff": "cover plate over the tail light, held by two tail_light_guard_side plates on the rear plate"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      -1.092,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      -0.908,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
     },
     {
      "name": "rear_tow_eye",
@@ -5689,7 +5779,52 @@
       0
      ],
      "bevel": 0.005,
-     "edge_wear": false
+     "edge_wear": false,
+     "standoff": "cover plate over the tail light, held by two tail_light_guard_side plates on the rear plate"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      0.908,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      1.092,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
     },
     {
      "name": "tail_light",
@@ -5731,7 +5866,52 @@
       0
      ],
      "bevel": 0.005,
-     "edge_wear": false
+     "edge_wear": false,
+     "standoff": "cover plate over the tail light, held by two tail_light_guard_side plates on the rear plate"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      -1.092,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      -0.908,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
     },
     {
      "name": "rear_tow_eye",
