@@ -1,6 +1,7 @@
 {
- "_doc": "opus56_panther: Panther Ausf. G, late September / October 1944 (chin mantlet, no Zimmerit, raised crew-heater tower on the left fan, flame-damper exhausts), KwK 42 L/70, no side skirts. Every number in `measured` was read for this model off the raw 4-view sheet (views.py: scale evidence); Blender axes, metres, x right, y forward of the hull centre, z above ground.",
+ "_doc": "Panther Ausf. G, late September / October 1944 (chin mantlet, no Zimmerit, raised crew-heater tower on the left fan, flame-damper exhausts), KwK 42 L/70; hull skirts as a kit in the variants glb. `id` below is the only place that names the model. Every number in `measured` was read for this model off the raw 4-view sheet (views.py: scale evidence); Blender axes, metres, x right, y forward of the hull centre, z above ground.",
  "id": "opus56_panther",
+ "data": "data/tanks/germany/panther.json",
  "palette": "assets/source/tanks/palette.json",
  "shading": "soft",
  "origin_shift_y": -0.13,

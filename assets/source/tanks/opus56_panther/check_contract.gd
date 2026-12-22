@@ -1,6 +1,6 @@
 extends SceneTree
-## Node contract of the experimental glb, loaded at runtime (no import, no project files touched).
-## godot --headless --path . --script res://assets/source/tanks/opus56_panther/check_contract.gd -- <abs path to glb>
+## Node contract of the base glb, loaded at runtime (no import, no project files touched).
+## godot --headless --path . --script res://<this file> -- <abs path to glb>
 
 func _init() -> void:
 	var path: String = OS.get_cmdline_user_args()[0]

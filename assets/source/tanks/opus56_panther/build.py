@@ -1,10 +1,11 @@
-"""panzer_lanes opus56_panther builder (modelling experiment, not in the game): Panther Ausf. G, Sept / Oct 1944 -> one .glb.
+"""panzer_lanes Panther Ausf. G (Sept / Oct 1944) builder -> <id>.glb, <id>_variants.glb and their generated specs.
 
-    blender -b --factory-startup -P assets/source/tanks/opus56_panther/build.py -- \
-        [--out assets/models/tanks/opus56_panther.glb] [--spec-out assets/source/tanks/specs/opus56_panther.json]
-        [--full] [--blend <scratch.blend>]
+    blender -b --factory-startup -P <this file>                                    # everything, at its place in the repo
+    blender -b --factory-startup -P <this file> -- --out <x.glb> [--variants] [--spec-out <x.json>] [--full] [--blend <x.blend>]
 
-Written from scratch from the raw 4-view sheet and museum photos (design/models/opus56_panther/README.md). The main
+The id is spec.json `id`; all default paths follow from it. The model is described in design/models/<id>/README.md.
+
+Written from scratch from the raw 4-view sheet and museum photos. The main
 dimensions are in spec.json `measured`; plates are built on their true planes (side plate, glacis, rear plate, turret
 sides), fittings sit in frames on those planes. From the shared code it uses only the generic parts: build_tank.py (Node
 primitives, palette, camo, finalize) and build_pz4g.py (lofts, determinism fixes, decal bitmaps, vertex shade, export).
@@ -34,6 +35,9 @@ import build_tank as bt  # noqa: E402
 import build_pz4g as pz  # noqa: E402
 
 SPEC = json.load(open(os.path.join(HERE, "spec.json"), encoding="utf-8"))
+ID = SPEC["id"]  # the only place that names the model: every default path follows from it
+GLB = "assets/models/tanks/%s%s.glb"
+SPECS = "assets/source/tanks/specs/%s%s.json"
 M = SPEC["measured"]
 ROOF = M["roof_z"]
 RING = Vector(M["ring"])
@@ -282,7 +286,7 @@ def build_hull(n):
 		y1, y0 = M["ledge_y"]
 		xi, xo = side_x(lz) - 0.03, M["fender_hw"]
 		box(n, "track_guard_ledge", (min(s * xi, s * xo), y0, lz - 0.012), (max(s * xi, s * xo), y1, lz + 0.012), bottom=True)
-		for y in (2.35, 1.66, 0.68, -0.48, -1.65, -2.31):
+		for y in SKIRT_HOOKS:
 			box(n, "skirt_hook", (min(s * 1.555, s * 1.60), y - 0.035, lz - 0.115), (max(s * 1.555, s * 1.60), y + 0.035, lz - 0.012), bottom=True,
 				standoff="skirt hook, hangs from the track guard ledge")
 		# front mudguard: curved sheet over the track, three pressed ribs
@@ -356,12 +360,12 @@ def build_front(n):
 	# Bosch headlight on its stalk, left mudguard
 	with no_wear(n):
 		reg_seat(n, "headlight_foot", "cyl", [(-1.233 + x, 2.86 + y, 1.51) for x, y in bt.circle(0.070, 8)], (0, 0, -1))
-		reg_seat(n, "headlight_cable", "tube", [(-1.16, 2.84, 1.55)], (0, 0, -1), "conduit from the mudguard to the glacis, held at the lamp foot and the glacis")
+		reg_seat(n, "headlight_cable", "tube", [(-1.16, 2.84, 1.55), (-0.99, glacis_y(1.60) - 0.02, 1.60)], (0, 0, -1), "conduit from the mudguard to the glacis, held at the lamp foot and the glacis")
 		pz.cyl(n, (-1.233, 2.86, 1.51), (-1.233, 2.86, 1.545), 0.070, 8)
 		pz.cyl(n, (-1.233, 2.86, 1.53), (-1.233, 2.86, 1.64), 0.026, 6)
 		lm = bt.axis_frame((-1.233, 2.775, 1.712), (0, 1, 0))
 		n.lathe([(0.040, 0.0), (0.082, 0.035), (0.090, 0.135), (0.074, 0.138)], lm, 12, "base", "base", "steel_dark")
-		tube(n, [(-1.16, 2.84, 1.55), (-1.02, 2.76, 1.60), (-0.99, 2.60, 1.60)], 0.012, 3, "steel_dark")
+		tube(n, [(-1.16, 2.84, 1.55), (-1.02, 2.76, 1.60), (-0.99, glacis_y(1.60) - 0.02, 1.60)], 0.012, 3, "steel_dark")
 		patch(n, lm @ at(0, 0, 0.140), 0.10, 0.022, "glass")
 
 
@@ -454,7 +458,7 @@ def build_deck(n):
 	outline += [(cx + 0.42, cy - 0.345), (cx + 0.455, cy - 0.30), (cx + 0.455, cy + 0.172)]
 	reg_seat(n, "crew_heater_tower", "plate", [(x, y, z) for x, y in outline], (0, 0, -1))
 	n.bevel(n.loft([(outline, 0.0), (outline, h)], at(0, 0, z), "base", None, "base"), 0.014)
-	fan(n, cx, cy, z + h - 0.014, 0.032)  # foot sunk below the bevel of the tower's rim
+	fan(n, cx, cy, z + h - 0.014, 0.032, 0.322, 24, 0.0)  # same 15 deg facets as the tower, 1 cm inside its rim: an even edge
 	fit(n, "heater_duct_flap", at(cx + 0.462, cy - 0.07, z + h - 0.06), (0, 0, 0), (0.04, 0.40, 0.07), bottom=True)
 	# lifting lugs
 	for s in (-1, 1):
@@ -465,10 +469,10 @@ def build_deck(n):
 	pz.cyl(n, (-1.065, -1.705, z + 0.11), (-1.065, -1.705, z + 1.45), 0.011, 3, "steel_dark", False, 0.005)
 
 
-def fan(n, x, y, z, h):
+def fan(n, x, y, z, h, r=0.340, segs=20, phase=0.5):
 	"""Cooling-air outlet: armoured ring, dark well with ribs, centre cap."""
-	reg_seat(n, "fan_ring", "lathe", [(x + a, y + b, z) for a, b in bt.circle(0.340, 20)], (0, 0, -1))
-	n.lathe([(0.340, 0.0), (0.332, h), (0.288, h), (0.286, h - 0.016)], at(x, y, z), 20, ["base", "base", "grille"], None, "grille")
+	reg_seat(n, "fan_ring", "lathe", [(x + a, y + b, z) for a, b in bt.circle(r, segs, phase)], (0, 0, -1))
+	n.lathe([(r, 0.0), (r - 0.006, h), (0.288, h), (0.286, h - 0.016)], at(x, y, z), segs, ["base", "base", "grille"], None, "grille", phase)
 	disc(n, "fan_cap", at(x, y, z), 0.120, h - 0.002, 12)
 	for k in range(8):
 		m = at(x, y, z + h - 0.006) @ Matrix.Rotation(2 * math.pi * (k + 0.5) / 8, 4, "Z") @ at(0.204, 0, 0)
@@ -617,6 +621,44 @@ def build_side_gear(n):
 		for y in (-0.25, -1.00):
 			a, b = side_frame(1, y, 1.575), side_frame(1, y, 1.800)
 			handle(n, "loop_bracket", a @ Vector((0, 0, 0)), b @ Vector((0, 0, 0)), 0.11, 0.016, a.to_3x3() @ Vector((0, 0, 1)))
+
+
+# ----------------------------------------------------------------------------------------------- hull skirts (kit)
+
+GUN = "kwk42_l70"
+KIT = "Kit_schuerzen_hull"
+SKIRT_HOOKS = (2.35, 1.66, 0.68, -0.48, -1.65, -2.31)  # brackets under the guard ledge, side view
+SKIRT = {  # per plate, front to rear: shift along the hull, bottom edge h, half-width at the bottom edge, roll in degrees
+	-1: ((0.000, 0.912, 1.708, 0.15), (0.004, 0.905, 1.710, -0.20), (-0.005, 0.914, 1.703, 0.25), (0.003, 0.908, 1.707, 0.00), (-0.003, 0.903, 1.710, -0.30), (0.002, 0.913, 1.705, 0.20)),
+	1: ((-0.002, 0.908, 1.710, -0.20), (0.005, 0.915, 1.704, 0.10), (0.000, 0.904, 1.709, -0.15), (-0.004, 0.911, 1.710, 0.30), (0.004, 0.907, 1.702, 0.00), (-0.003, 0.912, 1.708, -0.25))}
+
+
+def build_skirts(n):
+	"""Six 5 mm Schuerzen a side, hung on the guard ledge. Front and rear view of the sheet: from the ledge's outer edge at h 1.53
+	they flare to |x| 1.70-1.71 at h 0.91, no two quite alike. Rear end from the top view (y -2.88); the front end at the start of
+	the mudguard after the Overloon tank, so the sprocket stays in view. Hook tongues through slots near the top corners after
+	the Bovington plate; the brackets under the ledge hold them off below. Drawn 8 mm thick, so the edge shows close up."""
+	y1, y0, t, ztop = 2.70, -2.88, 0.008, 1.546
+	pitch = (y1 - y0) / 6
+	xe, ze = M["fender_hw"] + 0.0005, M["ledge_z"] + 0.012  # outer top edge of the ledge
+	for s in (-1, 1):
+		for i, (dy, zb, xb, roll) in enumerate(SKIRT[s]):
+			lean = math.atan2(xb - xe - t, ze - zb)
+			nn = Vector((s * math.cos(lean), 0, math.sin(lean)))
+			u = Vector((0, s, 0))
+			h = (ztop - zb) / math.cos(lean)
+			mid = Vector((s * (xe + (ze - (ztop + zb) / 2) * math.tan(lean)), y1 - pitch * (i + 0.5) + dy, (ztop + zb) / 2))
+			m = bt.frame(mid, u, nn.cross(u), nn) @ Matrix.Rotation(math.radians(roll), 4, "Z")
+			fit(n, "skirt_plate", m, (0, 0, t / 2), (pitch - 0.026, h, t), bottom=True, standoff="hull skirt: hangs on the guard ledge by two hook tongues, held off by the bracket below")
+			for e in (-1, 1):
+				q = (e * (pitch / 2 - 0.085), h / 2 - 0.052)
+				patch(n, m @ at(*q, t + 0.0008), 0.036, 0.078, "grille")  # slot
+				fit(n, "skirt_hook_tongue", m, (*q, t + 0.004), (0.024, 0.058, 0.020))
+			for y in SKIRT_HOOKS:
+				if abs(y - mid.y) < pitch / 2:
+					xi = xe + (ze - 1.44) * math.tan(lean) + 0.004
+					a, b = sorted((s * 1.594, s * xi))
+					box(n, "skirt_bracket", (a, y - 0.022, 1.428), (b, y + 0.022, 1.452), bottom=True)
 
 
 # ----------------------------------------------------------------------------------------------- turret
@@ -934,7 +976,7 @@ def ring_face(n, outer, inner, xf, s, w):
 
 
 def plate_with_holes(n, outer, holes, c, s, w):
-	"""Flat plate seen from outside, outline `outer` and `holes` in (y, z) round c: face at c.x, rim w deep; no back face."""
+	"""Flat plate seen from outside, outline `outer` and `holes` in (y, z) round c: face at c.x, rim w deep (0 = none); no back face."""
 	loops = [[Vector((y, z, 0)) for y, z in outer]] + [[Vector((y, z, 0)) for y, z in h[::-1]] for h in holes]
 	flat = [p for lp in loops for p in lp]
 	face = [n.bm.verts.new((c[0], c[1] + p.x, c[2] + p.y)) for p in flat]
@@ -942,6 +984,8 @@ def plate_with_holes(n, outer, holes, c, s, w):
 		a, b, d = (flat[i] for i in t)
 		t = t if (b - a).cross(d - a).z * s > 0 else t[::-1]
 		n.bm.faces.new([face[i] for i in t]).material_index = bt.pid("base")
+	if not w:
+		return
 	k = len(outer)
 	back = [n.bm.verts.new(v.co - Vector((s * w, 0, 0))) for v in face[:k]]
 	for i in range(k):
@@ -968,13 +1012,13 @@ def build_wheels(n, s):
 		y = M["wheel_y0"] - i * M["wheel_pitch"]
 		if i % 2:
 			pz.lathe_x(n, front, s * 1.587, s, y, z, 20, base, base, None)
-			pz.lathe_x(n, front_tyre, s * 1.587, s, y, z, 20, rub, None, None)
+			pz.lathe_x(n, front_tyre, s * 1.587, s, y, z, 20, rub, None, dk)  # dark back: seen under the hull from low angles
 			hub(1.587, 1.587 - 0.049, y, 8)
 			if i == 7:  # its inner disc, seen past the idler
-				pz.lathe_x(n, [(r, 0.0), (r, 0.104)], s * 1.122, s, y, z, 14, rub, rub, None)
+				pz.lathe_x(n, [(r, 0.0), (r, 0.104)], s * 1.122, s, y, z, 14, rub, rub, dk)
 		else:
 			pz.lathe_x(n, back, s * 1.462, s, y, z, 16, base, base, None)
-			pz.lathe_x(n, back_tyre, s * 1.462, s, y, z, 16, rub, None, None)
+			pz.lathe_x(n, back_tyre, s * 1.462, s, y, z, 16, rub, None, dk)
 			hub(1.462, 1.462 - 0.047, y, 8)
 			if i == 0:
 				pz.lathe_x(n, [(r, 0.0), (r, 0.104)], s * 1.270, s, y, z, 14, rub, None, "steel_dark")
@@ -992,6 +1036,8 @@ def build_wheels(n, s):
 		ca, sa = math.cos(math.pi * k / 3), math.sin(math.pi * k / 3)
 		holes.append([(u * ca - v * sa, u * sa + v * ca) for u, v in opening])
 	plate_with_holes(n, o, holes, (s * 1.457, sy, sz), s, 0.034)
+	rim = [(0.302 * math.cos(math.pi * k / 6), 0.302 * math.sin(math.pi * k / 6)) for k in range(12)]
+	plate_with_holes(n, o, [rim], (s * (1.457 - 0.034), sy, sz), -s, 0.0)  # back of the toothed ring
 	pz.lathe_x(n, [(0.350, 0.0), (0.350, 0.05)], s * 1.175, s, sy, sz, 14, base, base, base)
 	pz.lathe_x(n, [(0.085, 0.0), (0.122, 0.014), (0.128, 0.058), (0.174, 0.066)], s * 1.520, s, sy, sz, 16, [base, base, dk], base, None)
 	pz.cyl(n, (s * 1.42, sy, sz), (s * 1.10, sy, sz), 0.225, 12, "steel_dark", False)
@@ -1049,13 +1095,15 @@ CULL_DIRS = 500
 CULL_SHARE, CULL_AREA = 0.005, 0.00003  # a face goes when it shows to under 0.5 % of the directions it looks at AND never more than 0.3 cm2
 
 
-def cull_hidden(nodes):
+CULL_GROUPS = (("Hull", "TrackL", "TrackR", "WheelsL", "WheelsR"), ("Turret",), ("Gun",))
+
+
+def cull_hidden(nodes, groups=CULL_GROUPS):
 	"""Drop the faces nobody outside the tank sees: buried in armour, lying against a plate, behind the interleaved wheels. From
 	points spread over each face, rays go out in CULL_DIRS directions (whole sphere down to 12 deg below the horizon, so a tilted
 	tank or wreck shows no hole). A ray is stopped only where it meets a surface from behind, as the game's back-face culling
 	draws it. Slivers glimpsed through a gap (CULL_SHARE and CULL_AREA) go too. What can move does not hide anything: the turret
 	and the gun don't cover the hull or each other."""
-	groups = (("Hull", "TrackL", "TrackR", "WheelsL", "WheelsR"), ("Turret",), ("Gun",))
 	dirs = []
 	for i in range(CULL_DIRS // 2):
 		z = 1.0 - (i + 0.5) * (1.0 + math.sin(math.radians(12.0))) / (CULL_DIRS // 2)
@@ -1125,11 +1173,17 @@ def cull_hidden(nodes):
 
 # ----------------------------------------------------------------------------------------------- the spec for the shared tools
 
-def write_spec(path, dy):
-	"""specs/<id>.json in the family format, in the frame of the exported glb."""
-	r = lambda v, k=5: [round(c, k) + 0.0 for c in v]
-	sh = Vector((0, dy, 0))
-	parts = {"Hull": [], "Turret": [], "Gun": []}
+GENERATED = "GENERATED by %s: do not edit by hand, change build.py or its spec.json and build again. " % os.path.relpath(os.path.abspath(__file__), bt.repo_path("."))
+
+
+def rnd(v, k=5):
+	return [round(c, k) + 0.0 for c in v]
+
+
+def spec_parts(dy):
+	"""The noted parts per node, in the frame of the exported glb."""
+	r, sh = rnd, Vector((0, dy, 0))
+	parts = {"Hull": [], "Turret": [], "Gun": [], KIT: []}
 	for nm, d in REG:
 		d = dict(d)
 		if "c" in d:
@@ -1137,20 +1191,31 @@ def write_spec(path, dy):
 		else:
 			d["outline"] = [r(p + sh) for p in d["outline"]]
 			d["into"] = r(d["into"])
-		parts[nm].append(d)
+		parts.setdefault(nm, []).append(d)
+	return parts
+
+
+def write_spec(path, dy):
+	"""specs/<id>.json in the family format, in the frame of the exported glb."""
+	parts, r, sh = spec_parts(dy), rnd, Vector((0, dy, 0))
 	marks = {"crosses": [], "numbers": []}
 	for key, lst in zip(marks, marking_list()):
 		for nm, m, k in lst:
 			marks[key].append(dict({"c": r(m.translation + sh), "u": r(m.col[0].xyz), "up": r(m.col[1].xyz)}, **k, node=nm))
-	out = {"_doc": "GENERATED by assets/source/tanks/opus56_panther/build.py: do not edit by hand, change build.py or its spec.json and build again. "
+	out = {"_doc": GENERATED +
 		   "For the shared tools only (check_attached.py, texture_bake.py); the glb is not built from this file. Frame of the exported glb: metres, X right, Y "
 		   "forward, Z up, origin_shift_y already applied. obox parts are the boxes as placed; parts with an `outline` (round, cast or bent) are not boxes: "
-		   "opus56_panther/seat_check.py tests that outline along `into`.",
-		   "id": SPEC["id"], "data": "data/tanks/germany/panther.json", "palette": SPEC["palette"], "shading": SPEC["shading"], "origin_shift_y": dy,
+		   "seat_check.py beside build.py tests that outline along `into`.",
+		   "id": ID, "data": SPEC["data"], "palette": SPEC["palette"], "shading": SPEC["shading"], "origin_shift_y": dy,
 		   "paint": {"base": SPEC["paint"]["base"], "camo": SPEC["paint"]["camo"], "weathering": SPEC["paint"]["weathering"], "markings": marks},
 		   "turret_camo_shift": SPEC["turret_camo_shift"], "node_camo": SPEC["node_camo"],
 		   "hull": parts["Hull"], "turret": parts["Turret"], "gun": {"parts": parts["Gun"]}}
 
+	dump_spec(path, out)
+	print("WROTE", path, {k: len(v) for k, v in parts.items() if v})
+
+
+def dump_spec(path, out):
 	def dump(v, ind):  # one part per line
 		if isinstance(v, dict) and ind < 3 and v:
 			return "{\n" + ",\n".join(" " * (ind + 1) + json.dumps(k) + ": " + dump(x, ind + 1) for k, x in v.items()) + "\n" + " " * ind + "}"
@@ -1159,7 +1224,43 @@ def write_spec(path, dy):
 		return json.dumps(v)
 	with open(path, "w", encoding="utf-8") as f:
 		f.write(dump(out, 0) + "\n")
-	print("WROTE", path, {k: len(v) for k, v in parts.items()})
+
+
+def write_variants_spec(path, dy, box):
+	"""specs/<id>_variants.json (ADR 0025 format) with the measured shape as a data proposal; `box` from measure()."""
+	data = bt.load_json(SPEC["data"])
+	muzzle = {"barrel_length_m": box["barrel"], "height_m": box["axis"]}
+	hull = dict(data["shape"]["hull"], length_m=box["length"], width_m=box["width"], height_m=box["ring_z"],
+				front_inset_from_m=round(M["nose"][1], 3), front_top_inset_m=round(M["nose"][0] - M["glacis_top_y"], 3))
+	tur = dict(data["shape"]["turret"], length_m=box["t_length"], width_m=box["t_width"], height_m=box["t_height"],
+			   pivot_offset_m=box["ring_y"], box_offset_m=box["t_offset"], ring_height_m=box["ring_z"])
+	conf = [dict(c, shape=dict(c.get("shape", {}), muzzle=dict(muzzle))) for c in data["configurations"]]
+	dump_spec(path, {
+		"_doc": GENERATED + "Variants glb: the base gun and the hull skirts. The builder does not read this file; the shared checks and the bake do.",
+		"guns": {GUN: "base"},
+		"kits": {KIT[4:]: {"attach": "Hull", "variant": KIT[4:], "for": "base", "parts": spec_parts(dy)[KIT]}},
+		"data_proposal": {
+			"_doc": "PROPOSAL, measured on this model; data/ is unchanged. Hull box = nose edge to the rear plate's top edge, centred on the hull origin (its ends "
+					"lie within 4 cm of the box); no rear inset, the rear plate leans the other way; bins and exhausts stand out behind it. Turret box = shell and mantlet, no cupola. "
+					"`configurations` = the data file's, with this gun's muzzle.",
+			"tank": {"shape": {"hull": hull, "turret": tur, "muzzle": muzzle}, "configurations": conf}}})
+	print("WROTE", path)
+
+
+def measure(obs):
+	"""The data's boxes, read off the finished meshes (exported frame); height and length to the centimetre the drawing gives."""
+	P = {k: [ob.matrix_world @ v.co for v in ob.data.vertices] for k, ob in obs.items()}
+	dy = SPEC["origin_shift_y"]
+	ring = RING + Vector((0, dy, 0))
+	shell = [v for v in P["Turret"] if v.z < T_TOP + 0.002 and v.y - dy < 0.94]
+	front = max(v.y for v in P["Gun"] if v.z < M["trunnion"][2] - 0.23)  # chin of the mantlet
+	lo, hi = min(v.y for v in shell), max(front, max(v.y for v in P["Gun"] if abs(v.x) > 0.6))
+	b = {"length": round(M["nose"][0] - M["rear_top_y"] + 0.01, 2), "width": round(2 * max(abs(v.x) for v in P["Hull"]), 2),
+		 "ring_y": round(ring.y, 3), "ring_z": round(ring.z, 3), "t_length": round(hi - lo, 2), "t_offset": round((hi + lo) / 2 - ring.y, 2),
+		 "t_width": round(2 * max(abs(v.x) for v in shell), 2), "t_height": round(T_TOP - ring.z, 2),
+		 "barrel": round(max(v.y for v in P["Gun"]) - ring.y, 3), "axis": round(TRUN.z, 3)}
+	print("MEASURED", json.dumps(b))
+	return b
 
 
 # ----------------------------------------------------------------------------------------------- main
@@ -1183,32 +1284,58 @@ def plate_shade(ob, cfg):
 			col.data[li].color = (q[0] * f, q[1] * f, q[2] * f, q[3])
 
 
-def main():
-	argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-	ap = argparse.ArgumentParser()
-	ap.add_argument("--out", default="assets/models/tanks/opus56_panther.glb")
-	ap.add_argument("--blend", default=None)
-	ap.add_argument("--spec", default=None, help="accepted for texture_bake.py's builder call; the input is always opus56_panther/spec.json")
-	ap.add_argument("--spec-out", default="assets/source/tanks/specs/opus56_panther.json", help="generated spec for the shared tools ('' = don't write)")
-	ap.add_argument("--full", action="store_true", help="keep the hidden faces (for check_attached.py / seat_check.py only)")
-	args = ap.parse_args(argv)
-	global FULL
-	FULL = args.full
+def scene():
+	"""Empty scene, palette and the two materials (images in a scratch folder)."""
 	pz.deterministic()
+	for coll in (bpy.data.objects, bpy.data.meshes, bpy.data.materials, bpy.data.images):
+		for it in list(coll):
+			coll.remove(it)
+	REG.clear()
 	pal = bt.Palette(bt.resolve(bt.load_json(SPEC["palette"]), {}))
-	for ob in list(bpy.data.objects):
-		bpy.data.objects.remove(ob)
-	tmp = tempfile.mkdtemp(prefix="opus56_panther_")
+	tmp = tempfile.mkdtemp(prefix=ID + "_")
 	pal_img = bt.save_png(pal.image(), "tank_palette", os.path.join(tmp, "palette.png"))
 	trk_img = bt.save_png(pal.track_image(), "tank_track", os.path.join(tmp, "track.png"))
-	mats = {"tank_palette": bt.make_material("tank_palette", pal_img, False), "tank_track": bt.make_material("tank_track", trk_img, True)}
+	return pal, {"tank_palette": bt.make_material("tank_palette", pal_img, False), "tank_track": bt.make_material("tank_track", trk_img, True)}
 
-	nodes = {"Hull": new_node("Hull"), "Turret": new_node("Turret", origin=RING, camo_shift=SPEC["turret_camo_shift"]),
-			 "Gun": new_node("Gun", origin=TRUN, camo_shift=SPEC["turret_camo_shift"])}
+
+def finish(nodes, pal, mats):
+	"""Meshes with UVs, vertex colours and shades, still in the drawing's frame."""
+	obs = {}
+	paint = bt.resolve(SPEC["paint"], {})
+	for nm, nd in nodes.items():
+		pz.canonical_order(nd.bm)
+		pc = dict(paint)
+		base = "Gun" if nm.startswith("Gun_") else nm
+		if base in SPEC["node_camo"]:
+			pc["camo"] = SPEC["node_camo"][base]
+		if not nd.explicit_uv:
+			assign_uv(nd, pal, pc)
+		obs[nm] = bt.finalize(nd, pal, pc, SPEC["shading"], mats)
+		for ao in SPEC["vertex_shade"]:
+			if ao["node"] == base:
+				pz.vertex_shade(obs[nm], ao)
+	return obs
+
+
+def empty(name, parent):
+	mz = bpy.data.objects.new(name, None)
+	bpy.context.scene.collection.objects.link(mz)
+	mz.parent, mz.location = parent, (0.0, M["muzzle_y"] - TRUN.y, 0.0)
+
+
+def gun_node(name):
+	n = new_node(name, origin=TRUN, camo_shift=SPEC["turret_camo_shift"])
+	with proj(n, 3):
+		build_gun(n)
+	return n
+
+
+def build_base(out, spec_out=None, blend=None):
+	pal, mats = scene()
+	nodes = {"Hull": new_node("Hull"), "Turret": new_node("Turret", origin=RING, camo_shift=SPEC["turret_camo_shift"])}
 	build_hull(nodes["Hull"])
 	build_turret(nodes["Turret"])
-	with proj(nodes["Gun"], 3):
-		build_gun(nodes["Gun"])
+	nodes["Gun"] = gun_node("Gun")
 	pitch = 0.0
 	for s, k in ((-1, "L"), (1, "R")):
 		nodes["Track" + k] = bt.Node("Track" + k, material="tank_track")
@@ -1218,19 +1345,7 @@ def main():
 	markings(nodes)
 	if not FULL:
 		cull_hidden(nodes)
-
-	obs = {}
-	paint = bt.resolve(SPEC["paint"], {})
-	for nm, nd in nodes.items():
-		pz.canonical_order(nd.bm)
-		pc = dict(paint)
-		if nm in SPEC["node_camo"]:
-			pc["camo"] = SPEC["node_camo"][nm]
-		if not nd.explicit_uv:
-			assign_uv(nd, pal, pc)
-		obs[nm] = bt.finalize(nd, pal, pc, SPEC["shading"], mats)
-	for ao in SPEC["vertex_shade"]:
-		pz.vertex_shade(obs[ao["node"]], ao)
+	obs = finish(nodes, pal, mats)
 	plate_shade(obs["Hull"], SPEC["plate_shade"])
 	hull = obs["Hull"]
 	# frame origin: the finished tank moves rigidly; paint, shading and spec.json `measured` stay in the drawing's frame
@@ -1244,23 +1359,19 @@ def main():
 			ob.parent, ob.location = hull, RING + Vector((0, dy, 0))
 		elif nm != "Hull":
 			ob.parent = hull
-	muz = bpy.data.objects.new("Muzzle", None)
-	bpy.context.scene.collection.objects.link(muz)
-	muz.parent, muz.location = obs["Gun"], (0.0, M["muzzle_y"] - TRUN.y, 0.0)
-	hull["tank_id"] = SPEC["id"]
+	empty("Muzzle", obs["Gun"])
+	hull["tank_id"] = ID
 	hull["track_link_pitch_m"] = round(pitch, 5)
 	hull["track_uv_note"] = "TrackL/TrackR: U across the track, V = belt length / link pitch (one link per texture tile); in Godot V grows in the direction the belt moves when driving forward"
 
 	tris = {nm: pz.tri_count(ob) for nm, ob in obs.items()}
-	print("TRIS %s total=%d %s" % (SPEC["id"], sum(tris.values()), json.dumps(tris)))
+	print("TRIS %s total=%d %s" % (ID, sum(tris.values()), json.dumps(tris)))
 	bpy.context.view_layer.update()
-	lo, hi = Vector((9, 9, 9)), Vector((-9, -9, -9))
 	for nm, ob in obs.items():
 		vv = [ob.matrix_world @ v.co for v in ob.data.vertices]
 		a = Vector([min(v[i] for v in vv) for i in range(3)])
 		b = Vector([max(v[i] for v in vv) for i in range(3)])
 		print("EXTENT %-7s x %.3f..%.3f  y %.3f..%.3f  z %.3f..%.3f" % (nm, a.x, b.x, a.y, b.y, a.z, b.z))
-		lo, hi = Vector(map(min, lo, a)), Vector(map(max, hi, b))
 	print("LINK pitch %.4f m, %d links per side" % (pitch, M["links"]))
 	pub = (("wheel pitch x 7 = ground contact", M["wheel_pitch"] * 7, 3.92), ("width over fenders", 2 * M["fender_hw"], 3.27),
 		   ("track width", M["track_x"][1] - M["track_x"][0], 0.66), ("tread", sum(M["track_x"]), 2.61),
@@ -1268,11 +1379,62 @@ def main():
 		   ("gun forward, muzzle -> bins", M["muzzle_y"] + 3.388, 8.66), ("link pitch", pitch, 0.153))
 	for nm, v, p in pub:
 		print("CHECK %-34s model %.3f published %.3f diff %+.3f %s" % (nm, v, p, v - p, "ok" if abs(v - p) <= max(0.02, p * 0.01) else "WARN"))
-	if args.spec_out:
-		write_spec(bt.repo_path(args.spec_out), dy)
-	if args.blend:
-		bpy.ops.wm.save_as_mainfile(filepath=args.blend)
-	pz.export_glb(args.out)
+	box = measure(obs)
+	if spec_out:
+		write_spec(bt.repo_path(spec_out), dy)
+	if blend:
+		bpy.ops.wm.save_as_mainfile(filepath=blend)
+	pz.export_glb(out)
+	return box
+
+
+def build_variants(out, spec_out=None, box=None):
+	"""<id>_variants.glb (ADR 0025): the base gun and the skirts kit as top-level nodes with extras. No turret copy (B235)."""
+	pal, mats = scene()
+	dy = SPEC["origin_shift_y"]
+	gn, kn = "Gun_" + GUN, KIT
+	nodes = {gn: gun_node(gn), kn: new_node(kn)}
+	nodes[kn].weather_as = "Hull"
+	with proj(nodes[kn], 1):  # the pattern of the hull side runs on
+		build_skirts(nodes[kn])
+	if not FULL:
+		cull_hidden({"Gun": nodes[gn]}, (("Gun",),))  # the same cut as the base gun: same mesh, same place in the atlas
+	obs = finish(nodes, pal, mats)
+	obs[kn].data.transform(Matrix.Translation((0, dy, 0)))
+	obs[gn].location = TRUN - RING
+	empty("Muzzle_" + GUN, obs[gn])
+	for nm, ex in ((gn, {"slot": "gun", "variant": GUN, "attach": "Turret", "turret": "base"}),
+				   (kn, {"slot": "kit", "variant": KIT[4:], "attach": "Hull", "for": "base"})):
+		for k, v in ex.items():
+			obs[nm][k] = v
+	print("TRIS %s_variants %s" % (ID, json.dumps({nm: pz.tri_count(ob) for nm, ob in obs.items()})))
+	v = [q.co for q in obs[kn].data.vertices]
+	print("HITBOX %s hull frame: width over the skirts %.3f, y %.3f..%.3f, z %.3f..%.3f" % (kn, 2 * max(abs(c.x) for c in v), min(c.y for c in v), max(c.y for c in v),
+		  min(c.z for c in v), max(c.z for c in v)))
+	if spec_out:
+		write_variants_spec(bt.repo_path(spec_out), dy, box)
+	pz.export_glb(out)
+
+
+def main():
+	argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+	ap = argparse.ArgumentParser(description="no arguments: both glbs and both generated specs at their places in the repo")
+	ap.add_argument("--out", default=None, help="one glb only, to this path: the base, or with --variants the variants; writes no spec by itself")
+	ap.add_argument("--variants", nargs="?", const=True, default=None, help="with --out: the variants glb (a path, as texture_bake.py passes, is not read)")
+	ap.add_argument("--spec", default=None, help="accepted for texture_bake.py; the input is always spec.json beside this file")
+	ap.add_argument("--spec-out", default=None, help="with --out (base): also write the generated spec there")
+	ap.add_argument("--full", action="store_true", help="keep the hidden faces (for check_attached.py / seat_check.py only)")
+	ap.add_argument("--blend", default=None)
+	args = ap.parse_args(argv)
+	global FULL
+	FULL = args.full
+	if args.out is None:
+		box = build_base(GLB % (ID, ""), SPECS % (ID, ""), args.blend)
+		build_variants(GLB % (ID, "_variants"), SPECS % (ID, "_variants"), box)
+	elif args.variants:
+		build_variants(args.out)
+	else:
+		build_base(args.out, args.spec_out, args.blend)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 """Do the round, cast and bent parts sit on the armour? (check_attached.py measures boxes only.)
-    blender -b --factory-startup -P .../seat_check.py -- <glb built with --full> [specs/opus56_panther.json]
+    blender -b --factory-startup -P .../seat_check.py -- <glb built with --full> [generated spec json]
 For every spec part with an `outline`: from each outline point (pulled 2 mm towards the middle) and from the middle of each
 outline edge a ray goes `into` the armour, starting 0.5 mm inside the part. Gap = distance from the part's foot to the first
 surface of the same node; gap 0 when that is hit from behind, or when a point just beside the foot lies under a surface
@@ -14,7 +14,9 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 argv = sys.argv[sys.argv.index("--") + 1:]
-SPEC = json.load(open(argv[1] if len(argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "specs", "opus56_panther.json"), encoding="utf-8"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+ID = json.load(open(os.path.join(HERE, "spec.json"), encoding="utf-8"))["id"]
+SPEC = json.load(open(argv[1] if len(argv) > 1 else os.path.join(HERE, "..", "specs", ID + ".json"), encoding="utf-8"))
 for o in list(bpy.data.objects):
 	bpy.data.objects.remove(o)
 bpy.ops.import_scene.gltf(filepath=argv[0])

@@ -1,0 +1,24 @@
+{
+	"_doc": "Panther G, chin mantlet (builder opus56_panther/build.py): base glb + Gun_kwk42_l70 + Kit_schuerzen_hull. The pz4g / tiger1 / panther recipe: default albedo = the spec's dunkelgelb + ger_late_patches / ger_late_turret (re-toned by the defaults), camo option = the pz4g spray3 as on the older Panther, German chip colour. The per-plate values David chose (light gun, darker deck and glacis) are vertex colours of the builder and multiply into the albedo. Cast grain: the chin mantlet sits in the Gun node here and shares it with the tube (can't be selected alone), so the whole gun has it; and the cast cupola (z_min just over the turret roof). Hull roof 1.88 m: default weather heights.",
+	"id": "opus56_panther",
+	"builder": {
+		"script": "opus56_panther/build.py"
+	},
+	"camo_option": {
+		"kind": "spray3",
+		"colours": {"base": "dunkelgelb", "a": "olivgruen", "b": "rotbraun"},
+		"a": {"scale": 1.5, "threshold": [0.875, 0.885], "warp": 0.5, "seed": 11},
+		"b": {"scale": 1.3, "threshold": [0.92, 0.928], "warp": 0.5, "seed": 23},
+		"node_shift": {"Turret": [3.1, 0.0, 0.0]}
+	},
+	"edge_wear": {
+		"_doc": "edge_angle_deg over 30: the 12-sided round parts (cleaning rod tube, coolant cap, headlight, hubs) otherwise get a worn stripe on every facet edge. edge_width narrower than the default 1-4.5 cm: that painted halos round small fittings and a continuous band on the turret edges.",
+		"chip_colour": [74, 52, 40],
+		"edge_angle_deg": 31.0,
+		"edge_width": [0.005, 0.026]
+	},
+	"cast": [
+		{"nodes": ["Gun", "Gun_kwk42_l70"]},
+		{"nodes": ["Turret"], "z_min": 2.72}
+	]
+}
