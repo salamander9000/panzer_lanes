@@ -121,8 +121,8 @@ offload run --cores 4 -- tools/test.sh
 
 - A bake without `--no-export` also rewrites both glbs in `assets/models/tanks/`: add an `--out` for each.
 - Bakes with `--device CUDA` and `PL_DISPLAY=desktop` runs stay here. The `--jobs 2` limit is for batches on blackbird.
-- **Batches: compare only results from the same machine.** Not yet proven that a seed plays out identically on both CPUs; pinned hashes are
-  checked and re-pinned on blackbird.
+- **Batches from both machines can be compared:** seeds 1 and 2 (lanes_03 3v3, 8 min) gave identical result lines on both CPUs (2026-12-22, a
+  small sample). If the same seed ever differs, report it as a bug. Pinned hashes are still re-pinned on blackbird.
 
 ## This machine (blackbird)
 
