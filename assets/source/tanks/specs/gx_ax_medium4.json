@@ -3113,7 +3113,7 @@
 			]
 		},
 		"sprocket": {
-			"_doc": "rear drive sprocket: two toothed rings, dished disc with holes (build_panther._sprocket at a negative y)",
+			"_doc": "rear drive sprocket: two toothed rings, dished disc with holes (build_jagdpanther._sprocket at a negative y)",
 			"y": -3.3,
 			"z": 0.72,
 			"track_r": 0.36,
@@ -3161,7 +3161,7 @@
 			"segs": 14
 		},
 		"idler": {
-			"_doc": "front idler: spoked double ring (build_panther._idler at a positive y)",
+			"_doc": "front idler: spoked double ring (build_jagdpanther._idler at a positive y)",
 			"y": 3.25,
 			"z": 0.7,
 			"r": 0.32,

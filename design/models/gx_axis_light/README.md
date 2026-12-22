@@ -80,7 +80,7 @@ A new stylised hull, bigger and heavier than the `luchs` (T2): 6.06 m long (luch
 A raised turret-ring collar (r 0.97, 8 cm over the roof; round 2) lifts the turret on the wide deck. Turret: the `luchs` turret (copied from `specs/luchs.json`, moved to this ring: +0.31 m up, -0.10 m back), turret number
 `301`; gun: the `luchs` 2 cm (copied, moved the same). The garage's Axis light T3 turret, `luchs` `Turret_l_50`, sits on
 this ring (ring at y -0.05, h 1.86 on the collar; checked: front to the glacis top 0.45 m clear, rear over the engine deck). Paint and
-bake as the T3 neighbours (`bake/panther.json` recipe: dunkelgelb + palette patches, spray3 camo option; running gear
+bake as the T3 neighbours (`bake/jagdpanther.json` recipe: dunkelgelb + palette patches, spray3 camo option; running gear
 weathering 0.6).
 
 ## Files

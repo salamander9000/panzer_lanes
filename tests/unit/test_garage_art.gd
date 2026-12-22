@@ -146,8 +146,8 @@ func test_hull_turret_gun_parts_of_the_known_audit_ids() -> void:
 		"m4_75.G05": ["m4_75", "Gun_m7_3in", "gun"], "pz4g.G02": ["pz4g", "Gun_kwk40_l43", "gun"],
 		"pz4g.G05": ["pz4g", "Gun_stuh43_150", "gun"], "pz4g.H02": ["pz4g", "Hull_jagdpanzer_iv", "hull"],
 		"pz4g.T02": ["pz4g", "Turret_jagdpanzer_iv", "turret"], "pz4g.G04": ["pz4g", "Gun_kwk40_l48_jagdpanzer_iv", "gun"],
-		"panther.H01": ["panther", "Hull_jagdpanther", "hull"], "panther.T02": ["panther", "Turret_jagdpanther", "turret"],
-		"panther.G02": ["panther", "Gun_pak43_3_l71_jagdpanther", "gun"], "pz3.G01": ["pz3", "Gun_kwk37_l24", "gun"],
+		"jagdpanther.H01": ["jagdpanther", "Hull_jagdpanther", "hull"], "jagdpanther.T02": ["jagdpanther", "Turret_jagdpanther", "turret"],
+		"jagdpanther.G02": ["jagdpanther", "Gun_pak43_3_l71_jagdpanther", "gun"], "pz3.G01": ["pz3", "Gun_kwk37_l24", "gun"],
 		"stug3.G03": ["stug3", "Gun_stuh42_105", "gun"], "crusader.G01": ["crusader", "Gun_qf3in_how", "gun"],
 		"gx_pz2_patrol.G_ax1": ["gx_pz2_patrol", "Gun_gx_ac_ax1", "gun"], "gx_pz2_patrol.G_ax3": ["gx_pz2_patrol", "Gun_gx_ac_ax3", "gun"],
 		"gx_stuart_patrol.G_al2": ["gx_stuart_patrol", "Gun_gx_ac_al2", "gun"], "gx_stuart_patrol.G_al3": ["gx_stuart_patrol", "Gun_gx_ac_al3", "gun"],
@@ -228,7 +228,7 @@ func test_open_scout_turret_with_the_heavy_sherman_gun() -> void:
 
 
 func test_axis_casemates_t1_t2_t3_with_the_chosen_gun() -> void:
-	var expect := {1: ["stug3", "stug3", null], 2: ["pz4g", "Hull_jagdpanzer_iv", "Turret_jagdpanzer_iv"], 3: ["panther", "Hull_jagdpanther", "Turret_jagdpanther"]}
+	var expect := {1: ["stug3", "stug3", null], 2: ["pz4g", "Hull_jagdpanzer_iv", "Turret_jagdpanzer_iv"], 3: ["jagdpanther", "Hull_jagdpanther", "Turret_jagdpanther"]}
 	for tier: int in expect:
 		var tank := _art.build("axis", _b(["medium", tier], ["medium", tier], ["medium", 2], true))
 		assert_not_null(tank, "casemate T%d" % tier)
@@ -247,7 +247,7 @@ func test_axis_casemates_t1_t2_t3_with_the_chosen_gun() -> void:
 			assert_eq(hull.mesh, parts[expect[tier][1]]["mesh"])
 			assert_eq(turret.mesh, parts[expect[tier][2]]["mesh"])
 			assert_eq(turret.transform, parts[expect[tier][2]]["transform"], "the superstructure sits at its own transform")
-			assert_eq(art["hull"], ["", "pz4g.H02", "panther.H01"][tier - 1])
+			assert_eq(art["hull"], ["", "pz4g.H02", "jagdpanther.H01"][tier - 1])
 		# the gun's muzzle is in front of the superstructure
 		var muz := _chain(_node(tank, "Muzzle"), tank).origin
 		var front := (_chain(turret, tank) * Vector3(0.0, 0.0, turret.get_aabb().position.z)).z

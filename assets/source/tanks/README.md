@@ -301,11 +301,14 @@ another builder runs (a read once failed; rerun with `--reuse-bake`).
   `width`, `kind` `full` or `simple`, per-side sprocket / idler `ring_x`, `hub_segs`) and runs `build_luchs.main()`.
   The horseshoe turret and the cast mantlet in the Gun node are spec data. The spec is written by a scratch generator
   (`/data/art/work/panzer_lanes/tiger1/tools/make_spec.py`).
-- **Panther / Jagdpanther** (`build_panther.py`, `specs/panther.json`, `specs/panther_variants.json`;
-  [panther](../../../design/models/panther/README.md), [jagdpanther](../../../design/models/jagdpanther/README.md)):
+- **Panther** (`panther/build.py` + `panther/spec.json`, which also generates `specs/panther.json` and
+  `specs/panther_variants.json`; [panther](../../../design/models/panther/README.md)): its own standalone builder.
+- **Jagdpanther** (`build_jagdpanther.py`, `specs/jagdpanther.json`, `specs/jagdpanther_variants.json`;
+  [jagdpanther](../../../design/models/jagdpanther/README.md), chassis: [former
+  Panther](../../../design/models/jagdpanther/chassis_former_panther/README.md), the `panther` model until 2026-12-22):
   thin module over `build_luchs.py`; adds `build_wheels_panther` (eight double-wheel stations interleaved in four disc
   rows via `road_wheels.pairs` / `discs`, two-ring sprocket, double-ring idler, small return rollers) and `MEASURED`
-  hull-end inset lines. The Jagdpanther is a **conversion** in `panther_variants.json` (`hulls` / `turrets` with a
+  hull-end inset lines. The Jagdpanther is a **conversion** in `jagdpanther_variants.json` (`hulls` / `turrets` with a
   `pivot` / `mount_guns`, ADR 0038) built by `build_pz4g.build_conversions`; a turret (mount) block's `camo_node` key
   (`"Gun"`) gives the mount ring the gun's paint and shading instead of the hull's. A duplicate `Muzzle_` name is
   fixed in the exported glb.
@@ -328,10 +331,10 @@ another builder runs (a read once failed; rerun with `--reuse-bake`).
 
 The committed glbs are the **baked** ones: build into a scratch dir (`--out /tmp/opencode/<topic>/<id>.glb`) and
 re-bake with `texture_bake.py -- --tank <id> --rebuild-input` (the m36 and Jagdpanther parts: the family bake
-`m4_75` / `panther`); an unbaked variants glb inside a baked family shows stray marks.
+`m4_75` / `jagdpanther`); an unbaked variants glb inside a baked family shows stray marks.
 
 ```bash
-for id in tiger1 panther pershing comet; do   # base and variants glb per tank (m36: build_m4_75.py, variants only)
+for id in tiger1 jagdpanther pershing comet; do   # base and variants glb per tank (m36: build_m4_75.py, variants only)
   blender -b --factory-startup -P assets/source/tanks/build_$id.py -- --spec assets/source/tanks/specs/$id.json --out /tmp/opencode/$id/$id.glb
   blender -b --factory-startup -P assets/source/tanks/build_$id.py -- --spec assets/source/tanks/specs/$id.json \
       --variants assets/source/tanks/specs/${id}_variants.json --out /tmp/opencode/$id/${id}_variants.glb

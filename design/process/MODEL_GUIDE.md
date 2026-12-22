@@ -369,8 +369,8 @@ Tier 3 first round **built** 2026-12-03 ([lessons](#9-lessons-from-tier-3-2026-1
 | Tank | Start from | New work |
 |---|---|---|
 | Tiger I (**built**, [tiger1](../models/tiger1/README.md)) | `build_luchs.py` two-row running gear; `build_tiger1.py` adds the A / B station rows (rubber-tyred, three overlapping rows) | horseshoe turret, 88 brake, wide track |
-| Panther (**built**, [panther](../models/panther/README.md); the designed `howitzer_105` is not) | `build_panther.py` over `build_luchs.py` | one-piece sloped glacis, Panther turret and mantlet, Schürzen kit |
-| Jagdpanther (**built**, [jagdpanther](../models/jagdpanther/README.md)), Bergepanther (planned) | conversion in `panther_variants.glb` like the Jagdpanzer IV (`build_conversions`) | casemate `Hull_` + gun-mount `Turret_`; Bergepanther open superstructure (`inner_paint`) |
+| Panther (**built**, [panther](../models/panther/README.md); the designed `howitzer_105` is not) | `panther/build.py` (standalone) | one-piece sloped glacis, Panther turret and mantlet, Schürzen kit |
+| Jagdpanther (**built**, [jagdpanther](../models/jagdpanther/README.md)), Bergepanther (planned) | conversion in `jagdpanther_variants.glb` like the Jagdpanzer IV (`build_conversions`) | casemate `Hull_` + gun-mount `Turret_`; Bergepanther open superstructure (`inner_paint`) |
 | Pershing (**built**, [pershing](../models/pershing/README.md); engineer planned) | `build_pershing.py` over `build_m24.py` | 6 wheels + 5 rollers, cast turret, 90 mm with brake |
 | M36 Jackson (**built** as a conversion in `m4_75_variants.glb`, [m36](../models/m36/README.md)) | the M10 `Hull_` in `m4_75_variants.glb` (ADR 0038), `models.json` scene `m4_75.glb` | open 90 mm turret: own `ring`, `inner_paint`, own `axis_z` / barrel; new gun keys `gun`, `barrel_length_m`, `data_check` |
 | M18 Hellcat | `build_m24.py` running gear | open turret (`inner_paint` as the M10), welded hull |

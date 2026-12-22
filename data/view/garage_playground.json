@@ -35,7 +35,7 @@
 		"pz3.G01": "Panzer III short gun",
 		"stug3.G03": "StuG III howitzer",
 		"pz4g.G05": "Brummbaer howitzer",
-		"panther.G02": "Jagdpanther gun",
+		"jagdpanther.G02": "Jagdpanther gun",
 		"m4_75.G01": "Sherman long gun",
 		"m4_75.G03": "Sherman heavy gun",
 		"m4_75.G04": "Sherman howitzer",
@@ -125,7 +125,7 @@
 					null,
 					{"model": "stug3", "art_id": "stug3"},
 					{"model": "tiger1", "art_id": "tiger1"},
-					{"model": "panther", "part": "Gun_pak43_3_l71_jagdpanther", "art_id": "panther.G02"},
+					{"model": "jagdpanther", "part": "Gun_pak43_3_l71_jagdpanther", "art_id": "jagdpanther.G02"},
 					{"model": "gx_ax_heavy4", "art_id": "gx_ax_heavy4", "name": "Heavy long gun (game design)"},
 					{"model": "tiger1", "art_id": "tiger1", "stand_in": true, "label": "stand-in: later tier, art not built"}
 				],
@@ -164,8 +164,8 @@
 					{
 						"art_id": "jagdpanther",
 						"name": "Jagdpanther",
-						"hull": {"model": "panther", "part": "Hull_jagdpanther", "art_id": "panther.H01"},
-						"turret": {"model": "panther", "part": "Turret_jagdpanther", "art_id": "panther.T02", "own_transform": true}
+						"hull": {"model": "jagdpanther", "part": "Hull_jagdpanther", "art_id": "jagdpanther.H01"},
+						"turret": {"model": "jagdpanther", "part": "Turret_jagdpanther", "art_id": "jagdpanther.T02", "own_transform": true}
 					},
 					{"art_id": "gx_ax_medium4_cm", "name": "Standard casemate (game design)", "hull": {"model": "gx_ax_medium4_cm", "art_id": "gx_ax_medium4_cm"}, "turret": {"model": "gx_ax_medium4_cm", "art_id": "gx_ax_medium4_cm"}},
 					{"proxy": true}

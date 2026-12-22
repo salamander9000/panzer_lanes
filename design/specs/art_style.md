@@ -378,15 +378,15 @@ node contract and palette as tiers 0-2; each README has the measurements, critiq
 | Tank | Model | Builder | Variants (ADR 0025 / 0038) | Tris (baked) |
 |---|---|---|---|---|
 | `tiger1` | Tiger I mid-production Ausf. E, 1943 ([README](../models/tiger1/README.md)) | `build_tiger1.py` over `build_luchs.py` (own running gear) | `Turret_e`, `Gun_kwk36_l56`; no kits | 13,558 |
-| `panther` | Panther Ausf. G, Bovington ([README](../models/panther/README.md)) | `build_panther.py` over `build_luchs.py` | `Turret_g`, `Gun_kwk42_l70`, `Kit_schuerzen_hull` | 13,868 (14,564 with the kit) |
-| `jagdpanther` | late "G2", casemate ([README](../models/jagdpanther/README.md)) | `build_panther.py` | conversion in `panther_variants.glb`: `Hull_jagdpanther`, `Turret_jagdpanther` (gun mount), `Gun_pak43_3_l71_jagdpanther` | 13,604 |
+| `panther` | Panther Ausf. G, late 1944, chin mantlet ([README](../models/panther/README.md)) | `panther/build.py` | `Gun_kwk42_l70`, `Kit_schuerzen_hull` | see the README |
+| `jagdpanther` | late "G2", casemate ([README](../models/jagdpanther/README.md)) | `build_jagdpanther.py` | conversion in `jagdpanther_variants.glb`: `Hull_jagdpanther`, `Turret_jagdpanther` (gun mount), `Gun_pak43_3_l71_jagdpanther` | 13,604 |
 | `m36` | 1945 with the muzzle brake ([README](../models/m36/README.md)) | `build_m4_75.py` | conversion in `m4_75_variants.glb`: `Hull_m36`, `Turret_m36`, `Gun_m3_90_m36`; M4 / M10 nodes unchanged, family re-baked (M4 look unchanged) | 14,648 |
 | `pershing` | M26 in Europe, 1945 ([README](../models/pershing/README.md)) | `build_pershing.py` over `build_m24.py` | `Hull_pershing`, `Turret_pershing`, `Gun_m3_90`; no kits | 14,328 |
 | `comet` | Comet I Type A with exhaust cowls ([README](../models/comet/README.md)) | `build_comet.py` (British path, spec data) | `Gun_qf77_hv`; no kits | 13,124 |
 
 - **Triangles**: 13.1-14.6k, at the top of the ~12k aim because of the running gear (the Tiger has 40 wheel bodies);
   the MODEL_GUIDE ceiling for a Tiger / Pershing is ~14k, the M36 sits just over it.
-- **Paint**: German tanks the pz4g scheme (the Jagdpanther on the Panther's patches), US tanks m4_75 olive drab with
+- **Paint**: German tanks the pz4g scheme (the Jagdpanther on the former Panther's patches), US tanks m4_75 olive drab with
   stars, the Comet SCC 2 brown (the shared British scheme); each has a camo option in the bake.
 - **Gun lengths**: when two published figures agree they win over the drawing (Pershing -0.24 m to the published
   2.32 m overhang; Jagdpanther +0.2 m = the published +1.01 m over the Panther on one chassis). The Jagdpanther's gun x

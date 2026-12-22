@@ -1,265 +1,272 @@
-# panther
-- Date: 2026-12-03 (round 3)
-- Made by: modeller for tier3-tanks
-- What: Pz.Kpfw. Panther Ausf. G (Sd.Kfz. 171, mid-late 1944; tier 3 German medium), reference-driven model (ADR 0017):
-  `assets/models/tanks/panther.glb` (base: 7.5 cm KwK 42 L/70) and `assets/models/tanks/panther_variants.glb` (ADR 0025:
-  `Turret_g` (base), `Gun_kwk42_l70` (base), `Kit_schuerzen_hull` = data kit `panther_schuerzen`)
-- Source / licence: own work; references linked only, never committed
-- Status: critic-expert round 2 (final): base ready for David; `panther_schuerzen` fix round (S3) done in round 3, the kit goes to the next critic with the Jagdpanther conversion (design/models/jagdpanther) built into the same variants glb
+# panther: Panther Ausf. G, September / October 1944
 
-## Look at these first (model only)
+- Status: chosen by David out of three Panthers (2026-12-21) to replace the one in the game. Round 2 geometry (fixes, trim, game
+  frame) done, waits for a critic. Not in the game yet: no bake, no skirts kit, no wreck, no data change.
+- Model: `assets/models/tanks/panther.glb`. Everything that makes it: `assets/source/tanks/panther/`. The same build
+  writes `assets/source/tanks/specs/panther.json` for the shared tools (generated, never edit it by hand).
+- Built from the raw drawing and photos only. What the builder saw of other Panther work: [Independence](#independence).
 
-1. `game_view_default.png` / `game_view_far.png`: Godot captures (tank surface shader via the `tank_palette` import mapping,
-   duel light, Xvfb), follow camera pitch 55 deg, fov 40, 103 m / 154.5 m, headings 0 / 35 / 90 / 150 / 180 / 270 / 320
-   (turret ahead), native pixels. The hull is ~93-114 px long at default zoom, ~62-76 px far.
-2. `closeup_front34.png`, `closeup_rear34.png`, `closeup_side.png`, `closeup_top.png` (Blender approval light, weathering
-   preview); `poses.png` (turret 90 left / +18 ... rear -8, see Clearance).
-3. `compare_photos.png`: the model at the angles of four museum photos (the side-by-side with the photos stays local:
-   `/data/art/work/panzer_lanes/panther/r1/compare_photos_sbs.jpg`).
-4. `team_plate.png` (Godot, the proposed plate on the roof, default and far zoom).
-5. `lineup.png` (Pz IV G, Panther, Tiger I, M4 at one scale, side and 3/4), `kits.png` (base / Schürzen), `blueprint_ortho.png`
-   (model orthos; the overlay on the drawing stays out of git, its licence is unknown).
+## Look at these first
+
+| File | What |
+|---|---|
+| `closeup_front34.png`, `closeup_rear34.png`, `closeup_side.png`, `closeup_side_right.png`, `closeup_top.png` | the model, approval light |
+| `game_view_default.png`, `game_view_far.png` | game camera at native pixels, 7 headings, beside the Tiger I and Pz IV G (unbaked builds) |
+| `lineup.png` | one scale, left to right: Tiger I, this model, Pz IV G (unbaked builds) |
+| `poses.png` | traverse / elevation extremes |
+| `blueprint_ortho.png` | the four drawing views, model only |
+
+Overlays on the drawing and the photo comparison hold third-party material, so they stay out of git:
+`/data/art/work/panzer_lanes/opus56_panther/r2_pack/` (round 2, numbered, with before / after pairs).
 
 ## Variant modelled and why
 
-Ausf. G, as the data file (`historical.variant_choice`): one-piece tapered sponson side, no driver's visor, ball-mounted
-hull MG, rounded (no-chin) cast mantlet, rubber-tyred steel road wheels, no Zimmerit. Followed vehicle: the Bovington
-Ausf. G (rounded mantlet, straight exhaust pipes, rear boxes, spare links on both sponson rears, Schürzen rails kept);
-Saumur "332" confirms the rounded mantlet and the wheels. The chin mantlet (late G from Sep 1944) is not built.
+The sheet itself shows a late-1944 vehicle, and its features belong together: **chin mantlet** (from September 1944), the
+**raised crew-heater tower** on the left engine fan, **flame-damper exhausts** (from October 1944). Zimmerit was dropped in
+September 1944, so its absence is right for this tank. Steel wheels, the infrared gear and the 1945 changes are not modelled.
+No side skirts (brief): the guard ledge and the empty skirt hooks show.
 
 ## References
 
-All files in `/data/art/cache/panther/` (outside git), list with URLs, authors and licences in `sources.md`.
-Proportions and shapes only; never traced mesh-for-mesh or shipped.
+All in `/data/art/cache/panther/` (sources, authors and licences in its `sources.md`). Proportion references only: nothing traced
+into the mesh, imported or shipped.
 
-- **Primary drawing**: `blueprints/tb_sdkfz171-pzkpfwv-panther-ausfg-7.png`, the-blueprints.com 63808 "Sd.Kfz. 171
-  Pz.Kpfw.V Panther Ausf.G" 4-view (888 x 1083 px), sent in by Dr Dan Saranga; author and licence: unknown, check. Cut
-  into views by `/data/art/work/panzer_lanes/panther/tools/views.py` (`blueprints/views/views.json`, 94 px/m, x4 resample
-  for the overlays). One native pixel is ~1.06 cm, readings +-2 cm. The sheet draws Flammenvernichter exhausts.
-- **Second drawing**: `blueprints/tb_pzkpfwv-panther-ausfg.gif`, the-blueprints.com 14615 (Saranga), unknown, check:
-  plain exhausts, roof fan cover size.
-- **Photos** (Wikimedia Commons): Bovington Ausf. G: Morio front-left / front-right / rear-left (CC BY-SA 4.0), Simon Q x6
-  (CC BY 2.0), Paul Hermans x2 (CC BY-SA 4.0); Saumur: Alan Wilson "332 red" (CC BY-SA 2.0), Uwe Brodrecht x3 (CC BY-SA
-  2.0), Falcon Photography (CC BY-SA 2.0); Koblenz x2, Kubinka x2, USAOM, Overloon (CC0). Photos win for fittings (exhausts,
-  boxes, links, wheel interleave), the drawing for proportions.
+| Reference | Licence | Used for |
+|---|---|---|
+| the-blueprints.com 63808, 4-view, 888 x 1083 px (author unknown, check) | unknown, check | every main dimension |
+| the-blueprints.com 14615 (Dr Dan Saranga; unknown, check) | unknown, check | cross-check of the layout by eye |
+| Bovington: Morio (CC BY-SA 4.0), Paul Hermans (CC BY-SA 4.0), Simon Q (CC BY 2.0) | as named | mantlet cheeks, bins, wheels, idler, sprocket, link stowage, side plate ears |
+| Saumur 332: Alan Wilson (CC BY-SA 2.0) | as named | right-side gear (cable, jack block, loop bracket), MG blister, rain sheet |
 
-## Scale check
+The cache also holds cut views derived by an earlier Panther task (`blueprints/views/`). They were **not** opened:
+`views.py` cuts the raw sheet again with its own scale.
 
-94 px/m on the side, front and rear views (isotropic): front view track outer faces 308 px = 3.27 m (published) -> 94.2,
-track width 63 px = 0.66 m -> 95.5, tread 245 px = 2.61 m -> 93.9; rear view 308 px -> 94.2; side view wheel 1..8
-centres 369 px = 3.93 m (published ground contact 3.92); gun overhang muzzle .. nose 184 px = 1.96 m (Jentz 8.86 - 6.88 =
-1.98); ground .. cupola AA ring 289.5 px = 3.08 m (published 2.99 to the cupola; the drawn AA ring adds ~0.08). Top view
-native 93.1 px/m (617 px nose .. rear deck vs 623 on the side; 318 px over the skirt rails = 3.42 m with skirts,
-published). The drawn road wheels are 0.82-0.84 m: built at the published 0.86 m. Overall with exhausts and tow eyes the
-model measures 6.93 m, close to the published 6.87 m "hull length" (which therefore includes those fittings).
+## Scale check (raw sheet, 94.3 px/m)
 
-## Measured dimensions (MODEL_GUIDE section 3)
+| Dimension | px | m | Published | Diff |
+|---|---|---|---|---|
+| 7 wheel pitches (ground contact) | 369.75 | 3.92 | 3.92 | 0.00 |
+| Road wheel diameter | 81.5 | 0.864 | 0.860 | +0.004 |
+| Width over the fenders | 309.5 | 3.28 | 3.27 | +0.01 |
+| Track width | 62.5 | 0.663 | 0.66 | +0.003 |
+| Tread | 245 | 2.60 | 2.61 | -0.01 |
+| Height to the cupola hoods | 279 | 2.96 | 2.99 | -0.03 |
+| Muzzle to stowage bins | 823.5 | 8.73 | 8.66 | +0.07 (0.8 %) |
+| Hull, front track to bins | 641.75 | 6.81 | 6.87 | -0.06 (0.9 %) |
 
-Metres, y forward of the hull centre (origin = midpoint of track front y +3.32 .. rear plate top edge y -3.314), h above
-the ground. Read off the drawing first, then off the built mesh (`TURRETBOX`, `HULLBOX`, `MEASURED` lines).
+One scale fits all four views. One sheet pixel is 1.06 cm, so no reading is better than about +-1 cm.
 
-| Item | Value | Data key | Notes |
-|---|---|---|---|
-| Hull length overall (track front to rear plate top edge, no gun) | 6.64 | `shape.hull.length_m` | rear boxes (y -3.42) and exhaust tops (-3.53) 0.1-0.2 m outside; front tow eyes +3.40; with them 6.93 |
-| Width: sponson lower edges over the track outer faces | 3.29 | `shape.hull.width_m` | front view 120 px; tracks 3.27; outer hub caps 3.34; skirts 3.42 (kit `shape_override`, data already) |
-| Hull roof at the ring | 1.93 | `shape.hull.height_m` = `ring_height_m` | front 893 px, side 142 px (data 1.90 est.) |
-| Front: lean starts / inset at the roof | 1.0 / 1.30 | `front_inset_from_m`, `front_top_inset_m` | nose h 1.04 at y 3.25, glacis 54 deg to the roof front y 2.02; the front mudguards (thin sheet, h 1.3-1.59) stay outside the lean |
-| Rear | 0 / 0 | `rear_*` | the rear plate leans the other way (top edge rearmost, 30 deg undercut): not representable, left vertical |
-| Ring centre y (= pivot) | -0.35 | `shape.turret.pivot_offset_m` | ring not drawn: middle of the turret base 0.856 .. -1.54 (top 420 / 643 px, side 433 / 655 px); data +0.15 est. |
-| Ring lateral offset | 0 | none | |
-| Turret box: length incl. mantlet / width / height above the ring (no cupola) | 2.78 / 2.38 / 0.815 | `shape.turret.length_m` / `width_m` / `height_m` | TURRETBOX; cupola top +1.025 |
-| Turret box centre from the pivot | +0.21 | `shape.turret.box_offset_m` | mantlet front y 1.245 .. rear -1.54 (B148: mantlet included) |
-| Gun axis height | 2.335 | `shape.muzzle.height_m` | side 103 px, front 855 px (data 2.26 afvdb Ausf. D) |
-| Trunnion y; muzzle tip y | 0.42 (est.); 5.25 | spec `trunnion_y` | muzzle brake tip side 17 px |
-| Ring -> muzzle | 5.60 | configuration `long_75` `shape.muzzle.barrel_length_m` | gun file has no barrel_length_m; data 5.07 est. |
-| Elevation; depression by traverse | +18 / -8 (gun file) | gun file | clearance table below |
-| Road wheels | 0.86 dia (r 0.43), centres h 0.535, y 2.122 / 1.559 / 1.006 / 0.441 / -0.112 / -0.676 / -1.239 / -1.803 | spec only | side 311..680 px; four disc rows x 1.57 / 1.44 / 1.18 / 1.05 |
-| Sprocket / idler / return roller | (2.846, 0.888) / (-2.441, 0.785) / (2.41, 1.06) r 0.065 | spec only | side 243/239, 740/249, 284/222 px |
-| Track | 0.66 wide (x 0.975..1.635), pitch 0.153, 85 links | spec only | top run rests on the wheels (h 1.07) |
+## Measured dimensions
 
-## Drawing vs data
+Metres, y forward of the hull centre **as drawn**, h above ground. Source of truth: `spec.json` `measured`. In the glb every y is
+0.13 lower: [Frame origin](#frame-origin).
 
-`data/tanks/germany/panther.json` shape is the historian's estimate; every key above differs. The proposal is in
-`assets/source/tanks/specs/panther_variants.json` `data_proposal.tank` (`shape` + the configurations with `long_75`
-`shape.muzzle`); `check_variants.gd -- panther --proposal res://assets/source/tanks/specs/panther_variants.json`: 2
-combinations, 0 failures (without it: 2 failures, ring and barrel).
+| Item | Value | Notes |
+|---|---|---|
+| Hull length (front towing eye to bins) | 6.77 | y 3.385 to -3.384; without the exhausts (rear end -3.81) |
+| Width (fenders) | 3.28 | |
+| Hull roof = ring height | 1.88 | |
+| Front: leans back from h, inset at the roof | 1.055 / 1.19 | glacis 55 deg from vertical |
+| Rear: leans from h, inset at the roof | 1.65 / 0.23 | the bins are the rearmost body |
+| Ring centre y | -0.22, **est. +-0.05** | not drawn; see below |
+| Turret box: length, width, height over the ring | 2.33 / 2.43 / 0.82 | shell without mantlet; centre -0.02 from the ring |
+| Gun axis h; trunnion y; muzzle y | 2.308 / 0.925 / 5.339 | ring to muzzle **5.56** |
+| Road wheels | r 0.432, h 0.525, y 2.219 ... -1.701 | pitch 0.56; axles 2, 4, 6, 8 outside |
+| Sprocket; idler (y, h) | 2.953, 0.875; -2.322, 0.764 | |
+| Side plate | 28.4 deg from vertical | published 29-30; read from front and rear view |
 
-```json
-"shape": {"hull": {"length_m": 6.64, "width_m": 3.29, "height_m": 1.93, "front_inset_from_m": 1.0, "front_top_inset_m": 1.3},
-          "turret": {"length_m": 2.78, "width_m": 2.38, "height_m": 0.815, "pivot_offset_m": -0.35, "box_offset_m": 0.21, "ring_height_m": 1.93},
-          "muzzle": {"barrel_length_m": 5.6, "height_m": 2.335}}
-```
-plus `configurations[long_75].shape = {"muzzle": {"barrel_length_m": 5.6, "height_m": 2.335}}`.
+**Ring position.** Midpoint of the turret base. Cross-check: turned from there, the front corners pass y 1.36, just clear of the
+crew hatches (rear edge y 1.38).
 
-## Method as applied
+## Frame origin
 
-Blueprint views (`views.py`) -> measurements above -> `specs/panther.json` (generated by the scratch
-`/data/art/work/panzer_lanes/panther/tools/make_spec.py`; the JSON is the source of truth) -> `build_panther.py` (a thin
-module over `build_luchs.py`: Luchs flow, pz4g part types; adds the eight-station four-row interleaved running gear, the
-two-ring sprocket, the spoked double idler, the return roller and the ADR 0030 inset lines) -> overlay every round
-(`round.sh`). Cast parts: mantlet as a lofted half cylinder (`loft_rings`), cupola as a lathe; rolled plates convex /
-prism with 0.016-0.018 bevels. Conversions go into `panther_variants.json` `hulls` / `turrets` /
-`mount_guns` and are built by `build_panther.build_variants` through `build_pz4g.build_conversions` (round 3: the
-Jagdpanther, design/models/jagdpanther).
+The game's data has the ring at y -0.35 from its hull centre, this drawing's hull centre puts it at -0.22. `spec.json`
+`origin_shift_y` = -0.13 moves the finished tank as one piece, after paint and shading. It is an origin choice, not a shape
+difference:
 
-Overlay (model silhouette edge -> nearest drawn line, x4 views): side p50 0.0 / p95 5.1 cm, top 1.1 / 4.3, front 0.0 / 4.5,
-rear 0.5 / 4.5 (round 2; max = the 16 cm cap). With a stricter line threshold (thin lines): side 0.5 / 5.3, top 1.3 / 4.5, front
-0.3 / 5.1, rear 0.8 / 4.8. Parts beyond 5 cm: exhausts (the sheet draws flame dampers; Bovington's straight pipes are
-built), the travel lock (drawn raised, built folded), the rear boxes (not in the sheet's side profile), the front mudguard
-lip (~8 cm higher than drawn), the antenna.
+| y, metres | This model, drawing frame | This model, exported | Panther in the game (`panther.glb`, same sheet) | Difference |
+|---|---|---|---|---|
+| Nose edge | 3.355 | 3.225 | 3.250 | -0.025 |
+| Turret ring | -0.220 | -0.350 | -0.350 | 0.000 |
+| Rear plate, top edge | -3.157 | -3.287 | -3.314 | +0.027 |
 
-## Designed parts
+Built with and without the shift, all vertices of all nodes differ by exactly (0, -0.13, 0); vertex colours and UVs are the same.
+`render_ortho.py`, `closeups.py` and `clearance.py` read the shift from the glb, so old and new builds share the same cameras.
+Not covered by the shift: this hull roof and ring stand 1.88 m high, the data says 1.93; gun axis 2.308 against 2.335; ring to
+muzzle 5.56 against 5.60.
 
-None. Every part is from the drawing or the photos. Game-camera exceptions (`_doc` in the spec): the last 1.2 m of tube at
-r 0.064 (drawn 0.061, real ~0.057); the gun in plain dunkelgelb x0.45 (no camo); the travel lock folded.
+## Method
 
-## Variants / kits
+Plates sit on their true planes (side, glacis, rear, turret sides) and fittings on frames in those planes, so they follow the
+slopes. Generic code only: `build_tank.py` (primitives, palette, camo, finalize) and `build_pz4g.py` (lofts, determinism, decals,
+export). New here:
 
-- `Turret_g` = the base turret, `Gun_kwk42_l70` = the base gun (one gun, nothing to read apart).
-- `Kit_schuerzen_hull` (data kit `panther_schuerzen`, model part `schuerzen_hull`): six 5 mm plates per side (round 3:
-  y 2.48 .. -3.0) on hooks from the base rail, h 0.90..1.56, outer face |x| 1.71 = 3.42 m over the skirts (data
-  `shape_override`), plate size as the single plate hung on the Bovington right side. +696 triangles. HITBOX x +-1.71,
-  y -3.00 .. 2.48, h 0.90 .. 1.565.
-- Conversion (ADR 0038): the Jagdpanther (`Hull_jagdpanther`, `Turret_jagdpanther`, `Gun_pak43_3_l71_jagdpanther`), see
-  design/models/jagdpanther/README.md.
+- **One rigid plate per track link** (87 a side, the published count), a cleat with cut-back ends, guide horns where they show;
+  the top run follows the drawn sag and rests on the wheels.
+- **Camo projection per part** (`proj`): fittings and castings carry on the pattern of the plate they sit on, instead of breaking
+  up where a curved face changes its main axis.
+- **Value per plate** (`plate_shade`): roof, deck and glacis darker than turret and gun.
+- Palette and track images go to a temp folder: the shared textures are not rewritten.
 
-## Clearance (depression by traverse; `clearance.py`, gun vs hull, gap at the given depression)
+## Checks (round 2 build)
 
-| Turret yaw (+ = left) | -6 | -7 | -8 (gun file limit) | -9 | -10 | First touch |
-|---|---|---|---|---|---|---|
-| 0 | 0.13 | 0.12 | 0.10 | 0.08 | 0.07 | none to -10 |
-| +-30 | 0.14 | 0.10 | 0.06 | 0.03 | -0.01 / -0.12 | -10 (roof front corner / headlight) |
-| +-60, +-120 | 0.15 | 0.13 | 0.12 | 0.10 | 0.08 | none |
-| +90 / -90 | 0.22 / 0.51 | | 0.19 / 0.48 | | 0.16 / 0.45 | none |
-| +-150 | 0.12 | 0.09 | 0.06 | 0.03 | -0.01 | -10 (engine deck) |
-| 180 | 0.06 | 0.04 | 0.03 | 0.01 | -0.02 | -10 (engine deck) |
+| Check | Result |
+|---|---|
+| Silhouette to nearest drawn line, p50 / p95 / max (cm) | side 0.0 / 2.0 / 6.5; top 0.0 / 1.0 / 3.0; front 0.0 / 2.0 / 6.5; rear 0.0 / 2.5 / 7.0 (round 1: the same, top p95 1.5) |
+| Overlap of the filled outlines (IoU) | side 0.93, top 0.96, front 0.97, rear 0.97 |
+| Node contract (Godot 4.7 runtime load) | ok: parents, origins (ring y -0.35), materials, vertex colours; turret + = left, gun + = up |
+| Two builds, glb and generated spec | byte-identical |
+| Clearance, 72 yaws at 5 deg | turret 0.6 cm or more over the hull; gun at 0 deg 6.3 cm or more |
+| Attached details | no part and no marking hovers: [below](#attached-details) |
 
-Clear all round down to the data's -8 deg; contact only at -10 (no per-arc limit in the sim: B135).
+How to read the overlay numbers: the drawn lines are themselves 1-2 cm thick and a pixel on a line counts as 0, so p50 0.0 means
+"on the line", not "exact". The measure also uses the nearest line of any part, so it can miss an edge that lands on a wrong
+line; the overlays were looked at for that. The side IoU is low because the raised travel lock on the sheet closes off the empty
+space under the gun.
 
-## Godot check
+### Gun depression over the rear
 
-`godot --headless --path . --import`; `check_variants.gd -- panther --proposal ...`: 2 combos, 0 failures (13,868 /
-14,564 triangles); `check_weathering.gd -- panther panther_variants`: Hull mean alpha 0.772, Turret 0.883, Gun 0.952,
-tracks 0.363 / 0.372, wheels 0.580 / 0.577 (running-gear factor 0.6, as tiger1 0.57), kit 0.691. The `.glb.import` files map `tank_palette` / `tank_track` to the
-shared materials (as luchs); without that mapping Godot shows the glb's own material without the vertex colours.
+First contact of gun and hull surfaces, every 1 deg of yaw, elevation 0, -2, -4, -6, -8 (the antenna rod is left out). At 0 deg
+nothing touches at any yaw. Same result in round 1 (critic) and on this build:
+
+| Turret yaw | First contact at | Part hit |
+|---|---|---|
+| +-174 to 175 | -2 deg | flame dampers |
+| +-172 to 173, +-176 to 177 | -4 deg | flame dampers |
+| +-171 | -6 deg | flame dampers |
+| +148 to +162 | -6 deg | heater tower |
+| +145 to +147, +163 to +170 | -8 deg | heater tower |
+
+All other yaws are clear down to -8 deg. If depression is ever simulated, this tank needs about 0 deg over the dampers and -4 deg
+over the tower.
+
+### Wreck pose
+
+`wreck_pose.py` puts gun and turret where the game's wreck does (`data/view/models.json` `wreck`: shift 0.12 / 0.08 m, tilt 3 / 8 /
+4 deg, gun droop 6 deg), every 1 deg of relative turret yaw:
+
+- **Gun**: only grazes the left or right flame damper, at +164 and +175 to +176, by 0.4 cm at most. The 3 deg of turret pitch take back half
+  of the 6 deg droop. It never touches the tower or the deck.
+- **Turret**: its low side sinks into the hull roof at every yaw, 7 to 11 cm. That is the tilt itself on a turret that stands 2 cm over
+  the roof. (The same pose sinks the Panther now in the game by up to 20 cm.)
+
+### Attached details
+
+Two tools on the build with hidden faces kept (`build.py --full`), because the shipped glb has no faces where parts touch:
+
+| Tool | Parts | Result |
+|---|---|---|
+| `check_attached.py` (shared, not merged into this branch yet) | 133 boxes, 5 markings, 2 decal sets | OK 99, WARN 4, STANDOFF 30, FAIL 0, NOT FOUND 0; markings and decals OK (1.2 mm off the plate) |
+| `seat_check.py` (this folder): rays from the outline of round, cast and bent parts | 80 | OK 78, STANDOFF 2, FAIL 0 |
+
+- **WARN**: jack block straps (2; they wrap the block, so their ends stand past it) and the track guard ledge (2; the front 5 cm2 run
+  out over the glacis edge, under the mudguard).
+- **On the shipped glb** `check_attached.py` gives OK 89, WARN 5, STANDOFF 30, FAIL 0, NOT FOUND 9 (exit 2). The 9 are parts that lost
+  their hidden faces: 4 intake wells, 2 bin lids, 2 jack brackets, 1 hatch hinge; all 9 are found and OK in the full build. The fifth
+  WARN is the jack's foot bracket, OK in the full build.
+- **`seat_check.py` covers** (no box shape): hatches, cover plates, caps, cupola with hoods and lid, fan rings, heater tower, vents,
+  bins, exhaust boxes, periscope ring, bow MG blister, collar, sight and MG apertures, handles and lifting eyes, tools, cable.
+- **Declared stand-offs**: spare links and their rail, skirt hooks, tool heads, tow cable and eye, folded travel lock, jack head and
+  lever, cupola lid arm, rain sheet, headlight cable. The reason stands with each part in the generated spec.
+- **Not tested**: wheels, tracks, and the plain painted patches (glass, grille slats, fan ribs), which lie on their parts.
 
 ## Triangles
 
-Base 13,928 (Hull 3,392, Turret 1,228, Gun 576, TrackL/R 1,450, WheelsL/R 2,916); with the Schürzen 14,564 (round 3).
-Within the 10-14.3k tank budget; the road wheels are the largest item (outer rows 20 / 18 segments, the hidden row c a
-plain 8-segment tyred ring, row d and the axle stubs not built).
+13,672 (round 1: 15,742). The 276 of the preview decals go when the texture is baked.
 
-## Paint and readability
+| Node | Round 1 | Round 2 |
+|---|---|---|
+| Hull | 4,846 | 4,540 |
+| Turret | 1,436 | 1,316 |
+| Gun | 956 | 902 |
+| TrackL / TrackR | 1,274 each | 1,172 / 1,170 |
+| WheelsL / WheelsR | 2,978 each | 2,288 / 2,284 |
 
-Dunkelgelb with `ger_late_patches`, turret `ger_late_turret` (shift 1.9); dark ring band x0.36 up to 0.18 m above the
-ring; turret roof x0.93 (round 2); deck x0.8 under the turret roof; mantlet front x0.75; gun plain dunkelgelb x0.45; soot round the exhausts. Mud
-heights scaled x1.11 to the 1.93 m roof (`mud_z` [0.5, 0.9], `mud_high` [0.45, 0.9, 1.45], rule 12); running gear
-factor 0.6 so the tyres stay dark. Fan grilles dark steel with slat bars; the final-drive bay behind the nose web dark. Markings: a
-Balkenkreuz and "424" on each turret side (the cross as on the Bovington turret), in the 25 deg side plane.
+| Cut (whole tank) | Saved |
+|---|---|
+| Faces nobody sees (`cull_hidden`): hull 288, wheels 344, tracks 70, turret 68, gun 12 | 782 |
+| Wheels: separate hub cone, two rings less in the dish | 928 |
+| Three of four hidden inner discs a side (the last one shows past the idler and stays) | 192 |
+| Track: smooth faces of the flat ground run in steps of four links | 144 |
+| Guide horns behind the sprocket's outer ring | 80 |
+| Spare link horns as wedges | 64 |
+| Cupola ring, gun rings, bow MG opening, ring collar, guide roller | 150 |
+| Spent on the fixes: sprocket 104, mudguard ribs 30 | -134 |
+| Spent on closing round 1 gaps: hull-side ends of the track cleats 88, undersides of guard ledge and skirt hooks 28, backs of spare links and rail 20 | -136 |
 
-## Team plate
+`cull_hidden` sends rays from each face in 500 directions, down to 12 deg below the horizon, and treats surfaces seen from
+behind as open, as the game draws them. The turret and the gun hide nothing, so a turned or tilted turret opens no hole. Checked
+against the build with all faces kept: 96 unlit back-face-culled views (8 deg below the horizon to 85 above, turret at 0, and turned
+and tilted) differ by at most 87 pixels of 5 mm, 22 cm2 spread over the whole tank.
 
-Flat turret roof right of the cupola, between the fan cover and the close-defence weapon: 0.50 x 0.45 at hull (0.40,
--0.40), 1.5 cm above the roof. Proposal for `data/view/models.json`:
+**Why not 12k**: what is left shows. The next cuts would be the hub bolts (256), track cleats, fewer sides on the wheels or fewer
+deck fittings, all visible in close views.
 
-```json
-"panther": {"scene": "res://assets/models/tanks/panther.glb", "offset_m": [0.0, 0.0, 0.0],
-            "team_plate_position_m": [0.40, 0.83, 0.05], "team_plate_size_m": [0.5, 0.45]}
-```
+## Differences from the drawing (on purpose)
+
+- **Travel lock folded down** (raised on the sheet): the turret has to turn.
+- **Heater tower duct** cut back up to 10 cm at its front corner, and the engine hatch and grille frames 1-2 cm lower: the turret
+  and the mantlet's chin sweep over them.
+- **Gun collar** 1 to 3 cm thicker behind its front ring than drawn; it runs into the mantlet like the sheet's.
+- **Left tools** simplified to shovel, axe and crowbar. **Right side** after the Saumur photo.
+- **Spare links** as plates in two rows on the drawn rails; the sheet shows the rails empty, Bovington has links on them.
+
+## Designed parts
+
+None. The guide's game-camera exceptions used: gun tube 5 % over the drawn muzzle radius (0.0655 against 0.0623 m) and the plate
+values above. Turret number 431 and the crosses are invented markings in the family's style.
 
 ## Known gaps
 
-- Zimmerit not modelled (art_style "As built"); the chin mantlet not built; the cupola AA ring left off (reads as tape).
-- Left / right road-wheel stations at the same y (the real torsion bars stagger the sides a few cm).
-- Exhausts follow the Bovington straight pipes, not the sheet's flame dampers; spare links on both sponson rears (Bovington),
-  not on the sheet.
-- Trunnion position estimated (0.42), the gun breech inside the turret is not modelled.
-- Rear hull insets not representable (undercut rear plate).
+- Track links are simplified: no open link windows, one horn instead of two (left out again in round 2: they cost triangles on 174
+  links). The rear chamber of the muzzle brake keeps painted ports; the front chamber is open.
+- No rim bolts on the wheels (style rule), hub bolts are flat squares.
+- Interlocking plate joints on glacis, nose and turret front are not modelled (skipped in round 2 for the triangle budget).
+- No separate wheel spin (one mesh per side, as the other tanks). No wreck, no variants, no bake.
+- Not seen in the game itself: only Blender's copy of the game camera and light.
 
 ## Rebuild
 
 ```bash
-blender -b --factory-startup -P assets/source/tanks/build_panther.py -- --spec assets/source/tanks/specs/panther.json \
-    --out assets/models/tanks/panther.glb
-blender -b --factory-startup -P assets/source/tanks/build_panther.py -- --spec assets/source/tanks/specs/panther.json \
-    --variants assets/source/tanks/specs/panther_variants.json --out assets/models/tanks/panther_variants.glb
-godot --headless --path . --import
-godot --headless --path . --script res://assets/source/tanks/check_variants.gd -- panther \
-    --proposal res://assets/source/tanks/specs/panther_variants.json
-godot --headless --path . --script res://assets/source/tanks/check_weathering.gd -- panther panther_variants
+D=assets/source/tanks/panther
+python3 $D/views.py                                      # cut the raw sheet (scratch)
+blender -b --factory-startup -P $D/build.py              # -> assets/models/tanks/panther.glb + assets/source/tanks/specs/panther.json
+for t in tiger1 pz4g; do blender -b --factory-startup -P assets/source/tanks/build_$t.py -- \
+    --spec assets/source/tanks/specs/$t.json --out /data/art/work/panzer_lanes/opus56_panther/ref/$t.glb; done
+CHECK_ATTACHED=<path of check_attached.py> $D/pack.sh /data/art/work/panzer_lanes/opus56_panther/r2_work/final   # build + all checks + renders
 ```
 
-Two builds are byte-identical (base and variants SHA-256 compared every round).
+## Independence
+
+Not opened: any Panther / Jagdpanther builder, spec, GLB, render, review or model README, the cached `blueprints/views/`, git
+history, or the other experiment's folders. Seen in passing:
+
+- `MODEL_GUIDE.md` (required reading): its Panther rows say which builder was used and that the Jagdpanther is 1.01 m longer.
+- `sources.md` of the cache: names the earlier task's scale (94 px/m) and which sheet it used as primary. The scale here was
+  measured from the raw sheet (table above) and came out at 94.3.
+- File names in directory listings and one search for "panther", and the index row of the blind A/B review in
+  `/data/panzer_lanes/review/README.md` (text only, no images opened).
 
 ## Critique log
 
-- Round 1 (2026-12-02): built. Critic round 1 (`critic`, intermediate bar,
-  `/data/art/work/panzer_lanes/panther/critic_round1.md`): ready for David on that bar, identity yes, style mostly,
-  proportions no fault; four optional S4 fixes (black fan disks, 14-gon wheels, no dark tyre ring in the Blender preview,
-  turret roof vs deck at heading 0 far) and backlog rows (see-through wedge beside the nose, plain sponson sides, kit
-  value step, known gaps, B135).
-- Round 2 (2026-12-03), changed: (1) fan grilles in `steel_dark` (was the near-black `grille`, about 55 % lighter) with
-  five slat bars and a hub, rim without bevel; (2) outer road-wheel rows 20 (a) / 18 (b) segments, hidden rows c / d 8;
-  (3) running-gear weathering factor 0.6 (as tiger1): the rubber tyre ring stays dark in the preview and in Godot (wheel
-  mean alpha 0.36 -> 0.58, tiger1 0.57); (4) turret roof x0.93 (vertex shade above 0.74 m over the ring); (5) the nose
-  wedge closed by a dark web (x 0.905..0.97, the final-drive bay) plus a final-drive housing behind each sprocket;
-  (6) team plate render in Godot. Base 14,168 triangles (Hull 3,008, Turret 1,228, Gun 576, tracks 1,450, wheels 3,228),
-  with the Schürzen 14,812 (check_variants count). Left for the backlog: plain sponson sides, kit value step (B158 class),
-  the known gaps.
-- Round 2 critic-expert (`/data/art/work/panzer_lanes/panther/critic_round2.md`, final bar): base ready for David;
-  `panther_schuerzen` fix round, one S3: the skirt run stopped 1.6 m short of the front (the round-1 reading of the rail
-  ended at y 0.96; the drawing has it to ~2.6 with six brackets). Backlog: flat spare-link tiles, the high-angle nose
-  wedge, base + kit 14.8k, roof blocks taking camo as blocks (B167).
-- Round 3 (2026-12-03), changed: (1) base rail y +2.55 .. -2.95 (the sponson front edge to the rear) with brackets on the
-  drawn stations 2.40 / 1.73 / 0.58 / -0.62 / -1.78 / -2.44; kit = six 0.88 m plates y 2.48 .. -3.0 (behind the
-  mudguard, Bovington front-right), one hook per plate, the front bracket at y 2.42; kit HITBOX x +-1.71, y -3.00 .. 2.48,
-  h 0.90 .. 1.565 (data `shape_override` hull width 3.42 unchanged; the hull length is not changed by the kit); (2)
-  sponson spare links as separate track-steel links with gaps and a raised guide-horn pair each; (3) trim: the innermost
-  hidden wheel row (d) and the axle stubs dropped: base 13,928 (Hull 3,392, Turret 1,228, Gun 576, tracks 1,450, wheels
-  2,916), with the kit 14,564 (check_variants); (4) `lineup_game.png` re-captured with the baked tiger1. The tool block
-  sits above the rail (h 1.64-1.76), the rail passes under it as drawn.
-
-## Texture (baked 2026-12-03, TEXTURE_GUIDE / ADR 0039)
-
-- Config `assets/source/tanks/bake/panther.json` (one atlas for the whole family: Panther G, `Turret_g`, `Gun_kwk42_l70`,
-  `Kit_schuerzen_hull` and the Jagdpanther conversion): the pz4g / tiger1 recipe (default albedo = the spec's dunkelgelb
-  + `ger_late_patches` / `ger_late_turret`; camo option = pz4g `spray3`; German chip colour). Cast grain on the rounded
-  mantlet (front 0.34 m of `Turret` and of `Turret_g`). Both guns are 14-segment (25.7 deg facets): the default
-  `edge_angle_deg` 28 gives no facet wear along the tubes (checked close up; tiger1's 12-segment gun needed 31).
-  Default weather heights.
-- Input rebuilt from the round-3 builder (`--rebuild-input`, sha256 identical to the committed glbs). Bake: 3268
-  islands, 96 px/m, Cycles 271 s + composite 145 s (434 s total). 6 markings (Balkenkreuz + "424" on both turret
-  sides; the Jagdpanther's two casemate crosses).
-- Maps `assets/textures/tanks/panther/panther_{albedo,albedo_camo,normal,orm}.png`, materials `panther_body.tres` /
-  `panther_body_camo.tres`, both `.glb.import` files map `panther_body` as pz4g's.
-- Checks: `check_textures -- panther` 0 failures (all 13 meshes incl. the Jagdpanther nodes), 7-8 draw calls, 16.0 MB
-  VRAM (21.3 MB with camo); `check_variants` 2 / 0 failures, 13,868 / 14,564 tris (as before: it counts `Turret_g`,
-  which has no decal geometry); `check_weathering` Hull 0.79, Turret 0.96, Gun 0.96, tracks 0.36 / 0.37, wheels 0.59,
-  kit 0.65.
-- Shots (Godot `look_shots` on Xvfb / llvmpipe: David was playing on the desktop, so no real-GPU run):
-  `baked_close.png` (Panther with Schürzen, left side), `baked_game.png` (game camera x3 crop: Panther | Panther +
-  Schürzen | Jagdpanther | Tiger I | Pz IV G). Rest in `/data/art/work/panzer_lanes/panther/bake/` (front close-ups,
-  far, shaded heading 150, camo option).
-- Seen: camo patch edges show the palette staircase close up (B166 class, as pz4g / tiger1); a few small glacis /
-  roof fittings take a patch colour as a whole block (the small plate in front of the mantlet, B167 class), not
-  visible at the game camera; markings whole. `Turret_g` (unmarked copy, not drawn: no configuration names it) takes
-  its own atlas space.
+- **Round 1, self-check (builder).** Found and fixed: triangles 28.4k -> 15.7k; camo breaking up on castings; black hub rings;
+  floating muzzle-brake port; an invented cable loop; gun lost over the glacis at heading 150; turret corners and mantlet chin
+  cutting through deck parts; a seam across the glacis.
+- **Round 1, critic**: ready for David, nothing over S4. Fix: collar open behind its top edge, split mudguard ribs, sprocket like a saw
+  blade, README depression table too optimistic. Backlog: triangles, track links, brake ports, plate joints.
+- **Round 2 (builder)**:
+  - **Collar**: its rear edge follows the curved mantlet 1.2 cm under the surface all round; the front half is unchanged.
+  - **Mudguard ribs**: one strip each, cross-sections shared at the bends.
+  - **Sprocket**: 17 short blunt teeth on a ring that runs through, six rounded openings, same diameter.
+  - **Studs round the turret number**: they are the loops for branches (camouflage) that the sheet draws, five a side. Kept, now
+    15 mm proud instead of 27 and sunk 5 mm into the plate. The Bovington tank has none.
+  - **Found by the new checks and seated**: turret side plate was bent by 1 mm (now flat), splash guard of the loader's hatch up to
+    11 mm off the roof, bin lids past the bins' edge, engine hatch vents 2 cm and handle 2 cm in the air, tool racks, jack block,
+    sledge head and jack foot 0.6 to 1.5 cm off, left fan ring past the tower's edge.
+  - **Brake**: front chamber open.
+  - Trim, frame origin, generated spec: sections above.
 
 ## Taste for David
 
-- Exhausts: Bovington straight pipes (built) or the drawing's flame dampers.
-- Turret markings (cross + number on the turret sides, as Bovington) or crosses on the hull sponsons.
-
-## Attached-details fix (2026-12-21)
-
-Rule: MODEL_GUIDE 2 rule 19 / ADR 0072. Seats only, no change to the armour, gun or running gear; re-baked. Coordinates
-are spec metres (x right, y forward, z up).
-
-- `turret_hook` x3 per side: y 0.45 / -0.35 / -1.05 at z 2.30 -> y 0.52 / -0.27 / -1.10 at z 2.13 / 2.14 / 2.16, turned into
-  the plate and sunk 5 mm. These are the lower row of the side view; the two upper hooks it draws stay unbuilt. The rear
-  one hung free beside the rear side plate.
-- Number "424" on both sides: y -0.62 -> -0.56 (same height, size and style): on the one flat side plate, ahead of the fold
-  and above hook 2. Cross unchanged. Left: the two Jagdpanther crosses still fail the marking check (3.3 mm step, one misses 3.2 %).
-
-`check_attached` panther: FAIL 72 -> 62, FREE 3 -> 1; markings FAIL 6 -> 2 (rest = fleet backlog, not touched). `check_textures`, `check_weathering`: 0 failures. `check_variants`: the failure on `kwk_105_pz4` (in `data/`, no mesh yet) is the same with the old glb.
-Before / after close-ups (scratch): `/data/art/work/panzer_lanes/attached_details/fleet/panther/`. Waits for a fresh critic.
+- Light gun over a darker deck (here) or the family's darker gun.
+- Flame dampers: right for October 1944 and drawn on the sheet, but earlier 1944 tanks had plain pipes.

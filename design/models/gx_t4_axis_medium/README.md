@@ -18,7 +18,7 @@
 Every id: spec `assets/source/tanks/specs/<id>.json` + `<id>_variants.json` (only the stand-in `data_proposal`, no variant parts, no
 `_variants.glb`), bake config `assets/source/tanks/bake/<id>.json`, textures `assets/textures/tanks/<id>/` (albedo, camo albedo,
 normal, ORM, `<id>_body.tres`, `<id>_body_camo.tres`), `.glb.import` mapping `<id>_body` and `tank_track` like `gx_ax_heavy2.glb.import`.
-Builder: `assets/source/tanks/build_gx_t4_axis_medium.py` (new, garage-only: a thin module over `build_panther.py` /
+Builder: `assets/source/tanks/build_gx_t4_axis_medium.py` (new, garage-only: a thin module over `build_jagdpanther.py` /
 `build_luchs.py`, all imported unchanged; it only adds this design's running gear: six side-by-side steel-rimmed double wheels on
 three external bogie units per side, rear sprocket, front idler).
 
@@ -65,7 +65,7 @@ medium gun's long casemate version (0.70 m longer tube) in the ball mount.
 Every part list in the two specs is designed (`_doc` "DESIGNED" on the main pieces). What it borrows:
 
 - **Part vocabulary** from our approved specs: low cast cupola, visor block, headlights, spare links, crew hatches, lifting eyes
-  (`gxlib` helpers of the gx Axis heavy generator, after pz4g / tiger1); the sprocket and idler builders of `build_panther.py`; the
+  (`gxlib` helpers of the gx Axis heavy generator, after pz4g / tiger1); the sprocket and idler builders of `build_jagdpanther.py`; the
   track loop of `build_pz4g.py`.
 - **Gun mounts** sized for the garage mix: the turret's bell mantlet nose is at trunnion + 0.22 m and blunt (half width >= 0.37 m
   0.1 m behind the nose, what GarageFit measures), so a big foreign mantlet is narrowed onto it and stays within the seam test's

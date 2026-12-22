@@ -17,7 +17,7 @@ Starter: `pz2`.
 |---|---|---|---|
 | Light | `pz2.G01` | `pz3` | `luchs.G02` |
 | Medium | `pz4g.G02` | `pz4g` | `panther` |
-| Heavy | `stug3` | `tiger1` | `panther.G02` |
+| Heavy | `stug3` | `tiger1` | `jagdpanther.G02` |
 | Autocannon | `pz2`* | `luchs` | `luchs`* |
 | Howitzer | `pz3.G01` | `stug3.G03` | `pz4g.G05` |
 

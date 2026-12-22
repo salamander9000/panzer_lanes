@@ -285,8 +285,8 @@ scaled copy fails; a casemate pair needs this on its hull or its superstructure;
 |---|---|---|---|---|---|---|---|
 | Axis | hull | pz2 | gx_pz2_patrol, luchs, gx_ax_scout | pz3, pz4g, panther | gx_ax_heavy1, gx_ax_heavy2, tiger1 | - | - |
 | Axis | turret | pz2 | pz2.T02, luchs, luchs.T02 | pz3, pz4g, panther | gx_ax_heavy1, gx_ax_heavy2, tiger1 | - | - |
-| Axis | gun | pz2 | pz2.G01, pz3, luchs.G02 | pz4g.G02, pz4g, panther | stug3, tiger1, panther.G02 | gx_pz2_patrol.G_ax1, luchs, gx_pz2_patrol.G_ax3 | pz3.G01, stug3.G03, pz4g.G05 |
-| Axis | casemate (hull family) | - | - | stug3, jagdpanzer_iv (`pz4g` parts), jagdpanther (`panther` parts) | gx_ax_heavy1_cm, gx_ax_heavy2_cm, gx_tiger1_cm | - | - |
+| Axis | gun | pz2 | pz2.G01, pz3, luchs.G02 | pz4g.G02, pz4g, panther | stug3, tiger1, jagdpanther.G02 | gx_pz2_patrol.G_ax1, luchs, gx_pz2_patrol.G_ax3 | pz3.G01, stug3.G03, pz4g.G05 |
+| Axis | casemate (hull family) | - | - | stug3, jagdpanzer_iv (`pz4g` parts), jagdpanther (own glbs) | gx_ax_heavy1_cm, gx_ax_heavy2_cm, gx_tiger1_cm | - | - |
 | Allies | hull | stuart | gx_stuart_patrol, m24, gx_al_scout | crusader, m4_75, comet | matilda2, churchill, pershing | - | - |
 | Allies | turret | stuart | gx_stuart_patrol, m24, m4_75.T02 | crusader, m4_75, comet | matilda2, churchill, pershing | - | - |
 | Allies | gun | stuart | matilda2, crusader, m24 | m4_75, comet, m4_75.G01 | m4_75.G05, pershing, m4_75.G03 | stuart.G01, gx_stuart_patrol.G_al2, gx_stuart_patrol.G_al3 | crusader.G01, churchill.G02, m4_75.G04 |
@@ -307,7 +307,7 @@ The Allied T4 models are baked directly in the unified olive (not in `allied_pai
 The autocannon guns of the patrol models are the variants-glb parts `Gun_gx_ac_ax1` / `Gun_gx_ac_ax3` of `gx_pz2_patrol` and `Gun_gx_ac_al2` /
 `Gun_gx_ac_al3` of `gx_stuart_patrol`. A casemate follows the hull (family + tier) and replaces hull and turret with one real model, the chosen
 gun on its own mount: Axis medium T1 StuG III (the whole `stug3`), T2 Jagdpanzer IV (`pz4g` `Hull_jagdpanzer_iv` + `Turret_jagdpanzer_iv`), T3
-Jagdpanther (`panther` `Hull_jagdpanther` + `Turret_jagdpanther`); every other T1-T4 casemate is its `gx_*_cm` model. Only the T5
+Jagdpanther (`jagdpanther` `Hull_jagdpanther` + `Turret_jagdpanther`); every other T1-T4 casemate is its `gx_*_cm` model. Only the T5
 casemates keep the labelled wedge proxy. The garage-only models carry no kits (`GarageKits` finds no tank data for them).
 
 Mounting: a turret (base or variant) sits on the chosen hull's turret ring; the gun goes on the chosen turret's mount (the gun part

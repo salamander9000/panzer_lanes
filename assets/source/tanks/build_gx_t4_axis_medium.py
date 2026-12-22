@@ -10,14 +10,14 @@ the fixed superstructure with its ball gun mount, origin on the hull's ring poin
 mount). Garage-only: no data/tanks file; the spec's own `data_proposal.tank` is the stand-in data (the shape the CHECK lines
 compare against).
 
-A thin module over build_panther.py / build_luchs.py (which import build_pz4g.py / build_pz2.py), all imported unchanged:
+A thin module over build_jagdpanther.py / build_luchs.py (which import build_pz4g.py / build_pz2.py), all imported unchanged:
 same spec format, part types, checks, determinism (B047 / B053) and node contract (Hull > Turret > Gun > Muzzle,
 TrackL/R, WheelsL/R; origin on the ground under the hull centre). It adds only the running gear of this design
 (`build_wheels_gx_m4`, replaces build_luchs.build_wheels_luchs for this process): large steel-rimmed double road wheels
 side by side (not interleaved: every station carries the same disc rows, `road_wheels.pairs`), carried in pairs on
 external bogie units (`suspension.bogies`: a beam between the two hubs, a spring housing along it and a bracket to the
-hull side), a rear drive sprocket and a front idler (build_panther's two-ring sprocket and spoked double idler, which
-take any y), no return rollers. After a base build it prints build_panther's `MEASURED` hull-end inset lines.
+hull side), a rear drive sprocket and a front idler (build_jagdpanther's two-ring sprocket and spoked double idler, which
+take any y), no return rollers. After a base build it prints build_jagdpanther's `MEASURED` hull-end inset lines.
 
 Camo (round 3, recipe of /data/art/work/panzer_lanes/garage_t4/axis_camo_fix.md, as build_gx_t4_axis_heavy.py): the box-projection
 coordinates of the palette camo FOLD back into the camo slot (6.4 x 4.8 m) instead of clamping to its edge pixel (the long hull's
@@ -41,11 +41,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_tank as bt  # noqa: E402
 import build_pz4g as pz  # noqa: E402  (cyl / obox helpers)
 import build_luchs as bl  # noqa: E402  (base flow, data proposal, report lines)
-import build_panther as bp  # noqa: E402  (wheel discs, sprocket, idler, hull_insets)
+import build_jagdpanther as bp  # noqa: E402  (wheel discs, sprocket, idler, hull_insets)
 
 
 def build_wheels_gx_m4(nodes, rg, side):
-	"""build_panther.build_wheels_panther (discs, arms, sprocket, idler) plus external bogie units per wheel pair."""
+	"""build_jagdpanther.build_wheels_panther (discs, arms, sprocket, idler) plus external bogie units per wheel pair."""
 	wn = bp.build_wheels_panther(nodes, rg, side)
 	bo = rg.get("suspension", {}).get("bogies")
 	if not bo:
