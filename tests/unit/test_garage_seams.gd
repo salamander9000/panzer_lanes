@@ -145,14 +145,26 @@ func test_every_turret_sits_on_every_hull() -> void:
 
 func test_every_casemate_sits_on_its_hull_and_meets_every_allowed_gun() -> void:
 	var n := 0
+	var synthetic := GarageArt.new(T.placeholder_view(_art.view()))
+	var wedges := 0
 	for f: String in C.FACTIONS:
 		var guns := C.parts(_art, f, "gun")
+		# the data's casemates, and when none of them is a wedge any more, the wedges of a synthetic placeholder tier
+		var cases: Array[Dictionary] = []
 		for c in C.casemates(_art, f):
+			cases.append({"art": _art, "c": c})
+		if C.wedge_casemate(_art, f).is_empty():
+			for c in C.casemates(synthetic, f):
+				if not bool(c["real"]):
+					cases.append({"art": synthetic, "c": c})
+		for case in cases:
+			var c: Dictionary = case["c"]
+			wedges += 0 if bool(c["real"]) else 1
 			for g in guns:
 				if not C.casemate_gun_ok(_rules, g):
 					continue
 				var hl := {"family": c["family"], "tier": c["tier"]}
-				var tank := _art.build(f, C.build_dict(hl, {"family": "light", "tier": 0}, g, true))
+				var tank := (case["art"] as GarageArt).build(f, C.build_dict(hl, {"family": "light", "tier": 0}, g, true))
 				var label := "%s %s gun=%s" % [f, c["art_id"], g["art_id"]]
 				if tank == null:
 					fail_test("no tank for " + label)
@@ -169,6 +181,7 @@ func test_every_casemate_sits_on_its_hull_and_meets_every_allowed_gun() -> void:
 				tank.free()
 				n += 1
 	assert_gt(n, 100)
+	assert_gte(wedges, C.FACTIONS.size() * 2, "the wedge proxy is seated on a medium and a heavy hull of both factions")
 
 
 # --- gun on turret ----------------------------------------------------------------------------------------------------

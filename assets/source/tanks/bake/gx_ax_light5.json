@@ -1,0 +1,20 @@
+{
+	"_doc": "gx_ax_light5 (garage-only Axis light T5 'Falke light', designed by the game). The gx_ax_light4 recipe: default albedo = the spec's dunkelgelb + ger_late_patches; camo option = the pz4g spray3; German chip colour. Cast turret: cast grain on it. Low hull (deck 1.42 m): the pz2 weather heights. Builder: build_gx_t5_axis_light.py (+ the variants glb: Turret_lx5 / Gun_gx_lg_ax5 = the base parts, Gun_gx_ac_ax5 = the autocannon T5).",
+	"id": "gx_ax_light5",
+	"camo_option": {
+		"kind": "spray3",
+		"colours": {"base": "dunkelgelb", "a": "olivgruen", "b": "rotbraun"},
+		"a": {"scale": 1.5, "threshold": [0.875, 0.885], "warp": 0.5, "seed": 41},
+		"b": {"scale": 1.3, "threshold": [0.92, 0.928], "warp": 0.5, "seed": 53},
+		"node_shift": {"Turret": [3.1, 0.0, 0.0]}
+	},
+	"cast": [{"nodes": ["Turret", "Turret_lx5"]}],
+	"edge_wear": {"_doc": "edge_angle_deg 40: the facet lines of the cast turret, the mantlets (up to ~36 deg) and the 12-segment tubes stay out of the edge wear; 1-segment bevels (45 deg) keep theirs", "chip_colour": [74, 52, 40], "edge_angle_deg": 40.0},
+	"weather": {"mud_z": [0.4, 1.0], "splash_z": 1.3, "top_cut_z": [1.5, 2.05, 0.45]},
+	"film": {"z": [0.4, 1.3]},
+	"builder": {
+		"script": "build_gx_t5_axis_light.py",
+		"spec": "specs/gx_ax_light5.json",
+		"variants": "specs/gx_ax_light5_variants.json"
+	}
+}

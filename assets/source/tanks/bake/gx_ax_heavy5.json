@@ -1,0 +1,79 @@
+{
+	"_doc": "Garage-only super-heavy (gx_ax_heavy5 + _variants: Gun_gx_how_ax5, design/models/gx_t5_axis_heavy), designed by the game. Recipe as bake/gx_ax_heavy4.json: default albedo = the spec's dunkelgelb + ger_late_patches (placed per plate by the builder's camo_map), camo option spray3. The big smooth walls get a little more grime streaks and mottle than the T4 plates (streak_amount, mottle), nothing else. density: the arcs of the wheels behind the walls and the underside parts take fewer texels, the plates more.",
+	"id": "gx_ax_heavy5",
+	"builder": {
+		"script": "build_gx_t5_axis_heavy.py",
+		"spec": "specs/gx_ax_heavy5.json",
+		"variants": "specs/gx_ax_heavy5_variants.json"
+	},
+	"unwrap": {
+		"density": {
+			"WheelsL": 0.7,
+			"WheelsR": 0.7
+		},
+		"down_facing": 0.2
+	},
+	"grime": {
+		"streak_amount": 0.4
+	},
+	"paint": {
+		"mottle": {
+			"scale": 0.9,
+			"amount": 0.18
+		}
+	},
+	"camo_option": {
+		"kind": "spray3",
+		"colours": {
+			"base": "dunkelgelb",
+			"a": "olivgruen",
+			"b": "rotbraun"
+		},
+		"a": {
+			"scale": 1.5,
+			"threshold": [
+				0.875,
+				0.885
+			],
+			"warp": 0.5,
+			"seed": 11
+		},
+		"b": {
+			"scale": 1.3,
+			"threshold": [
+				0.92,
+				0.928
+			],
+			"warp": 0.5,
+			"seed": 23
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Turret"
+			],
+			"front_m": 0.5
+		}
+	],
+	"edge_wear": {
+		"chip_colour": [
+			74,
+			52,
+			40
+		],
+		"edge_angle_deg": 30.4,
+		"edge_width": [
+			0.008,
+			0.03
+		],
+		"_doc": "edge_angle_deg 30.4: the bevelled 60 deg turret edges (two 30.5 deg folds) wear, 12-segment tubes and the 30 deg steps of the castings do not; edge_width a little finer than the default (big plates, no broad pale halo round small parts)"
+	}
+}

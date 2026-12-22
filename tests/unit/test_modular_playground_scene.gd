@@ -14,6 +14,15 @@ func _scene() -> ModularPlaygroundScene:
 	return s
 
 
+## The scene over a view with a synthetic placeholder tier (stand-ins and the wedge proxy), whatever the data still has.
+func _placeholder_scene() -> ModularPlaygroundScene:
+	var s := _scene()
+	s._art = GarageArt.new(T.placeholder_view(s._art.view()))
+	s._model_key = ""
+	s._refresh()
+	return s
+
+
 func _source_mesh(id: String, node_name: String) -> Mesh:
 	var root := (load(GarageBuilder.scene_path(id)) as PackedScene).instantiate()
 	var mesh := (root.find_child(node_name, true, false) as MeshInstance3D).mesh
@@ -129,7 +138,7 @@ func test_faction_toggle_keeps_the_build_and_swaps_models() -> void:
 
 
 func test_casemate_removes_the_turret_and_shows_the_proxy() -> void:
-	var s := _scene()
+	var s := _placeholder_scene()
 	s.select_option("hull", "medium", 1)   # the casemate needs a medium or heavy hull
 	assert_not_null(s.tank_model().find_child("Turret", true, false))
 	s.set_casemate(true)
@@ -144,7 +153,7 @@ func test_casemate_removes_the_turret_and_shows_the_proxy() -> void:
 	assert_eq(s.art_ids()["casemate"], "gx_ax_heavy1_cm")
 	assert_null(s.tank_model().find_child("Casemate", true, false), "real art, no wedge")
 	assert_true(s.caption_text().contains("Early heavy casemate (game design)"), s.caption_text())
-	s.select_option("hull", "heavy", T.first_placeholder())   # the placeholder tiers have no casemate art: the wedge proxy
+	s.select_option("hull", "heavy", T.PLACEHOLDER_TIER)   # a placeholder tier has no casemate art: the wedge proxy
 	assert_null(s.tank_model().find_child("Turret", true, false), "no turret with the casemate")
 	assert_not_null(s.tank_model().find_child("Casemate", true, false))
 	assert_not_null(s.tank_model().find_child("Gun", true, false))
@@ -201,16 +210,16 @@ func test_engine_and_radio_have_no_visual_part() -> void:
 
 
 func test_stand_in_labels_are_shown() -> void:
-	var s := _scene()   # axis light T0 starter: the Panzer II itself
+	var s := _placeholder_scene()   # axis light T0 starter: the Panzer II itself
 	assert_false(s.slot_info("hull").contains("(stand-in"), s.slot_info("hull"))
 	s.select_option("hull", "light", 1)   # T1 light has its own (game design) model now
 	assert_false(s.slot_info("hull").contains("(stand-in"), s.slot_info("hull"))
 	assert_true(s.slot_info("hull").contains("Panzer II Patrol (game design)"), s.slot_info("hull"))
-	s.select_option("hull", "light", T.first_placeholder())   # the placeholder tiers keep the labels
+	s.select_option("hull", "light", T.PLACEHOLDER_TIER)   # a placeholder tier keeps the labels
 	assert_true(s.slot_info("hull").contains("(stand-in: later tier, art not built)"), s.slot_info("hull"))
 	s.select_option("hull", "medium", 1)
 	assert_false(s.slot_info("hull").contains("(stand-in"), s.slot_info("hull"))
-	s.select_option("hull", "medium", T.first_placeholder())
+	s.select_option("hull", "medium", T.PLACEHOLDER_TIER)
 	assert_true(s.caption_text().contains("Panther model (stand-in: later tier, art not built)"), s.caption_text())
 
 
@@ -499,7 +508,7 @@ func test_a_recalled_incompatible_build_shows_reasons_and_cannot_be_applied() ->
 
 
 func test_new_family_models_are_stand_ins_per_faction_and_the_faction_toggle_keeps_the_build() -> void:
-	var s := _scene()
+	var s := _placeholder_scene()
 	s.select_option("turret", "light", 0)
 	s.select_option("gun", "autocannon", 1)
 	assert_eq(s.model_ids()["gun"], "gx_pz2_patrol")   # autocannon T1: the patrol model's own gun part
@@ -515,7 +524,7 @@ func test_new_family_models_are_stand_ins_per_faction_and_the_faction_toggle_kee
 	assert_eq(s.model_ids()["gun"], "crusader")   # howitzer T1: the Crusader's howitzer part
 	assert_eq(s.art_ids()["gun"], "crusader.G01")
 	assert_not_null(s.tank_model().find_child("Muzzle", true, false))
-	s.select_option("gun", "howitzer", T.first_placeholder())
+	s.select_option("gun", "howitzer", T.PLACEHOLDER_TIER)
 	assert_eq(s.model_ids()["gun"], "m7_priest")
 	assert_true(s.slot_info("gun").contains("M7 Priest model (stand-in"), s.slot_info("gun"))
 	s.set_faction("axis")

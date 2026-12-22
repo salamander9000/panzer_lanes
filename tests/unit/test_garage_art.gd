@@ -18,6 +18,11 @@ func before_each() -> void:
 	_art = GarageArt.new()
 
 
+## The art layer over a view with a synthetic placeholder tier (stand-ins and the wedge proxy), whatever the data still has.
+func _placeholder_art() -> GarageArt:
+	return GarageArt.new(T.placeholder_view(_art.view()))
+
+
 func _b(hull: Array, turret: Array, gun: Array, casemate: bool = false) -> Dictionary:
 	return {"hull": {"family": hull[0], "tier": hull[1]}, "turret": {"family": turret[0], "tier": turret[1]},
 		"gun": {"family": gun[0], "tier": gun[1]}, "engine": {"family": "standard", "tier": 0}, "radio": {"family": "standard", "tier": 0},
@@ -98,9 +103,10 @@ func test_tables_follow_the_proposals() -> void:
 	assert_eq(_art.entry("axis", "casemate", "medium", 2)["name"], "Jagdpanzer IV")
 	assert_false(bool(_art.entry("allies", "casemate", "heavy", 2)["proxy"]))
 	assert_eq(_art.entry("allies", "casemate", "heavy", 2)["art_id"], "gx_churchill_cm")
-	var ph := T.first_placeholder()
-	assert_true(bool(_art.entry("allies", "casemate", "heavy", ph)["proxy"]), "the placeholder tiers keep the wedge")
-	assert_eq(_art.entry("allies", "casemate", "heavy", ph)["label"], "Casemate: proxy, no casemate model")
+	var pa := _placeholder_art()
+	var ph := T.PLACEHOLDER_TIER
+	assert_true(bool(pa.entry("allies", "casemate", "heavy", ph)["proxy"]), "a placeholder tier keeps the wedge")
+	assert_eq(pa.entry("allies", "casemate", "heavy", ph)["label"], "Casemate: proxy, no casemate model")
 
 
 func test_every_variant_part_exists_in_its_glb_with_the_expected_slot() -> void:
@@ -155,6 +161,11 @@ func test_hull_turret_gun_parts_of_the_known_audit_ids() -> void:
 		"gx_ax_light4.G_ac4": ["gx_ax_light4", "Gun_gx_ac_ax4", "gun"], "gx_al_light4.G_ac4": ["gx_al_light4", "Gun_gx_ac_al4", "gun"],
 		"gx_ax_heavy4.G_how4": ["gx_ax_heavy4", "Gun_gx_how_ax4", "gun"], "gx_al_heavy4.G_how4": ["gx_al_heavy4", "Gun_gx_how_al4", "gun"],
 	}
+	if T.COMPLETE_MAX_TIER >= 5:
+		known.merge({
+			"gx_ax_light5.G_ac5": ["gx_ax_light5", "Gun_gx_ac_ax5", "gun"], "gx_al_light5.G_ac5": ["gx_al_light5", "Gun_gx_ac_al5", "gun"],
+			"gx_ax_heavy5.G_how5": ["gx_ax_heavy5", "Gun_gx_how_ax5", "gun"], "gx_al_heavy5.G_how5": ["gx_al_heavy5", "Gun_gx_how_al5", "gun"],
+		})
 	var in_view := {}
 	for f in FACTIONS:
 		var fac: Dictionary = _art.view()["factions"][f]
@@ -266,7 +277,8 @@ func test_casemate_gun_posed_for_the_variant_when_no_other_choice() -> void:
 
 
 func test_wedge_proxy_for_the_placeholder_tier_casemates() -> void:
-	var ph := T.first_placeholder()   # T5 now (T4 is complete); the placeholders are the old stand-ins (the T3 models of the families)
+	_art = _placeholder_art()
+	var ph := T.PLACEHOLDER_TIER   # the synthetic placeholders are the old stand-ins (the T3 models of the families)
 	for spec: Array in [["allies", "heavy", ph, "pershing"], ["allies", "medium", ph, "comet"], ["axis", "heavy", ph, "tiger1"], ["axis", "medium", ph, "panther"]]:
 		var tank := _art.build(spec[0], _b([spec[1], spec[2]], [spec[1], spec[2]], ["light", 2], true))
 		assert_not_null(tank, str(spec))
@@ -344,7 +356,8 @@ func test_caption_lines_name_the_art_and_mark_placeholders() -> void:
 	assert_eq(lines[0], "Hull: Panzer II Patrol (game design)")
 	assert_eq(lines[1], "Turret: Panzer II Patrol")
 	assert_eq(lines[2], "Gun: Light autocannon (game design)")
-	var pt := T.first_placeholder()
+	_art = _placeholder_art()
+	var pt := T.PLACEHOLDER_TIER
 	var ph := _art.caption_lines("axis", _b(["heavy", pt], ["heavy", pt], ["light", 1]))   # a placeholder tier keeps its mark
 	assert_eq(ph[0], "Hull: Tiger I (stand-in: later tier, art not built)")
 	var cm := _art.caption_lines("axis", _b(["medium", 2], ["medium", 2], ["medium", 2], true))
@@ -418,8 +431,8 @@ func test_allied_olive_is_a_duplicate_override_and_the_shared_material_is_untouc
 
 
 func test_allied_olive_applies_to_variant_parts_and_wedge_hulls() -> void:
-	var art := GarageArt.new(_olive_view(["m4_75", "comet"], true))
-	var tank := art.build("allies", _b(["medium", T.first_placeholder()], ["light", 3], ["medium", 3], true))   # comet wedge (the placeholder tiers keep the proxy), gun Gun_m1a1_76 (m4_75)
+	var art := GarageArt.new(T.placeholder_view(_olive_view(["m4_75", "comet"], true)))
+	var tank := art.build("allies", _b(["medium", T.PLACEHOLDER_TIER], ["light", 3], ["medium", 3], true))   # comet wedge (synthetic placeholder), gun Gun_m1a1_76 (m4_75)
 	assert_not_null(tank)
 	assert_not_null((_node(tank, "Hull") as MeshInstance3D).get_surface_override_material(0))
 	assert_not_null((_node(tank, "Gun") as MeshInstance3D).get_surface_override_material(0), "variant gun part of an olive model")

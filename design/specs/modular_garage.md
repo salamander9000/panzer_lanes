@@ -270,16 +270,16 @@ both casemate families have T0 `null` and branch at T1; engine and radio keep th
   family's T1, at T1+ keeps the tier), `family_for_tier`, `missing_part_text`.
 - UI: the T0 button of every tiered slot reads "Starter" and always selects the starter; a non-starter T0 never looks free or buyable.
 
-**Live component art (view, `GarageArt` + `data/view/garage_playground.json`; T1-T3 complete, task `garage-art-complete`; T4 complete, task `garage-t4`, [ADR 0071](../decisions/0071-garage-t4-game-design-models.md)).** Each slot uses
+**Live component art (view, `GarageArt` + `data/view/garage_playground.json`; T1-T3 complete, task `garage-art-complete`; T4 complete, task `garage-t4`, [ADR 0071](../decisions/0071-garage-t4-game-design-models.md); T5 complete, task `garage-t5`, [ADR 0073](../decisions/0073-garage-t5-game-design-models.md)).** Each slot uses
 its own art, independent of the others; entries name a base model or a part of `<model>_variants.glb` (`part` = the node name, `art_id` =
 the December 14 audit (local `review/modular_asset_audit/scripts/labels.json`) id). `gx_*` = **garage-only game-design models**
 (`assets/models/tanks/gx_*.glb`, built for the garage, not in the match, no `data/tanks` file; their names end "(game design)"; `gx_*_cm` =
-a whole casemate tank, hull + superstructure in one glb): every T1-T4 entry of both factions is real art, no `stand_in` / `label` /
+a whole casemate tank, hull + superstructure in one glb): every T1-T5 entry of both factions is real art, no `stand_in` / `label` /
 wedge proxy and no tier repeats another, nor is a recolour / rename / scaled copy of another tier or of the other faction's entry (different Mesh resources, and
 a triangle count differing by > 10 % OR the size-normalised AABB proportions, each axis / the longest axis, by > 3 % on some axis, so a uniformly
 scaled copy fails; a casemate pair needs this on its hull or its superstructure; `tests/unit/test_garage_art_complete.gd`; which tiers count as complete is the one constant
-`COMPLETE_MAX_TIER` in `tests/unit/garage_tiers.gd`, now 4). T5 keeps the Phase A placeholders (labelled
-"stand-in: ...", "proxy: ..."; the casemate wedge look block stays for it).
+`COMPLETE_MAX_TIER` in `tests/unit/garage_tiers.gd`, now 5). No placeholder is left (0 of 136 assignments); the labelled stand-ins and the casemate wedge stay in the code
+as the fallback for missing art and are tested through a synthetic placeholder tier; the art ids of T0-T4 are pinned in `tests/unit/garage_art_contract.gd`.
 
 | Faction | Slot | Starter | Light T1-T3 | Medium T1-T3 | Heavy T1-T3 | Autocannon T1-T3 | Howitzer T1-T3 |
 |---|---|---|---|---|---|---|---|
@@ -302,13 +302,20 @@ only); per-model notes in `design/models/gx_t4_*/README.md`.
 | Axis | `gx_ax_light4` "Luchs II" (compact) | `gx_ax_medium4` "Standard medium" (E 50-inspired) | `gx_ax_heavy4` "Fortress heavy" (Tiger II-inspired) | `gx_ax_light4` `Gun_gx_ac_ax4` | `gx_ax_heavy4` `Gun_gx_how_ax4` | `gx_ax_medium4_cm` (rear casemate on the E 50-style hull) / `gx_ax_heavy4_cm` (Jagdtiger-inspired) |
 | Allies | `gx_al_light4` "Ranger light" (Walker Bulldog-inspired) | `gx_al_medium4` "Vanguard medium" (Centurion-inspired) | `gx_al_heavy4` "Bastion heavy" (T29-inspired) | `gx_al_light4` `Gun_gx_ac_al4` | `gx_al_heavy4` `Gun_gx_how_al4` | `gx_al_medium4_cm` / `gx_al_heavy4_cm` (fictional derivatives of those hulls) |
 
-The Allied T4 models are baked directly in the unified olive (not in `allied_paint.ids`). T5 keeps the placeholders.
+The Allied T4 models are baked directly in the unified olive (not in `allied_paint.ids`).
+
+T5 (task `garage-t5`, [ADR 0073](../decisions/0073-garage-t5-game-design-models.md)): ten more garage-only models with the same split, on looks David picked next to real photos (2026-12-22). Notes per
+model, sources and known leftovers: `design/models/gx_t5_*/README.md`.
+
+| Faction | Light (hull, turret, gun) | Medium (hull, turret, gun) | Heavy (hull, turret, gun) | Autocannon | Howitzer | Casemate medium / heavy |
+|---|---|---|---|---|---|---|
+| Axis | `gx_ax_light5` "Falke light" | `gx_ax_medium5` "Adler medium" | `gx_ax_heavy5` "Behemoth heavy" (short second gun beside the long one) | `gx_ax_light5` `Gun_gx_ac_ax5` (long twin) | `gx_ax_heavy5` `Gun_gx_how_ax5` (short, ribbed) | `gx_ax_medium5_cm` "Adler casemate" / `gx_ax_heavy5_cm` "Behemoth casemate" |
+| Allies | `gx_al_light5` "Kestrel light" | `gx_al_medium5` "Sentinel medium" | `gx_al_heavy5` "Titan heavy" | `gx_al_light5` `Gun_gx_ac_al5` (three-barrel bundle) | `gx_al_heavy5` `Gun_gx_how_al5` (long stepped sleeve) | `gx_al_medium5_cm` "Sentinel casemate" / `gx_al_heavy5_cm` "Rampart casemate" (own hull, two belts a side) |
 
 The autocannon guns of the patrol models are the variants-glb parts `Gun_gx_ac_ax1` / `Gun_gx_ac_ax3` of `gx_pz2_patrol` and `Gun_gx_ac_al2` /
 `Gun_gx_ac_al3` of `gx_stuart_patrol`. A casemate follows the hull (family + tier) and replaces hull and turret with one real model, the chosen
 gun on its own mount: Axis medium T1 StuG III (the whole `stug3`), T2 Jagdpanzer IV (`pz4g` `Hull_jagdpanzer_iv` + `Turret_jagdpanzer_iv`), T3
-Jagdpanther (`panther` `Hull_jagdpanther` + `Turret_jagdpanther`); every other T1-T4 casemate is its `gx_*_cm` model. Only the T5
-casemates keep the labelled wedge proxy. The garage-only models carry no kits (`GarageKits` finds no tank data for them).
+Jagdpanther (`panther` `Hull_jagdpanther` + `Turret_jagdpanther`); every other T1-T5 casemate is its `gx_*_cm` model. The garage-only models carry no kits (`GarageKits` finds no tank data for them).
 
 Mounting: a turret (base or variant) sits on the chosen hull's turret ring; the gun goes on the chosen turret's mount (the gun part
 posed for that turret variant, else the base `Gun` node) with its own muzzle; the matched conversion superstructures keep their own
@@ -361,9 +368,9 @@ in front, no capped move. Evidence and the report (1148 rows on 2026-12-16 with 
 
 ### Limitations and open points
 
-- T1-T4 are complete; T5 is still stand-ins (the model only changes when the stand-in model changes; deferred). The `gx_*` models are
+- T0-T5 are complete. The `gx_*` models are
   garage-only game-design art, not yet the match's models.
-- The casemate proxy (T5 only now) is crude (tall on Allied hulls). Engine and radio have no visual part.
+- The casemate proxy (only a fallback now) is crude (tall on Allied hulls). Engine and radio have no visual part.
 - Gun, engine and radio are provisional placeholders (no family design); no combat meaning of any stat. The compatibility table of the
   gun families is experimental (David's request 2026-12-14); the autocannon / howitzer numbers are first guesses.
 - Open for the architect / David: whether the casemate's turret fallback on apply (above) is the wanted rule.

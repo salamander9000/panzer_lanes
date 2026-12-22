@@ -1,0 +1,100 @@
+{
+	"_doc": "GARAGE ONLY gx_al_heavy5_cm: Allied heavy casemate T5; US olive drab as bake/gx_al_heavy4_cm.json; cast grain on the whole crew casting with the mantlet bulb (Turret); mud and splash bands lowered for the low hull (unit top 1.32 m).",
+	"id": "gx_al_heavy5_cm",
+	"builder": {
+		"script": "build_gx_t5_allied_heavy_cm.py",
+		"spec": "specs/gx_al_heavy5_cm.json"
+	},
+	"paint": {
+		"_doc": "olive_drab +12 % over the default (82, 82, 34): the many small parts and deep recesses pull the atlas median below m4_75 (round 1 at +8 %: 4-7 % darker)",
+		"tones": {
+			"olive_drab": [
+				92,
+				92,
+				41
+			],
+			"grille": [
+				24,
+				23,
+				21
+			],
+			"exhaust_rust": [
+				70,
+				46,
+				34
+			],
+			"british_green": [
+				130,
+				124,
+				90
+			]
+		}
+	},
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [
+				16,
+				16,
+				15
+			]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [
+				0.49,
+				0.497
+			],
+			"warp": 0.35,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Turret"
+			]
+		}
+	],
+	"rust": {
+		"_doc": "fewer rust streaks: on the big smooth bulb and the plain tube the default 0.5 read as orange blotches; darker brown rust and more soot on the exhausts (critic round 1: salmon)",
+		"exhaust_rust_k": 0.75,
+		"soot_on_exhaust": 0.45,
+		"streak_amount": 0.12
+	},
+	"weather": {
+		"mud_z": [
+			0.4,
+			1.0
+		],
+		"splash_z": 1.3,
+		"film": {
+			"z": [
+				0.4,
+				1.3
+			]
+		}
+	},
+	"edge_wear": {
+		"_doc": "edge_angle_deg above the casting's ring steps (<= 16 deg) and the 12-18 sided lathes: wear only on real rims and plate edges, none inside the castings",
+		"edge_angle_deg": 33.0,
+		"edge_width": [
+			0.004,
+			0.015
+		],
+		"worn_toward": [
+			125,
+			118,
+			90
+		],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	}
+}

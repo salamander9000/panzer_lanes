@@ -1,0 +1,62 @@
+{
+	"_doc": "Garage-only super-heavy casemate (gx_ax_heavy5_cm, design/models/gx_t5_axis_heavy), designed by the game. As bake/gx_ax_heavy5.json.",
+	"id": "gx_ax_heavy5_cm",
+	"builder": {
+		"script": "build_gx_t5_axis_heavy.py",
+		"spec": "specs/gx_ax_heavy5_cm.json"
+	},
+	"unwrap": {
+		"density": {
+			"WheelsL": 0.7,
+			"WheelsR": 0.7
+		},
+		"down_facing": 0.2
+	},
+	"grime": {
+		"streak_amount": 0.4
+	},
+	"paint": {
+		"mottle": {
+			"scale": 0.9,
+			"amount": 0.18
+		}
+	},
+	"camo_option": {
+		"kind": "spray3",
+		"colours": {
+			"base": "dunkelgelb",
+			"a": "olivgruen",
+			"b": "rotbraun"
+		},
+		"a": {
+			"scale": 1.5,
+			"threshold": [
+				0.875,
+				0.885
+			],
+			"warp": 0.5,
+			"seed": 11
+		},
+		"b": {
+			"scale": 1.3,
+			"threshold": [
+				0.92,
+				0.928
+			],
+			"warp": 0.5,
+			"seed": 23
+		}
+	},
+	"edge_wear": {
+		"chip_colour": [
+			74,
+			52,
+			40
+		],
+		"edge_angle_deg": 30.4,
+		"edge_width": [
+			0.008,
+			0.03
+		]
+	}
+}

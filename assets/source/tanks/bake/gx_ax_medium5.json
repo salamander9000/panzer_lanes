@@ -1,0 +1,38 @@
+{
+	"_doc": "Garage-only Adler medium (gx_ax_medium5, design/models/gx_t5_axis_medium). Camo option and edge wear as gx_ax_medium4; the whole turret is a casting (cast grain). Low hull (deck 1.66 m): mud band as pz3 / stug3. Builder: build_gx_t5_axis_medium.py.",
+	"id": "gx_ax_medium5",
+	"builder": {
+		"script": "build_gx_t5_axis_medium.py",
+		"spec": "specs/gx_ax_medium5.json"
+	},
+	"camo_option": {
+		"kind": "spray3",
+		"colours": {"base": "dunkelgelb", "a": "olivgruen", "b": "rotbraun"},
+		"a": {"scale": 1.5, "threshold": [0.875, 0.885], "warp": 0.5, "seed": 11},
+		"b": {"scale": 1.3, "threshold": [0.92, 0.928], "warp": 0.5, "seed": 23},
+		"node_shift": {"Turret": [3.1, 0.0, 0.0]}
+	},
+	"edge_wear": {
+		"_doc": "edge_angle_deg 37 (tiger1: 31): this tank's lamps, jack and tubes have 10-12 segments, their facet lines (30-36 deg) stay out of the edge wear; bevelled plate edges are sharper",
+		"chip_colour": [74, 52, 40],
+		"_doc_width": "narrower than the default [0.010, 0.045]: many small fittings, whose whole faces went pale",
+		"edge_width": [0.007, 0.028],
+		"_doc_soft": "critic round 1: thin broken wear without black and white dashes: fewer chips, paler wear only on the exposed stretches",
+		"wear_threshold": [0.42, 0.66],
+		"worn_lift": 1.3,
+		"worn_mix": 0.35,
+		"chip_threshold": [0.78, 0.92],
+		"edge_angle_deg": 37.0
+	},
+	"weather": {
+		"mud_z": [0.4, 1.1],
+		"splash_z": 1.4,
+		"top_cut_z": [1.55, 2.1, 0.45]
+	},
+	"film": {
+		"z": [0.4, 1.4]
+	},
+	"cast": [
+		{"nodes": ["Turret"]}
+	]
+}

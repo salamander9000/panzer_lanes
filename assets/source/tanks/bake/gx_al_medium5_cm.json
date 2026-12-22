@@ -1,0 +1,20 @@
+{
+	"_doc": "GARAGE ONLY gx_al_medium5_cm (Allied medium casemate T5 on the gx_al_medium5 hull, designed by the game): recipe of bake/gx_al_medium5.json (US olive drab, no camouflage; cast grain on the shell, the gun shield and the cast bow).",
+	"id": "gx_al_medium5_cm",
+	"builder": {"script": "build_gx_t5_allied_medium.py", "spec": "specs/gx_al_medium5_cm.json"},
+	"_edges": "edge_angle_deg 44: only real rims, bevels and fittings wear; the facet lines of the smooth castings (up to ~40 deg) stay clean",
+	"paint": {"tones": {"uk_scc2_light": [124, 113, 80], "uk_scc2": [96, 86, 58], "rubber": [36, 35, 34], "wood_dark": [80, 67, 47], "grille": [26, 25, 23]}},
+	"rust": {"streak_amount": 0.3},
+	"camo_option": {
+		"kind": "patches",
+		"colours": {"a": [16, 16, 15]},
+		"a": {"scale": 1.3, "threshold": [0.49, 0.497], "warp": 0.35, "seed": 5},
+		"node_shift": {"Turret": [3.1, 0.0, 0.0]}
+	},
+	"edge_wear": {"edge_angle_deg": 44.0, "edge_width": [0.004, 0.015], "worn_toward": [125, 118, 90], "worn_lift": 1.15, "worn_mix": 0.35},
+	"cast": [{"nodes": ["Gun"]}, {"nodes": ["Turret"]}, {"nodes": ["Hull"], "front_m": 1.9}],
+	"_chips": "as bake/gx_al_medium5.json: matt, not metallic chips",
+	"surface": {"cast_height": 0.0011, "cast_scale": 0.018, "chip_metal": 0.0, "chip_rough": 0.72, "worn_rough": 0.68},
+	"weather": {"mud_z": [0.4, 1.15], "splash_z": 1.45, "top_cut_z": [1.65, 2.2, 0.45], "rubber_max": 0.12},
+	"film": {"z": [0.4, 1.45]}
+}

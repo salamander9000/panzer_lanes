@@ -2,8 +2,9 @@ extends GutTest
 ## The complete tiers of the modular garage (design/specs/modular_garage.md "Live component art", bug B382): every slot of both factions has its
 ## own art (no stand-in, no wedge proxy, no repeat of another tier, no recolour or rename of another tier or of the other faction's entry), the
 ## garage-only `gx_*` models are well formed and named "(game design)", and every combination of interest builds. Which tiers are complete is one
-## constant, `COMPLETE_MAX_TIER` in tests/unit/garage_tiers.gd (T1-T4 today; T5 is the next one to flip); every tier above it keeps its labelled
-## placeholders (asserted).
+## constant, `COMPLETE_MAX_TIER` in tests/unit/garage_tiers.gd; every tier above it keeps its labelled placeholders (asserted; the check also runs
+## on a synthetic placeholder tier, so it stays tested when none is left). The art ids of the tiers are the public garage contract, written out in
+## tests/unit/garage_art_contract.gd.
 ##
 ## "Not a trivial recolour / rename / scaled copy" (the rule, measurable on the resolved mesh): two meshes are materially different when the triangle
 ## count differs by more than [constant TRIS_REL_MIN] of the larger one, OR the size-normalised AABB proportions (each axis / the longest axis of that
@@ -21,6 +22,7 @@ const FAMILIES: Dictionary = {
 const GAME_DESIGN: String = "(game design)"
 const NODES: Array[String] = ["Hull", "Turret", "Gun", "Muzzle", "TrackL", "TrackR"]
 const T = preload("res://tests/unit/garage_tiers.gd")
+const CONTRACT = preload("res://tests/unit/garage_art_contract.gd")
 ## The scene node whose mesh a slot shows.
 const SLOT_NODE: Dictionary = {"hull": "Hull", "turret": "Turret", "gun": "Gun"}
 ## Materially different meshes: triangle count, relative to the larger of the two...
@@ -99,26 +101,155 @@ func test_no_placeholder_left_in_the_complete_tiers() -> void:
 	assert_eq(n, FACTIONS.size() * _entries_per_tier() * T.complete_tiers().size())
 
 
-func test_tiers_above_the_complete_ones_are_labelled_placeholders() -> void:
+## Asserts that every entry of [param tiers] in [param art] is a labelled placeholder (casemates: the wedge); returns how many were checked.
+func _check_placeholders(art: GarageArt, tiers: Array[int]) -> int:
 	var n := 0
 	for f in FACTIONS:
 		for slot: String in FAMILIES:
 			for fam: String in FAMILIES[slot]:
-				for tier in T.placeholder_tiers():
-					var e := _art.entry(f, slot, fam, tier)
+				for tier in tiers:
+					var e := art.entry(f, slot, fam, tier)
 					var where := "%s %s %s T%d" % [f, slot, fam, tier]
 					assert_true(bool(e.get("stand_in", false)), "a placeholder: " + where)
 					assert_ne(str(e.get("label", "")), "", "with its label: " + where)
 					n += 1
 		for fam: String in CASEMATE_FAMILIES:
-			for tier in T.placeholder_tiers():
-				assert_true(bool(_art.casemate_entry(f, fam, tier).get("proxy", false)), "wedge proxy: %s casemate %s T%d" % [f, fam, tier])
+			for tier in tiers:
+				assert_true(bool(art.casemate_entry(f, fam, tier).get("proxy", false)), "wedge proxy: %s casemate %s T%d" % [f, fam, tier])
 				n += 1
+	return n
+
+
+func test_tiers_above_the_complete_ones_are_labelled_placeholders() -> void:
+	var n := _check_placeholders(_art, T.placeholder_tiers())
 	assert_eq(n, FACTIONS.size() * _entries_per_tier() * T.placeholder_tiers().size())
 	if not T.has_placeholders():
 		pass_test("every tier is complete")
 	else:
 		assert_true(T.placeholder_tiers().has(T.MAX_TIER), "the top tier stays a placeholder until its art is built")
+
+
+func test_a_synthetic_placeholder_tier_is_labelled_and_builds_the_wedge() -> void:
+	var art := GarageArt.new(T.placeholder_view(_art.view()))
+	var tiers: Array[int] = [T.PLACEHOLDER_TIER]
+	assert_eq(_check_placeholders(art, tiers), 26)
+	for f in FACTIONS:
+		for fam: String in CASEMATE_FAMILIES:
+			var tank := art.build(f, _b([fam, T.PLACEHOLDER_TIER], [fam, T.PLACEHOLDER_TIER], ["light", 1], true))
+			assert_not_null(tank, "%s %s" % [f, fam])
+			if tank != null:
+				assert_not_null(tank.find_child("Casemate", true, false), "wedge: %s %s" % [f, fam])
+				tank.free()
+
+
+# --- the counts and the public contract -------------------------------------------------------------------------------
+
+## Every visual assignment of the garage: the three starters of each faction and, per tier T1..T5, every slot family and casemate.
+func _assignments(art: GarageArt) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for f in FACTIONS:
+		for slot: String in FAMILIES:
+			out.append(art.entry(f, slot, "light", 0))
+		for tier in range(1, T.MAX_TIER + 1):
+			for slot: String in FAMILIES:
+				for fam: String in FAMILIES[slot]:
+					out.append(art.entry(f, slot, fam, tier))
+			for fam: String in CASEMATE_FAMILIES:
+				out.append(art.casemate_entry(f, fam, tier))
+	return out
+
+
+## Placeholders (stand-in or wedge proxy) among [param entries].
+func _placeholder_count(entries: Array[Dictionary]) -> int:
+	var n := 0
+	for e in entries:
+		if bool(e.get("stand_in", false)) or bool(e.get("proxy", false)):
+			n += 1
+	return n
+
+
+func test_the_placeholders_among_all_136_assignments() -> void:
+	var all := _assignments(_art)
+	assert_eq(all.size(), 136, "13 entries x 5 tiers x 2 factions + 2 x 3 starters")
+	for e in all:
+		assert_false(e.is_empty())
+	assert_eq(_placeholder_count(all), 26 * (T.MAX_TIER - T.COMPLETE_MAX_TIER), "none left once every tier is complete")
+	# the counter sees a placeholder when there is one
+	assert_eq(_placeholder_count(_assignments(GarageArt.new(T.placeholder_view(_art.view())))), 26)
+
+
+func test_the_26_t5_assignments() -> void:
+	assert_eq(CONTRACT.T5_SLOTS.size() + CONTRACT.T5_CASEMATES.size(), 26)
+	var real := 0
+	var placeholders := 0
+	for f in FACTIONS:
+		for slot: String in FAMILIES:
+			for fam: String in FAMILIES[slot]:
+				var e := _art.entry(f, slot, fam, 5)
+				if bool(e.get("stand_in", false)):
+					placeholders += 1
+				else:
+					real += 1
+				if T.COMPLETE_MAX_TIER >= 5:
+					assert_eq(e.get("art_id"), CONTRACT.T5_SLOTS["%s %s %s" % [f, slot, fam]], "%s %s %s T5" % [f, slot, fam])
+		for fam: String in CASEMATE_FAMILIES:
+			var ce := _art.casemate_entry(f, fam, 5)
+			if bool(ce.get("proxy", false)):
+				placeholders += 1
+				continue
+			real += 1
+			if T.COMPLETE_MAX_TIER >= 5:
+				assert_eq(_casemate_ids(ce), CONTRACT.T5_CASEMATES["%s %s" % [f, fam]], "%s casemate %s T5" % [f, fam])
+	assert_eq([real, placeholders], [26, 0] if T.COMPLETE_MAX_TIER >= 5 else [0, 26])
+
+
+func _casemate_ids(ce: Dictionary) -> String:
+	return "%s|%s|%s" % [ce.get("art_id", ""), (ce.get("hull", {}) as Dictionary).get("art_id", ""), (ce.get("turret", {}) as Dictionary).get("art_id", "")]
+
+
+func test_the_art_ids_of_t0_to_t4_are_unchanged() -> void:
+	var n := 0
+	for key: String in CONTRACT.SLOTS:
+		var k := key.split(" ")
+		var ids: Array = CONTRACT.SLOTS[key]
+		var first := 0 if k[2] == "light" else 1
+		assert_eq(ids.size(), 5 - first, key)
+		for i in ids.size():
+			assert_eq(_art.entry(k[0], k[1], k[2], first + i).get("art_id"), ids[i], "%s T%d" % [key, first + i])
+			n += 1
+	for key: String in CONTRACT.CASEMATES:
+		var k := key.split(" ")
+		var ids: Array = CONTRACT.CASEMATES[key]
+		assert_eq(ids.size(), 4, key)
+		for i in ids.size():
+			assert_eq(_casemate_ids(_art.casemate_entry(k[0], k[1], i + 1)), ids[i], "%s casemate %s T%d" % [k[0], k[1], i + 1])
+			n += 1
+	assert_eq(n, 136 - 26)
+
+
+func _source(e: Dictionary) -> String:
+	return "%s|%s" % [e.get("model", ""), e.get("part", "")]
+
+
+func test_the_models_and_parts_of_t0_to_t4_are_unchanged() -> void:
+	var n := 0
+	for key: String in CONTRACT.SLOTS:
+		var k := key.split(" ")
+		var want: Array = CONTRACT.SLOT_SOURCES[key]
+		var first := 0 if k[2] == "light" else 1
+		assert_eq(want.size(), 5 - first, key)
+		for i in want.size():
+			assert_eq(_source(_art.entry(k[0], k[1], k[2], first + i)), want[i], "%s T%d" % [key, first + i])
+			n += 1
+	for key: String in CONTRACT.CASEMATES:
+		var k := key.split(" ")
+		var want: Array = CONTRACT.CASEMATE_SOURCES[key]
+		assert_eq(want.size(), 4, key)
+		for i in want.size():
+			var ce := _art.casemate_entry(k[0], k[1], i + 1)
+			assert_eq("%s|%s" % [_source(ce.get("hull", {})), _source(ce.get("turret", {}))], want[i], "%s casemate %s T%d" % [k[0], k[1], i + 1])
+			n += 1
+	assert_eq(n, 136 - 26)
 
 
 func test_no_two_tiers_of_a_family_share_the_same_art() -> void:
@@ -287,23 +418,35 @@ func test_an_axis_entry_is_not_the_allied_one_of_the_same_slot_family_and_tier()
 	assert_eq(n, _slot_families() * (T.COMPLETE_MAX_TIER + 1) - (_slot_families() - 3) + CASEMATE_FAMILIES.size() * T.COMPLETE_MAX_TIER)
 
 
-func test_t4_is_not_a_recolour_or_rename_of_t3() -> void:
-	if T.COMPLETE_MAX_TIER < 4:
-		pass_test("T4 is not complete yet")
-		return
+## Every entry and casemate of [param tier] against the same slot and family of [param other].
+func _assert_tier_differs(tier: int, other: int) -> void:
 	var n := 0
 	for f in FACTIONS:
 		for slot: String in FAMILIES:
 			for fam: String in FAMILIES[slot]:
-				var t3 := _art.entry(f, slot, fam, 3)
-				var t4 := _art.entry(f, slot, fam, 4)
-				var why := _trivial(t3, t4, slot)
-				assert_eq(why, "", "%s %s %s: T4 (%s) vs T3 (%s)" % [f, slot, fam, t4["art_id"], t3["art_id"]])
+				var a := _art.entry(f, slot, fam, other)
+				var b := _art.entry(f, slot, fam, tier)
+				assert_eq(_trivial(a, b, slot), "", "%s %s %s: T%d (%s) vs T%d (%s)" % [f, slot, fam, tier, b["art_id"], other, a["art_id"]])
 				n += 1
 		for fam: String in CASEMATE_FAMILIES:
-			assert_eq(_trivial_casemate(_art.casemate_entry(f, fam, 3), _art.casemate_entry(f, fam, 4)), "", "%s casemate %s: T4 vs T3" % [f, fam])
+			assert_eq(_trivial_casemate(_art.casemate_entry(f, fam, other), _art.casemate_entry(f, fam, tier)), "", "%s casemate %s: T%d vs T%d" % [f, fam, tier, other])
 			n += 1
 	assert_eq(n, FACTIONS.size() * _entries_per_tier())
+
+
+func test_t4_is_not_a_recolour_or_rename_of_t3() -> void:
+	if T.COMPLETE_MAX_TIER < 4:
+		pass_test("T4 is not complete yet")
+		return
+	_assert_tier_differs(4, 3)
+
+
+func test_t5_is_not_a_recolour_or_rename_of_t4_or_t3() -> void:
+	if T.COMPLETE_MAX_TIER < 5:
+		pass_test("T5 is not complete yet")
+		return
+	_assert_tier_differs(5, 4)
+	_assert_tier_differs(5, 3)
 
 
 func test_the_difference_measure_catches_a_recolour_and_a_scaled_copy() -> void:

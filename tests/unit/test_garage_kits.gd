@@ -128,7 +128,8 @@ func test_a_build_without_kits_is_unchanged() -> void:
 
 
 func test_wedge_proxy_keeps_the_hull_kits_and_has_no_turret_kit() -> void:
-	var tank := _art.build("axis", _b(["medium", T.first_placeholder()], ["medium", T.first_placeholder()], ["medium", 2], true))   # Panther hull + wedge proxy (placeholder tier)
+	var art := GarageArt.new(T.placeholder_view(_art.view()))
+	var tank := art.build("axis", _b(["medium", T.PLACEHOLDER_TIER], ["medium", T.PLACEHOLDER_TIER], ["medium", 2], true))   # Panther hull + wedge proxy (synthetic placeholder)
 	assert_not_null(tank.find_child("Casemate", true, false))
 	assert_eq(_kits_under(tank, "Hull"), ["Kit_schuerzen_hull"] as Array[String])
 	tank.free()

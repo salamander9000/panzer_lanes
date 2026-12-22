@@ -672,7 +672,8 @@ def apply_allow(tank, report, rows, screen=False):
 			if r["id"] == tank and r["node"] == node and math.dist(r["at"], h["at"]) <= float(r.get("radius", 0.05)):
 				h["allowed"] = r["reason"]
 				r["used"] = True
-	return 1 if any("allowed" not in h for _, h in found) else 0
+	no_belt = not all(report["tracks"].values())   # a track node without a belt was not checked: --allow cannot excuse it
+	return 1 if no_belt or any("allowed" not in h for _, h in found) else 0
 
 
 def show(tank, report, screen=False):
@@ -908,6 +909,16 @@ def self_test():
 				ok = say("allowed", apply_allow("t", r, allow) == 0 and apply_allow("u", check(path, None, tolerance), allow) == 1,
 					"exit 0 for its own id only") and ok
 				ok = say("air_measured", abs(r["hanging"][0]["air"] - 0.02) < 0.0005, "%.4f m" % r["hanging"][0]["air"]) and ok
+		# a track node in which no belt is found (two small pieces far apart on the plate): it fails, also with --screen
+		for ob in list(bpy.data.objects):
+			bpy.data.objects.remove(ob)
+		_obj("Hull", [PLATE])
+		_obj("TrackL", [("box", (x, x, 0.01), (0.02, 0.02, 0.02)) for x in (-0.3, 0.3)])
+		path = os.path.join(folder, "no_belt.glb")
+		bpy.ops.export_scene.gltf(filepath=path, export_format="GLB")
+		r = check(path, None)
+		codes = (apply_allow("t", r, []), apply_allow("t", r, [], True))
+		ok = say("track_no_belt", r["tracks"]["TrackL"] == [] and codes == (1, 1), "belts %d, exit %d, --screen %d" % (len(r["tracks"]["TrackL"]), *codes)) and ok
 		try:
 			check(os.path.join(folder, "gone.glb"), None)
 			ok = say("missing_glb", False, "no error")

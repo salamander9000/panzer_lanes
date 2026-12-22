@@ -1,0 +1,129 @@
+{
+	"_doc": "GARAGE ONLY gx_al_light5 (designed Allied light hull / turret / light gun T5, autocannon T5 in the variants glb): the look of gx_al_light4 / m24 (US olive drab baked directly in the unified garage olive, thin worn-olive edge wear, white stars). Cast turret, cast hull nose, cast mount: cast grain. Canvas (cradle cover, gun mantlet, pod covers, trough) in 'british_green' toned as a weathered canvas one step off the olive. Very low deck (1.36 m): mud, splash, film and top-dust heights lowered (TEXTURE_GUIDE 4.4).",
+	"id": "gx_al_light5",
+	"builder": {
+		"script": "build_gx_t5_allied_light.py",
+		"spec": "specs/gx_al_light5.json",
+		"variants": "specs/gx_al_light5_variants.json"
+	},
+	"paint": {
+		"tones": {
+			"british_green": [
+				116,
+				108,
+				74
+			],
+			"soviet_green": [
+				93,
+				89,
+				47
+			],
+			"uk_scc2_light": [
+				46,
+				46,
+				23
+			],
+			"uk_scc2_dark": [
+				3,
+				3,
+				3
+			],
+			"rubber": [
+				40,
+				39,
+				37
+			],
+			"rubber_light": [
+				76,
+				74,
+				69
+			]
+		}
+	},
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [
+				16,
+				16,
+				15
+			]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [
+				0.49,
+				0.497
+			],
+			"warp": 0.35,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Gun",
+				"Gun_gx_lg_al5",
+				"Gun_gx_ac_al5",
+				"Turret",
+				"Turret_gx_al5"
+			]
+		}
+	],
+	"edge_wear": {
+		"_doc": "thin (<= 1.5 cm), broken, worn olive instead of cream, as gx_al_light4; edge angle 40: bevelled plates and boxes (45 deg) keep their wear, facets inside the castings get none",
+		"edge_angle_deg": 40.0,
+		"edge_width": [
+			0.004,
+			0.015
+		],
+		"worn_toward": [
+			125,
+			118,
+			90
+		],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	},
+	"weather": {
+		"_doc": "heights for the 1.36 m deck; rubber_max 0.03: near-black tyres and openings, clean turret casting",
+		"mud_z": [
+			0.3,
+			0.9
+		],
+		"splash_z": 1.15,
+		"top_cut_z": [
+			1.35,
+			1.9,
+			0.45
+		],
+		"rubber_max": 0.03
+	},
+	"film": {
+		"z": [
+			0.35,
+			1.2
+		]
+	},
+	"surface": {
+		"_doc": "swatches that take almost no dust / mud and no edge wear: tyres, turret casting (soviet_green cell toned olive: keeps the deck dust off the apron and pale scars off the casting), wheel dishes, openings",
+		"rubber_names": [
+			"rubber",
+			"rubber_light",
+			"soviet_green",
+			"uk_scc2_light",
+			"uk_scc2_dark"
+		]
+	},
+	"rust": {
+		"_doc": "no exhaust on this hull: no rust streaks (they ran over the bore and the lamps)",
+		"streak_amount": 0.0
+	}
+}
