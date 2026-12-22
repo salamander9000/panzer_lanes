@@ -36,7 +36,8 @@ func _init() -> void:
 				var t: int = (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 				tris += t
 				var mat := mi.mesh.surface_get_material(s)
-				var want_mat := "tank_track" if n.begins_with("Track") else "tank_palette"
+				var baked := mat.resource_name.ends_with("_body")  # the baked glb names its own body material; before the bake it is the shared palette
+				var want_mat := "tank_track" if n.begins_with("Track") else mat.resource_name if baked else "tank_palette"
 				var col := a[Mesh.ARRAY_COLOR] as PackedColorArray
 				var al := 0.0
 				for c in col:

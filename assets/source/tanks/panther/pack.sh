@@ -24,7 +24,8 @@ if [ -f "$CHECK_ATTACHED" ]; then
 		echo "ATTACHED ${k/./shipped} exit $e: $(grep -- "--- $ID" "$O/attached_${k/./shipped}.log")"
 	done
 fi
-$B -P "$H/seat_check.py" -- "$O/full/$ID.glb" 2>/dev/null | grep SEAT
+$B -P "$H/build.py" -- --full closed --out "$O/full/closed.glb" >> "$O/build_full.log" 2>&1
+$B -P "$H/seat_check.py" -- "$O/full/closed.glb" 2>/dev/null | grep SEAT
 $B -P "$H/clearance.py" -- "$O/$ID.glb" 2>/dev/null | grep -E "CLEAR|WORST|MANTLET" > "$O/clearance.log"; grep WORST "$O/clearance.log"
 $B -P "$H/wreck_pose.py" -- "$O/$ID.glb" 1 2>/dev/null | grep "WRECK SUMMARY"
 godot --headless --path . --script "res://${H#$W/}/check_contract.gd" -- "$O/$ID.glb" 2>&1 | grep -vE "^$|Godot" | tee "$O/contract.log"

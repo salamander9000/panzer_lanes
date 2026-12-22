@@ -98,8 +98,8 @@
     "panther": {
       "scene": "res://assets/models/tanks/panther.glb",
       "offset_m": [0.0, 0.0, 0.0],
-      "team_plate_position_m": [0.40, 0.83, 0.05],
-      "team_plate_size_m": [0.5, 0.45]
+      "team_plate_position_m": [0.30, 0.84, 0.33],
+      "team_plate_size_m": [0.34, 0.60]
     },
     "jagdpanther": {
       "scene": "res://assets/models/tanks/jagdpanther.glb",

@@ -27,6 +27,12 @@ a new scene lookup in the view.
 - `check_variants.gd` checks a configuration with `casemate: true` in casemate mode (muzzle from the hull centre) even
   when its family has a turret.
 
+## Amendment 2026-12-22 (orchestrator, opus56-panther task)
+When a family's base tank gets a new model and its conversion is not rebuilt on it, the former files are renamed to the
+conversion's id and stay whole: the Jagdpanther now draws `jagdpanther.glb` + `jagdpanther_variants.glb` (the former Panther
+family, meshes byte-identical), the Panther its own new `panther.glb`. The part names inside stay as above. Cost: one more
+2048 atlas (16 MB VRAM) until the Jagdpanther is rebuilt on the new hull, which David has not asked for.
+
 ## Consequences
 No new scene lookup; conversions get kits through the same `for` = hull variant rule. The family's variants glb grows
 (one extra hull, mount and gun per conversion). The sim's hit box still comes from the configuration's `shape`.

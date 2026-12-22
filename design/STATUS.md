@@ -105,6 +105,7 @@ off**. Each row in [APPROVALS](APPROVALS.md) has the first file to open and the 
 
 | Row | What | First file in `review/` |
 |-----|------|------|
+| A71 | New Panther (the one he chose) replaces the current one, **on branch `task/opus56-panther`, merge after his OK**; turret camo, number style, hit-box numbers (B448) | `panther_new_model_2026-12-22/README.md` |
 | A70 | Attached details (ADR 0072): Pz IV G turret doors seated (side plate folds ahead of the door as drawn: please confirm the new turret outline), Panther number / hooks, fittings on 6 more tanks; rule + `check_attached.py`; audit backlog B442-B447 | `attached-details_2026-12-21/README.md` |
 | A69 | Garage T4 art complete (ADR 0071): 10 new garage-only game-design models fill all 26 T4 slots (Luchs II / E 50- / Tiger II-inspired Axis, Walker Bulldog- / Centurion- / T29-inspired Allies, 4 casemates, T4 autocannons + howitzers); tier read + taste questions | `garage_t4/README.md`, then `00_overview.png` |
 | A67 | Village kit r2 (ADR 0069): own Normandy houses / barns / walls / fences / yard props with gable-end broken states, **in the game on lanes_03 since the 2026-12-15 merge** (A66) | `island_villages_2026-12-14/kit/README.md`, in game `island_villages_2026-12-14/42_kit_intact_vs_broken_sheet.jpg` |

@@ -12,6 +12,8 @@ extends Node3D
 ## RangePresets.default_for): the engagement-range preset the game camera frames like the duel and match (B329): the sight
 ## of the first tank under that preset fits the default zoom ([method CameraRig.set_sight]); `long` keeps the fixed
 ## `zoom_rects_m` of camera.json (no camera_fit). --wreck=0,2: those row indices are drawn as wrecks (wreck tint and pose).
+## A third field picks the hull step and `@<glb name>` draws another model of the same tank (before / after of a model swap, use with
+## --clean): --tanks=panther:0:hull_3,panther:0:hull_3@jagdpanther. Hull steps are not in the `--list` combos.
 ## Camo: env PL_TANK_CAMO=1. Writes the frame after `--frames` frames and quits.
 
 var _db := DataDB.new()
@@ -160,10 +162,17 @@ func _spawn() -> void:
 	var yaw := deg_to_rad(float(_args.get("yaw", -35.0)))
 	var tyaw := deg_to_rad(float(_args.get("turret", 15.0)))
 	for i in specs.size():
-		var parts := specs[i].split(":")
+		var swap := specs[i].split("@")   # "@<glb name>": the same tank drawn from another glb
+		var parts := swap[0].split(":")
 		var id := parts[0]
 		var combos := _combos(id)
-		var loadout: Dictionary = combos[int(parts[1]) if parts.size() > 1 else 0]
+		var loadout: Dictionary = (combos[int(parts[1]) if parts.size() > 1 else 0] as Dictionary).duplicate()
+		if parts.size() > 2:
+			loadout["hull"] = parts[2]
+		var models: Dictionary = _cfg["models"]
+		if swap.size() > 1:
+			models = models.duplicate(true)
+			models["models"][id]["scene"] = "res://assets/models/tanks/%s.glb" % swap[1]
 		var def := TankDef.compose(_db, id, loadout, rules)
 		var pos := Vector2((float(i) - (specs.size() - 1) * 0.5) * spread, 0.0)
 		var st := TankState.spawn(i, 0, def, pos, yaw)
@@ -173,7 +182,7 @@ func _spawn() -> void:
 		st.prev_turret_yaw = st.turret_yaw
 		var tv := TankView.new()
 		add_child(tv)
-		tv.setup(def, _cfg["world"]["tank"], def.side, i == 0, float(_db.gun(def.gun.id)["caliber_mm"]), _cfg["models"],
+		tv.setup(def, _cfg["world"]["tank"], def.side, i == 0, float(_db.gun(def.gun.id)["caliber_mm"]), models,
 			TankConfigs.get_config(_db.tank(id), str(loadout["configuration"])))
 		tv.update(st, 1.0, 0.0)
 		if str(i) in String(_args.get("wreck", "")).split(",", false):  # --wreck=1,3: these row indices drawn as wrecks
@@ -183,7 +192,7 @@ func _spawn() -> void:
 				tv._marker.visible = false
 			if tv._top_plate != null:
 				tv._top_plate.visible = false
-		print("TANK %s %s at %s" % [id, loadout, pos])
+		print("TANK %s %s at %s" % [specs[i], loadout, pos])
 		_views.append(tv)
 		if i == 0:
 			_sight_m = def.vision_m

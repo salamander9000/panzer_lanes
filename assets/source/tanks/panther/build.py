@@ -86,7 +86,7 @@ def rear_frame(x, z):
 # Every detail part is noted here as it is placed; write_spec() turns the list into specs/<id>.json for the shared tools
 # (check_attached.py, texture_bake.py) and seat_check.py. Coordinates are the drawing's; write_spec() adds the origin shift.
 REG = []
-FULL = False  # --full: hidden faces kept, so the checkers can find every part (never shipped)
+FULL = ""  # --full: hidden faces kept, for the checkers (never shipped)
 
 
 def reg_box(node, name, m, size, standoff=None, bevel=0.0):
@@ -355,17 +355,19 @@ def build_front(n):
 		fm = bt.frame((0.51, y - 0.022, z - 0.006), (-1, 0, 0), Vector((0, -0.34, 0.94)).normalized(), Vector((0, 0.94, 0.34)).normalized())
 		slab(n, "bow_mg_opening_lip", fm @ at(0, 0, -0.03), rounded(0.092, 0.060, 0.03, 2), 0.045, "base")
 		n.flat(rounded(0.070, 0.042, 0.022, 2), fm @ at(0, 0, 0.0163), "grille")  # the dark opening
+		reg_seat(n, "bow_mg_barrel", "lathe", [(0.51 + a, y - 0.05, z + b) for a, b in bt.circle(0.024, 8)], (0, -1, 0))
 		pz.cyl(n, (0.51, y - 0.05, z), (0.51, y + 0.155, z + 0.012), 0.024, 8, "steel_dark")
 		pz.cyl(n, (0.51, y + 0.155, z + 0.012), (0.51, y + 0.27, z + 0.018), 0.014, 6, "steel_dark")
 	# Bosch headlight on its stalk, left mudguard
 	with no_wear(n):
 		reg_seat(n, "headlight_foot", "cyl", [(-1.233 + x, 2.86 + y, 1.51) for x, y in bt.circle(0.070, 8)], (0, 0, -1))
-		reg_seat(n, "headlight_cable", "tube", [(-1.16, 2.84, 1.55), (-0.99, glacis_y(1.60) - 0.02, 1.60)], (0, 0, -1), "conduit from the mudguard to the glacis, held at the lamp foot and the glacis")
+		reg_seat(n, "headlight_cable", "tube", [(-1.16, 2.84, 1.514), (-0.99, glacis_y(1.60) - 0.02, 1.60)], (0, 0, -1), "conduit from the mudguard to the glacis, held at the lamp foot and the glacis")
 		pz.cyl(n, (-1.233, 2.86, 1.51), (-1.233, 2.86, 1.545), 0.070, 8)
 		pz.cyl(n, (-1.233, 2.86, 1.53), (-1.233, 2.86, 1.64), 0.026, 6)
 		lm = bt.axis_frame((-1.233, 2.775, 1.712), (0, 1, 0))
+		reg_seat(n, "headlight_stalk", "lathe", [(-1.233 + a, 2.86 + b, 1.64) for a, b in bt.circle(0.026, 6)], (0, 0, 1))
 		n.lathe([(0.040, 0.0), (0.082, 0.035), (0.090, 0.135), (0.074, 0.138)], lm, 12, "base", "base", "steel_dark")
-		tube(n, [(-1.16, 2.84, 1.55), (-1.02, 2.76, 1.60), (-0.99, glacis_y(1.60) - 0.02, 1.60)], 0.012, 3, "steel_dark")
+		tube(n, [(-1.16, 2.84, 1.514), (-1.02, 2.76, 1.60), (-0.99, glacis_y(1.60) - 0.02, 1.60)], 0.012, 3, "steel_dark")
 		patch(n, lm @ at(0, 0, 0.140), 0.10, 0.022, "glass")
 
 
@@ -381,10 +383,11 @@ def build_roof(n):
 		handle(n, "crew_hatch_handle", (s * 0.29, 1.50, z + 0.04), (s * 0.29, 1.65, z + 0.04), 0.045)
 		handle(n, "roof_grab_rail", (s * 1.205, 1.50, z), (s * 1.205, 1.64, z), 0.075, 0.016)
 	# driver's traversing periscope with its rain hood (left), fixed periscope (right)
+	reg_seat(n, "driver_periscope_hood", "convex", [(x, y, z - (y - M["glacis_top_y"]) / M["glacis_run"] - 0.003) for x, y in ((-0.678, 2.255), (-0.428, 2.255), (-0.440, 2.190), (-0.666, 2.190))], (0, 0, -1))
 	disc(n, "driver_periscope_ring", at(-0.553, 2.035, z - 0.01), 0.150, 0.036, 16)
 	with no_wear(n):
 		n.bevel(n.convex([(x, y, zz) for x0, y, z0, z1 in ((0.075, 1.95, z + 0.02, z + 0.085), (0.075, 2.13, z + 0.02, z + 0.105),
-														   (0.125, 2.255, z + 0.0, z + 0.105)) for x in (-0.553 - x0, -0.553 + x0) for zz in (z0, z1)]), 0)
+														   (0.125, 2.255, z - (2.255 - M["glacis_top_y"]) / M["glacis_run"] - 0.004, z + 0.105)) for x in (-0.553 - x0, -0.553 + x0) for zz in (z0, z1)]), 0)
 	patch(n, bt.frame((-0.553, 2.2565, z + 0.054), (-1, 0, 0), (0, 0, 1), (0, 1, 0)), 0.20, 0.060, "glass")
 	rm = at(0.905, 2.0, z) @ Matrix.Rotation(math.radians(-50), 4, "Z")
 	fit(n, "radio_operator_periscope", rm, (0, 0, 0.03), (0.21, 0.11, 0.06))
@@ -396,6 +399,7 @@ def build_roof(n):
 		for s in (-1, 1):
 			block(n, "travel_lock_arm", (s * 0.082, 1.955, z + 0.068), (0.040, 0.21, 0.034), standoff="travel lock folded down: hinged on the bracket's cross tube")
 		block(n, "travel_lock_yoke", (0, 1.85, z + 0.068), (0.205, 0.045, 0.038), standoff="travel lock folded down: end of its two arms")
+	reg_seat(n, "travel_lock_tube", "lathe", [(e * 0.200, 2.098, z + 0.088) for e in (-1, 1)], (0, 0, -1))
 	pz.cyl(n, (-0.245, 2.098, z + 0.088), (0.245, 2.098, z + 0.088), 0.024, 6, "steel_dark")
 	# ring collar under the turret
 	n.lathe([(0.985, 0.002), (0.955, 0.020)], at(RING.x, RING.y, z), 20, "grille")
@@ -466,6 +470,7 @@ def build_deck(n):
 	# antenna pot and rod, left, in front of the fan tower
 	disc(n, "antenna_base", at(-1.065, -1.705, z), 0.088, 0.034, 10)
 	disc(n, "antenna_pot", at(-1.065, -1.705, z + 0.034), 0.045, 0.080, 8, r1=0.034)
+	reg_seat(n, "antenna_rod", "lathe", [(-1.065 + a, -1.705 + b, z + 0.11) for a, b in bt.circle(0.011, 3)], (0, 0, -1))
 	pz.cyl(n, (-1.065, -1.705, z + 0.11), (-1.065, -1.705, z + 1.45), 0.011, 3, "steel_dark", False, 0.005)
 
 
@@ -514,7 +519,10 @@ def build_rear(n):
 		with no_wear(n):
 			n.bevel(n.convex([bm_ @ Vector(p) for p in ((-0.128, -0.205, 0), (0.128, -0.205, 0), (0.128, 0.175, 0), (-0.128, 0.175, 0),
 														  (-0.095, -0.165, 0.185), (0.095, -0.165, 0.185), (0.112, 0.165, 0.215), (-0.112, 0.165, 0.215))]), 0.016)
-			c0 = Vector((x, -3.045, 1.36))
+			c0 = Vector((x, -2.962, 1.274))  # starts inside the armour box
+			pd = (Vector((x, -3.20, 1.52)) - c0).normalized()
+			pf = bt.axis_frame(c0, pd)
+			reg_seat(n, "exhaust_pipe", "lathe", [pf @ Vector((a, b, 0)) for a, b in bt.circle(0.066, 10)], -pd)
 			pz.cyl(n, c0, (x, -3.20, 1.52), 0.066, 10, "exhaust_rust", False)
 			ax = Vector((0, -0.527, 0.85))
 			lo = Vector((x, -3.225, 1.426))
@@ -544,6 +552,7 @@ def build_rear(n):
 	jm = rear_frame(0.0, 1.55)
 	with no_wear(n):
 		block(n, "jack_foot_bracket", (0, -0.265, 0.077), (0.20, 0.050, 0.166), "base", jm)
+		reg_seat(n, "jack_body", "lathe", [jm @ Vector((a, -0.24, 0.085 + b)) for a, b in bt.circle(0.066, 10)], -(jm.to_3x3() @ Vector((0, 1, 0))))
 		n.lathe([(0.066, -0.24), (0.066, 0.05), (0.050, 0.06), (0.050, 0.20)], jm @ at(0, 0, 0.085) @ Matrix.Rotation(math.radians(-90), 4, "X"), 10, "steel_dark", None, "steel_dark")
 		block(n, "jack_head", (0, 0.225, 0.085), (0.13, 0.045, 0.12), "steel_dark", jm, standoff="top claw of the jack, on the jack's ram")
 		block(n, "jack_lever", (0.095, -0.02, 0.06), (0.030, 0.36, 0.05), "metal_worn", jm, standoff="lever clipped through the two jack brackets")
@@ -588,6 +597,7 @@ def build_side_gear(n):
 	off = 0.094
 	x = -(side_x(zc) + off / k)
 	zt = zc + off * M["side_lean"] / k
+	reg_seat(n, "cleaning_rod_tube", "cyl", [side_frame(-1, y, zc) @ Vector((0, -0.045, 0.024)) for y in (-0.60, 0.22, 0.86)], -(side_frame(-1, 0, zc).to_3x3() @ Vector((0, 0, 1))))
 	n.lathe([(0.086, 0.0), (0.086, 1.99), (0.075, 2.01)], bt.axis_frame((x, -0.975, zt), (0, 1, 0)), 12, "base", "steel_dark", "base")
 	with no_wear(n):
 		for y in (-0.60, 0.22, 0.86):
@@ -720,15 +730,17 @@ def turret_roof(n, cx, cy):
 	for k in range(7):
 		a = 2 * math.pi * k / 7
 		hm = cm @ Matrix.Rotation(-a, 4, "Z")
-		reg_seat(n, "cupola_periscope_hood", "convex", [hm @ Vector(p) for p in ((-0.066, 0.272, 2.880), (0.066, 0.272, 2.880), (0.080, 0.392, 2.872), (-0.080, 0.392, 2.872))], (0, 0, -1))
-		n.convex([hm @ Vector(p) for p in ((-0.066, 0.272, 2.880), (0.066, 0.272, 2.880), (-0.080, 0.392, 2.872), (0.080, 0.392, 2.872),
+		reg_seat(n, "cupola_periscope_hood", "convex", [hm @ Vector(p) for p in ((-0.066, 0.272, 2.880), (0.066, 0.272, 2.880), (0.080, 0.392, 2.852), (-0.080, 0.392, 2.852))], (0, 0, -1))
+		n.convex([hm @ Vector(p) for p in ((-0.066, 0.272, 2.880), (0.066, 0.272, 2.880), (-0.080, 0.392, 2.852), (0.080, 0.392, 2.852),
 											(-0.050, 0.268, 2.932), (0.050, 0.268, 2.932), (-0.070, 0.400, 2.962), (0.070, 0.400, 2.962))])
 		patch(n, hm @ bt.frame((0, 0.3985, 2.916), (-1, 0, 0), (0, 0, 1), (0, 1, 0)), 0.106, 0.046, "glass")
 	reg_seat(n, "cupola_lid", "lathe", [(cx + a, cy + b, 2.884) for a, b in bt.circle(0.262, 18)], (0, 0, -1))
 	n.lathe([(0.262, 2.884), (0.258, 2.926), (0.10, 2.950)], cm, 18, "base", None, "base")
 	with no_wear(n):
 		block(n, "cupola_lid_arm", (cx - 0.20, cy, 2.952), (0.40, 0.085, 0.032), standoff="swing arm of the lid: from its pivot post on the cupola rim to the lid's centre boss")
-		pz.cyl(n, (cx - 0.385, cy, 2.885), (cx - 0.385, cy, 2.990), 0.045, 8)
+		reg_seat(n, "cupola_lid_pivot", "lathe", [(cx - 0.385 + a, cy + b, 2.818) for a, b in bt.circle(0.045, 8)], (0, 0, -1))
+		pz.cyl(n, (cx - 0.385, cy, 2.818), (cx - 0.385, cy, 2.990), 0.045, 8)  # foot sunk in the rounded shoulder
+		reg_seat(n, "cupola_lid_boss", "lathe", [(cx + a, cy + b, 2.94) for a, b in bt.circle(0.040, 8)], (0, 0, -1))
 		pz.cyl(n, (cx, cy, 2.94), (cx, cy, 2.985), 0.040, 8)
 	# loader's hatch with its bullet-splash arc and handle
 	lz = roof_z(0.262)
@@ -835,6 +847,7 @@ def build_gun(n):
 			mm = bt.axis_frame((x, 1.290, 2.352), Vector((0, 1, 0.10)))
 			reg_seat(n, "gunner_sight_aperture" if x < 0 else "coaxial_mg_aperture", "lathe", [mm @ Vector((a, b, 0)) for a, b in bt.circle(r + 0.012, 10)], (0, -1, 0))
 			n.lathe([(r + 0.012, 0.0), (r + 0.010, 0.030), (r, 0.026)], mm, 10, "base", None, "grille")
+		reg_seat(n, "coaxial_mg_barrel", "lathe", [(0.490 + a, 1.30, 2.352 + b) for a, b in bt.circle(0.013, 6)], (0, -1, 0))
 		pz.cyl(n, (0.490, 1.30, 2.352), (0.490, 1.365, 2.352), 0.013, 6, "steel_dark")
 
 
@@ -1298,6 +1311,14 @@ def scene():
 	return pal, {"tank_palette": bt.make_material("tank_palette", pal_img, False), "tank_track": bt.make_material("tank_track", trk_img, True)}
 
 
+def close_solids(nodes):
+	"""--full closed: a bottom for every part built without one, so the checkers can tell inside from outside. Flat patches stay open."""
+	for nd in nodes.values():
+		edges = [e for e in nd.bm.edges if e.is_boundary and not all(x.is_boundary for x in e.link_faces[0].edges)]
+		bmesh.ops.holes_fill(nd.bm, edges=edges, sides=0)
+		nd.bm.normal_update()
+
+
 def finish(nodes, pal, mats):
 	"""Meshes with UVs, vertex colours and shades, still in the drawing's frame."""
 	obs = {}
@@ -1345,6 +1366,8 @@ def build_base(out, spec_out=None, blend=None):
 	markings(nodes)
 	if not FULL:
 		cull_hidden(nodes)
+	elif FULL == "closed":
+		close_solids(nodes)
 	obs = finish(nodes, pal, mats)
 	plate_shade(obs["Hull"], SPEC["plate_shade"])
 	hull = obs["Hull"]
@@ -1423,7 +1446,8 @@ def main():
 	ap.add_argument("--variants", nargs="?", const=True, default=None, help="with --out: the variants glb (a path, as texture_bake.py passes, is not read)")
 	ap.add_argument("--spec", default=None, help="accepted for texture_bake.py; the input is always spec.json beside this file")
 	ap.add_argument("--spec-out", default=None, help="with --out (base): also write the generated spec there")
-	ap.add_argument("--full", action="store_true", help="keep the hidden faces (for check_attached.py / seat_check.py only)")
+	ap.add_argument("--full", nargs="?", const="open", default="", choices=("open", "closed"), help="keep the hidden faces: `--full` for check_attached.py, `--full closed` for "
+					"seat_check.py (also a bottom for every part built without one)")
 	ap.add_argument("--blend", default=None)
 	args = ap.parse_args(argv)
 	global FULL

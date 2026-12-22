@@ -14,6 +14,7 @@ ap.add_argument("views")
 ap.add_argument("--kit", action="store_true")
 ap.add_argument("--camo", action="store_true")
 ap.add_argument("--samples", default="40")
+ap.add_argument("--plate", default=None, help="x,y,z,width,length (Godot Turret frame): show a proposed team plate")
 a = ap.parse_args(argv)
 HERE = os.path.dirname(os.path.abspath(__file__))
 ID = json.load(open(os.path.join(HERE, "spec.json"), encoding="utf-8"))["id"]
@@ -37,6 +38,17 @@ for o in [o for o in bpy.data.objects if o.hide_render]:
 	bpy.data.objects.remove(o)
 bpy.context.view_layer.update()
 rv.ground()
+if a.plate:
+	px, py, pz_, w_, l_ = map(float, a.plate.split(","))
+	bpy.ops.mesh.primitive_cube_add(size=1.0)
+	q = bpy.context.active_object
+	q.name = "team_plate"
+	q.scale = (w_, l_, 0.02)
+	q.parent, q.location = obs["Turret"], (px, -pz_, py)
+	mt = bpy.data.materials.new("team")
+	mt.use_nodes = True
+	next(n for n in mt.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (0.02, 0.10, 0.55, 1)
+	q.data.materials.append(mt)
 if a.views == "game":
 	rv.world_light("ingame")
 	tank = {k: o for k, o in obs.items() if o.name in bpy.data.objects and k != "ground"}

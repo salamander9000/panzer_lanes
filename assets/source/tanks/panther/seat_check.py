@@ -1,15 +1,15 @@
 """Do the round, cast and bent parts sit on the armour? (check_attached.py measures boxes only.)
-    blender -b --factory-startup -P .../seat_check.py -- <glb built with --full> [generated spec json]
-For every spec part with an `outline`: from each outline point (pulled 2 mm towards the middle) and from the middle of each
-outline edge a ray goes `into` the armour, starting 0.5 mm inside the part. Gap = distance from the part's foot to the first
-surface of the same node; gap 0 when that is hit from behind, or when a point just beside the foot lies under a surface
-(the foot is sunk in). FAIL above 6 mm, WARN above 3 mm, declared
-stand-offs are listed. The parts have no face at the foot, so a part never hits itself there. Exit code 1 on a FAIL."""
+    blender -b --factory-startup -P .../seat_check.py -- <glb built with `--full closed`> [generated spec json]
+For every spec part with an `outline`: at each outline point and in the middle of each outline edge, 1 and 3 mm beside the part and 0.6 mm
+beyond its foot, is there armour? Inside = most of seven rays find more ways out of solids than into them (the tank is a union
+of solids; `--full closed` gives the ones built without a bottom one). If not, the gap = distance from the foot `into` the next surface. FAIL above 6 mm, WARN above
+3 mm, declared stand-offs are listed. Exit code 1 on a FAIL."""
 import json
 import os
 import sys
 
 import bpy
+import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
@@ -25,6 +25,21 @@ count = {"OK": 0, "WARN": 0, "FAIL": 0, "STANDOFF": 0}
 for node, parts in (("Hull", SPEC["hull"]), ("Turret", SPEC["turret"]), ("Gun", SPEC["gun"]["parts"])):
 	o = bpy.data.objects[node]
 	bvh = BVHTree.FromPolygons([o.matrix_world @ v.co for v in o.data.vertices], [list(p.vertices) for p in o.data.polygons])
+	o.data.calc_loop_triangles()
+	X = np.array([[tuple(o.matrix_world @ o.data.vertices[i].co) for i in t.vertices] for t in o.data.loop_triangles])
+	A, E1, E2 = X[:, 0], X[:, 1] - X[:, 0], X[:, 2] - X[:, 0]
+	N = np.cross(E1, E2)
+
+	def winding(q, v):
+		"""Ways out minus ways in along a ray, every triangle counted (also two lying in one plane)."""
+		v = np.array(v)
+		det = -(N @ v)
+		s_ = np.array(q) - A
+		c = np.cross(s_, v)
+		with np.errstate(divide="ignore", invalid="ignore"):
+			a_, b_, t = (E2 * c).sum(1) / det, -(E1 * c).sum(1) / det, (s_ * N).sum(1) / det
+		hit = (np.abs(det) > 1e-14) & (a_ >= 0) & (b_ >= 0) & (a_ + b_ < 1) & (t > 0)
+		return int((det[hit] < 0).sum()) - int((det[hit] > 0).sum())
 	n = {}
 	for p in parts:
 		if "outline" not in p:
@@ -38,14 +53,28 @@ for node, parts in (("Hull", SPEC["hull"]), ("Turret", SPEC["turret"]), ("Gun", 
 		else:  # bars and handles: the outline is the feet on the bar's axis; beside the foot = 2 cm away
 			u = d.orthogonal().normalized()
 			pairs = [(q, [q + k * 0.02 for k in (u, -u, d.cross(u), -d.cross(u))]) for q in pts]
+		u = d.orthogonal().normalized()
+		w = d.cross(u)
+
+		def inside(q, r):
+			votes = 0
+			for v in (d, d + u * 0.31, d - u * 0.33, d + w * 0.29, d - w * 0.32, r, r + d * 0.7):
+				votes += winding(q, v.normalized()) > 0
+			return votes >= 4
 		gaps = []
 		for q, beside in pairs:
-			hit = bvh.ray_cast(q - d * 0.0005, d, 1.0)
-			g = 1.0 if hit[0] is None else 0.0 if hit[1].dot(d) > 0 else max(hit[3] - 0.0005, 0.0)
-			for b in beside:  # under a surface right beside the part (or in a bevel's flank there): the foot is sunk into it
-				up = bvh.ray_cast(b, -d, 0.05)
-				if up[0] is not None and up[1].dot(-d) > 0:
-					g = 0.0
+			if any(inside(b + d * 0.0006, (b - q).normalized()) for b in beside):
+				gaps.append(0.0)
+				continue
+			o, g = q - d * 0.0005, 1.0
+			for _ in range(4):  # the part's own foot looks along `into`: skip it
+				h = bvh.ray_cast(o, d, 3.0)
+				if h[0] is None:
+					break
+				if h[1].dot(d) < 0:
+					g = max((h[0] - q).dot(d), 0.0)
+					break
+				o = h[0] + d * 2e-5
 			gaps.append(g)
 		g = max(gaps) * 1000
 		v = "OK" if g <= 3 else "WARN" if g <= 6 else "FAIL"
