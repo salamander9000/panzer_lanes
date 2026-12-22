@@ -13,7 +13,7 @@ func _init() -> void:
 	var scene: Node = doc.generate_scene(st)
 	root.add_child(scene)
 	var bad := 0
-	var want := {"Turret": ["Hull", Vector3(0, 1.88, 0.22)], "Gun": ["Turret", Vector3(0, 0.428, -1.145)],
+	var want := {"Turret": ["Hull", Vector3(0, 1.88, 0.35)], "Gun": ["Turret", Vector3(0, 0.428, -1.145)],
 		"Muzzle": ["Gun", Vector3(0, 0, -4.414)], "TrackL": ["Hull", Vector3.ZERO], "TrackR": ["Hull", Vector3.ZERO],
 		"WheelsL": ["Hull", Vector3.ZERO], "WheelsR": ["Hull", Vector3.ZERO]}
 	var tris := 0

@@ -3,6 +3,8 @@
  "id": "opus56_panther",
  "palette": "assets/source/tanks/palette.json",
  "shading": "soft",
+ "origin_shift_y": -0.13,
+ "_origin_shift_y": "added to every y of the finished tank, so the turret ring sits at y -0.35 as in data/tanks/germany/panther.json (pivot_offset_m). An origin choice, not a shape: nose and rear plate then agree with that file's hull box within 3 cm. `measured` below stays in the drawing's frame.",
  "measured": {
   "ring": [0.0, -0.22, 1.88],
   "_ring": "not drawn on the sheet: midpoint of the turret base (y 0.93 .. -1.41, -0.24). Cross-check: turned from there the front corners pass y 1.36, just clear of the crew hatches (rear edge y 1.38), as on the real tank; +-0.05",

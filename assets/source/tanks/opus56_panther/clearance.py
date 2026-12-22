@@ -27,7 +27,7 @@ T = O["Turret"].matrix_world.translation.copy()
 G = O["Gun"].matrix_world.translation.copy()
 gun = [O["Gun"].matrix_world @ v.co for v in O["Gun"].data.vertices]
 # also points along the tube: its vertices sit only at the ends of the taper
-gun += [Vector((0, 1.53 + 0.1 * i, 2.308 - (0.094 - 0.0285 * i / 33))) for i in range(33)]
+gun += [Vector((0, G.y + 0.605 + 0.1 * i, G.z - (0.094 - 0.0285 * i / 33))) for i in range(33)]
 tur = [O["Turret"].matrix_world @ v.co for v in O["Turret"].data.vertices]
 
 
@@ -54,6 +54,6 @@ print("WORST over all %d yaws: turret gap %.3f m, gun gap at 0 deg %.3f m" % (le
 tb = BVHTree.FromPolygons(tur, [list(p.vertices) for p in O["Turret"].data.polygons])
 for el in (18, 0, -8):
 	E = Matrix.Translation(G) @ Matrix.Rotation(math.radians(el), 4, "X") @ Matrix.Translation(-G)
-	top = max((E @ p for p in gun if p.y < 1.45), key=lambda p: p.z)
+	top = max((E @ p for p in gun if p.y < G.y + 0.525), key=lambda p: p.z)
 	h = tb.ray_cast(Vector((0.3, top.y, 3.2)), Vector((0, 0, -1)), 1.0)
 	print("MANTLET el %+d: highest point y %.3f z %.3f, turret surface above it z %s" % (el, top.y, top.z, "%.3f" % h[0].z if h[0] else "none"))

@@ -1,7 +1,8 @@
 """panzer_lanes opus56_panther builder (modelling experiment, not in the game): Panther Ausf. G, Sept / Oct 1944 -> one .glb.
 
     blender -b --factory-startup -P assets/source/tanks/opus56_panther/build.py -- \
-        [--out assets/models/tanks/opus56_panther.glb] [--blend <scratch.blend>]
+        [--out assets/models/tanks/opus56_panther.glb] [--spec-out assets/source/tanks/specs/opus56_panther.json]
+        [--full] [--blend <scratch.blend>]
 
 Written from scratch from the raw 4-view sheet and museum photos (design/models/opus56_panther/README.md). The main
 dimensions are in spec.json `measured`; plates are built on their true planes (side plate, glacis, rear plate, turret
@@ -10,7 +11,8 @@ primitives, palette, camo, finalize) and build_pz4g.py (lofts, determinism fixes
 
 Axes and node contract as build_tank.py: Blender +Y forward, +X right, +Z up, origin on the ground under the hull centre;
 Hull (root) > Turret (origin on the ring) > Gun (origin on the trunnion) > Muzzle (empty); TrackL/R, WheelsL/R under
-Hull. Deterministic. The palette / track images are written to a scratch folder, not over the shared textures.
+Hull. The build works in the drawing's frame (origin = middle of the drawn hull); at the end the whole tank moves by
+spec.json `origin_shift_y` into the game's frame. Deterministic. The palette / track images are written to a scratch folder, not over the shared textures.
 """
 import argparse
 import json
@@ -23,6 +25,8 @@ from contextlib import contextmanager
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.geometry import tessellate_polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -71,6 +75,36 @@ def rear_frame(x, z):
 	n = Vector((0, -1 / k, -M["rear_run"] / k))
 	u = Vector((1, 0, 0))
 	return bt.frame((x, rear_y(z), z), u, n.cross(u), n)
+
+
+# ----------------------------------------------------------------------------------------------- register of the detail parts
+
+# Every detail part is noted here as it is placed; write_spec() turns the list into specs/<id>.json for the shared tools
+# (check_attached.py, texture_bake.py) and seat_check.py. Coordinates are the drawing's; write_spec() adds the origin shift.
+REG = []
+FULL = False  # --full: hidden faces kept, so the checkers can find every part (never shipped)
+
+
+def reg_box(node, name, m, size, standoff=None, bevel=0.0):
+	"""Note a box part: `m` = frame at its centre."""
+	r = m.to_3x3().normalized()
+	assert r.determinant() > 0.99, name
+	e = r.to_euler("XYZ")
+	d = {"name": name, "type": "obox", "c": m.translation.copy(), "size": [round(abs(v), 5) for v in size],
+		 "rot": [round(math.degrees(a), 4) + 0.0 for a in e]}
+	if bevel:
+		d["bevel"] = bevel
+	if standoff:
+		d["standoff"] = standoff
+	REG.append((node.name, d))
+
+
+def reg_seat(node, name, kind, pts, into, standoff=None):
+	"""Note a part that is not a box (round, cast, bent) by the outline it stands on: `into` points into the armour."""
+	d = {"name": name, "type": kind, "outline": [Vector(p) for p in pts], "into": Vector(into).normalized()}
+	if standoff:
+		d["standoff"] = standoff
+	REG.append((node.name, d))
 
 
 # ----------------------------------------------------------------------------------------------- small helpers
@@ -126,17 +160,23 @@ def no_wear(node):
 			f[lay] = 0
 
 
-def fit(node, m, c, size, paint="base", bevel=0.0, bottom=False):
+def fit(node, name, m, c, size, paint="base", bottom=False, standoff=None):
 	"""Box standing on a frame's plane; no worn edge, no face against the plate."""
 	with no_wear(node):
 		(x, y, z), (a, b, h) = c, size
 		mm = m @ Matrix.Translation((x, y, z - h / 2))
-		f = node.loft([(bt.rect(a, b), 0.0), (bt.rect(a, b), h)], mm, paint, paint if bottom else None, paint)
-		return node.bevel(f, bevel) if bevel else f
+		reg_box(node, name, m @ Matrix.Translation((x, y, z)), size, standoff)
+		return node.loft([(bt.rect(a, b), 0.0), (bt.rect(a, b), h)], mm, paint, paint if bottom or FULL else None, paint)
 
 
-def box(node, lo, hi, paint="base", bevel=0.0, bottom=False):
-	return fit(node, Matrix(), [(a + b) / 2 for a, b in zip(lo, hi)], [b - a for a, b in zip(lo, hi)], paint, bevel, bottom)
+def box(node, name, lo, hi, paint="base", bottom=False, standoff=None):
+	return fit(node, name, Matrix(), [(a + b) / 2 for a, b in zip(lo, hi)], [b - a for a, b in zip(lo, hi)], paint, bottom, standoff)
+
+
+def block(node, name, c, size, paint="base", m=None, bevel=0.0, standoff=None):
+	"""Closed box on a frame (all six faces; the hidden ones go in cull_hidden)."""
+	reg_box(node, name, (m if m is not None else Matrix()) @ Matrix.Translation(c), size, standoff, bevel)
+	return node.box(c, size, paint, m, bevel)
 
 
 def patch(node, m, w, h, paint):
@@ -153,8 +193,9 @@ def prism(node, prof, x0, x1, paint="base", bevel=0.0):
 	return node.bevel(pz.prism_x(node, prof, x0, x1, paint), bevel)
 
 
-def disc(node, m, r, h, segs, paint="base", top=None, r1=None, a0=0.0):
+def disc(node, name, m, r, h, segs, paint="base", top=None, r1=None, a0=0.0):
 	"""Cylinder / cone frustum standing on a frame, open at the bottom."""
+	reg_seat(node, name, "lathe", [m @ Vector((x, y, 0)) for x, y in bt.circle(r, segs)], -(m.to_3x3() @ Vector((0, 0, 1))))
 	return node.lathe([(r, a0), (r if r1 is None else r1, h)], m, segs, paint, None, top or paint)
 
 
@@ -193,8 +234,9 @@ def rounded(hx, hy, r, n=3):
 	return out
 
 
-def slab(node, m, poly, h, paint="base", bevel=0.0, top=None):
+def slab(node, name, m, poly, h, paint="base", bevel=0.0, top=None, standoff=None):
 	"""Flat plate with outline `poly` on a frame, open at the bottom."""
+	reg_seat(node, name, "plate", [m @ Vector((x, y, 0)) for x, y in poly], -(m.to_3x3() @ Vector((0, 0, 1))), standoff)
 	f = node.loft([(poly, 0.0), (poly, h)], m, paint, None, top or paint)
 	return node.bevel(f, bevel) if bevel else f
 
@@ -239,18 +281,19 @@ def build_hull(n):
 		lz = M["ledge_z"]
 		y1, y0 = M["ledge_y"]
 		xi, xo = side_x(lz) - 0.03, M["fender_hw"]
-		box(n, (min(s * xi, s * xo), y0, lz - 0.012), (max(s * xi, s * xo), y1, lz + 0.012))
+		box(n, "track_guard_ledge", (min(s * xi, s * xo), y0, lz - 0.012), (max(s * xi, s * xo), y1, lz + 0.012), bottom=True)
 		for y in (2.35, 1.66, 0.68, -0.48, -1.65, -2.31):
-			box(n, (min(s * 1.555, s * 1.60), y - 0.035, lz - 0.115), (max(s * 1.555, s * 1.60), y + 0.035, lz - 0.012))
+			box(n, "skirt_hook", (min(s * 1.555, s * 1.60), y - 0.035, lz - 0.115), (max(s * 1.555, s * 1.60), y + 0.035, lz - 0.012), bottom=True,
+				standoff="skirt hook, hangs from the track guard ledge")
 		# front mudguard: curved sheet over the track, three pressed ribs
-		mg = [(3.356, 1.254), (3.285, 1.36), (3.14, 1.452), (2.95, 1.511), (2.70, 1.536)]
+		mg = MUDGUARD
 		with proj(n, 3):
 			xs = sorted((s * (fw - 0.004), s * (xo - 0.016)))  # the lip closes it outside
 			pz.strip_x(n, mg, 0.022, xs[0], xs[1])
 			mudguard_ribs(n, s)
 		# rolled outer lip of the mudguard
 		with proj(n, 3):
-			prism(n, [(3.356, 1.254), (3.285, 1.36), (3.14, 1.452), (2.95, 1.511), (2.70, 1.536), (2.70, 1.49), (2.94, 1.465), (3.11, 1.41), (3.24, 1.325), (3.32, 1.225)],
+			prism(n, MUDGUARD + [(2.70, 1.49), (2.94, 1.465), (3.11, 1.41), (3.24, 1.325), (3.32, 1.225)],
 				  min(s * (xo - 0.016), s * xo), max(s * (xo - 0.016), s * xo))
 	with proj(n, 3):
 		build_front(n)
@@ -262,20 +305,37 @@ def build_hull(n):
 		build_side_gear(n)
 
 
+MUDGUARD = [(3.356, 1.254), (3.285, 1.36), (3.14, 1.452), (2.95, 1.511), (2.70, 1.536)]
+
+
 def mudguard_ribs(n, s):
-	"""Three pressed ribs, two faces per step."""
+	"""Three low pressed ribs, each one strip: the cross-sections stand in the bisecting planes of the sheet's bends and are
+	shared by the steps on both sides, so nothing opens at a bend."""
+	pl = [Vector(p) for p in (MUDGUARD[0], MUDGUARD[1], MUDGUARD[2], MUDGUARD[3], (2.80, 1.526))]
+	h, hw = 0.013, 0.021
 	for x in (1.10, 1.29, 1.48):
-		rib = [(3.352, 1.262, 0.0), (3.285, 1.36, 0.016), (3.14, 1.452, 0.016), (2.95, 1.511, 0.016), (2.80, 1.527, 0.0)]
-		for (ya, za, ha), (yb, zb, hb) in zip(rib, rib[1:]):
-			nn = Vector((0, za - zb, yb - ya)) * -1.0
-			nn = Vector((0, abs(nn.y), abs(nn.z))).normalized()
-			ca, cb = Vector((s * x, ya, za)) + nn * ha, Vector((s * x, yb, zb)) + nn * hb
-			for e in (-0.017, 0.017):
-				ea, eb = Vector((s * x + e, ya, za)) + nn * 0.001, Vector((s * x + e, yb, zb)) + nn * 0.001
-				vs = [ea, ca, cb, eb] if ha > 0 and hb > 0 else ([ea, cb, eb] if ha == 0 else [ea, ca, eb])
-				if (vs[1] - vs[0]).cross(vs[2] - vs[0]).dot(nn) < 0:
-					vs = vs[::-1]
-				n.bm.faces.new([n.bm.verts.new(v) for v in vs]).material_index = bt.pid("base")
+		rows = []
+		for i, p in enumerate(pl):
+			ts = [(b - a).normalized() for a, b in zip(pl, pl[1:])][max(i - 1, 0):i + 1]
+			nn = [Vector((-t.y, t.x)) * (1 if -t.y > 0 else -1) for t in ts]
+			k = (nn[0] + nn[-1]).normalized()
+			lift = 0.0015 if i == len(pl) - 1 else h
+			foot, crest = p - k * 0.003, p + k * (lift / k.dot(nn[0]))
+			rows.append([n.bm.verts.new((s * x + dx, q.x, q.y)) for dx, q in ((-hw, foot), (0, crest), (hw, foot))])
+		faces = []
+		for r0, r1 in zip(rows, rows[1:]):
+			for j in (0, 1):
+				faces.append(n.bm.faces.new([r0[j], r0[j + 1], r1[j + 1], r1[j]]))
+		faces.append(n.bm.faces.new(rows[0]))  # blunt front end at the sheet's edge
+		n.bm.normal_update()
+		out = Vector((0, 0.45, 0.9))
+		for f in faces[:-1]:
+			f.material_index = bt.pid("base")
+			if f.normal.dot(out) < 0:
+				f.normal_flip()
+		faces[-1].material_index = bt.pid("base")
+		if faces[-1].normal.y < 0:
+			faces[-1].normal_flip()
 
 
 def build_front(n):
@@ -285,15 +345,18 @@ def build_front(n):
 	for r, h, dv in ((0.270, -0.01, 0.0), (0.256, 0.045, -0.006), (0.205, 0.108, -0.026), (0.110, 0.148, -0.05)):
 		rings.append([m @ Vector((r * math.cos(2 * math.pi * k / 16), dv + r * math.sin(2 * math.pi * k / 16) * (1.0 if h < 0.05 else 0.97), h)) for k in range(16)])
 	pz.loft3(n, rings, "base", False, True)
+	reg_seat(n, "bow_mg_blister", "convex", rings[0], -(m.to_3x3() @ Vector((0, 0, 1))))
 	y, z = glacis_y(1.60) + 0.155, 1.655  # the opening in the blister's steep front, and the MG 34 barrel
 	with no_wear(n):
 		fm = bt.frame((0.51, y - 0.022, z - 0.006), (-1, 0, 0), Vector((0, -0.34, 0.94)).normalized(), Vector((0, 0.94, 0.34)).normalized())
-		slab(n, fm @ at(0, 0, -0.03), rounded(0.092, 0.060, 0.03, 2), 0.045, "base")
-		slab(n, fm @ at(0, 0, 0.0155), rounded(0.070, 0.042, 0.022, 2), 0.002, "grille")
+		slab(n, "bow_mg_opening_lip", fm @ at(0, 0, -0.03), rounded(0.092, 0.060, 0.03, 2), 0.045, "base")
+		n.flat(rounded(0.070, 0.042, 0.022, 2), fm @ at(0, 0, 0.0163), "grille")  # the dark opening
 		pz.cyl(n, (0.51, y - 0.05, z), (0.51, y + 0.155, z + 0.012), 0.024, 8, "steel_dark")
 		pz.cyl(n, (0.51, y + 0.155, z + 0.012), (0.51, y + 0.27, z + 0.018), 0.014, 6, "steel_dark")
 	# Bosch headlight on its stalk, left mudguard
 	with no_wear(n):
+		reg_seat(n, "headlight_foot", "cyl", [(-1.233 + x, 2.86 + y, 1.51) for x, y in bt.circle(0.070, 8)], (0, 0, -1))
+		reg_seat(n, "headlight_cable", "tube", [(-1.16, 2.84, 1.55)], (0, 0, -1), "conduit from the mudguard to the glacis, held at the lamp foot and the glacis")
 		pz.cyl(n, (-1.233, 2.86, 1.51), (-1.233, 2.86, 1.545), 0.070, 8)
 		pz.cyl(n, (-1.233, 2.86, 1.53), (-1.233, 2.86, 1.64), 0.026, 6)
 		lm = bt.axis_frame((-1.233, 2.775, 1.712), (0, 1, 0))
@@ -305,38 +368,40 @@ def build_front(n):
 def build_roof(n):
 	z = ROOF
 	# bolted plate over the drive with the two crew hatches
-	slab(n, at(0, 1.442, z), rounded(1.028, 0.398, 0.15), 0.014)
+	slab(n, "drive_cover_plate", at(0, 1.442, z), rounded(1.028, 0.398, 0.15), 0.014)
 	for s in (-1, 1):
-		slab(n, at(s * 0.502, 1.575, z + 0.014), rounded(0.283, 0.191, 0.085, 2), 0.030)
+		slab(n, "crew_hatch", at(s * 0.502, 1.575, z + 0.014), rounded(0.283, 0.191, 0.085, 2), 0.030)
 		for dy in (-0.075, 0.075):  # hinges outboard, grab handle inboard
-			box(n, (min(s * 0.755, s * 0.90), 1.575 + dy - 0.03, z + 0.012), (max(s * 0.755, s * 0.90), 1.575 + dy + 0.03, z + 0.066))
-		box(n, (min(s * 0.775, s * 0.835), 1.46, z + 0.012), (max(s * 0.775, s * 0.835), 1.69, z + 0.058))
-		handle(n, (s * 0.29, 1.50, z + 0.04), (s * 0.29, 1.65, z + 0.04), 0.045)
-		handle(n, (s * 1.205, 1.50, z), (s * 1.205, 1.64, z), 0.075, 0.016)
+			box(n, "crew_hatch_hinge_arm", (min(s * 0.755, s * 0.90), 1.575 + dy - 0.03, z + 0.0139), (max(s * 0.755, s * 0.90), 1.575 + dy + 0.03, z + 0.066))
+		box(n, "crew_hatch_hinge", (min(s * 0.775, s * 0.835), 1.46, z + 0.0139), (max(s * 0.775, s * 0.835), 1.69, z + 0.058))
+		handle(n, "crew_hatch_handle", (s * 0.29, 1.50, z + 0.04), (s * 0.29, 1.65, z + 0.04), 0.045)
+		handle(n, "roof_grab_rail", (s * 1.205, 1.50, z), (s * 1.205, 1.64, z), 0.075, 0.016)
 	# driver's traversing periscope with its rain hood (left), fixed periscope (right)
-	disc(n, at(-0.553, 2.035, z - 0.01), 0.150, 0.036, 16)
+	disc(n, "driver_periscope_ring", at(-0.553, 2.035, z - 0.01), 0.150, 0.036, 16)
 	with no_wear(n):
 		n.bevel(n.convex([(x, y, zz) for x0, y, z0, z1 in ((0.075, 1.95, z + 0.02, z + 0.085), (0.075, 2.13, z + 0.02, z + 0.105),
 														   (0.125, 2.255, z + 0.0, z + 0.105)) for x in (-0.553 - x0, -0.553 + x0) for zz in (z0, z1)]), 0)
 	patch(n, bt.frame((-0.553, 2.2565, z + 0.054), (-1, 0, 0), (0, 0, 1), (0, 1, 0)), 0.20, 0.060, "glass")
 	rm = at(0.905, 2.0, z) @ Matrix.Rotation(math.radians(-50), 4, "Z")
-	fit(n, rm, (0, 0, 0.03), (0.21, 0.11, 0.06))
+	fit(n, "radio_operator_periscope", rm, (0, 0, 0.03), (0.21, 0.11, 0.06))
 	patch(n, rm @ bt.frame((0, 0.0565, 0.035), (-1, 0, 0), (0, 0, 1), (0, 1, 0)), 0.15, 0.03, "glass")
 	# gun travel lock: folded down behind its bracket (raised on the sheet; the gun has to turn in the game)
 	with no_wear(n):
+		reg_seat(n, "travel_lock_bracket", "convex", [(x, y, z - 0.02) for x, y in ((-0.262, 2.045), (0.262, 2.045), (0.262, 2.15), (-0.262, 2.15))], (0, 0, -1))
 		n.bevel(n.convex([(x, y, zz) for x0, zz in ((0.262, z - 0.02), (0.205, z + 0.105)) for x in (-x0, x0) for y in (2.045, 2.15)]), 0.010)
 		for s in (-1, 1):
-			n.box((s * 0.082, 1.955, z + 0.068), (0.040, 0.21, 0.034), "base")
-		n.box((0, 1.85, z + 0.068), (0.205, 0.045, 0.038), "base")
+			block(n, "travel_lock_arm", (s * 0.082, 1.955, z + 0.068), (0.040, 0.21, 0.034), standoff="travel lock folded down: hinged on the bracket's cross tube")
+		block(n, "travel_lock_yoke", (0, 1.85, z + 0.068), (0.205, 0.045, 0.038), standoff="travel lock folded down: end of its two arms")
 	pz.cyl(n, (-0.245, 2.098, z + 0.088), (0.245, 2.098, z + 0.088), 0.024, 6, "steel_dark")
 	# ring collar under the turret
-	n.lathe([(0.985, 0.002), (0.955, 0.020)], at(RING.x, RING.y, z), 24, "grille")
+	n.lathe([(0.985, 0.002), (0.955, 0.020)], at(RING.x, RING.y, z), 20, "grille")
 
 
-def handle(n, a, b, h, r=0.011, up=None, paint="base"):
-	"""Bent grab handle from a to b standing h off its plate."""
+def handle(n, name, a, b, h, r=0.011, up=None, paint="base"):
+	"""Bent grab handle from a to b standing h off its plate; its two feet are what has to sit."""
 	a, b = Vector(a), Vector(b)
 	up = Vector(up) if up is not None else Vector((0, 0, 1))
+	reg_seat(n, name, "tube", [a, b], -up)
 	d = (b - a) * 0.12
 	with no_wear(n):
 		tube(n, [a, a + up * h + d * 0.3, b + up * h - d * 0.3, b], r, 3, paint, False)
@@ -346,9 +411,9 @@ def grille(n, x0, x1, y0, y1):
 	"""Air intake: raised frame, dark well, lengthwise armour slats."""
 	z = ROOF
 	f = 0.032
-	box(n, (x0 + f, y0 + f, z), (x1 - f, y1 - f, z + 0.008), "grille")
+	box(n, "air_intake_well", (x0 + f, y0 + f, z), (x1 - f, y1 - f, z + 0.008), "grille")
 	for lo, hi in (((x0, y0), (x1, y0 + f)), ((x0, y1 - f), (x1, y1)), ((x0, y0 + f), (x0 + f, y1 - f)), ((x1 - f, y0 + f), (x1, y1 - f))):
-		box(n, (lo[0], lo[1], z - 0.01), (hi[0], hi[1], z + 0.022))
+		box(n, "air_intake_frame", (lo[0], lo[1], z - 0.01), (hi[0], hi[1], z + 0.022))
 	k = 5
 	w = (x1 - x0 - 2 * f) / k
 	for i in range(k):
@@ -362,18 +427,19 @@ def grille(n, x0, x1, y0, y1):
 def build_deck(n):
 	z = ROOF
 	# armoured centre panel, engine hatch with its two mushroom vents, filler caps, coolant cap
-	slab(n, at(0, -2.242, z), bt.rect(1.095, 1.731), 0.012)
-	slab(n, at(0, -1.931, z + 0.012), rounded(0.375, 0.505, 0.10, 2), 0.012)
+	slab(n, "engine_deck_panel", at(0, -2.242, z), bt.rect(1.095, 1.731), 0.012)
+	slab(n, "engine_hatch", at(0, -1.931, z + 0.012), rounded(0.375, 0.505, 0.10, 2), 0.012)
 	for x in (-0.178, 0.182):
-		n.lathe([(0.120, 0.045), (0.166, 0.066), (0.158, 0.098)], at(x, -2.052, z), 14, ["grille", "base"], None, "base")
+		reg_seat(n, "engine_hatch_vent", "lathe", [(x + a, -2.052 + b, z + 0.022) for a, b in bt.circle(0.120, 14)], (0, 0, -1))
+		n.lathe([(0.120, 0.022), (0.166, 0.066), (0.158, 0.098)], at(x, -2.052, z), 14, ["grille", "base"], None, "base")
 	for y in (-1.80, -2.245):  # hatch hinges, right edge
-		box(n, (0.335, y - 0.065, z + 0.010), (0.47, y + 0.065, z + (0.024 if y > -2 else 0.060)))
+		box(n, "engine_hatch_hinge", (0.335, y - 0.065, z + 0.010), (0.47, y + 0.065, z + (0.024 if y > -2 else 0.060)))
 	for x, r in ((0.302, 0.130), (-0.310, 0.150)):
-		disc(n, at(x, -2.78, z + 0.014), r, 0.034, 14, r1=r - 0.022)
-		disc(n, at(x, -2.78, z + 0.048), 0.030, 0.014, 6, "steel_dark")
-	disc(n, at(0, -2.59, z + 0.014), 0.132, 0.045, 12, r1=0.115)
-	disc(n, at(0, -2.59, z + 0.059), 0.078, 0.004, 10, "steel_dark")
-	handle(n, (-0.30, -2.35, z + 0.046), (-0.30, -2.08, z + 0.046), 0.05)
+		disc(n, "filler_cap", at(x, -2.78, z + 0.012), r, 0.034, 14, r1=r - 0.022)
+		disc(n, "filler_cap_bolt", at(x, -2.78, z + 0.046), 0.030, 0.014, 6, "steel_dark")
+	disc(n, "coolant_cap", at(0, -2.59, z + 0.012), 0.132, 0.045, 12, r1=0.115)
+	disc(n, "coolant_cap_top", at(0, -2.59, z + 0.057), 0.078, 0.004, 10, "steel_dark")
+	handle(n, "engine_hatch_handle", (-0.30, -2.35, z + 0.022), (-0.30, -2.08, z + 0.022), 0.074)
 	for s in (-1, 1):
 		xa, xb = (0.565, 1.238) if s > 0 else (-1.238, -0.565)
 		grille(n, xa, xb, -1.575, -1.278)
@@ -382,25 +448,28 @@ def build_deck(n):
 	fan(n, 0.862, -2.097, z, 0.045)
 	# left fan: the crew-compartment heater's raised tower with its duct towards the centre panel (late 1944)
 	cx, cy, h = -0.862, -2.097, 0.205
-	# front of the duct cut back up to 10 cm from the sheet: the mantlet's chin corners sweep past at r 1.72
-	outline = [(cx + 0.345 * math.cos(math.radians(a)), cy + 0.345 * math.sin(math.radians(a))) for a in range(75, 271, 15)]
-	outline += [(cx + 0.42, cy - 0.345), (cx + 0.455, cy - 0.30), (cx + 0.455, cy + 0.172), (cx + 0.31, cy + 0.216), (cx + 0.20, cy + 0.258)]
+	# front of the duct cut back up to 10 cm from the sheet: the mantlet's chin corners sweep past at r 1.72; the round part stays
+	# whole there, so the fan ring stands on it all round
+	outline = [(cx + r_ * math.cos(math.radians(a)), cy + r_ * math.sin(math.radians(a))) for a in range(45, 271, 15) for r_ in (0.343 if a < 75 else 0.345,)]
+	outline += [(cx + 0.42, cy - 0.345), (cx + 0.455, cy - 0.30), (cx + 0.455, cy + 0.172)]
+	reg_seat(n, "crew_heater_tower", "plate", [(x, y, z) for x, y in outline], (0, 0, -1))
 	n.bevel(n.loft([(outline, 0.0), (outline, h)], at(0, 0, z), "base", None, "base"), 0.014)
-	fan(n, cx, cy, z + h - 0.004, 0.022)
-	fit(n, at(cx + 0.462, cy - 0.07, z + h - 0.06), (0, 0, 0), (0.04, 0.40, 0.07), bottom=True)
+	fan(n, cx, cy, z + h - 0.014, 0.032)  # foot sunk below the bevel of the tower's rim
+	fit(n, "heater_duct_flap", at(cx + 0.462, cy - 0.07, z + h - 0.06), (0, 0, 0), (0.04, 0.40, 0.07), bottom=True)
 	# lifting lugs
 	for s in (-1, 1):
-		handle(n, (s * 1.20, -3.04, z), (s * 1.05, -3.04, z), 0.065, 0.015)
+		handle(n, "deck_lifting_eye", (s * 1.20, -3.04, z), (s * 1.05, -3.04, z), 0.065, 0.015)
 	# antenna pot and rod, left, in front of the fan tower
-	disc(n, at(-1.065, -1.705, z), 0.088, 0.034, 10)
-	disc(n, at(-1.065, -1.705, z + 0.034), 0.045, 0.080, 8, r1=0.034)
+	disc(n, "antenna_base", at(-1.065, -1.705, z), 0.088, 0.034, 10)
+	disc(n, "antenna_pot", at(-1.065, -1.705, z + 0.034), 0.045, 0.080, 8, r1=0.034)
 	pz.cyl(n, (-1.065, -1.705, z + 0.11), (-1.065, -1.705, z + 1.45), 0.011, 3, "steel_dark", False, 0.005)
 
 
 def fan(n, x, y, z, h):
 	"""Cooling-air outlet: armoured ring, dark well with ribs, centre cap."""
+	reg_seat(n, "fan_ring", "lathe", [(x + a, y + b, z) for a, b in bt.circle(0.340, 20)], (0, 0, -1))
 	n.lathe([(0.340, 0.0), (0.332, h), (0.288, h), (0.286, h - 0.016)], at(x, y, z), 20, ["base", "base", "grille"], None, "grille")
-	disc(n, at(x, y, z), 0.120, h - 0.002, 12)
+	disc(n, "fan_cap", at(x, y, z), 0.120, h - 0.002, 12)
 	for k in range(8):
 		m = at(x, y, z + h - 0.006) @ Matrix.Rotation(2 * math.pi * (k + 0.5) / 8, 4, "Z") @ at(0.204, 0, 0)
 		patch(n, m, 0.18, 0.034, "base")
@@ -414,14 +483,15 @@ def build_rear(n):
 		pts = [R(0.614, 1.246, 0.0), R(0.614, 1.246, 0.318), R(0.614, 1.652, 0.343), R(0.614, 1.775, 0.125), R(0.614, 1.80, 0.0),
 			   R(1.06, 1.246, 0.318), R(1.06, 1.652, 0.343), R(1.02, 1.775, 0.125), R(1.02, 1.80, 0.0),
 			   R(1.436, 1.246, 0.0), R(1.436, 1.246, 0.10), R(1.436, 1.47, 0.12), R(1.436, 1.50, 0.0), R(1.18, 1.72, 0.0), R(1.21, 1.655, 0.24)]
+		reg_seat(n, "stowage_bin", "convex", [pts[i] for i in (0, 4, 8, 13, 12, 9)], -(rear_frame(0, 1.5).to_3x3() @ Vector((0, 0, 1))))
 		n.bevel(n.convex(pts, dissolve_deg=1.5), 0.012)
-		a, b = Vector(R(0.60, 1.655, 0.345)), Vector(R(0.60, 1.785, 0.115))  # lid
+		a, b = Vector(R(0.614, 1.652, 0.343)), Vector(R(0.614, 1.775, 0.125))  # lid, on the bin's sloping top
 		d = (b - a)
 		up = Vector((0, -d.z, -(-d.y))).normalized()
 		if up.z < 0:
 			up = -up
-		lm = bt.frame((a + b) / 2 + Vector((s * 0.215, 0, 0)), (1, 0, 0), up.cross(Vector((1, 0, 0))), up)
-		fit(n, lm, (0, 0, 0.012), (0.44, d.length + 0.02, 0.020))
+		lm = bt.frame((a + b) / 2 + Vector((s * 0.212, 0, 0)), (1, 0, 0), up.cross(Vector((1, 0, 0))), up)
+		fit(n, "stowage_bin_lid", lm, (0, 0, 0.010), (0.400, d.length - 0.022, 0.024))
 		for x in (0.72, 0.84, 0.96):
 			with no_wear(n):
 				p0, p1 = Vector(R(x, 1.29, 0.3207)), Vector(R(x, 1.61, 0.3404))
@@ -434,6 +504,9 @@ def build_rear(n):
 		# exhaust: cast armour box on the plate, pipe, flame damper with its bent end
 		x = s * 0.346
 		bm_ = rear_frame(x, 1.235)
+		reg_seat(n, "exhaust_armour_box", "convex", [bm_ @ Vector(p) for p in ((-0.128, -0.205, 0), (0.128, -0.205, 0), (0.128, 0.175, 0), (-0.128, 0.175, 0))],
+				 -(bm_.to_3x3() @ Vector((0, 0, 1))))
+		reg_seat(n, "flame_damper_stay", "tube", [(x, rear_y(1.79) + 0.02, 1.79)], (0, 1, 0))
 		with no_wear(n):
 			n.bevel(n.convex([bm_ @ Vector(p) for p in ((-0.128, -0.205, 0), (0.128, -0.205, 0), (0.128, 0.175, 0), (-0.128, 0.175, 0),
 														  (-0.095, -0.165, 0.185), (0.095, -0.165, 0.185), (0.112, 0.165, 0.215), (-0.112, 0.165, 0.215))]), 0.016)
@@ -454,29 +527,29 @@ def build_rear(n):
 				ringband(n, bt.axis_frame(q, ax), 0.126, 0.045, 12)
 			tube(n, [(s * 0.346, -3.36, 1.78), (s * 0.346, rear_y(1.79) + 0.02, 1.79)], 0.026, 6)
 		# round covers low on the rear plate
-		disc(n, rear_frame(s * 0.665, 0.945), 0.100, 0.020, 10)
-		disc(n, rear_frame(s * 0.395, 0.915), 0.072, 0.020, 8)
+		disc(n, "rear_round_cover", rear_frame(s * 0.665, 0.945), 0.100, 0.020, 10)
+		disc(n, "rear_round_cover", rear_frame(s * 0.395, 0.915), 0.072, 0.020, 8)
 	# engine access cover with the crank port
 	m = rear_frame(0.0, 0.985)
-	disc(n, m, 0.252, 0.030, 18, r1=0.240)
-	disc(n, m @ at(0.0, -0.03, 0.03), 0.058, 0.022, 10)
+	disc(n, "engine_access_cover", m, 0.252, 0.030, 18, r1=0.240)
+	disc(n, "crank_port", m @ at(0.0, -0.03, 0.03), 0.058, 0.022, 10)
 	for k in range(6):
 		a = math.radians(60 * k + 30)
-		fit(n, m, (0.205 * math.cos(a), 0.205 * math.sin(a), 0.034), (0.034, 0.034, 0.012), "steel_dark")
+		fit(n, "access_cover_bolt", m, (0.205 * math.cos(a), 0.205 * math.sin(a), 0.034), (0.034, 0.034, 0.012), "steel_dark")
 	# 20 t jack, upright between the exhausts
 	jm = rear_frame(0.0, 1.55)
 	with no_wear(n):
-		n.box((0, -0.265, 0.085), (0.20, 0.050, 0.15), "base", jm)
+		block(n, "jack_foot_bracket", (0, -0.265, 0.077), (0.20, 0.050, 0.166), "base", jm)
 		n.lathe([(0.066, -0.24), (0.066, 0.05), (0.050, 0.06), (0.050, 0.20)], jm @ at(0, 0, 0.085) @ Matrix.Rotation(math.radians(-90), 4, "X"), 10, "steel_dark", None, "steel_dark")
-		n.box((0, 0.225, 0.085), (0.13, 0.045, 0.12), "steel_dark", jm)
-		n.box((0.095, -0.02, 0.06), (0.030, 0.36, 0.05), "metal_worn", jm)
+		block(n, "jack_head", (0, 0.225, 0.085), (0.13, 0.045, 0.12), "steel_dark", jm, standoff="top claw of the jack, on the jack's ram")
+		block(n, "jack_lever", (0.095, -0.02, 0.06), (0.030, 0.36, 0.05), "metal_worn", jm, standoff="lever clipped through the two jack brackets")
 		for v in (-0.12, 0.13):
-			n.box((0, v, 0.05), (0.20, 0.035, 0.12), "base", jm)
+			block(n, "jack_bracket", (0, v, 0.055), (0.20, 0.035, 0.11), "base", jm)
 	# towing bracket low in the centre
 	with no_wear(n):
 		tm = rear_frame(0.0, 0.66)
-		n.box((-0.05, 0, 0.05), (0.03, 0.13, 0.10), "base", tm)
-		n.box((0.05, 0, 0.05), (0.03, 0.13, 0.10), "base", tm)
+		block(n, "towing_bracket", (-0.05, 0, 0.05), (0.03, 0.13, 0.10), "base", tm)
+		block(n, "towing_bracket", (0.05, 0, 0.05), (0.03, 0.13, 0.10), "base", tm)
 
 
 def spare_links(n, s, yc, rows):
@@ -484,24 +557,27 @@ def spare_links(n, s, yc, rows):
 	for r in range(rows):
 		m = side_frame(s, yc, 1.775 - 0.137 * r)
 		off = 0.040 if r == 0 else 0.046
-		fit(n, m, (0, 0, off), (0.640, 0.132, 0.034), "track_steel")
-		fit(n, m, (0, -0.030, off + 0.024), (0.600, 0.030, 0.018), "track_steel")
+		fit(n, "spare_track_link", m, (0, 0, off), (0.640, 0.132, 0.034), "track_steel", bottom=True, standoff="spare links hang from the hooks of the rail above, about 2 cm off the plate")
+		fit(n, "spare_track_link_cleat", m, (0, -0.030, off + 0.024), (0.600, 0.030, 0.018), "track_steel")
 		for x in (-0.19, 0.19):
-			f = n.loft([([(x - 0.028, -0.012), (x + 0.028, -0.012), (x + 0.028, 0.062), (x - 0.028, 0.062)], off + 0.015),
-						([(x - 0.016, 0.004), (x + 0.016, 0.004), (x + 0.016, 0.034), (x - 0.016, 0.034)], off + 0.080)], m, "track_steel", None, "track_steel")
+			b_ = [(x + u, v, off + 0.015) for u, v in ((-0.028, -0.012), (0.028, -0.012), (0.028, 0.062), (-0.028, 0.062))]
+			t_ = [(x - 0.017, 0.020, off + 0.082), (x + 0.017, 0.020, off + 0.082)]  # ridge
+			vb, vt = ([n.bm.verts.new(m @ Vector(p)) for p in q] for q in (b_, t_))
+			for f in ((vb[0], vb[1], vt[1], vt[0]), (vb[2], vb[3], vt[0], vt[1]), (vb[1], vb[2], vt[1]), (vb[3], vb[0], vt[0])):
+				n.bm.faces.new(f).material_index = bt.pid("track_steel")
 
 
 def build_side_gear(n):
 	for s in (-1, 1):
 		# rail with hooks for the spare links, both sides at the rear
 		m = side_frame(s, -2.07, 1.845)
-		fit(n, m, (0, 0, 0.040), (1.72, 0.022, 0.022), "steel_dark")
+		fit(n, "spare_track_rail", m, (0, 0, 0.040), (1.72, 0.022, 0.022), "steel_dark", bottom=True, standoff="rail for the spare links, carried by five hooks welded to the plate")
 		for y in (-1.33, -1.66, -2.03, -2.40, -2.80):
-			fit(n, side_frame(s, y, 1.845), (0, 0.004, 0.034), (0.045, 0.05, 0.068))
+			fit(n, "spare_track_hook", side_frame(s, y, 1.845), (0, 0.004, 0.034), (0.045, 0.05, 0.068))
 		spare_links(n, s, -1.835, 2)
 		spare_links(n, s, -2.525, 2)
 		for y in (2.02, 1.29):  # tool rack uprights
-			fit(n, side_frame(s, y, 1.70), (0, 0, 0.020), (0.030, 0.36, 0.028))
+			fit(n, "tool_rack_upright", side_frame(s, y, 1.70), (0, 0, 0.017), (0.030, 0.36, 0.034))
 	# left: tube for the gun cleaning rods with end caps and straps
 	zc = 1.764
 	k = math.hypot(1.0, M["side_lean"])
@@ -512,41 +588,43 @@ def build_side_gear(n):
 	with no_wear(n):
 		for y in (-0.60, 0.22, 0.86):
 			ringband(n, bt.axis_frame((x, y, zt), (0, 1, 0)), 0.092, 0.045, 12)
-			n.box((0, -0.135, 0.02), (0.045, 0.20, 0.035), "base", side_frame(-1, y, zc))
+			block(n, "cleaning_rod_tube_bracket", (0, -0.135, 0.018), (0.045, 0.20, 0.036), "base", side_frame(-1, y, zc))
 		# left tools: shovel, axe, crowbar
-		def bar(s, y0, y1, z, r, paint, o=0.05):
+		def bar(name, s, y0, y1, z, r, paint, o=0.05):
 			f0, f1 = side_frame(s, y0, z) @ Vector((0, 0, o)), side_frame(s, y1, z) @ Vector((0, 0, o))
+			reg_seat(n, name, "cyl", [f0, f1], -(side_frame(s, y0, z).to_3x3() @ Vector((0, 0, 1))), "long tool lying in the clips of the tool rack uprights")
 			pz.cyl(n, f0, f1, r, 6, paint)
-		bar(-1, 1.62, 2.28, 1.625, 0.020, "wood")
-		slab(n, side_frame(-1, 1.45, 1.625) @ at(0, 0, 0.035), rounded(0.15, 0.085, 0.045, 2), 0.022, "steel_dark")
-		bar(-1, 1.40, 2.10, 1.775, 0.020, "wood")
-		fit(n, side_frame(-1, 2.12, 1.760), (0, 0, 0.05), (0.085, 0.17, 0.034), "steel_dark")
-		bar(-1, 1.22, 2.20, 1.705, 0.013, "steel_dark", 0.034)
+		bar("shovel_handle", -1, 1.62, 2.28, 1.625, 0.020, "wood")
+		slab(n, "shovel_blade", side_frame(-1, 1.45, 1.625) @ at(0, 0, 0.035), rounded(0.15, 0.085, 0.045, 2), 0.022, "steel_dark", standoff="shovel blade on its handle, over the rack upright")
+		bar("axe_handle", -1, 1.40, 2.10, 1.775, 0.020, "wood")
+		fit(n, "axe_head", side_frame(-1, 2.12, 1.760), (0, 0, 0.05), (0.085, 0.17, 0.034), "steel_dark", standoff="axe head on its handle, which lies in the tool rack")
+		bar("crowbar", -1, 1.22, 2.20, 1.705, 0.013, "steel_dark", 0.034)
 		# right tools: sledge hammer, crowbar, jack block, fire extinguisher, cable cutters
-		bar(1, 1.36, 2.08, 1.775, 0.021, "wood")
-		fit(n, side_frame(1, 2.10, 1.775), (0, 0, 0.055), (0.10, 0.15, 0.09), "steel_dark")
-		bar(1, 1.24, 2.26, 1.690, 0.014, "steel_dark", 0.034)
-		bar(1, 1.52, 2.02, 1.605, 0.032, "steel_dark", 0.045)
-		n.box((0, 0, 0.100), (0.52, 0.20, 0.17), "wood_dark", side_frame(1, 0.845, 1.70), 0.012)
+		bar("sledge_handle", 1, 1.36, 2.08, 1.775, 0.021, "wood")
+		fit(n, "sledge_head", side_frame(1, 2.10, 1.775), (0, 0, 0.045), (0.10, 0.15, 0.09), "steel_dark")
+		bar("crowbar", 1, 1.24, 2.26, 1.690, 0.014, "steel_dark", 0.034)
+		bar("fire_extinguisher", 1, 1.52, 2.02, 1.605, 0.032, "steel_dark", 0.045)
+		block(n, "jack_block", (0, 0, 0.085), (0.52, 0.20, 0.17), "wood_dark", side_frame(1, 0.845, 1.70), 0.012)
 		for y in (0.66, 1.03):
-			n.box((0, 0, 0.100), (0.035, 0.216, 0.186), "steel_dark", side_frame(1, y, 1.70))
+			block(n, "jack_block_strap", (0, 0, 0.0895), (0.035, 0.216, 0.179), "steel_dark", side_frame(1, y, 1.70))
 		# right, as on the Saumur tank: cable clipped along the top edge with its eye in front, two loop brackets behind the block
 		pts = [side_frame(1, y, z) @ Vector((0, 0, 0.034)) for y, z in ((-1.42, 1.800), (-1.10, 1.838), (0.20, 1.842), (1.30, 1.842), (1.62, 1.822), (1.90, 1.832))]
+		reg_seat(n, "tow_cable", "tube", pts, -(side_frame(1, 0, 1.84).to_3x3() @ Vector((0, 0, 1))), "tow cable, held by three clamps and the first spare link hook")
 		tube(n, pts, 0.021, 4, "steel_dark")
-		fit(n, side_frame(1, 1.97, 1.832), (0, 0, 0.034), (0.15, 0.07, 0.04), "steel_dark")
+		fit(n, "tow_cable_eye", side_frame(1, 1.97, 1.832), (0, 0, 0.034), (0.15, 0.07, 0.04), "steel_dark", standoff="eye at the end of the tow cable, held by the cable clamps")
 		for y in (-0.62, 0.36, 1.18):
-			n.box((0, 0, 0.03), (0.04, 0.07, 0.07), "base", side_frame(1, y, 1.840))
+			block(n, "tow_cable_clamp", (0, 0, 0.03), (0.04, 0.07, 0.07), "base", side_frame(1, y, 1.840))
 		for y in (-0.25, -1.00):
 			a, b = side_frame(1, y, 1.575), side_frame(1, y, 1.800)
-			handle(n, a @ Vector((0, 0, 0)), b @ Vector((0, 0, 0)), 0.11, 0.016, a.to_3x3() @ Vector((0, 0, 1)))
+			handle(n, "loop_bracket", a @ Vector((0, 0, 0)), b @ Vector((0, 0, 0)), 0.11, 0.016, a.to_3x3() @ Vector((0, 0, 1)))
 
 
 # ----------------------------------------------------------------------------------------------- turret
 
 T_BASE, T_TOP = 1.910, 2.704  # base 2 cm over the roof: the corners sweep over the engine hatch
-SHELL = {  # right half; bottom ring, then roof (roof falls 6 cm to the front edge from y 0.064 on)
+SHELL = {  # right half, side plate one plane (R2: t_break / t_wide moved in 1 mm); bottom ring, then roof (roof falls 6 cm to the front edge from y 0.064 on)
 	"b_front": (1.069, 0.930, T_BASE), "b_wide": (1.2227, -0.7715, T_BASE), "b_rear": (0.764, -1.410, T_BASE),
-	"t_front": (0.7455, 0.795, 2.646), "t_break": (0.7865, 0.064, T_TOP), "t_wide": (0.8515, -0.665, T_TOP), "t_rear": (0.5656, -1.063, T_TOP)}
+	"t_front": (0.7455, 0.795, 2.646), "t_break": (0.7851, 0.064, T_TOP), "t_wide": (0.8509, -0.665, T_TOP), "t_rear": (0.5656, -1.063, T_TOP)}
 
 
 def turret_side_frame(s, y, z, rear=False):
@@ -575,6 +653,7 @@ def build_turret(n):
 	with proj(n, 1):
 		prism(n, [(0.80, c.y - 0.232)] + arc + [(0.80, c.y + 0.232)], -0.742, 0.742)
 	# rain sheet over the mantlet gap
+	reg_seat(n, "mantlet_rain_sheet", "plate", [(-0.735, 0.79, 2.640), (0.735, 0.79, 2.640)], (0, 0, -1), "rain sheet over the mantlet gap: rear edge under the turret roof edge, front edge free")
 	with no_wear(n):
 		n.convex([(x, y, z) for x in (-0.735, 0.735) for y, z in ((0.77, 2.640), (0.77, 2.668), (1.105, 2.640), (1.105, 2.654))])
 	# --- roof
@@ -587,48 +666,52 @@ def build_turret(n):
 	with proj(n, 1):
 		for s in (-1, 1):  # camouflage loops, five a side as drawn
 			for y, z, rr in ((0.27, 2.44, False), (-0.53, 2.466, False), (0.626, 2.115, False), (-0.162, 2.124, False), (-0.976, 2.14, True)):
-				fit(n, turret_side_frame(s, y, z, rr), (0, 0, 0.012), (0.085, 0.018, 0.030))
+				# bent-rod loops for branches; seated: 5 mm in the plate, 15 mm proud (R1: a 27 mm high block)
+				fit(n, "camouflage_loop", turret_side_frame(s, y, z, rr), (0, 0, 0.005), (0.085, 0.016, 0.020))
 
 
 def turret_roof(n, cx, cy):
 	"""Cast cupola with seven periscope hoods and swing-arm lid, loader's hatch, roof fittings."""
 	cm = at(cx, cy, 0)
-	n.lathe([(0.462, 2.694), (0.455, 2.750), (0.428, 2.835), (0.396, 2.880), (0.372, 2.890)], cm, 26, "base", None, "base")
+	reg_seat(n, "cupola", "lathe", [(cx + a, cy + b, 2.694) for a, b in bt.circle(0.462, 26)], (0, 0, -1))
+	n.lathe([(0.462, 2.694), (0.455, 2.750), (0.428, 2.835), (0.385, 2.886)], cm, 26, "base", None, "base")
 	for k in range(7):
 		a = 2 * math.pi * k / 7
 		hm = cm @ Matrix.Rotation(-a, 4, "Z")
+		reg_seat(n, "cupola_periscope_hood", "convex", [hm @ Vector(p) for p in ((-0.066, 0.272, 2.880), (0.066, 0.272, 2.880), (0.080, 0.392, 2.872), (-0.080, 0.392, 2.872))], (0, 0, -1))
 		n.convex([hm @ Vector(p) for p in ((-0.066, 0.272, 2.880), (0.066, 0.272, 2.880), (-0.080, 0.392, 2.872), (0.080, 0.392, 2.872),
 											(-0.050, 0.268, 2.932), (0.050, 0.268, 2.932), (-0.070, 0.400, 2.962), (0.070, 0.400, 2.962))])
 		patch(n, hm @ bt.frame((0, 0.3985, 2.916), (-1, 0, 0), (0, 0, 1), (0, 1, 0)), 0.106, 0.046, "glass")
+	reg_seat(n, "cupola_lid", "lathe", [(cx + a, cy + b, 2.884) for a, b in bt.circle(0.262, 18)], (0, 0, -1))
 	n.lathe([(0.262, 2.884), (0.258, 2.926), (0.10, 2.950)], cm, 18, "base", None, "base")
 	with no_wear(n):
-		n.box((cx - 0.20, cy, 2.952), (0.40, 0.085, 0.032), "base")
+		block(n, "cupola_lid_arm", (cx - 0.20, cy, 2.952), (0.40, 0.085, 0.032), standoff="swing arm of the lid: from its pivot post on the cupola rim to the lid's centre boss")
 		pz.cyl(n, (cx - 0.385, cy, 2.885), (cx - 0.385, cy, 2.990), 0.045, 8)
 		pz.cyl(n, (cx, cy, 2.94), (cx, cy, 2.985), 0.040, 8)
 	# loader's hatch with its bullet-splash arc and handle
 	lz = roof_z(0.262)
-	lm = at(0.374, 0.262, lz) @ Matrix.Rotation(math.radians(-2.3), 4, "X")
-	disc(n, lm, 0.226, 0.030, 20, r1=0.216)
+	lm = at(0.374, 0.262, lz) @ Matrix.Rotation(-math.atan2(0.058, 0.731), 4, "X")  # lies in the falling front part of the roof
+	disc(n, "loader_hatch", lm, 0.226, 0.030, 20, r1=0.216)
 	with no_wear(n):
 		arc = [(0.262 * math.cos(math.radians(a)), 0.262 * math.sin(math.radians(a))) for a in range(0, 181, 30)]
 		for p, q in zip(arc, arc[1:]):
 			mid = Vector(((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 0.018))
-			fit(n, lm @ at(*mid) @ Matrix.Rotation(math.atan2(q[1] - p[1], q[0] - p[0]), 4, "Z"), (0, 0, 0), (math.dist(p, q) + 0.004, 0.022, 0.036))
-		fit(n, lm, (0, -0.235, 0.022), (0.20, 0.07, 0.044))
-	handle(n, lm @ Vector((-0.06, 0.05, 0.03)), lm @ Vector((0.06, 0.05, 0.03)), 0.04)
+			fit(n, "loader_hatch_splash_guard", lm @ at(*mid) @ Matrix.Rotation(math.atan2(q[1] - p[1], q[0] - p[0]), 4, "Z"), (0, 0, 0), (math.dist(p, q) + 0.004, 0.022, 0.036))
+		fit(n, "loader_hatch_hinge", lm, (0, -0.235, 0.019), (0.20, 0.07, 0.050))
+	handle(n, "loader_hatch_handle", lm @ Vector((-0.06, 0.05, 0.03)), lm @ Vector((0.06, 0.05, 0.03)), 0.04)
 	# Nahverteidigungswaffe, loader's periscope, roof periscope hood, cupola sight vane
-	disc(n, at(0.613, -0.600, T_TOP), 0.122, 0.026, 16, r1=0.112)
-	disc(n, at(0.613, -0.600, T_TOP + 0.026), 0.045, 0.018, 8, "steel_dark")
+	disc(n, "close_defence_weapon", at(0.613, -0.600, T_TOP), 0.122, 0.026, 16, r1=0.112)
+	disc(n, "close_defence_weapon_cap", at(0.613, -0.600, T_TOP + 0.026), 0.045, 0.018, 8, "steel_dark")
 	pm = at(0.003, 0.090, roof_z(0.09))
-	fit(n, pm, (0, 0, 0.024), (0.215, 0.125, 0.050))
+	fit(n, "loader_periscope", pm, (0, 0, 0.022), (0.215, 0.125, 0.054))
 	patch(n, pm @ bt.frame((0, 0.064, 0.030), (-1, 0, 0), (0, 0, 1), (0, 1, 0)), 0.16, 0.026, "glass")
-	fit(n, at(0.560, -0.170, T_TOP) @ Matrix.Rotation(math.radians(-14), 4, "Z"), (0, 0, 0.012), (0.11, 0.19, 0.026))
-	fit(n, at(-0.300, 0.02, T_TOP), (0, 0, 0.045), (0.09, 0.022, 0.09), "steel_dark")
+	fit(n, "roof_periscope_hood", at(0.560, -0.170, T_TOP) @ Matrix.Rotation(math.radians(-14), 4, "Z"), (0, 0, 0.012), (0.11, 0.19, 0.026))
+	fit(n, "sight_vane", at(-0.300, 0.02, T_TOP), (0, 0, 0.045), (0.09, 0.022, 0.09), "steel_dark")
 	# lifting eyes
 	for x, y in ((-0.585, 0.63), (0.585, 0.63), (0.70, -0.40), (0.02, -0.965)):
 		a = 0.055
 		z = roof_z(y) - 0.004
-		handle(n, (x - a, y, z), (x + a, y, z), 0.075, 0.016)
+		handle(n, "turret_lifting_eye", (x - a, y, z), (x + a, y, z), 0.075, 0.016)
 
 
 def turret_rear(n):
@@ -641,15 +724,15 @@ def turret_rear(n):
 	def rf(x, z):
 		return bt.frame(p + (q - p) * ((z - T_BASE) / (T_TOP - T_BASE)) + u * x, u, v, nn)
 	hm = rf(0.264, 2.315)
-	disc(n, hm, 0.250, 0.024, 20, r1=0.240)
+	disc(n, "escape_hatch", hm, 0.250, 0.024, 20, r1=0.240)
 	with no_wear(n):
 		arc = [(0.272 * math.cos(math.radians(a)), 0.272 * math.sin(math.radians(a))) for a in range(0, 181, 30)]
 		for a_, b_ in zip(arc, arc[1:]):
 			mid = at((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2, 0.016)
-			fit(n, hm @ mid @ Matrix.Rotation(math.atan2(b_[1] - a_[1], b_[0] - a_[0]), 4, "Z"), (0, 0, 0), (math.dist(a_, b_) + 0.004, 0.020, 0.032))
-	handle(n, hm @ Vector((-0.11, 0.09, 0.02)), hm @ Vector((0.11, 0.09, 0.02)), 0.05, 0.012, nn)
-	disc(n, hm @ at(0, 0, 0.024), 0.030, 0.010, 8, "steel_dark")
-	disc(n, rf(-0.085, 2.325), 0.042, 0.045, 8, r1=0.034)
+			fit(n, "escape_hatch_splash_guard", hm @ mid @ Matrix.Rotation(math.atan2(b_[1] - a_[1], b_[0] - a_[0]), 4, "Z"), (0, 0, 0), (math.dist(a_, b_) + 0.004, 0.020, 0.032))
+	handle(n, "escape_hatch_handle", hm @ Vector((-0.11, 0.09, 0.02)), hm @ Vector((0.11, 0.09, 0.02)), 0.05, 0.012, nn)
+	disc(n, "escape_hatch_bolt", hm @ at(0, 0, 0.024), 0.030, 0.010, 8, "steel_dark")
+	disc(n, "pistol_port", rf(-0.085, 2.325), 0.042, 0.045, 8, r1=0.034)
 
 # ----------------------------------------------------------------------------------------------- gun
 
@@ -668,16 +751,32 @@ def build_gun(n):
 			if g.is_valid:
 				g[lay] = 4
 	m = bt.axis_frame((0, 0, tz), (0, 1, 0))
-	# sleeve cone, tube (true taper), brake collar, first baffle
-	n.lathe([(0.262, 1.27), (0.222, 1.345), (0.190, 1.415), (0.176, 1.474), (0.112, 1.480), (0.112, 1.522), (0.094, 1.524), (0.0655, 4.806), (0.076, 4.808),
+	# collar: round in front, its rear edge follows the curved mantlet 1.2 cm under the surface all round
+	segs = 16
+	circ = [Vector((math.cos(a), math.sin(a))) for a in (2 * math.pi * (k + 0.5) / segs for k in range(segs))]
+
+	def mantlet_y(z):
+		for (ya, za), (yb, zb) in zip(outer, outer[1:]):
+			if za <= z <= zb and zb - za > 0.02:
+				return ya + (yb - ya) * (z - za) / (zb - za)
+		raise ValueError(z)
+	rear = []
+	for c in circ:
+		q = Vector((c.x * 0.230, 0, tz + c.y * 0.230))
+		rear.append(Vector((q.x, mantlet_y(q.z) - 0.012, q.z)))
+	reg_seat(n, "gun_collar", "lathe", rear, (0, -1, 0))
+	pz.loft3(n, [rear] + [[Vector((c.x * r, y, tz + c.y * r)) for c in circ] for r, y in ((0.222, 1.345), (0.190, 1.415), (0.176, 1.474), (0.112, 1.480))],
+			 "base", False, False)
+	# tube (true taper), brake collar, first baffle
+	n.lathe([(0.112, 1.480), (0.112, 1.522), (0.094, 1.524), (0.0655, 4.806), (0.076, 4.808),
 			 (0.077, 4.920), (0.113, 5.085), (0.122, 5.110), (0.122, 5.140), (0.100, 5.150)], m, 16, "base", None, "grille")
-	# two-chamber muzzle brake: narrow core open to both sides, dark ports, front baffle with the bore
-	core = [(0.060, 0.104), (-0.060, 0.104), (-0.086, 0.070), (-0.086, -0.070), (-0.060, -0.104), (0.060, -0.104), (0.086, -0.070), (0.086, 0.070)]
-	bmf = bt.frame((0, 0, tz), (-1, 0, 0), (0, 0, 1), (0, 1, 0))
+	# two-chamber muzzle brake: the front chamber is open to both sides between an upper and a lower web; the rear chamber's ports
+	# are dark patches on the cone; front baffle with the bore
 	with no_wear(n):
-		n.loft([(core, 5.142), (core, 5.290)], bmf, "base")
+		for e in (-1, 1):
+			web = [(-0.046, e * 0.101), (0.046, e * 0.101), (0.086, e * 0.070), (-0.086, e * 0.070)]  # inside the baffle rings
+			pz.loft3(n, [[Vector((x, y, tz + z)) for x, z in web] for y in (5.142, 5.290)], "base", False, False)
 		for s in (-1, 1):
-			n.box((s * 0.080, 5.215, tz), (0.016, 0.112, 0.128), "grille")
 			ports = []  # rear chamber: a port widening towards the muzzle, wrapped on the cone
 			for y, r, angs in ((4.968, 0.0935, (-16, -6, 6, 16)), (5.078, 0.1175, (-34, -11.25, 11.25, 34))):
 				ports.append([Vector((s * r * math.cos(math.radians(t)), y, tz + r * math.sin(math.radians(t)))) for t in angs])
@@ -686,12 +785,13 @@ def build_gun(n):
 				if (q[1] - q[0]).cross(q[2] - q[0]).x * s < 0:
 					q = q[::-1]
 				n.bm.faces.new([n.bm.verts.new(v) for v in q]).material_index = bt.pid("grille")
-	n.lathe([(0.075, 5.272), (0.114, 5.288), (0.114, 5.325), (0.106, M["muzzle_y"]), (0.052, M["muzzle_y"]), (0.048, 5.31)], m, 16,
-			["base", "base", "base", "steel_dark", "grille"], None, "grille")
+	n.lathe([(0.114, 5.288), (0.114, 5.325), (0.106, M["muzzle_y"]), (0.052, M["muzzle_y"]), (0.048, 5.31)], m, 16,
+			["base", "base", "steel_dark", "grille"], "grille", "grille")
 	# sight aperture (gunner, left) and coaxial MG (right)
 	with no_wear(n):
 		for x, r in ((-0.390, 0.040), (0.490, 0.036)):
 			mm = bt.axis_frame((x, 1.290, 2.352), Vector((0, 1, 0.10)))
+			reg_seat(n, "gunner_sight_aperture" if x < 0 else "coaxial_mg_aperture", "lathe", [mm @ Vector((a, b, 0)) for a, b in bt.circle(r + 0.012, 10)], (0, -1, 0))
 			n.lathe([(r + 0.012, 0.0), (r + 0.010, 0.030), (r, 0.026)], mm, 10, "base", None, "grille")
 		pz.cyl(n, (0.490, 1.30, 2.352), (0.490, 1.365, 2.352), 0.013, 6, "steel_dark")
 
@@ -765,6 +865,13 @@ def build_track(n, s):
 		d = (b - a).normalized()
 		nodes_n.append(Vector((d.y, -d.x)))
 	O = [p + q * t for p, q in zip(P, nodes_n)]
+	flat_run = [i for i in range(N - 1) if abs(P[i].y - P[i + 1].y) < 1e-6 and P[i].y < 0.2]  # links lying flat on the ground
+	step = {}  # first link of a group -> links in it; the others get no plate faces of their own
+	for g in range(0, len(flat_run), 4):
+		grp = flat_run[g:g + 4]
+		if grp[-1] - grp[0] == len(grp) - 1:
+			step.update({i: 0 for i in grp})
+			step[grp[0]] = len(grp)
 	for i in range(N):
 		j = (i + 1) % N
 		v0, v1 = i, i + 1
@@ -775,8 +882,11 @@ def build_track(n, s):
 		ground = nn.y < -0.985  # lying on the ground: no outer face, no cleat faces but the toothed edge
 		if not ground:
 			oriented([(xa, *o0), (xb, *o0), (xb, *o1), (xa, *o1)], [(0, v0), (1, v0), (1, v1), (0, v1)], out3)
-		oriented([(xa, *p0), (xb, *p0), (xb, *p1), (xa, *p1)], [(0, v0), (1, v0), (1, v1), (0, v1)], (0, -nn.x, -nn.y))
-		oriented([(xb, *o0), (xb, *o1), (xb, *p1), (xb, *p0)], [(0.0, v0), (0.0, v1), (0.06, v1), (0.06, v0)], (s, 0, 0))
+		k = step.get(i, 1)
+		if k:
+			pk, ok, vk = P[(i + k) % N], O[(i + k) % N], i + k
+			oriented([(xa, *p0), (xb, *p0), (xb, *pk), (xa, *pk)], [(0, v0), (1, v0), (1, vk), (0, vk)], (0, -nn.x, -nn.y))
+			oriented([(xb, *o0), (xb, *ok), (xb, *pk), (xb, *p0)], [(0.0, v0), (0.0, vk), (0.06, vk), (0.06, v0)], (s, 0, 0))
 		if abs(nn.x) > 0.25:  # hull-side edge: only at the two ends, where it shows from the front / rear
 			oriented([(xa, *o0), (xa, *o1), (xa, *p1), (xa, *p0)], [(0.0, v0), (0.0, v1), (0.06, v1), (0.06, v0)], (-s, 0, 0))
 		# cleat: trapezoid bar over the whole width, ends cut back
@@ -794,9 +904,12 @@ def build_track(n, s):
 			for k, dirv in ((0, -d + nn * 0.5), (1, nn), (2, d + nn * 0.5)):
 				oriented([L[k], Rr[k], Rr[k + 1], L[k + 1]], uvb if k == 1 else uvd, (0, dirv.x, dirv.y))
 		oriented(Rr, uvd, (s, 0, 0))
+		if abs(nn.x) > 0.25:  # hull-side end of the cleat: seen past the nose and the tail
+			oriented(L, uvd, (-s, 0, 0))
 		# guide horn between the outer two wheel rows (the real link's loop as a solid wedge)
 		pm = (p0 + p1) / 2
-		if pm.y > 0.93 or pm.x > 2.35 or pm.x < -1.95:
+		wrap = math.dist(pm, M["sprocket"]) < 0.40  # there the horns run behind the outer toothed ring
+		if (pm.y > 0.93 or pm.x > 2.35 or pm.x < -1.95) and not wrap:
 			xh = s * 1.485
 			b0, b1 = pm - d * 0.042, pm + d * 0.042
 			t0, t1 = pm - d * 0.018 - nn * 0.085, pm + d * 0.018 - nn * 0.085
@@ -820,43 +933,66 @@ def ring_face(n, outer, inner, xf, s, w):
 			bm.faces.new(vs if s > 0 else vs[::-1]).material_index = bt.pid("base")
 
 
+def plate_with_holes(n, outer, holes, c, s, w):
+	"""Flat plate seen from outside, outline `outer` and `holes` in (y, z) round c: face at c.x, rim w deep; no back face."""
+	loops = [[Vector((y, z, 0)) for y, z in outer]] + [[Vector((y, z, 0)) for y, z in h[::-1]] for h in holes]
+	flat = [p for lp in loops for p in lp]
+	face = [n.bm.verts.new((c[0], c[1] + p.x, c[2] + p.y)) for p in flat]
+	for t in tessellate_polygon(loops):
+		a, b, d = (flat[i] for i in t)
+		t = t if (b - a).cross(d - a).z * s > 0 else t[::-1]
+		n.bm.faces.new([face[i] for i in t]).material_index = bt.pid("base")
+	k = len(outer)
+	back = [n.bm.verts.new(v.co - Vector((s * w, 0, 0))) for v in face[:k]]
+	for i in range(k):
+		j = (i + 1) % k
+		vs = [face[i], back[i], back[j], face[j]]
+		n.bm.faces.new(vs if s > 0 else vs[::-1]).material_index = bt.pid("base")
+
+
 def build_wheels(n, s):
 	z = M["wheel_z"]
 	r = M["wheel_r"]
 	base, rub, dk = "base", "rubber", "steel_dark"
-	# dished steel disc, tyre, bolted hub with its domed cap; outer axles (2, 4, 6, 8) stand in front of the inner ones
-	front = [(0.052, -0.012), (0.084, 0.048), (0.158, 0.052), (0.182, 0.084), (0.336, 0.012), (0.356, 0.0), (r, 0.0), (r, 0.104)]
-	frontp = [base, base, base, base, base, rub, rub]
-	back = [(0.052, -0.012), (0.084, 0.048), (0.176, 0.058), (0.352, 0.006), (r, 0.004), (r, 0.104)]
-	backp = [base, base, base, rub, rub]
-	hub = lambda xf, y, k: [n.flat([(0.121 * math.cos(a) + u, 0.121 * math.sin(a) + v) for u, v in bt.rect(0.026, 0.026)],
-									bt.frame((s * xf, y, z), (0, s, 0), (0, 0, 1), (s, 0, 0)), dk) for a in (2 * math.pi * (i + 0.5) / k for i in range(k))]
+	# dished steel disc, tyre, hub flange with bolts, domed cap; outer axles (2, 4, 6, 8) stand in front of the inner ones
+	# (the tyre is its own ring, so its shading stays apart from the dish)
+	front, front_tyre = [(0.158, 0.052), (0.182, 0.084), (0.352, 0.002)], [(0.352, 0.002), (r, 0.0), (r, 0.104)]
+	back, back_tyre = [(0.130, 0.0502), (0.352, 0.006)], [(0.352, 0.006), (r, 0.004), (r, 0.104)]
+
+	def hub(xo, xf, y, k):
+		pz.lathe_x(n, [(0.052, -0.012), (0.084, 0.052)], s * xo, s, y, z, 12, base, base, None)
+		for a in (2 * math.pi * (i + 0.5) / k for i in range(k)):
+			n.flat([(0.121 * math.cos(a) + u, 0.121 * math.sin(a) + v) for u, v in bt.rect(0.026, 0.026)],
+				   bt.frame((s * xf, y, z), (0, s, 0), (0, 0, 1), (s, 0, 0)), dk)
 	for i in range(8):
 		y = M["wheel_y0"] - i * M["wheel_pitch"]
 		if i % 2:
-			pz.lathe_x(n, front, s * 1.587, s, y, z, 20, frontp, base, None)
-			hub(1.587 - 0.046, y, 8)
-			pz.lathe_x(n, [(r, 0.0), (r, 0.104)], s * 1.122, s, y, z, 12, rub, rub, None)  # its inner disc
+			pz.lathe_x(n, front, s * 1.587, s, y, z, 20, base, base, None)
+			pz.lathe_x(n, front_tyre, s * 1.587, s, y, z, 20, rub, None, None)
+			hub(1.587, 1.587 - 0.049, y, 8)
+			if i == 7:  # its inner disc, seen past the idler
+				pz.lathe_x(n, [(r, 0.0), (r, 0.104)], s * 1.122, s, y, z, 14, rub, rub, None)
 		else:
-			pz.lathe_x(n, back, s * 1.462, s, y, z, 16, backp, base, None)
-			hub(1.462 - 0.046, y, 8)
+			pz.lathe_x(n, back, s * 1.462, s, y, z, 16, base, base, None)
+			pz.lathe_x(n, back_tyre, s * 1.462, s, y, z, 16, rub, None, None)
+			hub(1.462, 1.462 - 0.047, y, 8)
 			if i == 0:
 				pz.lathe_x(n, [(r, 0.0), (r, 0.104)], s * 1.270, s, y, z, 14, rub, None, "steel_dark")
 	# front sprocket: toothed ring on a six-spoked face, inner ring, big domed hub; final drive housing behind it
 	sy, sz = M["sprocket"]
 	nt = 17
-	o, inn = [], []
-	for k in range(nt * 2):
-		a = math.pi * k / nt
-		rr = 0.392 if k % 2 else 0.338
-		o.append((sy + rr * math.cos(a), sz + rr * math.sin(a)))
-		inn.append((sy + 0.268 * math.cos(a), sz + 0.268 * math.sin(a)))
-	ring_face(n, o, inn, s * 1.457, s, 0.034)
-	pz.lathe_x(n, [(0.350, 0.0), (0.350, 0.05)], s * 1.175, s, sy, sz, 14, base, base, base)
+	o = []  # short blunt teeth (tips on the measured 0.392) on a ring that runs through from r 0.30 to 0.352
+	for k in range(nt):
+		for da, rr in ((-0.115, 0.352), (-0.070, 0.392), (0.070, 0.392), (0.115, 0.352)):
+			a = 2 * math.pi * k / nt + da
+			o.append((rr * math.cos(a), rr * math.sin(a)))
+	opening = [(0.158, -0.022), (0.234, -0.084), (0.264, -0.091), (0.289, -0.072), (0.300, 0.0), (0.289, 0.072), (0.264, 0.091), (0.234, 0.084), (0.158, 0.022)]
+	holes = []  # six rounded openings between the spokes (sheet, side view; Bovington)
 	for k in range(6):
-		a = math.pi * k / 3 + math.pi / 6
-		m = bt.frame((s * 1.440, sy, sz), (0, math.cos(a), math.sin(a)), (0, -s * math.sin(a), s * math.cos(a)), (s, 0, 0))
-		n.flat([(0.13, -0.062), (0.285, -0.047), (0.285, 0.047), (0.13, 0.062)], m @ at(0, 0, 0.010), base)
+		ca, sa = math.cos(math.pi * k / 3), math.sin(math.pi * k / 3)
+		holes.append([(u * ca - v * sa, u * sa + v * ca) for u, v in opening])
+	plate_with_holes(n, o, holes, (s * 1.457, sy, sz), s, 0.034)
+	pz.lathe_x(n, [(0.350, 0.0), (0.350, 0.05)], s * 1.175, s, sy, sz, 14, base, base, base)
 	pz.lathe_x(n, [(0.085, 0.0), (0.122, 0.014), (0.128, 0.058), (0.174, 0.066)], s * 1.520, s, sy, sz, 16, [base, base, dk], base, None)
 	pz.cyl(n, (s * 1.42, sy, sz), (s * 1.10, sy, sz), 0.225, 12, "steel_dark", False)
 	pz.lathe_x(n, [(0.27, 0.0), (0.30, 0.18)], s * 1.100, s, sy, sz, 12, base, base, None)
@@ -876,23 +1012,154 @@ def build_wheels(n, s):
 	pz.lathe_x(n, [(0.050, 0.0), (0.105, 0.006), (0.118, 0.050), (0.118, 0.110)], s * 1.500, s, iy, iz, 12, [dk, base, base], base, None)
 	pz.cyl(n, (s * 1.40, iy, iz), (s * 0.92, iy, iz), 0.085, 8, "steel_dark", False)
 	# small guide roller behind the sprocket
-	pz.lathe_x(n, [(0.045, 0.0), (0.082, 0.012), (0.082, 0.20)], s * 1.20, s, 2.463, 1.062, 12, [base, rub], dk, "steel_dark")
+	pz.lathe_x(n, [(0.045, 0.0), (0.082, 0.012), (0.082, 0.20)], s * 1.20, s, 2.463, 1.062, 10, [base, rub], dk, "steel_dark")
 
 
 # ----------------------------------------------------------------------------------------------- markings
 
-def markings(nodes):
-	d = pz.Decals()
-	hull, tur = nodes["Hull"], nodes["Turret"]
-	num = {"text": SPEC["paint"]["number"], "fill": "black", "outline": "white", "height": 0.27}
+DECAL = 0.0012  # preview decals 1.2 mm off the plate (rule: at most 1.5); the bake replaces them by paint
+
+
+def marking_list():
+	"""The markings with their true places on the plates, in the drawing's frame: one list for the preview decals and the spec."""
+	crosses, numbers = [], []
+	paint = {"text": SPEC["paint"]["number"], "fill": "black", "outline": "white"}
 	for s in (-1, 1):
-		d.cross(hull, side_frame(s, -0.63 if s > 0 else -1.255, 1.685) @ at(0, 0, 0.003), 0.27)
-		d.number(tur, turret_side_frame(s, -0.17, 2.302) @ at(0, 0, 0.004), num)
+		crosses.append(("Hull", side_frame(s, -0.63 if s > 0 else -1.255, 1.685), {"size": 0.27}))
+		numbers.append(("Turret", turret_side_frame(s, -0.17, 2.302), dict(paint, height=0.27)))
 	p, q = Vector((0, -1.410, T_BASE)), Vector((0, -1.063, T_TOP))
 	v = (q - p).normalized()
 	u = Vector((1, 0, 0))
-	z = 2.50
-	d.number(tur, bt.frame(p + (q - p) * ((z - T_BASE) / (T_TOP - T_BASE)) + Vector((-0.30, 0, 0)) + u.cross(v) * 0.004, u, v, u.cross(v)), dict(num, height=0.17))
+	numbers.append(("Turret", bt.frame(p + (q - p) * ((2.50 - T_BASE) / (T_TOP - T_BASE)) + Vector((-0.30, 0, 0)), u, v, u.cross(v)), dict(paint, height=0.17)))
+	return crosses, numbers
+
+
+def markings(nodes):
+	d = pz.Decals()
+	crosses, numbers = marking_list()
+	for nm, m, k in crosses:
+		d.cross(nodes[nm], m @ at(0, 0, DECAL), k["size"])
+	for nm, m, k in numbers:
+		d.number(nodes[nm], m @ at(0, 0, DECAL), k)
+
+
+# ----------------------------------------------------------------------------------------------- hidden faces
+
+CULL_DIRS = 500
+CULL_SHARE, CULL_AREA = 0.005, 0.00003  # a face goes when it shows to under 0.5 % of the directions it looks at AND never more than 0.3 cm2
+
+
+def cull_hidden(nodes):
+	"""Drop the faces nobody outside the tank sees: buried in armour, lying against a plate, behind the interleaved wheels. From
+	points spread over each face, rays go out in CULL_DIRS directions (whole sphere down to 12 deg below the horizon, so a tilted
+	tank or wreck shows no hole). A ray is stopped only where it meets a surface from behind, as the game's back-face culling
+	draws it. Slivers glimpsed through a gap (CULL_SHARE and CULL_AREA) go too. What can move does not hide anything: the turret
+	and the gun don't cover the hull or each other."""
+	groups = (("Hull", "TrackL", "TrackR", "WheelsL", "WheelsR"), ("Turret",), ("Gun",))
+	dirs = []
+	for i in range(CULL_DIRS // 2):
+		z = 1.0 - (i + 0.5) * (1.0 + math.sin(math.radians(12.0))) / (CULL_DIRS // 2)
+		a = i * math.pi * (3.0 - math.sqrt(5.0))
+		x, y = math.sqrt(1 - z * z) * math.cos(a), math.sqrt(1 - z * z) * math.sin(a)
+		dirs += [Vector((x, y, z)), Vector((-x, y, z))]  # both sides of the tank judged alike
+	cut = {}
+	for grp in groups:
+		verts, tris, owner = [], [], []
+		for nm in grp:
+			bm = nodes[nm].bm
+			bm.normal_update()
+			bm.verts.index_update()
+			o = len(verts)
+			verts += [v.co.copy() for v in bm.verts]
+			for t in bm.calc_loop_triangles():
+				tris.append([o + lp.vert.index for lp in t])
+				owner.append((nm, t[0].face))
+		bvh = BVHTree.FromPolygons(verts, tris, all_triangles=True)
+		by_face = {}
+		for t, (nm, f) in zip(tris, owner):
+			by_face.setdefault((nm, f), []).append([verts[i] for i in t])
+
+		def free(p, d):
+			for _ in range(12):
+				hit = bvh.ray_cast(p, d)
+				if hit[0] is None:
+					return True
+				if hit[1].dot(d) > 0:
+					return False
+				p = hit[0] + d * 1e-4
+			return False
+
+		def seen(f, ts):
+			nn = f.normal
+			ds = [(d, d.dot(nn)) for d in dirs if d.dot(nn) > 0.03]
+			total = sum(c for d, c in ds)
+			area = max(f.calc_area(), 1e-12)
+			pts = []
+			for a, b, c in ts:
+				k = min(max(2, int(math.ceil(max((a - b).length, (b - c).length, (c - a).length) / 0.05))), 24)
+				w = (b - a).cross(c - a).length / 2 / area / (k * (k + 1) / 2)
+				for i in range(k):
+					for j in range(k - i):
+						pts.append((a + (b - a) * ((i + 1 / 3) / k) + (c - a) * ((j + 1 / 3) / k) + nn * 0.0008, w))
+			share = 0.0
+			for d, c in ds:
+				vis = 0.0
+				for p, w in pts:
+					if free(p, d):
+						vis += w
+						if vis * area * c > CULL_AREA:
+							return True
+				share += vis * c / total
+				if share > CULL_SHARE:
+					return True
+			return False
+		dead = {nm: [] for nm in grp}
+		for (nm, f), ts in by_face.items():
+			if not seen(f, ts):
+				dead[nm].append(f)
+		for nm in grp:
+			cut[nm] = sum(len(f.verts) - 2 for f in dead[nm])
+			bmesh.ops.delete(nodes[nm].bm, geom=dead[nm], context="FACES")
+	print("CULL hidden triangles dropped: total=%d %s" % (sum(cut.values()), json.dumps(cut)))
+
+
+# ----------------------------------------------------------------------------------------------- the spec for the shared tools
+
+def write_spec(path, dy):
+	"""specs/<id>.json in the family format, in the frame of the exported glb."""
+	r = lambda v, k=5: [round(c, k) + 0.0 for c in v]
+	sh = Vector((0, dy, 0))
+	parts = {"Hull": [], "Turret": [], "Gun": []}
+	for nm, d in REG:
+		d = dict(d)
+		if "c" in d:
+			d["c"] = r(d["c"] + sh)
+		else:
+			d["outline"] = [r(p + sh) for p in d["outline"]]
+			d["into"] = r(d["into"])
+		parts[nm].append(d)
+	marks = {"crosses": [], "numbers": []}
+	for key, lst in zip(marks, marking_list()):
+		for nm, m, k in lst:
+			marks[key].append(dict({"c": r(m.translation + sh), "u": r(m.col[0].xyz), "up": r(m.col[1].xyz)}, **k, node=nm))
+	out = {"_doc": "GENERATED by assets/source/tanks/opus56_panther/build.py: do not edit by hand, change build.py or its spec.json and build again. "
+		   "For the shared tools only (check_attached.py, texture_bake.py); the glb is not built from this file. Frame of the exported glb: metres, X right, Y "
+		   "forward, Z up, origin_shift_y already applied. obox parts are the boxes as placed; parts with an `outline` (round, cast or bent) are not boxes: "
+		   "opus56_panther/seat_check.py tests that outline along `into`.",
+		   "id": SPEC["id"], "data": "data/tanks/germany/panther.json", "palette": SPEC["palette"], "shading": SPEC["shading"], "origin_shift_y": dy,
+		   "paint": {"base": SPEC["paint"]["base"], "camo": SPEC["paint"]["camo"], "weathering": SPEC["paint"]["weathering"], "markings": marks},
+		   "turret_camo_shift": SPEC["turret_camo_shift"], "node_camo": SPEC["node_camo"],
+		   "hull": parts["Hull"], "turret": parts["Turret"], "gun": {"parts": parts["Gun"]}}
+
+	def dump(v, ind):  # one part per line
+		if isinstance(v, dict) and ind < 3 and v:
+			return "{\n" + ",\n".join(" " * (ind + 1) + json.dumps(k) + ": " + dump(x, ind + 1) for k, x in v.items()) + "\n" + " " * ind + "}"
+		if isinstance(v, list) and v and isinstance(v[0], dict):
+			return "[\n" + ",\n".join(" " * (ind + 1) + json.dumps(x) for x in v) + "\n" + " " * ind + "]"
+		return json.dumps(v)
+	with open(path, "w", encoding="utf-8") as f:
+		f.write(dump(out, 0) + "\n")
+	print("WROTE", path, {k: len(v) for k, v in parts.items()})
 
 
 # ----------------------------------------------------------------------------------------------- main
@@ -921,7 +1188,12 @@ def main():
 	ap = argparse.ArgumentParser()
 	ap.add_argument("--out", default="assets/models/tanks/opus56_panther.glb")
 	ap.add_argument("--blend", default=None)
+	ap.add_argument("--spec", default=None, help="accepted for texture_bake.py's builder call; the input is always opus56_panther/spec.json")
+	ap.add_argument("--spec-out", default="assets/source/tanks/specs/opus56_panther.json", help="generated spec for the shared tools ('' = don't write)")
+	ap.add_argument("--full", action="store_true", help="keep the hidden faces (for check_attached.py / seat_check.py only)")
 	args = ap.parse_args(argv)
+	global FULL
+	FULL = args.full
 	pz.deterministic()
 	pal = bt.Palette(bt.resolve(bt.load_json(SPEC["palette"]), {}))
 	for ob in list(bpy.data.objects):
@@ -944,6 +1216,8 @@ def main():
 		nodes["Wheels" + k] = new_node("Wheels" + k, grime=0.92)
 		build_wheels(nodes["Wheels" + k], s)
 	markings(nodes)
+	if not FULL:
+		cull_hidden(nodes)
 
 	obs = {}
 	paint = bt.resolve(SPEC["paint"], {})
@@ -959,11 +1233,15 @@ def main():
 		pz.vertex_shade(obs[ao["node"]], ao)
 	plate_shade(obs["Hull"], SPEC["plate_shade"])
 	hull = obs["Hull"]
+	# frame origin: the finished tank moves rigidly; paint, shading and spec.json `measured` stay in the drawing's frame
+	dy = SPEC["origin_shift_y"]
+	for nm in ("Hull", "TrackL", "TrackR", "WheelsL", "WheelsR"):
+		obs[nm].data.transform(Matrix.Translation((0, dy, 0)))
 	for nm, ob in obs.items():
 		if nm == "Gun":
 			ob.parent, ob.location = obs["Turret"], TRUN - RING
 		elif nm == "Turret":
-			ob.parent, ob.location = hull, RING
+			ob.parent, ob.location = hull, RING + Vector((0, dy, 0))
 		elif nm != "Hull":
 			ob.parent = hull
 	muz = bpy.data.objects.new("Muzzle", None)
@@ -990,6 +1268,8 @@ def main():
 		   ("gun forward, muzzle -> bins", M["muzzle_y"] + 3.388, 8.66), ("link pitch", pitch, 0.153))
 	for nm, v, p in pub:
 		print("CHECK %-34s model %.3f published %.3f diff %+.3f %s" % (nm, v, p, v - p, "ok" if abs(v - p) <= max(0.02, p * 0.01) else "WARN"))
+	if args.spec_out:
+		write_spec(bt.repo_path(args.spec_out), dy)
 	if args.blend:
 		bpy.ops.wm.save_as_mainfile(filepath=args.blend)
 	pz.export_glb(args.out)

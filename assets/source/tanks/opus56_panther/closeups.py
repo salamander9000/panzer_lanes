@@ -1,5 +1,6 @@
 """Close-up renders of the glb in the approval light (render_views.py setup).
     blender -b --factory-startup -P .../closeups.py -- <glb> <outdir> [name,name,...] [samples]"""
+import json
 import math
 import os
 import sys
@@ -35,13 +36,37 @@ VIEWS = {  # eye, target, lens, turret yaw, gun elevation, size
 	"pose_r90_d8": ((9.0, 8.0, 4.6), (1.0, 0.0, 1.5), 40, -90, -8, (1200, 800)),
 	"pose_180_0": ((-6.0, -11.0, 4.6), (0, -1.6, 1.5), 45, 180, 0, (1200, 800)),
 	"pose_150_d6": ((-8.0, -9.0, 5.2), (-0.6, -1.6, 1.5), 45, 150, -6, (1200, 800)),
+	"z_collar": ((-1.6, 2.6, 3.6), (0, 1.35, 2.35), 50, 0, 0, (1200, 800)),
+	"z_collar_top": ((0.5, 1.6, 4.6), (0, 1.3, 2.4), 50, 0, 0, (1200, 800)),
+	"z_mudguard": ((-2.4, 5.4, 2.4), (-1.3, 3.1, 1.2), 50, 0, 0, (1200, 800)),
+	"z_sprocket": ((-4.2, 4.4, 1.3), (-1.4, 2.8, 0.85), 50, 0, 0, (1200, 800)),
+	"z_gear_low": ((-4.6, 3.4, 0.45), (-1.4, 0.6, 0.6), 38, 0, 0, (1600, 800)),
+	"z_gear_low_rear": ((-4.4, -4.6, 0.5), (-1.4, -1.2, 0.65), 40, 0, 0, (1600, 800)),
+	"z_numerals": ((-4.2, -0.6, 2.75), (-1.05, -0.2, 2.3), 60, 0, 0, (1200, 800)),
+	"z_damper_174": ((-3.0, -6.5, 2.9), (0, -3.4, 2.15), 60, 174, 0, (1200, 800)),
+	"g_turret_left": ((-2.75, -4.3, 2.75), (-1.05, -0.35, 2.3), 66, 0, 0, (1400, 800)),
+	"g_turret_right": ((2.75, -4.3, 2.75), (1.05, -0.35, 2.3), 66, 0, 0, (1400, 800)),
+	"g_turret_left_front": ((-2.35, 3.9, 2.7), (-1.0, 0.0, 2.3), 60, 0, 0, (1400, 800)),
+	"g_turret_rear": ((-3.2, -2.45, 2.6), (0.1, -1.25, 2.33), 60, 0, 0, (1400, 800)),
+	"g_hull_left": ((-2.9, -6.2, 2.3), (-1.4, -0.6, 1.68), 60, 0, 0, (1600, 800)),
+	"g_hull_right": ((2.9, -6.2, 2.3), (1.4, -0.6, 1.68), 60, 0, 0, (1600, 800)),
+	"g_hull_left_front": ((-2.8, 6.4, 2.3), (-1.4, 1.2, 1.68), 60, 0, 0, (1600, 800)),
+	"g_hull_right_front": ((2.8, 6.4, 2.3), (1.4, 1.2, 1.68), 60, 0, 0, (1600, 800)),
 	"z_right": ((5.6, 1.6, 2.9), (1.35, 0.3, 1.6), 50, 0, 0, (1500, 900)),
 }
+def shift_of(turret_y):
+	"""Frame shift of a glb against the drawing: its turret ring minus the measured one (0 for the first build)."""
+	sp = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "spec.json"), encoding="utf-8"))
+	return turret_y - sp["measured"]["ring"][1]
+
+
 names = argv[2].split(",") if len(argv) > 2 and argv[2] != "all" else list(VIEWS)
 rv.A = rv.args_()
 os.makedirs(rv.A.out, exist_ok=True)
 rv.setup_render()
 obs = rv.import_tank()
+bpy.context.view_layer.update()
+obs["Hull"].location.y -= shift_of(obs["Turret"].matrix_world.translation.y)  # the views are set in the drawing's frame
 rv.ground()
 cam = rv.camera()
 cam.data.clip_start = 0.05
@@ -50,7 +75,7 @@ for nm in names:
 	for o in [o for o in bpy.data.objects if o.type == "LIGHT"]:
 		bpy.data.objects.remove(o)
 	az = 150.0 if nm == "top" else rv.key_azimuth(eye, eye[1] < 0)
-	if nm in ("side", "side_right"):
+	if nm in ("side", "side_right", "z_numerals"):
 		az = rv.key_azimuth(eye, False, 35.0)
 	rv.world_light("approval", az)
 	rv.pose(obs, 0, ty, el)
