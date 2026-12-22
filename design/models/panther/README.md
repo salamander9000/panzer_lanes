@@ -249,3 +249,17 @@ Two builds are byte-identical (base and variants SHA-256 compared every round).
 
 - Exhausts: Bovington straight pipes (built) or the drawing's flame dampers.
 - Turret markings (cross + number on the turret sides, as Bovington) or crosses on the hull sponsons.
+
+## Attached-details fix (2026-12-21)
+
+Rule: MODEL_GUIDE 2 rule 19 / ADR 0072. Seats only, no change to the armour, gun or running gear; re-baked. Coordinates
+are spec metres (x right, y forward, z up).
+
+- `turret_hook` x3 per side: y 0.45 / -0.35 / -1.05 at z 2.30 -> y 0.52 / -0.27 / -1.10 at z 2.13 / 2.14 / 2.16, turned into
+  the plate and sunk 5 mm. These are the lower row of the side view; the two upper hooks it draws stay unbuilt. The rear
+  one hung free beside the rear side plate.
+- Number "424" on both sides: y -0.62 -> -0.56 (same height, size and style): on the one flat side plate, ahead of the fold
+  and above hook 2. Cross unchanged. Left: the two Jagdpanther crosses still fail the marking check (3.3 mm step, one misses 3.2 %).
+
+`check_attached` panther: FAIL 72 -> 62, FREE 3 -> 1; markings FAIL 6 -> 2 (rest = fleet backlog, not touched). `check_textures`, `check_weathering`: 0 failures. `check_variants`: the failure on `kwk_105_pz4` (in `data/`, no mesh yet) is the same with the old glb.
+Before / after close-ups (scratch): `/data/art/work/panzer_lanes/attached_details/fleet/panther/`. Waits for a fresh critic.

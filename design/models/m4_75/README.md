@@ -570,3 +570,29 @@ wrote the spec changes; builder, bake and imports as above.
   visible -> R3 continuous worn bands read as pinstripes -> R4 / R5 broken bevels too sparse, then "cream dashes /
   tape". The critics disagree on the target; David's eye decides how strong and how continuous the worn edges on an
   all-olive-drab tank should be (and whether OD value should rise further for ground contrast).
+
+## Attached-details fix (2026-12-21)
+
+Rule: MODEL_GUIDE 2 rule 19 / ADR 0072. Seats only, no change to the armour, gun or running gear; re-baked. Coordinates
+are spec metres (x right, y forward, z up).
+
+- `cmd_hatch_hinge` x2 (base `Turret`, `Turret_m34a1`, `Turret_m4_105`): y -0.59 / 0.09 -> -0.525 / 0.025, height 0.07 -> 0.06 with
+  the same top: the whole block rests on the ring.
+- Also: `Turret_t23` rear `turret_lifting_eye` (0.70, -1.10, 2.62) -> (0.670, -1.058, 2.53), on the casting (stood 8 cm off).
+- Left: `Hull_m10` / `Hull_m36` tail-light guards, tools and grousers, `tow_shackle`, `weld_bead` (backlog).
+
+`check_attached` m4_75: FAIL 173 -> 167, FREE 28 -> 26 (rest = fleet backlog, not touched). `check_textures`, `check_weathering`: 0 failures. `check_variants`: the failure on `qf17` (in `data/`, no mesh yet) is the same with the old glb.
+Before / after close-ups (scratch): `/data/art/work/panzer_lanes/attached_details/fleet/m4_75/`. Waits for a fresh critic.
+
+### Round 2 (2026-12-22, after the fleet critic)
+
+- `Hull_m10` / `Hull_m36` `tail_light_guard`: two `tail_light_guard_side` plates per lamp (12 mm, designed, as on the Pershing) carry the cover on the rear plate; it stood free 9 cm off. Base tank and the other hulls unchanged; family re-baked.
+- Left: `Hull_m4a2` `tail_light_guard` (1 cm off its lamp), M10 / M36 shovel, crowbar and nose bolts (backlog).
+
+### Round 3 (2026-12-22, after critic round 2)
+
+- `Turret_t23` `rear_stowage_rail_post`: inner end y -1.22 -> -1.09, into the casting (it ended 10 cm short). The rail is unchanged.
+- `Hull_m36` side racks: uprights and rails 30 mm, grousers 40 mm, boxes and slats 10 mm square to the side plate, onto it; rails
+  45 mm deep (was 30) so they still stand 15 mm proud of the uprights. No new parts; the racks are ~2.4 cm narrower per side.
+- Family re-baked with the fixed decal strip (a9d10f0): 6,200 islands, 68 px/m, no leftover marking faces. `check_attached`: FAIL 167 -> 151,
+  FREE 22 -> 10. The rail and posts are cylinders, which it does not measure: checked with a mesh-island scan and close-ups.

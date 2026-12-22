@@ -95,21 +95,21 @@
      "lift": 0.0
     },
     {
-     "_doc": "left turret side directly above the track tray, lower arms on the tray lip line as on Bovington (bov_tm_2066.jpg); round 3: 6 cm lower and smaller (the projection onto the 12 cm step of the lip stretched the arms), finer projection, clear of the shoulder",
+     "_doc": "left turret side directly above the track tray, lower arms on the tray lip line as on Bovington (bov_tm_2066.jpg); round 3: 6 cm lower and smaller (the projection onto the 12 cm step of the lip stretched the arms), finer projection, clear of the shoulder; 2026-12-21 attached details round 2: plane fitted to the casting (the old vertical plane stood up to 13 cm off it, so the bake left half of the builder's star as a plate 8 mm off the wall)",
      "c": [
-      -1.1,
-      1.0,
-      2.2
+      -1.042,
+      0.9996,
+      2.1988
      ],
      "u": [
-      0,
-      -1,
+      -0.0809,
+      -0.9967,
       0
      ],
      "up": [
-      0,
-      0,
-      1
+      0.2279,
+      -0.0185,
+      0.9735
      ],
      "size": 0.3,
      "node": "Turret",
@@ -117,21 +117,21 @@
      "lift": 0.008
     },
     {
-     "_doc": "right turret side, behind the stowage box, along the tapering wall (bov_simonq_2.jpg)",
+     "_doc": "right turret side, behind the stowage box, along the tapering wall (bov_simonq_2.jpg); 2026-12-21 attached details round 2: plane fitted to the casting (the old vertical plane stood up to 13 cm off it, so the bake left half of the builder's star as a plate 8 mm off the wall)",
      "c": [
-      1.0,
-      0.22,
-      2.17
+      0.9243,
+      0.2365,
+      2.1696
      ],
      "u": [
-      0.21,
-      0.978,
+      0.2957,
+      0.9553,
       0
      ],
      "up": [
-      0,
-      0,
-      1
+      -0.1611,
+      0.0499,
+      0.9857
      ],
      "size": 0.32,
      "node": "Turret",
@@ -1361,19 +1361,31 @@
   },
   {
    "name": "deck_centre_plate",
-   "type": "obox",
-   "c": [
-    0.0,
-    -1.86,
-    1.638
+   "type": "prism_x",
+   "x": [
+    -1.0,
+    1.0
    ],
-   "size": [
-    2.0,
-    0.42,
-    0.036
+   "profile_yz": [
+    [
+     -1.65,
+     1.656
+    ],
+    [
+     -1.65,
+     1.616
+    ],
+    [
+     -2.07,
+     1.5554
+    ],
+    [
+     -2.07,
+     1.656
+    ]
    ],
    "bevel": 0.006,
-   "_doc": "raised plate between the inlet and outlet grilles carrying the gun travel lock (Saumur rear photo)"
+   "_doc": "raised plate between the inlet and outlet grilles carrying the gun travel lock (Saumur rear photo); 2026-12-21 attached details: same top and outline, closed down to the sloping rear deck (the 36 mm plate stood up to 6 cm off it at its rear edge)"
   },
   {
    "name": "deck_grille_rear",
@@ -1632,7 +1644,7 @@
    "mirror": true,
    "paint": "olive_drab_dark",
    "edge_wear": false,
-   "_doc": "tail-light housings on the rear fender ends inside box guards (rear view x +-1.2 .. 1.56, z 1.35 .. 1.55)"
+   "_doc": "tail-light housings on the rear fender ends inside box guards (rear view x +-1.2 .. 1.56, z 1.35 .. 1.55); 2026-12-21 attached details: bolted to tail_light_back"
   },
   {
    "name": "tail_light_lens",
@@ -1653,27 +1665,98 @@
   },
   {
    "name": "tail_light_guard",
-   "type": "obox",
-   "c": [
-    1.22,
-    -3.02,
-    1.34
+   "type": "prism_x",
+   "x": [
+    1.21,
+    1.23
    ],
-   "size": [
-    0.02,
-    0.16,
-    0.22
+   "profile_yz": [
+    [
+     -2.94,
+     1.45
+    ],
+    [
+     -2.94,
+     1.189
+    ],
+    [
+     -3.03,
+     1.144
+    ],
+    [
+     -3.1,
+     1.054
+    ],
+    [
+     -3.1,
+     1.45
+    ]
    ],
    "mirror": true,
    "edge_wear": false,
-   "repeat": {
-    "count": 2,
-    "step": [
-     0.33,
-     0,
-     0
+   "_doc": "2026-12-21 attached details: side plate of the box guard, carried down to the rear fender (it ended 4 .. 17 cm above it)"
+  },
+  {
+   "name": "tail_light_guard",
+   "type": "prism_x",
+   "x": [
+    1.54,
+    1.56
+   ],
+   "profile_yz": [
+    [
+     -2.94,
+     1.45
+    ],
+    [
+     -2.94,
+     1.189
+    ],
+    [
+     -3.03,
+     1.144
+    ],
+    [
+     -3.1,
+     1.054
+    ],
+    [
+     -3.1,
+     1.45
     ]
-   }
+   ],
+   "mirror": true,
+   "edge_wear": false,
+   "_doc": "2026-12-21 attached details: side plate of the box guard, carried down to the rear fender (it ended 4 .. 17 cm above it)"
+  },
+  {
+   "name": "tail_light_back",
+   "type": "prism_x",
+   "x": [
+    1.22,
+    1.55
+   ],
+   "profile_yz": [
+    [
+     -2.956,
+     1.445
+    ],
+    [
+     -2.956,
+     1.181
+    ],
+    [
+     -2.971,
+     1.1735
+    ],
+    [
+     -2.971,
+     1.445
+    ]
+   ],
+   "mirror": true,
+   "edge_wear": false,
+   "_doc": "2026-12-21 attached details: front plate of the box guard, on the fender; carries the lamp (designed, 15 mm plate)"
   },
   {
    "name": "tail_light_guard_top",
@@ -1689,7 +1772,8 @@
     0.015
    ],
    "mirror": true,
-   "edge_wear": false
+   "edge_wear": false,
+   "standoff": "roof of the box guard: rests on both side plates and the front plate, open to the rear"
   },
   {
    "name": "rear_hook",
@@ -1712,46 +1796,93 @@
    "name": "rear_fender_x",
    "type": "obox",
    "c": [
-    1.4,
-    -2.62,
-    1.29
+    1.2564,
+    -2.3509,
+    1.3257
    ],
    "size": [
     0.03,
-    0.95,
+    0.3418,
     0.02
    ],
    "rot": [
-    8.2463,
-    0,
-    28
+    6.309,
+    -3.318,
+    27.633
    ],
    "mirror": true,
    "paint": "olive_drab_dark",
    "edge_wear": false,
-   "_doc": "the X stiffeners pressed into the rear fender sections (top view, Saumur photo): one diagonal shown per side"
+   "_doc": "the X stiffeners pressed into the rear fender sections (top view, Saumur photo): one diagonal shown per side; 2026-12-21 attached details: one bar per flat of the bent fender, 17 mm proud (the single bar stood up to 6 cm off)"
+  },
+  {
+   "name": "rear_fender_x",
+   "type": "obox",
+   "c": [
+    1.4425,
+    -2.7015,
+    1.2643
+   ],
+   "size": [
+    0.03,
+    0.4609,
+    0.02
+   ],
+   "rot": [
+    10.676,
+    -5.504,
+    26.964
+   ],
+   "mirror": true,
+   "paint": "olive_drab_dark",
+   "edge_wear": false,
+   "_doc": "2026-12-21 attached details: one bar per flat of the bent fender, 17 mm proud (the single bar stood up to 6 cm off)"
   },
   {
    "name": "rear_fender_x2",
    "type": "obox",
    "c": [
-    1.4,
-    -2.62,
-    1.29
+    1.5436,
+    -2.3509,
+    1.3257
    ],
    "size": [
     0.03,
-    0.95,
+    0.3418,
     0.02
    ],
    "rot": [
-    8.2463,
-    0,
-    -28
+    6.309,
+    3.318,
+    -27.633
    ],
    "mirror": true,
    "paint": "olive_drab_dark",
-   "edge_wear": false
+   "edge_wear": false,
+   "_doc": "2026-12-21 attached details: one bar per flat of the bent fender, 17 mm proud (the single bar stood up to 6 cm off)"
+  },
+  {
+   "name": "rear_fender_x2",
+   "type": "obox",
+   "c": [
+    1.3575,
+    -2.7015,
+    1.2643
+   ],
+   "size": [
+    0.03,
+    0.4609,
+    0.02
+   ],
+   "rot": [
+    10.676,
+    5.504,
+    -26.964
+   ],
+   "mirror": true,
+   "paint": "olive_drab_dark",
+   "edge_wear": false,
+   "_doc": "2026-12-21 attached details: one bar per flat of the bent fender, 17 mm proud (the single bar stood up to 6 cm off)"
   },
   {
    "name": "tow_cable",
@@ -3873,6 +4004,10 @@
    "bevel": 0.0,
    "profile": [
     [
+     0.3,
+     -0.09
+    ],
+    [
      0.42,
      0.0
     ],
@@ -3907,10 +4042,11 @@
     "base",
     "base",
     "base",
+    "base",
     "base"
    ],
    "cap1": "olive_drab_dark",
-   "_doc": "commander's vision cupola on the right (afvdatabase: commander turret right rear; top view centre x 0.50, y 0.20, ring r 0.42; side view top 2.72)"
+   "_doc": "commander's vision cupola on the right (afvdatabase: commander turret right rear; top view centre x 0.50, y 0.20, ring r 0.42; side view top 2.72); 2026-12-21 attached details round 2: conical seat under the ring, closing the air under its outer edge where the casting falls away (designed)"
   },
   {
    "name": "cupola_blocks",
@@ -4055,7 +4191,7 @@
    "profile": [
     [
      0.3,
-     0.0
+     -0.045
     ],
     [
      0.3,
@@ -4070,7 +4206,7 @@
      0.05
     ]
    ],
-   "_doc": "loader's round hatch, left (top view circle x -0.48, y 0.11, r 0.30)"
+   "_doc": "loader's round hatch, left (top view circle x -0.48, y 0.11, r 0.30); 2026-12-21 attached details round 2: ring carried down to the crowned roof (its edges stood up to 4 cm off)"
   },
   {
    "name": "loader_hatch_hinge",
@@ -4127,14 +4263,14 @@
    "name": "ventilator",
    "type": "lathe",
    "p0": [
-    0.23,
-    -0.98,
-    2.47
+    0.2263,
+    -0.9203,
+    2.4302
    ],
    "dir": [
-    0,
-    0,
-    1
+    0.1675,
+    -0.4418,
+    0.8813
    ],
    "segs": 12,
    "profile": [
@@ -4155,7 +4291,7 @@
      0.09
     ]
    ],
-   "_doc": "ventilator dome on the rear roof, right of centre (top view circle x 0.23, y -1.0; Saumur rear photo)"
+   "_doc": "ventilator dome on the rear roof, right of centre (top view circle x 0.23, y -1.0; Saumur rear photo); 2026-12-21 attached details round 2: tilted 28 deg and sunk onto the falling rear roof, 5 cm forward (the casting is rounder there than the drawn flat roof)"
   },
   {
    "name": "turret_lifting_eye",
@@ -4181,9 +4317,9 @@
    "name": "turret_lifting_eye",
    "type": "obox",
    "c": [
-    0.5,
-    -0.8,
-    2.45
+    0.5083,
+    -0.8272,
+    2.3847
    ],
    "size": [
     0.03,
@@ -4191,11 +4327,12 @@
     0.1
    ],
    "rot": [
-    0,
+    34.62,
     0,
     17
    ],
-   "edge_wear": false
+   "edge_wear": false,
+   "_doc": "2026-12-21 attached details: on the falling rear shoulder"
   },
   {
    "name": "turret_lifting_eye",
@@ -4221,9 +4358,9 @@
    "name": "turret_lifting_eye",
    "type": "obox",
    "c": [
-    -0.6,
-    -0.8,
-    2.45
+    -0.6085,
+    -0.8279,
+    2.4003
    ],
    "size": [
     0.03,
@@ -4231,11 +4368,12 @@
     0.1
    ],
    "rot": [
-    0,
+    35.69,
     0,
     -17
    ],
-   "edge_wear": false
+   "edge_wear": false,
+   "_doc": "2026-12-21 attached details: on the falling rear shoulder"
   },
   {
    "name": "pistol_port",
@@ -4400,14 +4538,14 @@
    "name": "roof_port",
    "type": "lathe",
    "p0": [
-    -0.61,
-    -0.39,
-    2.49
+    -0.6059,
+    -0.3886,
+    2.4648
    ],
    "dir": [
-    0,
-    0,
-    1
+    -0.3392,
+    -0.115,
+    0.9337
    ],
    "segs": 10,
    "profile": [
@@ -4428,7 +4566,7 @@
      0.05
     ]
    ],
-   "_doc": "small round roof port, left rear (top view x -0.61, y -0.39)"
+   "_doc": "small round roof port, left rear (top view x -0.61, y -0.39); 2026-12-21 attached details round 2: it is the flange of the antenna base; tilted onto the falling roof"
   },
   {
    "name": "aa_post",
@@ -4517,7 +4655,7 @@
    "name": "aa_ammo_box",
    "type": "obox",
    "c": [
-    0.01,
+    -0.002,
     -0.49,
     2.8
    ],
@@ -4526,23 +4664,25 @@
     0.26,
     0.16
    ],
-   "bevel": 0.006
+   "bevel": 0.006,
+   "standoff": "ammo box hung on the side of the .50 receiver (touches it), lower edge free as on the real mount"
   },
   {
    "name": "antenna_base",
    "type": "cyl",
    "p0": [
-    -0.72,
-    -0.78,
-    2.45
+    -0.61,
+    -0.39,
+    2.49
    ],
    "p1": [
-    -0.72,
-    -0.78,
-    2.6
+    -0.61,
+    -0.39,
+    2.64
    ],
    "r": 0.04,
-   "segs": 8
+   "segs": 8,
+   "_doc": "2026-12-21 attached details round 2: moved from the open air off the rear shoulder onto its flange `roof_port` (87775 side / top / rear view: x -0.62, y -0.40)"
   },
   {
    "name": "grab_rail",
@@ -4557,7 +4697,32 @@
     0.03,
     0.03
    ],
-   "edge_wear": false
+   "edge_wear": false,
+   "standoff": "hand rail 2-4 cm off the bustle rear, held by two grab_rail_foot stubs"
+  },
+  {
+   "name": "grab_rail_foot",
+   "type": "obox",
+   "c": [
+    0.14,
+    -1.177,
+    2.22
+   ],
+   "size": [
+    0.025,
+    0.056,
+    0.025
+   ],
+   "edge_wear": false,
+   "repeat": {
+    "count": 2,
+    "step": [
+     -0.34,
+     0,
+     0
+    ]
+   },
+   "_doc": "2026-12-21 attached details: stubs that carry the hand rail (designed)"
   }
  ],
  "gun": {

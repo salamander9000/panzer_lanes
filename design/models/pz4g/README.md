@@ -91,7 +91,8 @@ above ground. Reading accuracy about ±3 cm; "est." = not drawn directly, inferr
 | Turret ring centre | x -0.10 as built (ring not drawn: turret base -0.07..-0.13, Munster side photo -0.05..-0.10), ring Ø 1.68 (data), 6.65 cm left |
 | Turret base (hull roof) / roof front / roof rear | h 1.74 / 2.24 / 2.36 (turret 0.62 high at the rear) |
 | Mantlet face / turret front plate | x +0.90 / +0.82 (1.01 / 0.93 ahead of the ring) |
-| Turret rear plate / bin rear | x -0.93 / -1.79 (0.82 / 1.68 behind the ring) |
+| Turret rear plate / bin rear | x -0.98 at the base, behind the bin (-0.93 until 2026-12-21) / -1.79 |
+| Turret door plate (each side) | one flat plate from the fold at x -0.12 back to x -0.87 (base) / -0.80 (roof), tapering ~15 deg in plan; half width 1.00 -> 0.805 at the base, 0.705 -> 0.53 at the roof; door with hinges x -0.13 to -0.76 |
 | Turret width base / roof | 2.02 / 1.45-1.55 as built (front view: roof 1.47); side plates 25 deg |
 | Turret front plate | flat, 10 deg; a hexagon in the front view: 1.20 wide at the base (h 1.74), widest 1.78 at h 2.00, 1.55 at the roof edge (h 2.24). Triangular cheek plates fill its lower corners back to the side plates at x +0.35 (0.45 ahead of the ring). Gunner's visor left of the mantlet, small round port right (polish, 2026-11-30; blueprint front / top view, Kubinka photos) |
 | Mantlet (external box) | 0.79 wide x 0.41-0.47 high, h 1.83-2.24, ~0.22 deep |
@@ -426,6 +427,39 @@ Baked albedo / normal / ORM on one 2048² atlas for the family (`assets/textures
 `/data/art/work/panzer_lanes/tank_texture/critic_round*.md`). Evidence for David:
 `/data/panzer_lanes/review/tank_texture_look_2026-12-01/` (A24). Rebake: `blender -b --factory-startup -P
 assets/source/tanks/texture_bake.py -- --tank pz4g` after any builder run.
+
+## Attached-details fix (2026-12-21)
+
+David: the turret side escape doors floated (up to 166 mm of air behind the rear leaf). Rule:
+[ADR 0072](../../decisions/0072-attached-details-rule.md).
+
+**Cause: the shell, not the doors.** On `ddb_panzer.gif` (top view) the side plate folds just **ahead** of the door
+(y -0.12), and the door lies on one flat plate that tapers ~15 deg inward back to y -0.87. The H drawing's top view and
+the Latrun photo (`latrun4.jpg`) show the same. Our shell ran parallel to y -0.62 and turned in under the rear leaf.
+Turret half width against the drawn outline (read off the drawing, about +-1 cm): up to 15.8 cm too wide beside the
+door before (y -0.75, hinge included), within 1.1 cm now.
+
+| Part | Before | After |
+|---|---|---|
+| Shell side fold (base) | y -0.62, half width 1.01 | y -0.12, half width 1.01 |
+| Shell rear corner (base) | y -0.93, half width 0.72 | y -0.88, half width 0.805; rear plate y -0.98 at half width 0.56 |
+| Shell roof corners | y -0.55 (half 0.727), y -0.80 (0.56) | y -0.11 (half 0.741), y -0.80 (0.540): solved so that the door plate is flat |
+| Doors, frame, ports, hinges (both sides) | rot 25 deg tilt; y -0.115 to -0.795 (frame) | tilt 24.45, yaw 15.10 deg, on the door plate; centre y -0.458 (was -0.455) |
+| Leaf / frame length | 0.32 each / 0.68 | 0.285 each / 0.61 (drawn: ~0.62 with the hinges); heights unchanged |
+| Pistol ports | on the old corner, y -0.72 to -0.75 | on the rear corner plate, y -0.86 to -0.89, as drawn |
+| `crew_hatch` (both) | flat, 0 -> 19 mm wedge at the front edge | tilted 3.08 deg to the roof, y 1.33 -> 1.297, seated |
+| Jagdpanzer IV `jp_hatch_hinge` / `jp_cdr_periscope` | 20 mm above the roof / 2 cm over the lid's edge | extended down into the roof / moved 3.5 cm back onto the lid |
+
+- **Data**: no change needed. The turret bounding box is identical (2.00 wide, y -1.815 to 0.970, top 2.625), and so
+  are the CHECK lines. The plan is narrower only behind y -0.12, inside the data box.
+- **Schuerzen kit**: not moved. Its doors (hull y -0.10 to -0.66) still face the side hatches, whose centre stayed put.
+- **Checks**: `check_attached` all 14 turret `hatch_*` parts and both `crew_hatch` OK, 0.0 mm; `check_variants` 0 failures;
+  `check_textures` 0; `check_weathering` and `validate_data` pass; base 12,786 triangles before the bake (unchanged);
+  overlay p50 / p95 unchanged in all four views (the turret sides lie inside the hull outline there).
+- **Left** (as before this fix): the rear hull cross crosses a 15 mm step, a bin latch covers 0.8 % of the rear "814",
+  and the other `check_attached` FAIL / FREE parts (track links, skirt hangers, racks, muzzle brake ports). Old and new
+  model against the same checker version: FAIL 116 -> 108, FREE 47 -> 47, no verdict got worse.
+- The PNGs in this folder predate the fix and still show the old turret sides.
 
 ## Critique log
 

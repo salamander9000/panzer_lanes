@@ -136,7 +136,15 @@ godot --headless --path . --script res://assets/source/tanks/check_variants.gd -
 godot --headless --path . --script res://assets/source/tanks/check_variants.gd -- stug3           # casemate mode (automatic)
 godot --headless --path . --script res://assets/source/tanks/check_textures.gd -- pz4g            # baked tanks only
 tools/perf_tanks.sh --ids=pz4g,m4_75                                                               # (not run) real GPU, ~25 s
+blender -b --factory-startup -P assets/source/tanks/check_attached.py -- pz4g [--focus] [--render DIR]  # details on the armour (rule 19); --all = fleet, ~3 min
 ```
+
+`check_attached` (section 2, rule 19; [details](../../assets/source/tanks/README.md#check_attached-details-sit-on-the-armour-markings-on-one-plate))
+samples the whole contact face of every `obox` / `box` part and every marking footprint against the exported glb: FAIL on
+air > 6 mm behind a part over >= 2 cm2 or a >= 2 cm run of its outline, an overhang >= 25 % of the contact face, a free
+part, or a marking that does not lie on one flat plate (normals > 5 deg apart, depth spread > 3 mm, a part in front);
+WARN from 3 mm. Declare intentional stand-offs with the spec key `"standoff": "<reason and support>"`. New and changed
+models pass it on their touched parts before the critic round; the fleet backlog is in [BUGS](../BUGS.md).
 
 `check_variants` assembles every configuration x gun x kit like the view and checks node contract, ring (2 cm), ring
 -> muzzle against the sim's barrel (section 3) and triangles; exit 1 on a failure; a configuration whose model parts
@@ -264,6 +272,20 @@ Faults critics found again and again, most costly first, with the rule and the n
 18. **Ground, scale, budget.** Sits on the ground; lineup with pz4g / m4_75 for scale; within the section 4 budget.
     Ground contrast at far zoom (B049, B132): the marks carry it. Rules criterion (no humans, palette only, references
     with author and licence): 1.1, [ASSETS](ASSETS.md).
+19. **Attached details: nothing hovers** ([ADR 0072](../decisions/0072-attached-details-rule.md)). David saw Pz IV G
+    turret escape doors standing up to 10 cm off the armour where the side plate turns in to the rear plate, and a
+    Panther turret number like a plate in front of the armour (2026-12-21).
+    - **Markings** (numbers, crosses, stars) are paint: in the game asset they are in the baked texture, never a
+      hovering plate, and each lies fully on one flat plate (not across a fold, bevel, kit edge or the plate's end).
+      Pre-bake preview decals hug the surface (<= 1.5 mm).
+    - **Doors, hatches, ports, visors, hinges, handles** sit on or in the armour along their whole outline, not just at
+      their centre or one end. If the plate folds or ends under a part, move or resize the part to fit, or fix the
+      shell when the drawing says the plate is longer. No air visible behind any edge.
+    - **Stowage and external gear** have visible supports (brackets, straps, rails). Intentional stand-offs (Schuerzen,
+      rails, handles, cables, guards) are fine but declared on the spec part: `"standoff": "<why and what holds it>"`.
+    - **Check**: `check_attached.py` (1.10) passes before the critic sees the model; the critic pack has grazing-angle
+      close-ups of both turret sides, the turret rear and both hull sides ([CRITIC_GUIDE 2](CRITIC_GUIDE.md#2-sheets-a-critic-needs)).
+      A visible hover on a main surface is a fix-now fault.
 
 ## 3. Measurements for the data
 

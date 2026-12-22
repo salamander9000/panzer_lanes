@@ -81,8 +81,8 @@
    "numbers": [
     {
      "c": [
-      -1.0139,
-      -0.62,
+      -1.0067,
+      -0.56,
       2.3
      ],
      "u": [
@@ -99,12 +99,13 @@
      "fill": "black",
      "outline": "white",
      "height": 0.24,
-     "node": "Turret"
+     "node": "Turret",
+     "_doc": "on the one flat side plate, behind hook 2 and ahead of the fold to the rear side plate (y -0.87 at z 2.3)"
     },
     {
      "c": [
-      1.0139,
-      -0.62,
+      1.0067,
+      -0.56,
       2.3
      ],
      "u": [
@@ -121,7 +122,8 @@
      "fill": "black",
      "outline": "white",
      "height": 0.24,
-     "node": "Turret"
+     "node": "Turret",
+     "_doc": "on the one flat side plate, behind hook 2 and ahead of the fold to the rear side plate (y -0.87 at z 2.3)"
     }
    ]
   }
@@ -2805,12 +2807,12 @@
   },
   {
    "name": "turret_hook",
-   "_doc": "track-link hooks on the turret sides (side view, six per side)",
+   "_doc": "track-link hooks on the turret sides (side view, six per side); 2026-12-21 attached details: lower row of the side view (y 0.52, z 2.12), turned into the plate and sunk 5 mm",
    "type": "obox",
    "c": [
-    0.9697,
-    0.45,
-    2.3
+    1.0425,
+    0.5197,
+    2.1283
    ],
    "size": [
     0.04,
@@ -2818,16 +2820,21 @@
     0.04
    ],
    "mirror": true,
-   "edge_wear": false
+   "edge_wear": false,
+   "rot": [
+    0.0,
+    -25.018,
+    3.162
+   ]
   },
   {
    "name": "turret_hook",
-   "_doc": "track-link hooks on the turret sides (side view, six per side)",
+   "_doc": "track-link hooks on the turret sides (side view, six per side); 2026-12-21 attached details: lower row of the side view (y -0.28, z 2.14), turned into the plate and sunk 5 mm",
    "type": "obox",
    "c": [
-    1.014,
-    -0.35,
-    2.3
+    1.0801,
+    -0.2743,
+    2.1423
    ],
    "size": [
     0.04,
@@ -2835,16 +2842,21 @@
     0.04
    ],
    "mirror": true,
-   "edge_wear": false
+   "edge_wear": false,
+   "rot": [
+    0.0,
+    -25.018,
+    3.162
+   ]
   },
   {
    "name": "turret_hook",
-   "_doc": "track-link hooks on the turret sides (side view, six per side)",
+   "_doc": "track-link hooks on the turret sides (side view, six per side); 2026-12-21 attached details: lower row of the side view (y -1.09, z 2.16), turned into the plate and sunk 5 mm",
    "type": "obox",
    "c": [
-    1.0527,
-    -1.05,
-    2.3
+    0.9712,
+    -1.0996,
+    2.1628
    ],
    "size": [
     0.04,
@@ -2852,7 +2864,12 @@
     0.04
    ],
    "mirror": true,
-   "edge_wear": false
+   "edge_wear": false,
+   "rot": [
+    -0.0,
+    -27.124,
+    -34.797
+   ]
   }
  ],
  "gun": {

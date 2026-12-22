@@ -255,3 +255,26 @@ Baked, painted, weathered textures as pz4g / m4_75 ([ADR 0039](../../decisions/0
 [TEXTURE_GUIDE](../../process/TEXTURE_GUIDE.md)), base and every variant part in one 2048² atlas
 (`assets/textures/tanks/m24/`, `assets/source/tanks/bake/m24.json`). m4_75 olive drab, stars painted in; camo option m4_75 black patches (off); m4_75 thin welded edge wear; cast M64 shield (`Gun`, `Gun_m3_75`) and turret front 0.45 m. Mud band as matilda2 (deck 1.52 m): `mud_z` [0.4, 1.0], `splash_z` 1.3, `film.z` [0.4, 1.3]. Critic fix round: the turret-side stars moved onto one flat facet each (spec `paint.markings` only: left size 0.34, right 0.28; a 0.4 star fits on no single facet; the old one was cut by a facet line). 170 px/m. On screen (107,102,74), hue 51. Tris 12448 -> 12358. check_textures 0 failures (16.0 MB VRAM,
 21.3 with the camo albedo; 7-9 draw calls), check_variants unchanged; critic tier 2: ready. Review: `review/texture_rollout_2026-12-02/` `31_m24_closeup.png`, `71_m24_camo.png`.
+
+## Attached-details fix (2026-12-21)
+
+Rule: MODEL_GUIDE 2 rule 19 / ADR 0072. Seats only, no change to the armour, gun or running gear; re-baked. Coordinates
+are spec metres (x right, y forward, z up).
+
+- `turret_lifting_eye` 1 (both sides): (0.66, 0.72, 2.31) above the shoulder -> (0.778, 0.727, 2.046) on the front side wall,
+  as drawn (75203 side / front view). Eye 2: tilt -25 -> +25.5 deg, it now follows the bustle roof.
+- Also: hull `lifting_eye` 1 z 1.50 -> 1.432, tilted with the hull corner; `aa_ammo_box` 12 mm in, touching the receiver
+  (declared stand-off).
+
+`check_attached` m24: FAIL 28 -> 24, FREE 10 -> 0 (rest = fleet backlog, not touched). `check_textures`, `check_weathering`: 0 failures. `check_variants`: 0 failures.
+Before / after close-ups (scratch): `/data/art/work/panzer_lanes/attached_details/fleet/m24/`. Waits for a fresh critic.
+
+### Round 2 (2026-12-22, after the fleet critic)
+
+- `mortar_port`: 6 cm down onto the front roof, turned to its slope (24 deg).
+- `antenna_base`: (0.55, -1.05) over the bustle edge -> (0.48, -0.90) on the roof, foot below the slope (75203 top view draws it at y -0.88).
+- Scan finds, also seated: `driver_hatch` 1.9 cm and `hull_ventilator` 1.6 cm down, `headlight_post` foot carried down to the glacis,
+  `ventilator` 1 cm down, `driver_periscope` housing carried down over the roof edge (same top and glass; its front hung up to 6 cm clear).
+- Scan: every cyl / lathe base rim and every loose mesh island of the glb against the rest of the mesh (`check_attached` does not
+  measure cyl / lathe). No other hover on turret or hull.
+- `check_attached`: FAIL 24, FREE 0, unchanged.

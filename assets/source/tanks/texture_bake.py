@@ -202,9 +202,55 @@ def node_key(name, table):
 
 # ------------------------------------------------------------------------------------------------ unwrap
 
+DECAL_DZ_WIDE = 0.25  # m: how far behind / in front of a marking's plane a decal face may lie on a curved casting
+
+
+def open_sheets(faces):
+	"""Group `faces` (bmesh faces) into islands joined by vertices at the same position (a glb splits vertices at every UV / normal
+	seam, so welding is by position) and say which islands are OPEN sheets (some edge used by one face only: a decal) and which
+	are closed solids (a part painted in a marking colour). -> (island id per face, set of open island ids)."""
+	key = {}
+	parent = []
+
+	def find(a):
+		while parent[a] != a:
+			parent[a] = parent[parent[a]]
+			a = parent[a]
+		return a
+	vid = []
+	for f in faces:
+		ids = []
+		for v in f.verts:
+			k = (round(v.co.x * 1e5), round(v.co.y * 1e5), round(v.co.z * 1e5))
+			if k not in key:
+				key[k] = len(parent)
+				parent.append(len(parent))
+			ids.append(key[k])
+		vid.append(ids)
+		for j in ids[1:]:
+			ra, rb = find(ids[0]), find(j)
+			if ra != rb:
+				parent[rb] = ra
+	edges = {}
+	for ids in vid:
+		for a, b in zip(ids, ids[1:] + ids[:1]):
+			e = (min(a, b), max(a, b))
+			edges[e] = edges.get(e, 0) + 1
+	isl = [find(ids[0]) for ids in vid]
+	open_ids = set()
+	for ids, i in zip(vid, isl):
+		if any(edges[(min(a, b), max(a, b))] == 1 for a, b in zip(ids, ids[1:] + ids[:1])):
+			open_ids.add(i)
+	return isl, open_ids
+
+
 def strip_decals(ob, defs, pj, mark_names):
-	"""Delete the builder's marking decal faces (palette cells named in paint.markings, lying in a marking's plane and
-	extent) and return the indices of the faces left in the marking regions (they get more texels)."""
+	"""Delete the builder's marking decal faces (palette cells named in paint.markings) and return the indices of the faces left
+	in the marking regions (they get more texels). A decal face is one that lies in a marking's plane and extent (within
+	dzmax of the plane, facing it), and so is every other face of its decal: the open sheet (welded vertices; a closed solid in
+	a marking colour is a part, not a decal) that a face in the marking's extent within DECAL_DZ_WIDE of the plane belongs to.
+	The plane test alone leaves the parts of a star that curve more than dzmax away from the plane on a curved casting hovering
+	as a plate (pershing turret stars, attached-details); check_attached.py (leftover_plates) is the gate."""
 	sp, size = pj["swatch_px"], pj["size"]
 	per_row = size // sp
 	off = pj["edge_wear"]["swatch_index_offset"]
@@ -224,26 +270,48 @@ def strip_decals(ob, defs, pj, mark_names):
 		ext = (m.get("size") or m.get("height", 0.2) * (len(m.get("text", "")) * 0.9 + 0.4)) * 0.75 + 0.06
 		regs.append((c, u, up, n, ext, 0.06 if m["kind"] == "star" else 0.03))
 
-	def region(f):
+	def region(f, wide=False):
 		p = np.asarray(mw @ f.calc_center_median(), dtype=np.float64)
 		fn = np.asarray((mw.to_3x3() @ f.normal).normalized(), dtype=np.float64)
 		for c, u, up, n, ext, dzmax in regs:
 			r = p - c
-			if abs(r @ u) < ext and abs(r @ up) < ext and abs(r @ n) < dzmax and fn @ n > 0.6:
+			if abs(r @ u) < ext and abs(r @ up) < ext and abs(r @ n) < (DECAL_DZ_WIDE if wide else dzmax) and fn @ n > 0.6:
 				return True
 		return False
-	dead = []
+	marked = []
 	for f in bm.faces:
 		uv = sum((l[uvl].uv for l in f.loops), start=f.loops[0][uvl].uv * 0) / len(f.loops)
 		row = int((1.0 - uv.y) * size)
 		if row >= pj["swatch_rows"] * sp:
 			continue
 		i = (row // sp) * per_row + int(uv.x * size) // sp
-		if i in idx_names and region(f):
-			dead.append(f)
+		if i in idx_names:
+			marked.append(f)
+	dead = {f for f in marked if region(f)}
+	isl, open_ids = open_sheets(marked)
+	seeds = {i for f, i in zip(marked, isl) if i in open_ids and region(f, True)}
+	dead |= {f for f, i in zip(marked, isl) if i in seeds}
+	dead = list(dead)
 	if dead:
 		bmesh.ops.delete(bm, geom=dead, context="FACES")
 	bm.faces.index_update()
+	# check: no open marking-colour sheet may be left whose centre lies in a marking's extent (any distance from its plane)
+	rest = []
+	for f in bm.faces:
+		uv = sum((l[uvl].uv for l in f.loops), start=f.loops[0][uvl].uv * 0) / len(f.loops)
+		row = int((1.0 - uv.y) * size)
+		if row < pj["swatch_rows"] * sp and ((row // sp) * per_row + int(uv.x * size) // sp) in idx_names:
+			rest.append(f)
+	if rest:
+		risl, ropen = open_sheets(rest)
+		bad = 0
+		for f, i in zip(rest, risl):
+			if i in ropen:
+				p = np.asarray(mw @ f.calc_center_median(), dtype=np.float64)
+				if any(abs((p - c) @ u) < ext and abs((p - c) @ up) < ext for c, u, up, n, ext, _ in regs):
+					bad += 1
+		if bad:
+			log("WARNING: decals: %s still has %d leftover marking-colour sheet faces inside a marking's extent (check_attached.py will FAIL them)" % (ob.name, bad))
 	keep = {f.index for f in bm.faces if region(f)}
 	bm.to_mesh(ob.data)
 	bm.free()

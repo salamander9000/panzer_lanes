@@ -246,7 +246,8 @@ Answer every point, each with the file you saw it in. Pass / fail examples per p
    does it sit on the base without gaps or clipping?
 7. **Build faults.** Floating or intersecting parts, flipped or missing faces, seams, flicker between coplanar
    faces, parts that clip at the traverse and elevation extremes, the model not sitting on the ground, wrong scale
-   beside another tank.
+   beside another tank. Look along every main surface in the grazing close-ups: a door, hatch, visor or marking
+   with air behind it is a fault, fix-now on a main surface (CRITIC_GUIDE 1.7, MODEL_GUIDE 2 rule 19).
 8. **Rules.** No humans, palette entries only, nothing that looks like a third-party mesh, references listed with
    author and licence.
 

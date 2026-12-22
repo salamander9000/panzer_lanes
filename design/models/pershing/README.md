@@ -147,7 +147,8 @@ connectors in the front / rear views, the top view's front fender braces. The dr
 
 ## Designed parts
 
-None: the M26 is a real vehicle; every part follows the drawing or the photos.
+Only three small supports (2026-12-21 / 22): the conical seat under the cupola ring, `tail_light_back` (front plate of the tail-light box guard) and `grab_rail_foot` (stubs of
+the bustle hand rail). None of them can be read off the drawing. Every other part follows the drawing or the photos.
 
 ## Variants / kits
 
@@ -322,3 +323,27 @@ the builder directly).
 - The .50 on its pintle (photos; not on the drawing) kept short and thin as on the m24.
 - Mud band height on the 1.62 m hull (default `mud_high` tuned on the Pz IV).
 - Olive tone: the unbaked Pershing sits close to the ground value at far zoom beside the brighter baked m36 (with the bake).
+
+## Attached-details fix (2026-12-21)
+
+Rule: MODEL_GUIDE 2 rule 19 / ADR 0072. Seats only, no change to the armour, gun or running gear; re-baked. Coordinates
+are spec metres (x right, y forward, z up).
+
+- `tail_light`: position unchanged; the box guard now carries it. Guard side plates run down to the fender (they ended 4-17 cm
+  above it) and a new 15 mm front plate `tail_light_back` holds the lamp.
+- Also: `deck_centre_plate` closed down to the sloping deck (stood up to 6 cm off; same top and outline); `rear_fender_x` split
+  into one bar per flat of the bent fender; rear `turret_lifting_eye`s seated on the shoulder; two `grab_rail_foot` stubs under
+  the hand rail; `aa_ammo_box` 12 mm in, touching the receiver.
+- +112 triangles (14,328 -> 14,440, baked glb). Spec only: `build_m24.py` / `build_stuart.py` were not edited.
+
+`check_attached` pershing: FAIL 66 -> 40, FREE 8 -> 0 (rest = fleet backlog, not touched). `check_textures`, `check_weathering`: 0 failures. `check_variants`: the failure on `m1a1_76` and `m4_105` (in `data/`, no mesh yet) is the same with the old glb.
+Before / after close-ups (scratch): `/data/art/work/panzer_lanes/attached_details/fleet/pershing/`. Waits for a fresh critic.
+
+### Round 2 (2026-12-22, after the fleet critic)
+
+- `antenna_base`: (-0.72, -0.78) in the air -> (-0.61, -0.39) on the round `roof_port`, which 87775 draws as its flange (side, top and rear view). The flange is tilted onto the falling roof.
+- `ventilator`: tilted 28 deg, sunk 2 cm and moved 6 cm forward: the casting is rounder there than the drawn flat roof.
+- Scan finds, also seated: `loader_hatch` ring carried down to the crowned roof (edges up to 4 cm off); `cupola` conical seat under the ring's outer edge (designed).
+- Turret stars: the marking planes were vertical and up to 13 cm off the casting, so the bake left half of each builder star as a plate 8 mm off the wall and painted the rest incompletely (broken left star). The planes now follow the casting; both stars are whole and only paint. `check_attached` still fails them on normals (21-22 deg: a curved casting, no flat facet that size).
+- Scan: every cyl / lathe base rim and every loose mesh island of the glb against the rest of the mesh (`check_attached` does not measure cyl / lathe). No other hover. Left (critic, backlog): the front right `turret_lifting_eye` is buried in the casting.
+- `check_attached` totals unchanged (FAIL 40, FREE 0).

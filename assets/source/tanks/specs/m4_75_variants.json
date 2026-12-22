@@ -3986,7 +3986,52 @@
       0
      ],
      "bevel": 0.005,
-     "edge_wear": false
+     "edge_wear": false,
+     "standoff": "cover plate over the tail light, held by two tail_light_guard_side plates on the rear plate"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      0.908,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      1.092,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
     },
     {
      "name": "tail_light",
@@ -4028,7 +4073,52 @@
       0
      ],
      "bevel": 0.005,
-     "edge_wear": false
+     "edge_wear": false,
+     "standoff": "cover plate over the tail light, held by two tail_light_guard_side plates on the rear plate"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      -1.092,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      -0.908,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
     },
     {
      "name": "rear_tow_eye",
@@ -5689,7 +5779,52 @@
       0
      ],
      "bevel": 0.005,
-     "edge_wear": false
+     "edge_wear": false,
+     "standoff": "cover plate over the tail light, held by two tail_light_guard_side plates on the rear plate"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      0.908,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      1.092,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
     },
     {
      "name": "tail_light",
@@ -5731,7 +5866,52 @@
       0
      ],
      "bevel": 0.005,
-     "edge_wear": false
+     "edge_wear": false,
+     "standoff": "cover plate over the tail light, held by two tail_light_guard_side plates on the rear plate"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      -1.092,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
+    },
+    {
+     "name": "tail_light_guard_side",
+     "type": "obox",
+     "c": [
+      -0.908,
+      -2.7626,
+      1.6245
+     ],
+     "size": [
+      0.012,
+      0.16,
+      0.098
+     ],
+     "rot": [
+      56.575,
+      0,
+      0
+     ],
+     "edge_wear": false,
+     "_doc": "2026-12-21 attached details round 2: side plate that carries the lamp cover (it stood free 9 cm off the rear plate; designed)",
+     "standoff": "side plate standing on its edge on the rear plate; it carries the lamp cover"
     },
     {
      "name": "rear_tow_eye",
@@ -5770,14 +5950,14 @@
      "name": "grouser_rack_rail",
      "type": "obox",
      "c": [
-      1.4927,
+      1.4627,
       -0.845,
-      1.3751
+      1.3535
      ],
      "size": [
       0.03,
       1.66,
-      0.03
+      0.045
      ],
      "rot": [
       0,
@@ -5785,20 +5965,21 @@
       0
      ],
      "paint": "base",
-     "edge_wear": false
+     "edge_wear": false,
+     "_doc": "2026-12-22 attached details round 3: 30 mm square to the side plate with the rack, 45 mm deep so it rests on the plate and still stands 15 mm proud of the uprights"
     },
     {
      "name": "grouser_rack_rail",
      "type": "obox",
      "c": [
-      1.2335,
+      1.2035,
       -0.845,
-      1.7351
+      1.7135
      ],
      "size": [
       0.03,
       1.66,
-      0.03
+      0.045
      ],
      "rot": [
       0,
@@ -5812,9 +5993,9 @@
      "name": "grouser_rack_upright",
      "type": "obox",
      "c": [
-      1.3509,
+      1.327,
       -1.66,
-      1.5463
+      1.5291
      ],
      "size": [
       0.4736,
@@ -5827,15 +6008,16 @@
       0
      ],
      "paint": "base",
-     "edge_wear": false
+     "edge_wear": false,
+     "_doc": "2026-12-22 attached details round 3: moved 29 mm square to the side plate, onto it"
     },
     {
      "name": "grouser_rack_upright",
      "type": "obox",
      "c": [
-      1.3509,
+      1.327,
       -1.32,
-      1.5463
+      1.5291
      ],
      "size": [
       0.4736,
@@ -5854,9 +6036,9 @@
      "name": "grouser_rack_upright",
      "type": "obox",
      "c": [
-      1.3509,
+      1.327,
       -1.11,
-      1.5463
+      1.5291
      ],
      "size": [
       0.4736,
@@ -5875,9 +6057,9 @@
      "name": "grouser_rack_upright",
      "type": "obox",
      "c": [
-      1.3509,
+      1.327,
       -0.68,
-      1.5463
+      1.5291
      ],
      "size": [
       0.4736,
@@ -5896,9 +6078,9 @@
      "name": "grouser_rack_upright",
      "type": "obox",
      "c": [
-      1.3509,
+      1.327,
       -0.47,
-      1.5463
+      1.5291
      ],
      "size": [
       0.4736,
@@ -5917,9 +6099,9 @@
      "name": "grouser_rack_upright",
      "type": "obox",
      "c": [
-      1.3509,
+      1.327,
       -0.03,
-      1.5463
+      1.5291
      ],
      "size": [
       0.4736,
@@ -5936,12 +6118,12 @@
     },
     {
      "name": "grouser",
-     "_doc": "spare grousers stacked in the rack",
+     "_doc": "spare grousers stacked in the rack; 2026-12-22 attached details round 3: moved 40 mm square to the side plate, onto it",
      "type": "obox",
      "c": [
-      1.3262,
+      1.2941,
       -1.49,
-      1.5892
+      1.5661
      ],
      "size": [
       0.16,
@@ -5961,9 +6143,9 @@
      "_doc": "spare grousers stacked in the rack",
      "type": "obox",
      "c": [
-      1.3262,
+      1.2941,
       -1.215,
-      1.5892
+      1.5661
      ],
      "size": [
       0.16,
@@ -5983,9 +6165,9 @@
      "_doc": "spare grousers stacked in the rack",
      "type": "obox",
      "c": [
-      1.3262,
+      1.2941,
       -0.895,
-      1.5892
+      1.5661
      ],
      "size": [
       0.16,
@@ -6005,9 +6187,9 @@
      "_doc": "spare grousers stacked in the rack",
      "type": "obox",
      "c": [
-      1.3262,
+      1.2941,
       -0.575,
-      1.5892
+      1.5661
      ],
      "size": [
       0.16,
@@ -6027,9 +6209,9 @@
      "_doc": "spare grousers stacked in the rack",
      "type": "obox",
      "c": [
-      1.3262,
+      1.2941,
       -0.25,
-      1.5892
+      1.5661
      ],
      "size": [
       0.16,
@@ -6046,12 +6228,12 @@
     },
     {
      "name": "grouser_box",
-     "_doc": "small slatted grouser box (sheet 1 side view y +0.04..+0.40)",
+     "_doc": "small slatted grouser box (sheet 1 side view y +0.04..+0.40); 2026-12-22 attached details round 3: moved 10 mm square to the side plate, onto it",
      "type": "obox",
      "c": [
-      1.3428,
+      1.3351,
       0.24,
-      1.5405
+      1.5349
      ],
      "size": [
       0.4436,
@@ -6071,9 +6253,31 @@
      "name": "grouser_box_slat",
      "type": "obox",
      "c": [
-      1.4375,
+      1.4298,
       0.24,
-      1.4568
+      1.4512
+     ],
+     "size": [
+      0.035,
+      0.3,
+      0.012
+     ],
+     "rot": [
+      0,
+      54.25,
+      0
+     ],
+     "paint": "olive_drab_dark",
+     "edge_wear": false,
+     "_doc": "2026-12-22 attached details round 3: moved 10 mm square to the side plate, onto it"
+    },
+    {
+     "name": "grouser_box_slat",
+     "type": "obox",
+     "c": [
+      1.3578,
+      0.24,
+      1.5512
      ],
      "size": [
       0.035,
@@ -6092,30 +6296,9 @@
      "name": "grouser_box_slat",
      "type": "obox",
      "c": [
-      1.3655,
+      1.2858,
       0.24,
-      1.5568
-     ],
-     "size": [
-      0.035,
-      0.3,
-      0.012
-     ],
-     "rot": [
-      0,
-      54.25,
-      0
-     ],
-     "paint": "olive_drab_dark",
-     "edge_wear": false
-    },
-    {
-     "name": "grouser_box_slat",
-     "type": "obox",
-     "c": [
-      1.2935,
-      0.24,
-      1.6568
+      1.6512
      ],
      "size": [
       0.035,
@@ -6134,14 +6317,14 @@
      "name": "grouser_rack_rail",
      "type": "obox",
      "c": [
-      -1.4927,
+      -1.4627,
       -0.845,
-      1.3751
+      1.3535
      ],
      "size": [
       0.03,
       1.66,
-      0.03
+      0.045
      ],
      "rot": [
       0,
@@ -6155,14 +6338,14 @@
      "name": "grouser_rack_rail",
      "type": "obox",
      "c": [
-      -1.2335,
+      -1.2035,
       -0.845,
-      1.7351
+      1.7135
      ],
      "size": [
       0.03,
       1.66,
-      0.03
+      0.045
      ],
      "rot": [
       0,
@@ -6176,9 +6359,9 @@
      "name": "grouser_rack_upright",
      "type": "obox",
      "c": [
-      -1.3509,
+      -1.327,
       -1.66,
-      1.5463
+      1.5291
      ],
      "size": [
       0.4736,
@@ -6197,9 +6380,9 @@
      "name": "grouser_rack_upright",
      "type": "obox",
      "c": [
-      -1.3509,
+      -1.327,
       -1.32,
-      1.5463
+      1.5291
      ],
      "size": [
       0.4736,
@@ -6218,9 +6401,9 @@
      "name": "grouser_rack_upright",
      "type": "obox",
      "c": [
-      -1.3509,
+      -1.327,
       -1.11,
-      1.5463
+      1.5291
      ],
      "size": [
       0.4736,
@@ -6239,9 +6422,9 @@
      "name": "grouser_rack_upright",
      "type": "obox",
      "c": [
-      -1.3509,
+      -1.327,
       -0.68,
-      1.5463
+      1.5291
      ],
      "size": [
       0.4736,
@@ -6260,9 +6443,9 @@
      "name": "grouser_rack_upright",
      "type": "obox",
      "c": [
-      -1.3509,
+      -1.327,
       -0.47,
-      1.5463
+      1.5291
      ],
      "size": [
       0.4736,
@@ -6281,9 +6464,9 @@
      "name": "grouser_rack_upright",
      "type": "obox",
      "c": [
-      -1.3509,
+      -1.327,
       -0.03,
-      1.5463
+      1.5291
      ],
      "size": [
       0.4736,
@@ -6303,9 +6486,9 @@
      "_doc": "spare grousers stacked in the rack",
      "type": "obox",
      "c": [
-      -1.3262,
+      -1.2941,
       -1.49,
-      1.5892
+      1.5661
      ],
      "size": [
       0.16,
@@ -6325,9 +6508,9 @@
      "_doc": "spare grousers stacked in the rack",
      "type": "obox",
      "c": [
-      -1.3262,
+      -1.2941,
       -1.215,
-      1.5892
+      1.5661
      ],
      "size": [
       0.16,
@@ -6347,9 +6530,9 @@
      "_doc": "spare grousers stacked in the rack",
      "type": "obox",
      "c": [
-      -1.3262,
+      -1.2941,
       -0.895,
-      1.5892
+      1.5661
      ],
      "size": [
       0.16,
@@ -6369,9 +6552,9 @@
      "_doc": "spare grousers stacked in the rack",
      "type": "obox",
      "c": [
-      -1.3262,
+      -1.2941,
       -0.575,
-      1.5892
+      1.5661
      ],
      "size": [
       0.16,
@@ -6391,9 +6574,9 @@
      "_doc": "spare grousers stacked in the rack",
      "type": "obox",
      "c": [
-      -1.3262,
+      -1.2941,
       -0.25,
-      1.5892
+      1.5661
      ],
      "size": [
       0.16,
@@ -6413,9 +6596,9 @@
      "_doc": "small slatted grouser box (sheet 1 side view y +0.04..+0.40)",
      "type": "obox",
      "c": [
-      -1.3428,
+      -1.3351,
       0.24,
-      1.5405
+      1.5349
      ],
      "size": [
       0.4436,
@@ -6435,9 +6618,9 @@
      "name": "grouser_box_slat",
      "type": "obox",
      "c": [
-      -1.4375,
+      -1.4298,
       0.24,
-      1.4568
+      1.4512
      ],
      "size": [
       0.035,
@@ -6456,9 +6639,9 @@
      "name": "grouser_box_slat",
      "type": "obox",
      "c": [
-      -1.3655,
+      -1.3578,
       0.24,
-      1.5568
+      1.5512
      ],
      "size": [
       0.035,
@@ -6477,9 +6660,9 @@
      "name": "grouser_box_slat",
      "type": "obox",
      "c": [
-      -1.2935,
+      -1.2858,
       0.24,
-      1.6568
+      1.6512
      ],
      "size": [
       0.035,
@@ -8616,9 +8799,9 @@
      "name": "turret_lifting_eye",
      "type": "obox",
      "c": [
-      0.7,
-      -1.1,
-      2.62
+      0.6696,
+      -1.0575,
+      2.53
      ],
      "size": [
       0.04,
@@ -8630,7 +8813,8 @@
       0,
       60
      ],
-     "mirror": true
+     "mirror": true,
+     "_doc": "2026-12-21 attached details: in the rear corner of the casting (stood 8 cm off it)"
     },
     {
      "name": "rear_stowage_rail",
@@ -8655,7 +8839,7 @@
      "type": "cyl",
      "p0": [
       0.55,
-      -1.22,
+      -1.09,
       2.4
      ],
      "p1": [
@@ -8666,7 +8850,8 @@
      "r": 0.018,
      "segs": 6,
      "paint": "steel_dark",
-     "mirror": true
+     "mirror": true,
+     "_doc": "2026-12-22 attached details round 3: carried into the casting (it ended 10 cm short of it)"
     }
    ],
    "markings": {
@@ -10243,30 +10428,32 @@
      "type": "obox",
      "c": [
       0.35,
-      -0.59,
-      2.735
+      -0.525,
+      2.7405
      ],
      "size": [
       0.26,
       0.08,
-      0.07
+      0.06
      ],
-     "paint": "olive_drab_dark"
+     "paint": "olive_drab_dark",
+     "_doc": "2026-12-21 attached details: as the base turret"
     },
     {
      "name": "cmd_hatch_hinge",
      "type": "obox",
      "c": [
       0.35,
-      0.09,
-      2.735
+      0.025,
+      2.7405
      ],
      "size": [
       0.26,
       0.08,
-      0.07
+      0.06
      ],
-     "paint": "olive_drab_dark"
+     "paint": "olive_drab_dark",
+     "_doc": "2026-12-21 attached details: as the base turret"
     },
     {
      "name": "cmd_hatch_handle",

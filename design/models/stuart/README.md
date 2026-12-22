@@ -263,3 +263,17 @@ Baked, painted, weathered textures as pz4g / m4_75 ([ADR 0039](../../decisions/0
 [TEXTURE_GUIDE](../../process/TEXTURE_GUIDE.md)), base and every variant part in one 2048² atlas
 (`assets/textures/tanks/stuart/`, `assets/source/tanks/bake/stuart.json`). m4_75 olive drab, stars painted in; camo option = m4_75's black-over-OD patches (off). Welded hull / turret: m4_75's thin olive edge wear. Mud band slightly lower (`mud_z` [0.45, 1.15], `splash_z` 1.5, `film.z` [0.45, 1.5]). 199 px/m. On screen (lit) (100,96,67), hue 54. Tris 9810 / 9774 -> 9770 / 9734. check_textures 0 failures (16.0 MB VRAM,
 21.3 with the camo albedo; 7-9 draw calls), check_variants unchanged. Review: `review/texture_rollout_2026-12-02/` `11_stuart_closeup.png`, `51_stuart_camo.png`.
+
+## Attached-details fix (2026-12-21)
+
+Rule: MODEL_GUIDE 2 rule 19 / ADR 0072. Seats only, no change to the armour, gun or running gear; re-baked. Coordinates
+are spec metres (x right, y forward, z up).
+
+- `turret_lifting_eye`: (0.62, 0.50, 2.25) in the air -> (0.436, 0.627, 2.152) on the front cheek plate, as drawn (87840).
+- `axe_head` z 1.281 -> 1.228; axe / shovel handles, shovel blade and `tool_clamp` 2-5 cm down onto the sloping mudguard.
+- Also: `fender_side_lip` and `rear_lower_doors` were tilted the wrong way (the doors stood 6 cm off at the bottom and were
+  inside the plate at the top): now parallel to their plates, so the whole door plate shows. `lifting_eye` 13 mm down;
+  `deck_lifting_ring` 3.5 cm forward onto the flat deck.
+
+`check_attached` stuart: FAIL 30 -> 16, FREE 10 -> 0 (rest = fleet backlog, not touched). `check_textures`, `check_weathering`: 0 failures. `check_variants`: 0 failures.
+Before / after close-ups (scratch): `/data/art/work/panzer_lanes/attached_details/fleet/stuart/`. Waits for a fresh critic.
