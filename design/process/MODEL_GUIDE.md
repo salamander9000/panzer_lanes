@@ -146,6 +146,22 @@ part, or a marking that does not lie on one flat plate (normals > 5 deg apart, d
 WARN from 3 mm. Declare intentional stand-offs with the spec key `"standoff": "<reason and support>"`. New and changed
 models pass it on their touched parts before the critic round; the fleet backlog is in [BUGS](../BUGS.md).
 
+`check_bake_uv` catches a baked glb whose UVs belong to another unwrap (valid 0..1, wrong faces; the other checks pass):
+`blender -b --factory-startup -P assets/source/tanks/check_bake_uv.py -- <id> --bake <work>/<id>/bake_2048` (`--self-test`
+needs no cache). Run it **right after the bake**: it needs the scratch `pos.npy` / `cov.npy` of that `--work` folder, which
+are not in git. The unwrap differs between machines, so **bake and export on the same machine**.
+
+**Mandatory before every bake, per id:** `check_loose_parts` on the freshly built glb (`--glb PATH` when it isn't in
+`assets/models/tanks/`), exit 0:
+`blender -b --factory-startup -P assets/source/tanks/check_loose_parts.py -- <id>` (`--self-test`, `--allow FILE` with a
+reason per entry). The 6 mm tolerance only screens: anything held by a 0.3-6 mm gap (`NEAR`) fails too
+(surface marks without thickness are only counted, `MARK`; `--screen` is for old art). It finds pieces of any shape that hang in the air, and per belt every cleat, connector and horn that
+is off it. **The shared track code seats cleats on the ideal curve, not on the belt's chords, so they stand off at the
+bends: a new model uses a seated variant in its own module** (e.g. `build_track` in `build_gx_t5_allied_medium.py`); the
+shared builders stay unchanged. Not faults: wheels, hubs and rollers standing free inside the track box (no
+modelled axles; an arm, pad or bracket that touches nothing does fail), a part sealed inside a solid (`BURIED`), free-ended rods such as antennas and barrels (`END`); `RIM` (a ring lifted on one side) is a
+warning to look at. Details in the script's docstring.
+
 `check_variants` assembles every configuration x gun x kit like the view and checks node contract, ring (2 cm), ring
 -> muzzle against the sim's barrel (section 3) and triangles; exit 1 on a failure; a configuration whose model parts
 don't exist yet is `SKIP`. `check_textures` prints draw calls per loadout (7-9) and VRAM (pz4g 16.0 / 21.3 MB with camo).
