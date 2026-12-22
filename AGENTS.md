@@ -107,6 +107,23 @@ Shared with hotf on this machine; each server is visible only to the agents that
 without launch / run_script confirmation prompts (`GODOT_MCP_DISABLE_ELICITATION`, David 2026-11-29: agents may
 run the MCPs without asking).
 
+## CPU offload server
+
+blackbird is overloaded; CPU-heavy jobs run on a second machine through `offload` (rules: `~/.config/opencode/AGENTS.md`, `offload --help`).
+Same paths there, so only the prefix is new; only `--out` paths come back:
+
+```bash
+offload run --cores 8 --in WORK --out WORK --out TEX -- blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank ID --device CPU --no-export --work WORK --textures TEX
+offload run --cores 8 --out OUT -- blender -t 8 -b --factory-startup -P assets/source/world/props/town/render_mt.py -- --device CPU --out OUT ...
+offload run --cores 12 --out out/batch -- tools/batch.sh match --runs 12 --jobs 12 ...
+offload run --cores 4 -- tools/test.sh
+```
+
+- A bake without `--no-export` also rewrites both glbs in `assets/models/tanks/`: add an `--out` for each.
+- Bakes with `--device CUDA` and `PL_DISPLAY=desktop` runs stay here. The `--jobs 2` limit is for batches on blackbird.
+- **Batches: compare only results from the same machine.** Not yet proven that a seed plays out identically on both CPUs; pinned hashes are
+  checked and re-pinned on blackbird.
+
 ## This machine (blackbird)
 
 David's gaming PC, streamed to his laptop via Steam; its rules are in `~/blackbird/AGENTS.md`. Real desktop / real
