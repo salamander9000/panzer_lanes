@@ -536,11 +536,12 @@ blender -b --factory-startup -P assets/source/tanks/check_attached.py -- pz4g [i
     [--render DIR [--render-cap 60] [--render-skip pz4g,..]]   # two grazing close-ups per focused FAIL / FREE part + index.csv
     [--turret-shots DIR]                            # textured grazing shots of both turret sides of the first id
     [--marking-shots DIR [--marking-list m24:star:1,churchill:star:3]]   # textured straight + grazing shots of Turret markings
+    [--model-dir DIR] [--spec-dir DIR]              # check older glbs / specs (e.g. a bake from git history) instead of the shipped ones
 blender -b --factory-startup -P assets/source/tanks/check_attached.py -- --self-test   # synthetic plate + boxes, PASS / FAIL
 ```
 
 Exit code 1 = a FAIL / FREE part or a failing marking, 2 = only NOT FOUND, 0 = clean. Renders use the Workbench engine
-(CPU is fine, ~0.2 s per image). A full `--all` run takes about 2.5 minutes..
+(CPU is fine, ~0.2 s per image). A full `--all` run takes about 2.5 minutes.
 
 - **What is checked**: every `obox` / `box` part of the spec (all copies from `repeat` / `mirror`; name `part~N` when a
   name repeats, `#rN` repeat copy, `#mirror`) in the base glb and in every variants-glb node (kits, `Hull_*`, `Turret_*`,
@@ -591,6 +592,17 @@ Exit code 1 = a FAIL / FREE part or a failing marking, 2 = only NOT FOUND, 0 = c
   ignored), a part stands in front of > 0.5 % of the footprint (named in the line), or the bake would cut it (|depth| >
   45 mm, normal off by more than the bake accepts). Unbaked glbs (pz4h): isolated rectangular decal quads in a marking
   swatch (found by palette cell) standing > 1.5 mm off the plate FAIL.
+- **Leftover decal plates** (`MARK-PLATE`, baked glbs): the bake deletes the builder's decal faces, the painted marking is in the
+  texture. A baked mesh keeps its palette UVs (TEXCOORD_1), so a decal the bake missed is found as an OPEN island (welded
+  vertices, an edge used by one triangle only; a closed solid in a marking colour is a part, e.g. black glass) made only of
+  marking-swatch faces (white / black / marking_red and their worn twins). It belongs to the marking whose footprint box
+  (+20 %, within 15 cm of the plane) holds most of its faces, else to the nearest marking (`~plate` in the name: not inside any
+  footprint, so possibly a lamp sheet, not a star). The standoff is the gap behind it, cast along -(marking normal) against the node
+  without any leftover decal face: > 1.5 mm = FAIL (position, area and faces in the line), flush = WARN. Cause found 2026-12-22:
+  `strip_decals` removed only faces within 6 cm (stars) / 3 cm (numbers) of the marking's plane, so the part of a star on a curved
+  casting (pershing turret: 6-10 cm off the plane) stayed as a plate 8 mm off the wall. Fixed in `texture_bake.strip_decals`: the
+  whole open sheet that a face within 25 cm of the plane belongs to is deleted, and the bake logs a WARNING when an open
+  marking-colour sheet is left inside a marking's extent. Tanks baked before the fix are re-baked on their next bake.
 - **Triage renders** (`--render`): per focused FAIL / FREE row (worst first, <= 60) two 512 x 512 orthographic close-ups
   (`_a`, `_b`), the part orange, the node grey, the camera outside the armour (an unblocked line of sight is searched for)
   10 deg off the plane the part sits on: view A from the side of the worst gap, view B 90 deg round the surface normal,

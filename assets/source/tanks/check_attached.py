@@ -2,7 +2,8 @@
 
     blender -b --factory-startup -P assets/source/tanks/check_attached.py -- pz4g [ids ...] | --all
         [--json out.json] [--verbose] [--hide-ok] [--focus [--top N]] [--focus-file f.txt] [--render DIR [--render-cap N]]
-        [--turret-shots DIR] [--marking-shots DIR] [--spec specs/x.json] [--glb x.glb] [--self-test]
+        [--turret-shots DIR] [--marking-shots DIR] [--render-skip ids] [--marking-list id:kind:idx,..] [--spec specs/x.json] [--glb x.glb]
+        [--model-dir DIR] [--spec-dir DIR] [--self-test]
 
 Rule (design/process/MODEL_GUIDE.md "Attached details"): doors, hatches, ports, visors, hinges and handles sit on or in
 the armour along their whole outline; markings lie fully on one flat plate; a declared stand-off (Schuerzen, rails,
@@ -39,8 +40,11 @@ What it does, per id (specs/<id>.json, assets/models/tanks/<id>.glb and <id>_var
     samples miss, the hit normals differ > MARK_NORMAL_DEG, the depth spread > MARK_DEPTH_MM, or the bake would cut it
     (|depth| > 45 mm or normal off by more than the bake accepts). Unbaked glbs (pz4h): isolated rectangular decal quads
     standing > DECAL_MM off the plate FAIL.
+ 6. Baked glbs: LEFTOVER DECAL PLATES (MARK-PLATE): open islands of marking-swatch faces (palette UVs, TEXCOORD_1) that the bake did not
+    strip, matched to the marking whose footprint holds them (else the nearest), standing > DECAL_MM off the surface behind them FAIL.
+    --model-dir / --spec-dir check older glbs and specs.
 
-Exit code: 1 = any FAIL / FREE part or failing marking; 2 = only NOT FOUND (nothing failed); 0 = clean.
+Exit code: 1 = any FAIL / FREE part or failing marking or MARK-PLATE; 2 = only NOT FOUND (nothing failed); 0 = clean.
 Everything is deterministic (no randomness, fixed sample grids, sorted output).
 """
 import argparse
@@ -130,9 +134,9 @@ def mesh_from_object(ob, offset=(0.0, 0.0, 0.0)):
 	me.loop_triangles.foreach_get("vertices", T)
 	extras = {k: ob[k] for k in ob.keys() if isinstance(ob[k], (str, int, float))}
 	cells = None
-	if me.uv_layers:  # palette swatch cell index of each triangle (unbaked glbs: UVs collapsed to a swatch centre)
+	if me.uv_layers:  # palette swatch cell index of each triangle (UVs collapsed to a swatch centre): the second UV set of a baked glb, else the only one
 		uv = np.empty(len(me.loops) * 2, dtype=np.float64)
-		me.uv_layers[0].data.foreach_get("uv", uv)
+		me.uv_layers[1 if len(me.uv_layers) > 1 else 0].data.foreach_get("uv", uv)
 		uv = uv.reshape(-1, 2)
 		ll = np.empty(len(me.loop_triangles) * 3, dtype=np.int64)
 		me.loop_triangles.foreach_get("loops", ll)
@@ -786,6 +790,115 @@ def decal_quads(nm):
 	return out
 
 
+def marking_regions(marks, cands, pts):
+	"""Which marking (label, node) each point lies on: inside the marking's footprint box (+20 %) and within 15 cm of its plane, for
+	the marking's centre shifted by any of the candidate frame offsets. -> (list of label index or -1, plane offsets, marking list)."""
+	best = -np.ones(len(pts), dtype=np.int64)
+	bd = np.full(len(pts), 1e9)
+	off = np.zeros(len(pts))
+	for k, (label, m, node) in enumerate(marks):
+		u, up = (np.asarray(m[a], dtype=np.float64) for a in ("u", "up"))
+		u, up = u / np.linalg.norm(u), up / np.linalg.norm(up)
+		n = np.cross(u, up)
+		n /= np.linalg.norm(n)
+		ext = ((m.get("size") or m.get("height", 0.2) * (len(m.get("text", "")) * 0.9 + 0.4)) * 0.75 + 0.06) * 1.2
+		for dlt in cands:
+			r = pts - (np.asarray(m["c"], dtype=np.float64) + np.asarray(dlt))
+			dn = r @ n
+			ok = (np.abs(r @ u) < ext) & (np.abs(r @ up) < ext) & (np.abs(dn) < 0.15) & (np.abs(dn) < bd)
+			best[ok], bd[ok], off[ok] = k, np.abs(dn[ok]), dn[ok]
+	return best, off
+
+
+def island_labels(nm, tris):
+	"""Welded-vertex islands of the triangles `tris` (a baked glb splits vertices at every UV / normal seam, so islands are found by
+	position). -> (island id per triangle, bool per triangle: the island is OPEN, i.e. some edge is used by one triangle only: a
+	decal is an open sheet, a part painted in a marking colour is a closed solid)."""
+	key = np.round(nm.V[nm.T[tris]].reshape(-1, 3) * 1e5).astype(np.int64)
+	_, inv = np.unique(key, axis=0, return_inverse=True)
+	W = inv.ravel().reshape(-1, 3)
+	parent = list(range(int(W.max()) + 1))
+
+	def find(a):
+		while parent[a] != a:
+			parent[a] = parent[parent[a]]
+			a = parent[a]
+		return a
+	for t in W:
+		ra = find(int(t[0]))
+		for v in (int(t[1]), int(t[2])):
+			rb = find(v)
+			if rb != ra:
+				parent[rb] = ra
+	lab = np.array([find(int(t[0])) for t in W])
+	e = np.sort(np.concatenate([W[:, [0, 1]], W[:, [1, 2]], W[:, [2, 0]]]), axis=1)
+	ek = e[:, 0].astype(np.int64) * (int(W.max()) + 1) + e[:, 1]
+	_, ix, cnt = np.unique(ek, return_index=True, return_counts=True)
+	bnd_lab = set(lab[ix[cnt == 1] % len(W)].tolist())
+	return lab, np.array([int(l) in bnd_lab for l in lab])
+
+
+def leftover_plates(nm, target, marks, cands):
+	"""Baked glbs: faces left over from the builder's marking decals. A baked mesh keeps its palette UVs (TEXCOORD_1): an OPEN island
+	made only of marking-swatch faces (white / black / marking_red and their worn twins; a closed solid in those colours is a part, not
+	a decal) is a decal the bake did not strip. It belongs to the marking whose footprint box holds most of its faces, else to the
+	nearest marking. The standoff is the gap behind it: each face is cast against the node without any leftover decal faces, along
+	-(marking normal), or -(island normal) for an island outside every footprint.
+	-> list of rows, one per marking: faces, faces standing off > DECAL_MM, standoff max (mm), area of those faces (cm2), `unmatched`."""
+	cells = getattr(nm, "cells", None)
+	if cells is None or not len(nm.T) or not marks:
+		return []
+	cand = np.nonzero(np.isin(cells, list(marking_cells())))[0]
+	if not len(cand):
+		return []
+	lab, is_open = island_labels(nm, cand)
+	cand, lab = cand[is_open], lab[is_open]
+	if not len(cand):
+		return []
+	TV = nm.TV[cand]
+	cen = TV.mean(axis=1)
+	best, _ = marking_regions(marks, cands, cen)
+	cr = np.cross(TV[:, 1] - TV[:, 0], TV[:, 2] - TV[:, 0])
+	area = 0.5 * np.linalg.norm(cr, axis=1)
+	fn = cr / np.maximum(2 * area, 1e-12)[:, None]
+	mc = np.array([np.asarray(m["c"], dtype=np.float64) for _, m, _ in marks])
+	own, dirs = np.zeros(len(cand), dtype=np.int64), np.zeros((len(cand), 3))
+	unmatched = np.zeros(len(cand), dtype=bool)
+	for L in np.unique(lab):
+		sel = np.nonzero(lab == L)[0]
+		hit = best[sel][best[sel] >= 0]
+		if len(hit):
+			k = int(np.bincount(hit).argmax())
+			m = marks[k][1]
+			d = -np.cross(np.asarray(m["u"], dtype=np.float64), np.asarray(m["up"], dtype=np.float64))
+			dirs[sel] = d / np.linalg.norm(d)
+		else:
+			ctr = cen[sel].mean(axis=0)
+			k = int(np.argmin([min(np.linalg.norm(ctr - mc[j] - c_) for c_ in cands) for j in range(len(marks))]))
+			d = -(fn[sel] * area[sel][:, None]).sum(axis=0)
+			dirs[sel] = d / max(np.linalg.norm(d), 1e-9)
+			unmatched[sel] = True
+		own[sel] = k
+	arm = Armour([nm] + ([target] if target is not None else []), cand)
+	rows = []
+	for k in sorted(set(own.tolist())):
+		label, m, mnode = marks[k]
+		gaps = []
+		for i in np.nonzero(own == k)[0]:
+			g = 0.0
+			d = Vector(dirs[i])
+			for p in [cen[i]] + [0.8 * cen[i] + 0.2 * v for v in TV[i]]:
+				g = max(g, cast_gap(arm, Vector(p), d, set()))
+			gaps.append(g)
+		gaps = np.array(gaps)
+		a = area[own == k]
+		off_ = gaps > DECAL_MM / 1000.0
+		rows.append({"marking": label, "marking_node": mnode, "faces": int(len(gaps)), "faces_off": int(off_.sum()),
+					 "standoff_mm": float(gaps.max() * 1000), "area_cm2": float(a[off_].sum() * 1e4), "flush_area_cm2": float(a[~off_].sum() * 1e4),
+					 "pos": [round(float(x), 3) for x in cen[own == k].mean(axis=0)], "unmatched": bool(unmatched[own == k].all())})
+	return rows
+
+
 # ---------------------------------------------------------------------------------------------- one asset
 
 def load_json(path):
@@ -881,6 +994,14 @@ def check_asset(aid, spec_path=None, glb_path=None, verbose=False):
 		parts, mk = variant_source(vs, spec, nname)
 		jobs.append((nname, nm2, parts, mk if nname.startswith(("Hull_", "Turret_", "Kit_")) else {}, target, "variants"))
 
+	asset_marks = []  # (label, marking, node) of every marking of the asset, for the leftover-decal scan
+	for key, nm, plist, mk, target, origin in jobs:
+		ml_ = marking_list(spec.get("paint", {}).get("markings", {}), None) if origin == "base" and key in ("Hull", "Turret") else \
+			(marking_list(mk, key) if mk and origin != "base" else [])
+		if origin == "base":
+			ml_ = [m for m in ml_ if m["node_name"] == key]
+		for m in ml_:
+			asset_marks.append(("%s%d" % (m["kind"], m["idx"]) + ("(%s)" % m["text"] if m["kind"] == "number" else ""), m, key))
 	all_markings = []
 	for key, nm, plist, mk, target, origin in jobs:
 		copies, unchecked = expand_list(plist) if plist is not None else ([], Counter())
@@ -947,6 +1068,16 @@ def check_asset(aid, spec_path=None, glb_path=None, verbose=False):
 				row = {"asset": aid, "node": key, "marking": label, "class": "marking", "baked": baked, "verdict": v, "why": why}
 				row.update({k: round(x, 2) if isinstance(x, float) else x for k, x in r_best.items()})
 				res["markings"].append(row)
+	if baked:
+		for key, nm, plist, mk, target, origin in jobs:
+			for lp in leftover_plates(nm, target, asset_marks, cands):
+				bad = lp["faces_off"] > 0
+				res["markings"].append({"asset": aid, "node": key, "marking": lp["marking"] + (" ~plate" if lp["unmatched"] else " plate"), "class": "marking", "baked": True,
+					"verdict": "FAIL" if bad else "WARN", "plate": True, "depth_mm": round(lp["standoff_mm"], 1),
+					"plate_standoff_mm": round(lp["standoff_mm"], 1), "plate_area_cm2": round(lp["area_cm2"], 1), "plate_faces": lp["faces"],
+					"plate_faces_off": lp["faces_off"], "pos": lp["pos"], "unmatched": lp["unmatched"],
+					"why": "%d of %d leftover decal faces stand %.1f mm off the surface (%.1f cm2)" % (lp["faces_off"], lp["faces"], lp["standoff_mm"], lp["area_cm2"]) if bad
+					else "%d leftover decal faces lie flush (%.1f cm2)" % (lp["faces"], lp["flush_area_cm2"])})
 	if not baked:
 		for key, nm, plist, mk, target, origin in jobs:
 			if key not in ("Hull", "Turret"):
@@ -1029,6 +1160,9 @@ def fmt_part(r):
 
 def fmt_marking(r):
 	also = ("  (also in %s)" % ", ".join(r["also"])) if r.get("also") else ""
+	if r.get("plate"):
+		return "%-15s %-24s %-22s standoff %5.1f mm  %5.1f cm2  %s%s" % ("MARK-PLATE " + r["verdict"], r["asset"] + "/" + r["node"], r["marking"],
+			r["plate_standoff_mm"], r["plate_area_cm2"], r["why"], also)
 	if "normal_deg" in r:
 		return "%-9s %-24s %-22s miss %5.1f%% normals %4.1f deg depth %5.1f mm%s%s" % (
 			"MARK " + r["verdict"], r["asset"] + "/" + r["node"], r["marking"], r["miss_pct"], r["normal_deg"], r["depth_mm"],
@@ -1417,6 +1551,29 @@ def self_test():
 		ok &= good
 		print("%-5s %-22s expected %-4s got %-4s miss %.1f%% normals %.1f deg depth %.1f mm %s" % (
 			"PASS" if good else "FAIL", label, want_v, v, r["miss_pct"], r["normal_deg"], r["depth_mm"], why))
+	# leftover decal sheets of a baked glb (marking-swatch cells): a sheet hovering 8 mm over the plate FAILs, one 1 mm over it is a
+	# flush WARN, a closed black box (a part) is ignored, and a sheet far outside every marking is matched to the nearest one
+	mk = [("star0", {"kind": "star", "idx": 0, "c": [0.0, 0.5, 0.0], "u": [1, 0, 0], "up": [0, 1, 0], "size": 0.2}, "Hull")]
+	k0 = int(next(iter(sorted(marking_cells()))))
+
+	def leftover_case(label, tris, want_n, want_v, want_unmatched=False):
+		nonlocal ok
+		V = np.concatenate([nm.V, np.array(tris, dtype=np.float64).reshape(-1, 3)])
+		T = np.concatenate([nm.T, (np.arange(len(tris) * 3).reshape(-1, 3) + len(nm.V))])
+		n2 = NodeMesh("leftover", V, T, {}, np.zeros(3))
+		n2.cells = np.concatenate([np.zeros(len(nm.T), dtype=np.int64), np.full(len(tris), k0, dtype=np.int64)])
+		rows = leftover_plates(n2, None, mk, [np.zeros(3)])
+		got = ("FAIL" if rows[0]["faces_off"] else "WARN") if rows else "none"
+		good = len(rows) == want_n and (not rows or (got == want_v and rows[0]["unmatched"] == want_unmatched))
+		ok &= good
+		print("%-5s %-26s expected %-5s got %-5s %s" % ("PASS" if good else "FAIL", label, want_v, got,
+			"standoff %.1f mm %d faces" % (rows[0]["standoff_mm"], rows[0]["faces"]) if rows else ""))
+	hov = [[(-0.05, 0.45, 0.008), (0.05, 0.45, 0.008), (0.05, 0.55, 0.008)], [(-0.05, 0.45, 0.008), (0.05, 0.55, 0.008), (-0.05, 0.55, 0.008)]]
+	leftover_case("decal plate 8 mm up", hov, 1, "FAIL")
+	leftover_case("decal sheet flush", [[(x, y, 0.001) for x, y, _ in t] for t in hov], 1, "WARN")
+	a_, b_, c_, d_ = (-0.05, 0.45, 0.02), (0.05, 0.45, 0.02), (-0.05, 0.55, 0.02), (-0.05, 0.45, 0.12)
+	leftover_case("closed black box (a part)", [[a_, b_, c_], [a_, b_, d_], [b_, c_, d_], [a_, c_, d_]], 0, "none")
+	leftover_case("sheet outside any marking", [[(x + 0.6, y - 1.2, 0.01) for x, y, _ in t] for t in hov], 1, "FAIL", True)
 	print("SELF-TEST " + ("PASS" if ok else "FAIL"))
 	return 0 if ok else 1
 
@@ -1444,6 +1601,8 @@ def main():
 	ap.add_argument("--spec", help="spec json override (one id)")
 	ap.add_argument("--glb", help="glb override (one id)")
 	ap.add_argument("--self-test", action="store_true")
+	ap.add_argument("--spec-dir", help="directory of the specs matching --model-dir")
+	ap.add_argument("--model-dir", help="directory of the glbs to check (default assets/models/tanks), e.g. an older bake")
 	ap.add_argument("--focus", action="store_true", help="only opening + stowage parts and markings on Hull / Turret (+ Hull_* / Turret_*), folded")
 	ap.add_argument("--focus-file", metavar="PATH", help="also write the focus listing to PATH")
 	ap.add_argument("--top", type=int, help="with --focus: list at most N parts")
@@ -1454,6 +1613,12 @@ def main():
 	ap.add_argument("--turret-shots", metavar="DIR", help="textured grazing shots of both turret sides (first id)")
 	ap.add_argument("--marking-shots", metavar="DIR", help="textured straight + grazing shots of the first Turret number (first id)")
 	a = ap.parse_args(argv)
+	if a.model_dir:
+		global MODEL_DIR
+		MODEL_DIR = os.path.abspath(a.model_dir)
+	if a.spec_dir:
+		global SPEC_DIR
+		SPEC_DIR = os.path.abspath(a.spec_dir)
 	if a.self_test:
 		sys.exit(self_test())
 	ids = all_ids() if a.all else a.ids
