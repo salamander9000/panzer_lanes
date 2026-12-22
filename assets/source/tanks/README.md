@@ -416,10 +416,12 @@ tank's builder itself when it needs the unbaked input (see "Input / idempotency"
 
 ```bash
 blender -b --factory-startup -P assets/source/tanks/build_<id>.py -- ...          # as before (writes the unbaked glbs; not needed before a bake)
-blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank <id> [--size 2048] [--device CUDA|OPTIX|CPU] [--reuse-bake] [--no-export] [--work DIR] [--rebuild-input] [--input-only]
+blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank <id> [--size 2048] [--device CUDA|OPTIX|CPU] [--reuse-bake] [--no-export] [--work DIR] [--rebuild-input] [--input-only] [--gpu-lock]
 blender -b --factory-startup -P assets/source/tanks/bake_look.py -- --tank <id> --out /data/art/work/panzer_lanes/tank_texture/renders \
     [--albedo albedo|albedo_camo] [--views close,rear,game100,game200] [--variant Turret=Turret_t23,Gun=Gun_m1a1_76]
 ```
+
+GPU bakes use `--gpu-lock` (lock, memory check, exit codes: [TEXTURE_GUIDE](../../../design/process/TEXTURE_GUIDE.md#gpu-lock-bakes-and-previews)).
 
 Bake time (GTX 1080 Ti, CUDA, 2048 px): pz4g ~5 min, m4_75 ~6 min (Cycles ~2.5-3.6 min, composite ~2-3 min);
 `--reuse-bake` (composite + export only, for look tuning) ~2-3 min. CPU works too. After a bake: `tools/tank_texture_imports.sh <id>`

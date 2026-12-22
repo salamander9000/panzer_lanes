@@ -44,7 +44,8 @@ tools/worktree.sh new model-<id>. All children work there.
   data/view/models.json entry; the orchestrator (or a coder) applies them to data/tanks/<nation>/<id>.json and
   models.json (rows for <ids> only)
 - Must not touch: other tanks' builders and glbs, sim/, game/ (unless a hookup gap is found: report it), addons/
-- Busy elsewhere: <parallel tasks and their files>. Blender / GPU: one modeller or artist at a time (shared with hotf).
+- Busy elsewhere: <parallel tasks and their files>. Live Blender: one modeller or artist at a time (shared with hotf);
+  headless GPU renders and bakes: [TEXTURE_GUIDE "GPU lock"](TEXTURE_GUIDE.md#gpu-lock-bakes-and-previews).
 
 ## Rounds
 - Modeller round 1 + <1> fix round. Critic: a NEW `critic` session per round, including the last one before David

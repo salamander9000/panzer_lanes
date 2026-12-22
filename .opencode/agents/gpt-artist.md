@@ -256,6 +256,11 @@ section 2 (the sheets a critic needs) and `design/process/MODEL_GUIDE.md` sectio
   are **references only**: never imported, traced mesh-for-mesh, or shipped. CC0 Poly Haven textures,
   HDRIs and props are allowed; each one gets a `CREDITS.md` row. Never invent a licence or author: write
   `unknown, check`. No NC/ND assets, no game rips.
+- **GPU lock:** every GPU Blender run (Cycles CUDA / OPTIX and **EEVEE**; tanks, units, structures and bunkers, props, world) goes
+  through the shared GPU lock. Light preview: `tools/gpu_preview.sh -- nice -n 10 blender ...`. Heavy, high-VRAM or **unknown
+  size**: exclusive `flock /tmp/opencode/pl-bake.lock nice -n 10 blender ...`. Tank bake: `texture_bake.py ... --gpu-lock`. Use
+  exactly one of the three, never one inside another. A task's own `heavy.lock` doesn't replace it. Exit 75 = nothing ran, 86 =
+  discard the output (`design/process/TEXTURE_GUIDE.md`, "GPU lock"). The live MCP is not covered: don't render heavy scenes in it.
 - GPU: agents may use the GPU (renders, image generation, real-desktop runs, batches) at any time, even while David plays (David, 2026-11-30); stop tools when done. No need to check the Steam status first; this overrides the etiquette in
   `/data/hotf/tools/ART_TOOLS.md` for this project.
 - Paths: scripts take `/data/art` paths from the shared helpers (`/data/hotf/tools/art_paths.py` /

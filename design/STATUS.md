@@ -262,7 +262,7 @@ Other sessions of David work in parallel:
   `PINNED_HASH` (live data) moves with data or bot changes: re-pin once per landing, with the reason in the message.
   New sim state is hashed only when set, so old seeds stay valid.
 - **Machine load:** 8 threads. About 3 heavy processes per task, batches `--jobs 2`, one desktop Godot, one Cycles
-  bake at a time (`flock /tmp/opencode/pl-bake.lock ...`); never loosen a timing test because of load.
+  bake at a time, light previews in pairs ([GPU lock](process/TEXTURE_GUIDE.md#gpu-lock-bakes-and-previews)); never loosen a timing test because of load.
 - **Stray processes and scratch worktrees:** check `pgrep -af Godot` and `git worktree list` when a task closes.
 - **Numbering:** BUGS ids, ADR numbers and APPROVALS ids collide when tasks run in parallel; take the next free
   number on `origin/main` at rebase. Next free now: ADR 0059, A49, B318.

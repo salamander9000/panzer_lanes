@@ -62,6 +62,12 @@ some CC0 / CC BY assets, not its code.
   override `PL_LOCAL_AUDIO_DIR`) is copyrighted: it is loaded at runtime from absolute paths, never put under the repo, `res://`,
   LFS, CREDITS or a commit, and the game and every check must pass without it. `tools/check_local_only.sh` (run by
   `tools/validate_data.sh`) fails when it is tracked ([ASSETS](design/process/ASSETS.md#local-only-reference-audio)).
+- **GPU lock (all art work):** every GPU Blender run (Cycles CUDA / OPTIX and **EEVEE**; tanks, units, structures and bunkers, props, world) goes
+  through the shared GPU lock. Light preview: `tools/gpu_preview.sh -- nice -n 10 blender ...`. Heavy, high-VRAM or **unknown
+  size**: exclusive `flock /tmp/opencode/pl-bake.lock nice -n 10 blender ...`. Tank bake: `texture_bake.py ... --gpu-lock`. Use
+  exactly one of the three, never one inside another. A task's own `heavy.lock` doesn't replace it. Exit 75 = nothing ran, 86 =
+  discard the output
+  ([TEXTURE_GUIDE "GPU lock"](design/process/TEXTURE_GUIDE.md#gpu-lock-bakes-and-previews)).
 - Fun first: each phase ends with David playing it ([ROADMAP](design/ROADMAP.md)). Greybox before art.
 - David sets direction (features, phases, feel and look); agents work autonomously within it and ask only when the
   brief is unclear in a way that matters or a choice would change how the game plays or looks
@@ -91,6 +97,7 @@ tools/worktree.sh done <task> --discard  # abandon a task (removes worktree + br
 tools/batch.sh duel|match [options]      # headless AI-vs-AI batches, e.g. duel --a pz4h --b m4_75 --runs 200 --seed 1 --start headon --level normal
 tools/shot.sh [res://scene.tscn] [frames] [out.png]   # render on Xvfb :99 (default main scene, 30 frames, /tmp/opencode/pl-shot.png), then look at the PNG
 tools/play.sh [--windowed] [godot args]   # David plays: real desktop (X11), fullscreen, sound, log out/play.log; Steam entry "Panzer Lanes (dev)"
+tools/gpu_preview.sh -- nice -n 10 blender ...   # LIGHT GPU previews, max two at once; bakes: texture_bake.py --gpu-lock, else flock (design/process/TEXTURE_GUIDE.md "GPU lock")
 python3 tools/progression_convert.py   # draft numbers -> out/progression_data/ (progression overhaul; --self-test, --in-place for tu-content)
 tools/sync_agent_twins.sh       # regenerate .opencode/agents/gpt-*.md
 godot --headless --path . --import    # refresh import cache / class list after adding files
@@ -119,7 +126,8 @@ offload run --cores 12 --out out/batch -- tools/batch.sh match --runs 12 --jobs 
 offload run --cores 4 -- tools/test.sh
 ```
 
-- A bake without `--no-export` also rewrites both glbs in `assets/models/tanks/`: add an `--out` for each.
+- The `--no-export` bake above is for textures only (look tests). For a real bake drop it and add an `--out` for each of the two glbs in
+  `assets/models/tanks/`: bake and export must run on the same machine ([TEXTURE_GUIDE](design/process/TEXTURE_GUIDE.md), "Rules").
 - Bakes with `--device CUDA` and `PL_DISPLAY=desktop` runs stay here. The `--jobs 2` limit is for batches on blackbird.
 - **Batches from both machines can be compared:** seeds 1 and 2 (lanes_03 3v3, 8 min) gave identical result lines on both CPUs (2026-12-22, a
   small sample). If the same seed ever differs, report it as a bug. Pinned hashes are still re-pinned on blackbird.

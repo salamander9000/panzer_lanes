@@ -306,6 +306,11 @@ says how many rounds; without a number, one fix round, leftovers as proposed `de
 - `playwright` MCP: reference pages, drawings and photos, downloaded into `/data/art/cache/<id>/`. Page snapshots
   are large: go straight to the page you need, prefer `webfetch` or an API for metadata, close the browser when done.
 - `godot` MCP: only for in-game shots of your model (otherwise `tools/shot.sh`). Always `stop_project` afterwards.
+- **GPU lock:** every GPU Blender run (Cycles CUDA / OPTIX and **EEVEE**; tanks, units, structures and bunkers, props, world) goes
+  through the shared GPU lock. Light preview: `tools/gpu_preview.sh -- nice -n 10 blender ...`. Heavy, high-VRAM or **unknown
+  size**: exclusive `flock /tmp/opencode/pl-bake.lock nice -n 10 blender ...`. Tank bake: `texture_bake.py ... --gpu-lock`. Use
+  exactly one of the three, never one inside another. A task's own `heavy.lock` doesn't replace it. Exit 75 = nothing ran, 86 =
+  discard the output (`design/process/TEXTURE_GUIDE.md`, "GPU lock"). The live MCP is not covered: don't render heavy scenes in it.
 - GPU: agents may use the GPU at any time, even while David plays (David, 2026-11-30); stop tools when done. This
   overrides the etiquette in `/data/hotf/tools/ART_TOOLS.md` for this project.
 

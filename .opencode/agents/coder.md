@@ -223,6 +223,7 @@ inventing a rule.
 - Don't touch `addons/` or `.opencode/`. Don't run git commands that change anything; the primary agent commits.
 - After adding new scripts with `class_name`, refresh the class cache:
   `godot --headless --path . --import >/dev/null 2>&1`.
+- GPU Blender renders and bakes (EEVEE too) go through the shared GPU lock: `AGENTS.md`, "GPU lock".
 - Blender builder scripts (`assets/source/<category>/`) are code too: they must run headless and rebuild the asset
   from its spec; no manual steps.
 

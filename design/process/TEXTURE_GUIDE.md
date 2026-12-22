@@ -26,7 +26,7 @@ Before you start:
 - [ ] Inputs in git: `assets/source/tanks/palette.json`, `assets/textures/tanks/palette.png`, `specs/<id>.json`
       (+ `_variants.json`; markings come from there), `bake/defaults.json`, optional `bake/<id>.json`, the three CC0
       grime layers in `assets/textures/tanks/detail/` (bake input only; `.gdignore`, the game never loads them).
-- [ ] No other bake on the GPU: one bake at a time, every bake / Cycles render wrapped in `flock /tmp/opencode/pl-bake.lock` (shared by all tasks).
+- [ ] GPU access goes through the shared lock: a bake with `--gpu-lock`, a light preview with `tools/gpu_preview.sh` ([GPU lock](#gpu-lock-bakes-and-previews)). One bake at a time.
 
 ```bash
 # 0. Input. The bake needs the UNBAKED builder glbs; it keeps them in
@@ -38,9 +38,8 @@ Before you start:
 #    Blender re-encodes inside the glb (same pixels, ~76 bytes).                                    (run: pz2, stuart, pz4g, m4_75)
 
 # 1. Bake: GPU ~4-6 min per family (Cycles ~2.2-3.6 min + composite ~2 min); wall time 11-24 min with the shared
-#    lock and a loaded GPU
-flock /tmp/opencode/pl-bake.lock \
-  blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank <id> \
+#    lock and a loaded GPU. --gpu-lock holds the lock for the Cycles part only: no outer flock.
+nice -n 10 blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank <id> --gpu-lock \
     > /data/art/work/panzer_lanes/<topic>/<id>/bake.log 2>&1
 #    look tuning after a first bake: --reuse-bake (cached passes, composite + export only, ~2-3 min)
 #    textures only, glbs untouched: --no-export;  no GPU: --device CPU (same maps within a few 1/255)
@@ -59,6 +58,34 @@ godot --headless --path . --import
 # 4. Checks: section 5 (check_textures / check_variants / check_weathering were run for pz4g, m4_75, pz2)
 ```
 
+### GPU lock: bakes and previews
+
+Every GPU Blender job uses the same lock file, `/tmp/opencode/pl-bake.lock`. Keep CPU-only preparation and post-processing
+outside it; independent CPU jobs go to the offload server ([AGENTS](../../AGENTS.md#cpu-offload-server)).
+
+| Job | Command |
+|---|---|
+| Tank bake | `nice -n 10 blender ... texture_bake.py -- --tank <id> --gpu-lock` |
+| Look tuning | the same with `--reuse-bake --gpu-lock`: takes the lock only if the cache can't be used |
+| Lightweight preview, Cycles or EEVEE: tanks, units, structures and bunkers, props, world | `tools/gpu_preview.sh -- nice -n 10 blender ...` (at most two at once) |
+| Heavy, high-VRAM or **unknown size** render, other bakes (`bake_group.py`, world bakes) | `flock /tmp/opencode/pl-bake.lock nice -n 10 blender ...` |
+
+- **Replace** the outer `flock`, don't combine: `gpu_preview.sh -- flock <lock> ...` deadlocks. An outer `flock` around a
+  `--gpu-lock` bake is detected and works, but holds the lock through the CPU part too.
+- A second preview starts only with 4 GiB free after what the first is still expected to take (2 GiB each; `--reserve-mib N`
+  for a bigger one). A first preview needs 2 GiB, a `--gpu-lock` bake 4 GiB. Change that with
+  `--gpu-min-free-mib N` or `PL_GPU_BAKE_MIN_FREE_MIB`: only light tanks are measured (pz2, gx_al_light5: 1.2 GiB peak), so keep
+  4096 or more for heavies until one is measured (`gpu_who.py`). ComfyUI,
+  a desktop Godot and any render started without the lock (EEVEE too, even with `--device CPU`) still use the memory. `--serial`
+  keeps other previews out, not those. A task's own `heavy.lock` is not the GPU lock: put `tools/gpu_preview.sh --` inside it.
+- `python3 tools/gpu_who.py [seconds]` lists the processes with VRAM (script name and tank id only, no other arguments) and whether they hold the lock (read-only).
+- Queued bakes are not overtaken by later previews. Parallel jobs need their own output files, bakes of one tank their own `--work`.
+- **Exit codes:** 75 = too little free VRAM, nothing ran; 86 = out of GPU memory, don't use the output (Blender itself
+  exits 0 then); 73 = `<work>/<id>` is in use; 64 = usage, or a `--gpu-lock` bake inside a preview.
+- A bake that stops leaves `INCOMPLETE` in `<work>/<id>/bake_<size>/`, and `--reuse-bake` then bakes fully. Caches from before
+  2026-12-22 have no such protection: if the old log says `out of GPU memory`, rebake without `--reuse-bake`.
+- Tests (temporary lock, fake `nvidia-smi`): `python3 tools/gpu_preview_test.py`, `python3 tools/texture_bake_lock_test.py`.
+
 Where things go:
 
 | What | Where | Git |
@@ -71,6 +98,11 @@ Where things go:
 
 Rules:
 
+- **Bake and glb export on one machine, in one run, from the same frozen inputs.** A bake on the offload server with the export on
+  blackbird gave the Jagdmaus about 2000 faces with wrong UVs (2026-12-22): every run recomputes the unwrap, and
+  it need not match an atlas baked elsewhere (likely cause). So don't finish a server `--no-export` bake with a local `--reuse-bake`. Bring back both glbs and all 4
+  textures of that run together, and check that the glb UVs (TEXCOORD_0) match the baked atlas before committing;
+  `check_textures.gd` only checks that they lie in 0..1.
 - **Any builder rerun of a baked tank needs a re-bake** (the atlas follows the geometry). The bake is idempotent: a
   rerun on its own output gives byte-identical PNGs and glbs.
 - **Never hand-edit the baked PNGs**: change `bake/<id>.json` and rebake (`--reuse-bake` is enough for paint / weather).

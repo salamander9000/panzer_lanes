@@ -136,6 +136,8 @@ ADRs and GDD sections your brief names.
   rerun the Smoke checks if the rebase brought in code, `git -C <wt> push origin task/<task>:main` (fast-forward;
   if refused, fetch + rebase + push again), `git -C /data/panzer_lanes pull --ff-only` (if it refuses because of someone
   else's uncommitted work, leave it and say so), then `tools/worktree.sh done <task>`.
+- Headless GPU renders and bakes go through the shared GPU lock (`AGENTS.md`, "GPU lock"): put the exact command form in every
+  modeller, artist, critic and coder brief that renders, also for structures, props and world pieces.
 - Blender (one live instance) and imagegen (one GPU) are single-user and shared with the sister project hotf: don't
   run two modeller or artist tasks on them at once; at most two playtests at once (the Xvfb `:99` is shared with hotf, so the
   limit counts both projects).

@@ -3,7 +3,7 @@ weathered texture set (albedo, normal, ORM) on a unique UV atlas. Reads the buil
 
     blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank pz4g \
         [--size 2048] [--device CUDA|OPTIX|CPU] [--reuse-bake] [--no-export] [--work DIR]
-        [--rebuild-input] [--input-only]
+        [--rebuild-input] [--input-only] [--gpu-lock] [--gpu-min-free-mib 4096] [--gpu-mem-wait 60]
 
 Input:  the builder's untouched glbs. Whenever assets/models/tanks/<id>.glb (+ <id>_variants.glb) is not baked yet
         (no <id>_body material: the builder just wrote it), it is copied to <work>/<id>/input/ and baked; if it is
@@ -18,6 +18,10 @@ Output: assets/textures/tanks/<id>/<id>_albedo.png, <id>_albedo_camo.png (sRGB),
         body meshes (every mesh whose material is not tank_track) get TEXCOORD_0 = atlas UV, TEXCOORD_1 = palette UV,
         material <id>_body (a 512 px preview of the albedo embedded); tracks, nodes, extras, transforms and empties
         unchanged. Bake caches (.npy per pass) in <work>/<id>/bake_<size>/ (outside git); --reuse-bake skips Cycles.
+Safety (bake_guard.py): --gpu-lock takes the GPU lock (/tmp/opencode/pl-bake.lock, no outer flock needed) around Cycles only.
+        A GPU out-of-memory message stops the bake; a cache left by a stopped bake is never reused.
+        Exit codes: 1 error, 2 usage, 64 --gpu-lock under a preview, 73 <work>/<id> in use, 75 not enough free VRAM,
+        86 out of GPU memory (nothing published).
 Pipeline and look: assets/source/tanks/README.md "Texture bake".
 """
 import argparse
@@ -35,6 +39,7 @@ from bpy_extras import bmesh_utils
 from mathutils import Matrix
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bake_guard  # noqa: E402
 from export_clean import foreign_props_stripped  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -83,6 +88,9 @@ def args_():
 	p.add_argument("--no-export", action="store_true", help="write textures only, leave the glbs alone")
 	p.add_argument("--rebuild-input", action="store_true", help="run the tank's builder into <work>/<id>/input/ even if a copy or an unbaked model exists (a missing copy of a baked model is rebuilt anyway)")
 	p.add_argument("--input-only", action="store_true", help="prepare <work>/<id>/input/ (copy or builder run) and exit: no bake, no GPU")
+	p.add_argument("--gpu-lock", action="store_true", help="hold the exclusive GPU lock around the Cycles passes only (not for CPU, --input-only or a reused bake)")
+	p.add_argument("--gpu-min-free-mib", type=int, default=bake_guard.DEFAULT_MIN_FREE_MIB, help="with --gpu-lock: free VRAM needed to start baking (default %(default)s, env PL_GPU_BAKE_MIN_FREE_MIB)")
+	p.add_argument("--gpu-mem-wait", type=float, default=bake_guard.DEFAULT_MEM_WAIT_S, help="with --gpu-lock: seconds to wait for that memory before exit 75")
 	p.add_argument("--models", default="assets/models/tanks")
 	p.add_argument("--textures", default="assets/textures/tanks")
 	p.add_argument("--work", default=os.path.join(ART, "work", "panzer_lanes", "tank_texture"))
@@ -555,7 +563,19 @@ PASSES = [("cov", 1), ("puv", 1), ("vcol", 1), ("valpha", 1), ("pos", 1), ("nrm"
 CONFIG_PASSES = ("ao",)  # passes that see the other parts: baked per configuration (variants swapped in)
 
 
+def free_cycles_device():
+	"""Lets go of the GPU after the passes (composite and export don't render)."""
+	bpy.context.scene.cycles.device = "CPU"
+	bpy.context.preferences.addons["cycles"].preferences.compute_device_type = "NONE"
+
+
 def bake_all(bake_obs, configs, all_obs, cfg, cache):
+	"""Cycles passes as {name: array}, each saved to the cache. `cache` is a bake_guard.PassCache that the caller commits, or a
+	directory (bake_group.py), which is committed here once every pass is done."""
+	own = None
+	if isinstance(cache, str):
+		own = cache = bake_guard.PassCache(cache)
+		own.begin()
 	S = bpy.context.scene
 	mat, em, tex = bake_material()
 	saved = {}
@@ -582,13 +602,14 @@ def bake_all(bake_obs, configs, all_obs, cfg, cache):
 			for ob in targets:
 				ob.select_set(True)
 			bpy.context.view_layer.objects.active = targets[0]
-			bpy.ops.object.bake(type="EMIT", margin=0, use_clear=False, target="IMAGE_TEXTURES")
+			with bake_guard.scanned(cache.dir):  # out of GPU memory only shows in Cycles' output: stops at once
+				bpy.ops.object.bake(type="EMIT", margin=0, use_clear=False, target="IMAGE_TEXTURES")
 		px = np.empty(SIZE * SIZE * 4, dtype=np.float32)
 		img.pixels.foreach_get(px)
 		px = px.reshape(SIZE, SIZE, 4)
 		arr = px[..., :3] if kind in ("puv", "vcol", "pos", "nrm") else px[..., 0]
 		out[kind] = arr
-		np.save(os.path.join(cache, kind + ".npy"), arr)
+		np.save(cache.tmp_path(kind), arr)
 		bpy.data.images.remove(img)
 		log("pass %-6s %5.1fs (%d groups)" % (kind, time.time() - t, len(groups)))
 	for ob in all_obs:
@@ -598,6 +619,8 @@ def bake_all(bake_obs, configs, all_obs, cfg, cache):
 		for m in saved[ob.name]:
 			ob.data.materials.append(m)
 	bpy.data.materials.remove(mat)
+	if own:
+		own.commit([k for k, _ in PASSES], None)
 	return out
 
 
@@ -1423,6 +1446,7 @@ def main():
 	if os.path.exists(own):
 		CFG = merge(CFG, json.load(open(own)))
 	SIZE = A.size or CFG["size"]
+	bake_guard.lock_work(os.path.join(A.work, TANK))
 	inputs = input_glbs()
 	if A.input_only:
 		log("input only: %s" % ", ".join(s for s, _ in inputs.values()))
@@ -1542,16 +1566,17 @@ def main():
 		ob.pass_index = i
 	oid_names = [o.name for o in bake_obs]
 
-	have = all(os.path.exists(os.path.join(cache, k + ".npy")) for k, _ in PASSES)
-	if A.reuse_bake and have:
-		P = {k: np.load(os.path.join(cache, k + ".npy")) for k, _ in PASSES}
-		log("reused cached passes", cache)
-	else:
-		setup_cycles(CFG)
+	def cycles(pass_cache):
+		with bake_guard.scanned(pass_cache.dir):
+			setup_cycles(CFG)
 		tb = time.time()
-		P = bake_all(bake_obs, configs, all_obs, CFG, cache)
+		baked = bake_all(bake_obs, configs, all_obs, CFG, pass_cache)
 		log("Cycles bake total %.1fs" % (time.time() - tb))
-	json.dump({"islands": islands, "density_px_per_m": density, "oid_names": oid_names}, open(os.path.join(cache, "info.json"), "w"), indent=1)
+		return baked
+
+	info = {"islands": islands, "density_px_per_m": density, "oid_names": oid_names}
+	P = bake_guard.passes(cache, [k for k, _ in PASSES], info, A.reuse_bake, np.load, cycles,
+						  A.gpu_lock and A.device != "CPU", free_cycles_device, A.gpu_min_free_mib, A.gpu_mem_wait)
 
 	te = time.time()
 	P["edge_pts"] = edge_points(bake_obs, CFG)
@@ -1569,4 +1594,4 @@ def main():
 A = TANK = CFG = SIZE = VCOL_NAME = None
 
 if __name__ == "__main__":
-	main()
+	bake_guard.run_main(main)

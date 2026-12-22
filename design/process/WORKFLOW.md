@@ -84,7 +84,8 @@ commits small doc changes itself in `/data/panzer_lanes`. Subagents (`.opencode/
    - `tools/worktree.sh done <task>`.
 
 Exceptions: the architect's doc-only commits happen in `/data/panzer_lanes` on `main`. Single-user tools on this
-machine (shared with hotf): one Blender, one GPU for imagegen, at most two Godot playtests on Xvfb `:99`.
+machine (shared with hotf): one live Blender (MCP), GPU Blender jobs through the [GPU lock](TEXTURE_GUIDE.md#gpu-lock-bakes-and-previews),
+one GPU for imagegen, at most two Godot playtests on Xvfb `:99`.
 
 ## Git remote
 
