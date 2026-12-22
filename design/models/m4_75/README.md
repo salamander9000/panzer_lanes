@@ -587,4 +587,12 @@ Before / after close-ups (scratch): `/data/art/work/panzer_lanes/attached_detail
 ### Round 2 (2026-12-22, after the fleet critic)
 
 - `Hull_m10` / `Hull_m36` `tail_light_guard`: two `tail_light_guard_side` plates per lamp (12 mm, designed, as on the Pershing) carry the cover on the rear plate; it stood free 9 cm off. Base tank and the other hulls unchanged; family re-baked.
-- Left: `Hull_m4a2` `tail_light_guard` (1 cm off its lamp), M10 / M36 shovel, crowbar, grousers and nose bolts (backlog).
+- Left: `Hull_m4a2` `tail_light_guard` (1 cm off its lamp), M10 / M36 shovel, crowbar and nose bolts (backlog).
+
+### Round 3 (2026-12-22, after critic round 2)
+
+- `Turret_t23` `rear_stowage_rail_post`: inner end y -1.22 -> -1.09, into the casting (it ended 10 cm short). The rail is unchanged.
+- `Hull_m36` side racks: uprights and rails 30 mm, grousers 40 mm, boxes and slats 10 mm square to the side plate, onto it; rails
+  45 mm deep (was 30) so they still stand 15 mm proud of the uprights. No new parts; the racks are ~2.4 cm narrower per side.
+- Family re-baked with the fixed decal strip (a9d10f0): 6,200 islands, 68 px/m, no leftover marking faces. `check_attached`: FAIL 167 -> 151,
+  FREE 22 -> 10. The rail and posts are cylinders, which it does not measure: checked with a mesh-island scan and close-ups.
